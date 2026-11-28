@@ -1880,7 +1880,13 @@ function saveOfflineAvailability(){
 }
 function offlinePlaybackMode(){ return navigator.onLine===false; }
 
-async function discoverOfflineMediaFromCaches(){
+let offlineScanTask=null,offlineScanReady=false;
+function discoverOfflineMediaFromCaches(){
+  if(offlineScanTask)return offlineScanTask;
+  offlineScanTask=scanOfflineMedia().finally(()=>{offlineScanTask=null;});
+  return offlineScanTask;
+}
+async function scanOfflineMedia(){
   const songs=new Set();
   const stations=new Set();
   try{
@@ -1898,12 +1904,19 @@ async function discoverOfflineMediaFromCaches(){
         // Cache Storage is shared only inside the same browser + origin.
         if(parsed.origin!==location.origin) continue;
 
-        const path=decodeURIComponent(parsed.pathname).replace(/^\/+/, '');
-        if(!/\.(mp3|m4a|ogg|wav)$/i.test(path)) continue;
+        let path;try{path=decodeURIComponent(parsed.pathname).replace(/^\/+/, '');}catch(_){continue;}
+        if(!/^ge-music\/(?:music|clips)\//i.test(path)||!/\.(mp3|m4a|ogg|wav)$/i.test(path))continue;
+        try{
+          const response=await cache.match(request,{ignoreVary:true});
+          if(!response?.ok||response.status!==200||/text\/|json|image\/|video\//i.test(response.headers.get('content-type')||''))continue;
+          const length=Number(response.headers.get('content-length'));
+          if(length>0?length<=128:(await response.blob()).size<=128)continue;
+        }catch(_){continue;}
+        parsed.search='';parsed.hash='';
 
         if(path.toLowerCase().startsWith('ge-music/clips/')){
           if(/GE Station Identification/i.test(decodeURIComponent(request.url))){
-            stations.add(request.url);
+            stations.add(parsed.href);
           }
           continue;
         }
@@ -1911,13 +1924,14 @@ async function discoverOfflineMediaFromCaches(){
         if(!path.toLowerCase().startsWith('ge-music/music/')) continue;
         // Include downloaded Singles in the offline catalog.
         if(isStationID(request.url)) continue;
-        songs.add(request.url);
+        songs.add(parsed.href);
       }
     }
   }catch(_e){}
 
   offlineAvailability.songs=songs;
   offlineAvailability.stations=stations;
+  offlineScanReady=true;
   saveOfflineAvailability();
   return {songs:[...songs].sort(orderedSort),stations:[...stations]};
 }
@@ -3917,7 +3931,8 @@ window.GEMusicV5Bridge={
   if(!path)return {ok:false,message:'This song is not in the published music catalog.'};
   // OFFLINE uses the existing single Radio audio element. No preview iframe,
   // Vault music-session request or 33:33 Gate is involved after download.
-  if(offlinePlaybackMode()&&window.GEOffline?.isActive?.()){
+  if(offlinePlaybackMode()){
+    if(!window.GEOffline?.isActive?.())return {ok:false,message:'No activated offline library. Finish an authorized download online once.'};
     const saved=new Map([...offlineAvailability.songs].map(url=>[canonicalSongPath(url),url]));
     const chosen=saved.get(path);
     if(!chosen)return {ok:false,message:'Download this song in OFFLINE before playing it without internet.'};
@@ -3926,7 +3941,8 @@ window.GEMusicV5Bridge={
     if(!geOfflineChosenQueue.includes(path))geOfflineChosenQueue.unshift(path);
     state.shuffle=!!playlistDetails?.allLibrary?state.shuffle:!playlistDetails?.custom;
     if(state.live||state.livePreparing)exitLiveMode('');
-    geInlineMusicActive=false;
+    if(geInlineMusicActive)geInlineMusicStop();
+    window.GEGate?.restore?.();window.GEAudioGain?.restore?.();
     syncModeButtons();
     gePlaylistQuickSet(playlistName,geOfflineChosenQueue,{...playlistDetails,currentPath:path});
     void playURL(chosen,{record:state.shuffle,backgroundChange:true,userAction:true});
@@ -4375,6 +4391,7 @@ async function advanceFromEnded(){
   await playURL(next.url,{record:next.record,backgroundChange:true});
 }
 function nextTrack(userAction=false){
+  if(offlinePlaybackMode()&&geInlineMusicActive){startSavedPlayer('next');return;}
   if(geInlineMusicActive){geInlineMusicSend('next');return;}
   if(userAction&&!offlinePlaybackMode()&&!geOwnerDemoEnabled()){
     startPlayerPlaylist();return;
@@ -4389,6 +4406,7 @@ function nextTrack(userAction=false){
   playURL(next.url,{record:next.record,backgroundChange:true,userAction});
 }
 function previousTrack(userAction=false){
+  if(offlinePlaybackMode()&&geInlineMusicActive){startSavedPlayer('previous');return;}
   if(geInlineMusicActive){geInlineMusicSend('previous');return;}
   if(userAction&&!offlinePlaybackMode()&&!geOwnerDemoEnabled()){
     startPlayerPlaylist();return;
@@ -4613,6 +4631,7 @@ function geRetryPendingMainMusic(){
 }
 window.addEventListener('ge-music-catalog-ready',geRetryPendingMainMusic);
 function startMainMusicLibrary(direction='all'){
+  if(offlinePlaybackMode())return startSavedPlayer(direction==='all'?'play':direction);
   if(geInlineMusicActive)return false;
   // A first PLAY during the manifest or iframe load must not be silently
   // discarded. Retry when both protected Music components are ready.
@@ -4637,6 +4656,7 @@ function startMainMusicLibrary(direction='all'){
   return !!started;
 }
 function startPlayerPlaylist(){
+  if(offlinePlaybackMode())return startSavedPlayer();
   if(geIncomingShare?.error){setStatus(geIncomingShare.error);return false;}
   // A shared playlist is a LISTENING SELECTION, never a code grant.
   // The original protected preview and 33:33 gate still own playback.
@@ -4667,31 +4687,58 @@ function startPlayerPlaylist(){
   else setStatus('PLAYER could not start. Check the music file or access gate.');
   return !!ok;
 }
+// Offline PLAYER uses one verified local library, never the online preview.
+let savedPlayerPending=false;
+function startSavedPlayer(direction='play'){
+  if(!offlinePlaybackMode())return false;
+  if(!window.GEOffline?.isActive?.()){
+    setStatus('OFFLINE · finish an authorized download online once to activate saved playback.');
+    return false;
+  }
+  const begin=()=>{
+    if(!offlinePlaybackMode()||!window.GEOffline?.isActive?.())return false;
+    if(state.live||state.livePreparing)exitLiveMode('');
+    if(geInlineMusicActive)geInlineMusicStop();
+    gePendingMainMusicDirection='';
+    const all=[...offlineAvailability.songs].filter(url=>canonicalSongPath(url)).sort(orderedSort);
+    if(!all.length){
+      titleBtn.textContent='No saved songs found';
+      setStatus('OFFLINE · no complete downloaded songs found on this device.');
+      return false;
+    }
+    const source=window.GEOrderedNativeSource?.()||audio.getAttribute('src')||audio.currentSrc||'';
+    const selected=canonicalSongPath(state.currentURL);
+    const loaded=!!selected&&canonicalSongPath(source)===selected&&all.some(url=>canonicalSongPath(url)===selected);
+    if(direction==='play'&&loaded&&!audio.error&&!audio.ended){
+      if(!audio.paused)requestUserPause();else resumeAudio();
+      syncMainTransport();return true;
+    }
+    if(!loaded){geOfflineChosenQueue=[];state.upNext=[];state.history=[];state.historyPos=-1;}
+    const saved=loaded?allowedCatalog():all;
+    const catalog=saved.length?saved:all;
+    const index=catalog.findIndex(url=>canonicalSongPath(url)===selected);
+    const first=direction==='next'&&loaded?catalog[(index+1+catalog.length)%catalog.length]:
+      direction==='previous'&&loaded?catalog[(index-1+catalog.length)%catalog.length]:
+      state.shuffle?catalog[Math.floor(Math.random()*catalog.length)]:catalog[0];
+    state.catalog=all;
+    window.GEBackgrounds?.startOfflineBackgroundTwo?.();
+    if(!loaded)gePlaylistQuickSet('SAVED MUSIC',all.map(canonicalSongPath),{custom:false,currentPath:canonicalSongPath(first)});
+    window.GEGate?.restore?.();window.GEAudioGain?.restore?.();
+    void playURL(first,{record:state.shuffle,backgroundChange:true,userAction:true,forceReload:!!audio.error});
+    return true;
+  };
+  // Warm the cache inventory on boot/disconnect so normal taps retain Safari's gesture.
+  if(offlineScanReady&&offlineAvailability.songs.size){void discoverOfflineMediaFromCaches();return begin();}
+  if(savedPlayerPending)return true;
+  savedPlayerPending=true;setStatus('OFFLINE · checking downloaded songs…');
+  void discoverOfflineMediaFromCaches().then(begin).finally(()=>{savedPlayerPending=false;});
+  return true;
+}
+window.GESavedMusic={scan:()=>discoverOfflineMediaFromCaches(),play:()=>startSavedPlayer()};
 playBtn?.addEventListener('click',()=>{
   state.userStarted=true;
-  // A running personalized song queue retains true PLAY/PAUSE behavior.
+  if(offlinePlaybackMode()){startSavedPlayer();return;}
   if(geInlineMusicActive){geInlineMusicSend('toggle');return;}
-  // Offline on a verified device plays the EXISTING saved song cache directly.
-  // It never dials BLITZ or deletes music when the connection disappears.
-  if(offlinePlaybackMode()&&window.GEOffline?.isActive?.()){
-    if(state.live||state.livePreparing)exitLiveMode('');
-    window.GEBackgrounds?.startOfflineBackgroundTwo?.();
-    const saved=allowedCatalog();
-    if(!saved.length){
-      titleBtn.textContent='No saved songs found';
-      setStatus('Offline song library is empty. Connect online to save songs.');
-      return;
-    }
-    if(state.currentURL&&saved.includes(state.currentURL)&&!audio.paused&&!audio.error){
-      requestUserPause();return;
-    }
-    if(state.currentURL&&saved.includes(state.currentURL)&&audio.paused&&!audio.error){
-      resumeAudio();return;
-    }
-    const first=state.shuffle?saved[Math.floor(Math.random()*saved.length)]:saved[0];
-    void playURL(first,{record:state.shuffle,backgroundChange:true,userAction:true});
-    return;
-  }
   // The same center button PAUSES an already audible song rather than
   // silently starting a second PLAYER queue (including Safari native audio).
   const songSource=String(state.currentURL||audio.currentSrc||'');
@@ -5214,6 +5261,7 @@ audio.addEventListener('canplay',()=>{
   }
 });
 window.addEventListener('offline',()=>{
+  offlineScanReady=false;void discoverOfflineMediaFromCaches();
   if(!(state.live||state.livePreparing))return;
   if(document.hidden){
     liveState.backgroundReconnectNeeded=true;
@@ -9974,7 +10022,7 @@ gateTestBtn?.addEventListener('click',()=>{
   // A shared ?song= URL is an explicit song choice; an ordinary visit is not.
   // Do not invent a current playing song or radio title from playlist metadata.
   const requestedSong=matchingStartSong();
-  if(!state.live&&!state.livePreparing&&!geInlineMusicActive){
+  if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!(offlinePlaybackMode()&&state.userStarted)){
     if(geIncomingShare?.paths?.length>1){
       state.currentURL='';
       titleBtn.textContent=geIncomingShare.name+' · '+geIncomingShare.paths.length+' SONGS';
@@ -10005,7 +10053,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261128-rainbow-v1"></script>
-<script defer src="./ge-music-v5.js?v=20261128-rainbow-update-v1"></script>
+<script defer src="./ge-music-v5.js?v=20261128-saved-player-v3"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{

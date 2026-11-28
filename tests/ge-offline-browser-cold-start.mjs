@@ -309,6 +309,14 @@ try{
  assert.equal(restored.media,206,'Cold player must seek saved audio offline');
  assert.equal(restored.bytes,64);
  assert.equal(restored.player,true,'Cold navigation restores the actual Radio player');
+ await cold.click('#playBtn');
+ await cold.waitForFunction(()=>{
+  const a=document.getElementById('player');
+  return !a.paused&&!a.error&&a.currentTime>0.25&&a.readyState>=2;
+ },{timeout:25000});
+ const actual=await cold.evaluate(()=>document.getElementById('player').currentSrc);
+ assert.ok(actual.includes('ge_offline=1'),'Offline PLAYER must use the downloaded native recording');
+ await cold.click('#playBtn');
  await cold.waitForFunction(()=>document.getElementById('offlineLaunchBtn')?.dataset.geState==='ready',{timeout:20000});
  // Regression for the actual iPhone screenshot: after the entire browser
  // process closes in Airplane Mode, tapping MUSIC must show saved albums,
@@ -317,7 +325,7 @@ try{
  await cold.waitForFunction(()=>{
   const root=document.getElementById('geMusicV5Host')?.shadowRoot;
   return window.GEMusicV5?.state()?.loaded===true&&
-    root?.querySelectorAll('.geStandaloneAlbumUniverse.isActive .geUniverseAlbum').length>=7;
+    root?.querySelectorAll('.geStandaloneAlbumUniverse.isActive .geUniverseAlbum').length===1;
  },{timeout:15000});
  const coldMusic=await cold.evaluate(()=>{
   const root=document.getElementById('geMusicV5Host').shadowRoot;
@@ -331,8 +339,7 @@ try{
  });
  assert.equal(coldMusic.loaded,true,'MUSIC must load its saved catalog directly from Cache Storage');
  assert.equal(coldMusic.coverLoaded,true,'Offline album artwork must be readable without network');
- assert.ok(coldMusic.names.includes('Aether')&&coldMusic.names.includes('Fire'),
-  'Offline MUSIC should restore actual saved albums: '+JSON.stringify(coldMusic));
+ assert.deepEqual(coldMusic.names,['Sessions I'],'Offline MUSIC must show only the album containing the downloaded song: '+JSON.stringify(coldMusic));
  assert.ok(!/loading albums/i.test(coldMusic.message),'Offline MUSIC cannot hang on Loading albums');
  assert.ok(!coldMusic.names.some(name=>/^singles?$/i.test(name)),'Singles is not an album');
  await cold.evaluate(()=>window.GEMusicV5.close());

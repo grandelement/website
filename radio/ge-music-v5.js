@@ -28,6 +28,7 @@ let catalogRouting=null;
 let publishedAlbumMode='planets-touch';
 const validAlbumMode=v=>['squares','planets-touch','planets-gap'].includes(v);
 function playerTracksFromCatalog(all){
+ if(navigator.onLine===false)return all;
  const paths=catalogRouting?.playerSongPaths;
  if(!Array.isArray(paths))return all;
  const allowed=new Set(paths);
@@ -1785,11 +1786,11 @@ function renderStandaloneAlbums(){
  board.replaceChildren();
  setUniverseZoom(1);
  if(!state.loaded){const loading=document.createElement('p');loading.textContent='Loading albums…';board.append(loading);return;}
- const access=musicAccessActive();
+ const access=navigator.onLine===false?null:musicAccessActive();
  const allowed=access?.restricted?new Set(access.allowed):null;
  const names=[...new Set((state.catalogAllTracks||state.tracks).filter(t=>!allowed||allowed.has(t.path)).map(t=>t.album))]
   // FRONT album artwork is independent of PLAYER song availability.
-  .filter(name=>Array.isArray(catalogRouting?.frontAlbums)?catalogRouting.frontAlbums.includes(name):name!=='Singles')
+  .filter(name=>name!=='Singles'&&(navigator.onLine===false||!Array.isArray(catalogRouting?.frontAlbums)||catalogRouting.frontAlbums.includes(name)))
   .sort((a,b)=>rank(a)-rank(b));
  board.style.setProperty('--ge-album-count',String(Math.max(1,names.length)));
  for(const name of names){
@@ -1922,6 +1923,7 @@ function openTestLibrary(){
  render();scroller.scrollTop=0;
 }
 function canPlayTrack(track){
+ if(navigator.onLine===false)return !!window.GEOffline?.isActive?.()&&state.tracks.some(t=>t.path===track.path);
  const access=musicAccessActive();
  return (!!access&&(!access.restricted||access.allowed.includes(track.path)))||testPurchasedPaths().has(track.path);
 }
@@ -1948,7 +1950,7 @@ async function fetchCatalog(options={}){
   inventory.sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
   state.catalogAllTracks=inventory;
   const unique=playerTracksFromCatalog(inventory);
-  state.tracks=unique;state.loaded=inventory.length>0;state.loading=!state.loaded&&!final;
+  state.tracks=unique;state.loaded=inventory.length>0||(navigator.onLine===false&&final);state.loading=!state.loaded&&!final;
   if(!state.activePlaylist)restoreWorkingOrder();
   const filter=el('.songFilter'),prior=filter.value;
   // One album selector. Never recreate the retired ALL SONGS / CHECKED SONGS interface.
@@ -1963,6 +1965,14 @@ async function fetchCatalog(options={}){
    try{window.dispatchEvent(new CustomEvent('ge-music-catalog-ready',{detail:{count:unique.length}}))}catch(_){}
   }else if(final)say('The published library could not be loaded. Check network and refresh.');
  };
+ if(navigator.onLine===false){
+  // The Radio cache scanner is authoritative for saved playable recordings, not the manifest.
+  const saved=await window.GESavedMusic?.scan?.();
+  const paths=(saved?.songs||[]).map(canonical).filter(Boolean);
+  publishCatalog(paths,true);
+  if(!paths.length)say('No downloaded songs found on this device.');
+  return {ok:true,count:state.tracks.length,source:'saved-recordings'};
+ }
  // The committed master manifest is authoritative. Check the published copy
  // too, but never replace a newer GitHub manifest with an older CDN snapshot.
  // Offline always starts from the catalog that was saved with the music,
@@ -2001,13 +2011,7 @@ async function fetchCatalog(options={}){
   publishCatalog(cachedPaths,true);
   state.loading=true; // In-flight refresh must not start a second fetch.
  }
- if(navigator.onLine===false){
-  if(!state.loaded){
-   publishCatalog([],true);
-   say('No saved album catalog found. Reconnect once and use OFFLINE to repair.');
-  }
-  return {ok:state.loaded,count:state.tracks.length,source:'saved-offline'};
- }
+ if(navigator.onLine===false)return fetchCatalog(options);
  const sources=[
   'https://raw.githubusercontent.com/grandelement/website/main/radio/manifest.json',
   './manifest.json'
@@ -2252,6 +2256,21 @@ async function saveSharedArrangement(){
  const name=active?.source==='ge'&&(!typed||typed.toLowerCase()===active.name.toLowerCase())
   ?(active.name+' User').slice(0,100):typed;
  if(!name){say('ENTER A USER PLAYLIST NAME TO SAVE.');render();return}
+ if(navigator.onLine===false){
+  const saved=new Set(state.tracks.map(t=>t.path));
+  if(tracks.some(path=>!saved.has(path))){say('SELECT DOWNLOADED SONGS ONLY.');return;}
+  const rows=readMine(),existing=rows.find(p=>p.id===active?.id&&active?.source==='user')||rows.find(p=>p.name===name);
+  const id=existing?.id||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
+  const entry={id,name,songs:tracks.slice(),source:'user'};
+  try{
+   localStorage.setItem(myKey,JSON.stringify([entry,...rows.filter(p=>p.id!==id)].slice(0,100)));
+   const verified=readMine().find(p=>p.id===id);
+   if(!verified||verified.songs.join('\n')!==tracks.join('\n'))throw Error('Device playlist verification failed.');
+   state.activePlaylist={source:'user',origin:'local',id,name};state.playlistDraftName=name;
+   saveSelected();say('PLAYLIST SAVED ON THIS DEVICE · '+name);render();
+  }catch(error){say('PLAYLIST NOT SAVED · '+String(error?.message||error))}
+  return;
+ }
  await saveFanArrangement(name,tracks);
 }
 function saveArrangement(){
@@ -2445,7 +2464,7 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
  // looked successful to Radio even when the iframe was not ready.
  // A code-restricted Music session can NEVER substitute the public Radio
  // scope or change the global Bangers broadcast. Verify every requested song.
- const access=musicAccessActive();
+ const access=navigator.onLine===false?null:musicAccessActive();
  const codePermitted=!!access&&(!access.restricted||access.allowed.includes(track.path));
  const testPermitted=testPurchasedPaths().has(track.path);
  if(access&&!codePermitted&&!testPermitted){say('THIS CODE DOES NOT INCLUDE THAT SONG.');return false}
@@ -2510,7 +2529,7 @@ function checkedQueueStartingAt(track){
 async function playCheckedSongs(showPlayer=true){
  const tracks=selectedTracks();
  if(!tracks.length){say('Check at least one song to play.');return false}
- const inaccessible=musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
+ const inaccessible=navigator.onLine===false?tracks.filter(t=>!canPlayTrack(t)):musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
  if(inaccessible.length){
   say(inaccessible.length+' CHECKED SONG'+(inaccessible.length===1?' NEEDS':'S NEED')+' ACCESS · Enter a GE code to play your selection.');
   return false;
@@ -3461,7 +3480,10 @@ function open(){
  musicAccessStatus();
  // Every MUSIC opening refreshes the authoritative GitHub inventory.
  // Do not let a previously loaded manifest hide newly uploaded songs.
- if(navigator.onLine!==false&&!state.loading){
+ if(navigator.onLine===false){
+  state.loading=true;state.loaded=false;state.tracks=[];state.catalogAllTracks=[];
+  void fetchCatalog().catch(error=>say(String(error?.message||error))).finally(()=>{state.loading=false;});
+ }else if(!state.loading){
   state.loading=true;
   void fetchCatalog().catch(error=>console.warn('MUSIC live catalog refresh',error))
    .finally(()=>{state.loading=false;});
@@ -3469,7 +3491,9 @@ function open(){
   state.loading=true;
   void fetchCatalog().finally(()=>{state.loading=false;});
  }
- void loadPublished();void loadFanPlaylists();render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
+ if(navigator.onLine!==false){void loadPublished();void loadFanPlaylists();}
+ else{const cached=readCachedFanPlaylistRows();if(cached!==null)state.fanLists=cached;}
+ render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
 }
 function close(){
  if(!state.open)return;
@@ -3831,6 +3855,7 @@ function shareExplicitAlbum(name){
 }
 window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,showTestLibrary:openTestLibrary,
  acceptRadioCatalog:(urls)=>{
+  if(navigator.onLine===false){void fetchCatalog();return state.tracks.length;}
   const paths=[...new Set((Array.isArray(urls)?urls:[]).map(canonical).filter(Boolean))];
   if(!paths.length)throw Error('Radio supplied no playable songs');
   const unique=paths.map(details).sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
@@ -3840,6 +3865,7 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
   return unique.length;
  },
  playAll:(direction='play')=>{
+  if(navigator.onLine===false)return !!window.GESavedMusic?.play?.();
   // PLAY never demands a code or redirects a guest before the real 33:33 Gate.
   // Vault receipts still restrict assigned songs and the preview player
   // enforces the exact 2013-second listening limit.
@@ -3883,6 +3909,8 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
  syncUserPlaylists:loadFanPlaylists,
  reportPlayback:message=>say(message),
  build:BUILD,state:()=>({loaded:state.loaded,open:state.open,count:state.selected.size,arranging:state.arranging})};
+window.addEventListener('offline',()=>{state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();void fetchCatalog().catch(error=>say(String(error?.message||error)));});
+window.addEventListener('online',()=>{void fetchCatalog().catch(error=>console.warn('MUSIC reconnect',error));});
 // Load at startup rather than making the listener press PLAY twice while
 // the library downloads its manifest and initializes the music queue.
 void loadCatalogRouting();

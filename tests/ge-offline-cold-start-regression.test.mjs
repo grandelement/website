@@ -197,3 +197,12 @@ test('airplane-mode worker serves cached navigation and ranged audio with no net
  assert.match(await homeAgain.text(),/id="shipStage"/);
  assert.equal(networkCalls,0,'Installed offline launch and saved music must not retry the network');
 });
+
+test('offline PLAYER routes before the online preview, and MUSIC uses verified cached songs',()=>{
+ const player=radio.slice(radio.indexOf("playBtn?.addEventListener('click',()=>{"),radio.indexOf("playerSeek?.addEventListener('input'"));
+ assert.ok(player.indexOf('if(offlinePlaybackMode()){startSavedPlayer();return;}')<player.indexOf('if(geInlineMusicActive)'));
+ assert.match(radio,/window\.GESavedMusic=\{scan:\(\)=>discoverOfflineMediaFromCaches\(\)/);
+ assert.match(radio,/response\.status!==200/);
+ assert.match(music,/const saved=await window\.GESavedMusic\?\.scan\?\.\(\)/);
+ assert.match(music,/PLAYLIST SAVED ON THIS DEVICE/);
+});
