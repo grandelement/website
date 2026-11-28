@@ -195,6 +195,16 @@ test('airplane-mode worker serves cached navigation and ranged audio with no net
  const homeAgain=await respond({method:'GET',mode:'navigate',url:origin+'/radio/offline-home.html',headers:new Headers()});
  assert.equal(homeAgain.status,200);
  assert.match(await homeAgain.text(),/id="shipStage"/);
+ self.navigator.onLine=false;
+ for(const entry of ['/radio/','/radio/index.html?ge_home=1','/radio/offline-home.html']){
+  const reopened=await respond({method:'GET',mode:'navigate',url:origin+entry,headers:new Headers()});
+  assert.equal(reopened.status,200);assert.match(await reopened.text(),/id="player"/);
+ }
+ for(const entry of ['/radio/','/radio/index.html','/radio/offline-home.html']){
+  const proof=await respond({method:'GET',mode:'cors',url:origin+entry+'?ge_offline_boot_check=1',headers:new Headers()});
+  assert.equal(proof.headers.get('X-GE-Offline-Boot'),workerVersion);
+  assert.match(await proof.text(),/id="player"/);
+ }
  assert.equal(networkCalls,0,'Installed offline launch and saved music must not retry the network');
 });
 
@@ -205,4 +215,11 @@ test('offline PLAYER routes before the online preview, and MUSIC uses verified c
  assert.match(radio,/response\.status!==200/);
  assert.match(music,/const saved=await window\.GESavedMusic\?\.scan\?\.\(\)/);
  assert.match(music,/PLAYLIST SAVED ON THIS DEVICE/);
+});
+
+test('READY requires active controlling Radio worker and cache-only launch proofs',()=>{
+ assert.match(manager,/navigator\.serviceWorker\.controller===reg\.active/);
+ assert.match(manager,/reg\.active\?\.state==='activated'/);
+ assert.doesNotMatch(manager,/reg\.active\|\|navigator\.serviceWorker\.controller\|\|reg\.waiting/);
+ assert.match(manager,/X-GE-Offline-Boot/);
 });

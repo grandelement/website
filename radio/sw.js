@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.11.28-saved-player-v3';
+const VERSION='2026.11.28-safari-cold-launch-v4';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -108,7 +108,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.11.26-offline-manager-v13-storage-inventory']
+  './offline-manager.js':['2026.11.28-offline-manager-v14-cold-launch']
  }[path];
  if(!markers)return true;
  try{const source=await response.clone().text();return markers.every(marker=>source.includes(marker))}
@@ -318,8 +318,10 @@ async function shellStatus(){
  const result={type:'GE_RADIO_SHELL_STATUS',version:VERSION,ready:false,missing:[]};
  try{
   const shell=await caches.open(SHELL_CACHE);
-  const index=await shell.match('./index.html',{ignoreSearch:true});
-  if(!(await validIndex(index)))result.missing.push('Radio page');
+  for(const entry of ['./index.html','./']){
+   const index=await shell.match(entry,{ignoreSearch:true});
+   if(!(await validIndex(index)))result.missing.push('Radio launch '+entry);
+  }
   for(const file of REQUIRED){
    const saved=await shell.match(file,{ignoreSearch:true});
    if(!(await validRepairAsset(file,saved)))result.missing.push(file);
@@ -347,7 +349,8 @@ async function repairShell(){
   const index=await cache.match('./index.html',{ignoreSearch:true});
   const fresh=await timeoutFetch(requestURL('./index.html'),{cache:'no-store'},12000);
   if(!(await validIndex(fresh)))throw Error('Current Radio page could not be verified; saved page retained.');
-  if(!(await validIndex(index))||(await index.clone().text())!==(await fresh.clone().text())){
+  const directory=await cache.match('./',{ignoreSearch:true});
+  if(!(await validIndex(index))||!(await validIndex(directory))||(await index.clone().text())!==(await fresh.clone().text())||(await directory.clone().text())!==(await fresh.clone().text())){
    await cache.put('./index.html',fresh.clone());
    await cache.put('./',fresh.clone());repaired++;
   }
@@ -420,6 +423,18 @@ self.addEventListener('fetch',event=>{
    return fresh;
   })());
   return;
+ }
+ // Cache-only launch proof uses the same saved page as offline navigation.
+ if(url.searchParams.get('ge_offline_boot_check')==='1'&&
+    [requestURL('./'),requestURL('./index.html'),requestURL('./offline-home.html')].some(entry=>new URL(entry).pathname===url.pathname)){
+  event.respondWith((async()=>{
+   const saved=await savedIndex();
+   if(!saved.ok)return saved;
+   const headers=new Headers(saved.headers);
+   headers.set('X-GE-Offline-Boot',VERSION);
+   headers.set('Cache-Control','no-store');
+   return new Response(await saved.text(),{status:200,headers});
+  })());return;
  }
  if(request.mode==='navigate'){event.respondWith(navigation(request));return}
  if(isAlbumCover(url.pathname)){event.respondWith(albumCover(request));return;}

@@ -295,7 +295,8 @@ try{
  browser=await launch();
  const cold=await browser.newPage();
  await cold.setOfflineMode(true);
- await cold.goto(base+'index.html?ge_home=1',{waitUntil:'domcontentloaded',timeout:30000});
+ // Reopen a normal Safari-style bookmark, not an existing tab.
+ await cold.goto(base,{waitUntil:'domcontentloaded',timeout:30000});
  await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!window.GEMusicV5?.open,{timeout:20000});
  const restored=await cold.evaluate(async path=>{
   const status=await window.GEOfflineDownloads.inspect();
@@ -343,6 +344,9 @@ try{
  assert.ok(!/loading albums/i.test(coldMusic.message),'Offline MUSIC cannot hang on Loading albums');
  assert.ok(!coldMusic.names.some(name=>/^singles?$/i.test(name)),'Singles is not an album');
  await cold.evaluate(()=>window.GEMusicV5.close());
+ await cold.goto(base+'index.html?ge_home=1',{waitUntil:'domcontentloaded',timeout:25000});
+ await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!document.getElementById('player'),{timeout:20000});
+ assert.equal(await cold.evaluate(async()=>(await window.GEOfflineDownloads.inspect()).ready),true);
  // Old Home Screen shortcuts must open the same cached Radio player.
  await cold.goto(base+'offline-home.html',{waitUntil:'domcontentloaded',timeout:25000});
  await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!document.getElementById('player'),{timeout:20000});

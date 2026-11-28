@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.26-offline-manager-v13-storage-inventory';
+const VERSION='2026.11.28-offline-manager-v14-cold-launch';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -26,8 +26,9 @@ let lastStatus={state:'missing',percent:0,etaSeconds:null,message:''};
 try{
  const saved=JSON.parse(localStorage.getItem(STATUS)||'null');
  if(saved&&['ready','partial','downloading','missing'].includes(saved.state)){
-  lastStatus={state:saved.state==='downloading'?'partial':saved.state,
-   percent:Math.max(0,Math.min(100,Number(saved.percent)||0)),
+  // Previous READY must be reverified in this browser session.
+  lastStatus={state:['downloading','ready'].includes(saved.state)?'partial':saved.state,
+   percent:Math.max(0,Math.min(99,Number(saved.percent)||0)),
    etaSeconds:null,message:''};
  }
 }catch(_){}
@@ -123,9 +124,20 @@ async function shell({refresh=false}={}){
    }),new Promise(done=>setTimeout(done,16000))]);
   }
   reg=await navigator.serviceWorker.getRegistration('./')||reg;
-  // Check the active Radio worker first, not an update still waiting to activate.
-  const worker=reg.active||navigator.serviceWorker.controller||reg.waiting;
-  if(!worker)return {ready:false,missing:['Offline startup inactive']};
+  // A waiting worker cannot serve a closed Safari tab or its next navigation.
+  const expectedScope=new URL('./',location.href).href;
+  const expectedScript=new URL('./sw.js',location.href).href;
+  const controlled=()=>reg.scope===expectedScope&&reg.active?.state==='activated'&&
+   navigator.serviceWorker.controller===reg.active&&reg.active.scriptURL===expectedScript;
+  if(!controlled()&&navigator.onLine!==false){
+   const deadline=Date.now()+25000;
+   while(!controlled()&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    reg=await navigator.serviceWorker.getRegistration('./')||reg;
+   }
+  }
+  if(!controlled())return {ready:false,missing:['Radio startup worker not controlling this address. Reopen Radio online.']};
+  const worker=reg.active;
   function ask(type,ms){
    return new Promise(done=>{
     const chan=new MessageChannel();let finished=false;
@@ -147,7 +159,22 @@ async function shell({refresh=false}={}){
   }
   if(status?.type!=='GE_RADIO_SHELL_STATUS'||typeof status.version!=='string'||!status.version)
    return {ready:false,missing:status?.missing?.length?status.missing:['Offline startup response invalid']};
-  return {ready:status?.ready===true,missing:status?.missing||[]};
+  if(status.ready!==true)return {ready:false,missing:status.missing||[]};
+  const entries=['./','./index.html','./offline-home.html'];
+  const proofs=await Promise.all(entries.map(async path=>{
+   const url=new URL(path,location.href);
+   url.searchParams.set('ge_offline_boot_check','1');
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6000);
+   try{
+    const response=await fetch(url.href,{cache:'no-store',signal:abort.signal});
+    if(!response.ok||response.headers.get('X-GE-Offline-Boot')!==status.version)return path;
+    const html=await response.text();
+    return html.includes('id="player"')&&html.includes('id="shipStage"')?null:path;
+   }catch(_){return path}finally{clearTimeout(timer)}
+  }));
+  const missing=proofs.filter(Boolean).map(path=>'Saved launch '+path+' not verified');
+  if(!controlled())missing.push('Radio startup controller changed during verification');
+  return {ready:missing.length===0,missing};
  }catch(_){return {ready:false,missing:['Offline startup check failed']}}
 }
 async function inspect({onProgress}={}){
