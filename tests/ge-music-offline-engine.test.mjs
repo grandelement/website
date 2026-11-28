@@ -61,6 +61,11 @@ function makeHarness({safari=false}={}){
   }
  };
  const registration={scope:new URL('./',BASE).href,active:worker,waiting:null,installing:null,update:async()=>{}};
+ const rootWorker={state:'activated',scriptURL:new URL('../sw.js',BASE).href,
+  postMessage(data,ports){if(data.type==='GE_RADIO_BOOKMARK_STATUS')ports[0].postMessage({
+   type:data.type,ready:true,target:new URL('./',BASE).href
+  })}};
+ const rootRegistration={scope:new URL('../',BASE).href,active:rootWorker};
  class MessageChannel{
   constructor(){
    this.port1={onmessage:null,postMessage:data=>this.port2.onmessage?.({data}),close(){}};
@@ -91,10 +96,10 @@ function makeHarness({safari=false}={}){
   },matchMedia:()=>({matches:!safari})};
  const navigator={
   onLine:true,userAgent:safari?'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile':'Desktop Chrome',platform:safari?'iPhone':'Linux',maxTouchPoints:safari?5:0,
-  serviceWorker:{controller:worker,getRegistration:async()=>registration,register:async()=>registration}
+  serviceWorker:{controller:worker,getRegistration:async path=>path===new URL('../radio',BASE).href?rootRegistration:registration,register:async path=>path==='../sw.js'?rootRegistration:registration}
  };
  const context={window,navigator,localStorage,caches:cacheAPI,fetch,MessageChannel,
-  URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,console,Date,location:{href:BASE}};
+  URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,console,Date,location:{href:BASE,origin:new URL(BASE).origin}};
  runInNewContext(source,context);
  return {
   engine:window.GEOfflineDownloads,
@@ -284,7 +289,7 @@ test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF per
  const values=new Map();
  function start(){
   const handlers={},button={attrs:{},setAttribute(k,v){this.attrs[k]=v}};
-  const audio={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',addEventListener(k,v){handlers[k]=v}};
+  const audio={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
   let arms=0,state='suspended';
   const window={GEAudioGain:{arm(){arms++;state='running';return true},getStatus(){return {contextState:state,spectrumReady:true}},getSpectrumFrame(){return {bins:new Uint8Array(1024).fill(80),fftSize:2048,sampleRate:44100}}},addEventListener(k,v){handlers[k]=v}};
   const document={hidden:false,getElementById(id){return id==='player'?audio:id==='sunLabBtn'?button:null},addEventListener(k,v){handlers[k]=v}};
@@ -311,8 +316,7 @@ test('Sun EQ release contains no old reconnect button and rays start inside the 
  assert.match(css,/#sunEQAura\{inset:0!important\}/);
  assert.ok(Number(/const baseRadius=(\d+);/.exec(html)?.[1])<50);
  assert.ok(!js.includes('RECONNECT LIVE EQ')&&!html.includes('id="geSunEQEnable"')&&!html.includes('id="geSunEQToggle"'));
- assert.match(html,/if\(eq\.isEnabled\(\)\)\{eq\.setEnabled\(false\)/);
- assert.match(html,/eq\.setEnabled\(true\)/);
+ assert.match(html,/eq\.setEnabled\(sunEnabledModes\.size>0\)/);
  assert.match(sw,/const MEDIA_CACHE='ge-radio-media-v4'/);
 });
 
@@ -403,8 +407,8 @@ test('Aether shares canonical source; Fire stays in the complete album selector;
  const complete=Function('selectableAlbumTracks','state',music.slice(startSelection,endSelection)+'return albumFullySelected;')(album=>album==='Fire'?[{path:'fire1'},{path:'fire2'}]:[],state);
  assert.equal(complete('Fire'),true);state.selected.delete('fire2');assert.equal(complete('Fire'),false);assert.equal(complete('Empty'),false);
 });
-test('only three public presets remain and Glow follows measured audio',()=>{
- assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','glow','waterfall']);
+test('four public presets including restored Aurora remain and Glow follows measured audio',()=>{
+ assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
  const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
@@ -416,7 +420,7 @@ test('only three public presets remain and Glow follows measured audio',()=>{
 test('Hide Text moves the live EQ nodes rather than replacing the effect',()=>{
  assert.match(html,/const effectLayers=\[\$\('sunEQFog'\),\$\('sunEQAura'\)\]/);
  assert.match(html,/target\.insertBefore\(layer,anchor\)/);
- assert.match(html,/new MutationObserver\(syncHiddenSunEffects\)/);
+ assert.match(html,/syncHiddenSunEffects\(\)/);
  assert.match(readFileSync('radio/sun-lab-transparency.css','utf8'),/#geFloatingSunImg\{\s*opacity:var\(--ge-sun-art-opacity,1\)/);
 });
 

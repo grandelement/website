@@ -3,6 +3,8 @@
    Published songs and GE DJ playlists remain source-of-truth. */
 (()=>{
 'use strict';
+const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
+
 const BUILD='GE-MUSIC-V7.75-20261127-CONSOLIDATED';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
@@ -28,7 +30,7 @@ let catalogRouting=null;
 let publishedAlbumMode='planets-touch';
 const validAlbumMode=v=>['squares','planets-touch','planets-gap'].includes(v);
 function playerTracksFromCatalog(all){
- if(navigator.onLine===false)return all;
+ if(offlineMode())return all;
  const paths=catalogRouting?.playerSongPaths;
  if(!Array.isArray(paths))return all;
  const allowed=new Set(paths);
@@ -1786,11 +1788,11 @@ function renderStandaloneAlbums(){
  board.replaceChildren();
  setUniverseZoom(1);
  if(!state.loaded){const loading=document.createElement('p');loading.textContent='Loading albums…';board.append(loading);return;}
- const access=navigator.onLine===false?null:musicAccessActive();
+ const access=offlineMode()?null:musicAccessActive();
  const allowed=access?.restricted?new Set(access.allowed):null;
  const names=[...new Set((state.catalogAllTracks||state.tracks).filter(t=>!allowed||allowed.has(t.path)).map(t=>t.album))]
   // FRONT album artwork is independent of PLAYER song availability.
-  .filter(name=>name!=='Singles'&&(navigator.onLine===false||!Array.isArray(catalogRouting?.frontAlbums)||catalogRouting.frontAlbums.includes(name)))
+  .filter(name=>name!=='Singles'&&(offlineMode()||!Array.isArray(catalogRouting?.frontAlbums)||catalogRouting.frontAlbums.includes(name)))
   .sort((a,b)=>rank(a)-rank(b));
  board.style.setProperty('--ge-album-count',String(Math.max(1,names.length)));
  for(const name of names){
@@ -1923,7 +1925,7 @@ function openTestLibrary(){
  render();scroller.scrollTop=0;
 }
 function canPlayTrack(track){
- if(navigator.onLine===false)return !!window.GEOffline?.isActive?.()&&state.tracks.some(t=>t.path===track.path);
+ if(offlineMode())return !!window.GEOffline?.isActive?.()&&state.tracks.some(t=>t.path===track.path);
  const access=musicAccessActive();
  return (!!access&&(!access.restricted||access.allowed.includes(track.path)))||testPurchasedPaths().has(track.path);
 }
@@ -1950,7 +1952,7 @@ async function fetchCatalog(options={}){
   inventory.sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
   state.catalogAllTracks=inventory;
   const unique=playerTracksFromCatalog(inventory);
-  state.tracks=unique;state.loaded=inventory.length>0||(navigator.onLine===false&&final);state.loading=!state.loaded&&!final;
+  state.tracks=unique;state.loaded=inventory.length>0||(offlineMode()&&final);state.loading=!state.loaded&&!final;
   if(!state.activePlaylist)restoreWorkingOrder();
   const filter=el('.songFilter'),prior=filter.value;
   // One album selector. Never recreate the retired ALL SONGS / CHECKED SONGS interface.
@@ -1965,7 +1967,7 @@ async function fetchCatalog(options={}){
    try{window.dispatchEvent(new CustomEvent('ge-music-catalog-ready',{detail:{count:unique.length}}))}catch(_){}
   }else if(final)say('The published library could not be loaded. Check network and refresh.');
  };
- if(navigator.onLine===false){
+ if(offlineMode()){
   // The Radio cache scanner is authoritative for saved playable recordings, not the manifest.
   const saved=await window.GESavedMusic?.scan?.();
   const paths=(saved?.songs||[]).map(canonical).filter(Boolean);
@@ -2011,7 +2013,7 @@ async function fetchCatalog(options={}){
   publishCatalog(cachedPaths,true);
   state.loading=true; // In-flight refresh must not start a second fetch.
  }
- if(navigator.onLine===false)return fetchCatalog(options);
+ if(offlineMode())return fetchCatalog(options);
  const sources=[
   'https://raw.githubusercontent.com/grandelement/website/main/radio/manifest.json',
   './manifest.json'
@@ -2256,7 +2258,7 @@ async function saveSharedArrangement(){
  const name=active?.source==='ge'&&(!typed||typed.toLowerCase()===active.name.toLowerCase())
   ?(active.name+' User').slice(0,100):typed;
  if(!name){say('ENTER A USER PLAYLIST NAME TO SAVE.');render();return}
- if(navigator.onLine===false){
+ if(offlineMode()){
   const saved=new Set(state.tracks.map(t=>t.path));
   if(tracks.some(path=>!saved.has(path))){say('SELECT DOWNLOADED SONGS ONLY.');return;}
   const rows=readMine(),existing=rows.find(p=>p.id===active?.id&&active?.source==='user')||rows.find(p=>p.name===name);
@@ -2464,7 +2466,7 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
  // looked successful to Radio even when the iframe was not ready.
  // A code-restricted Music session can NEVER substitute the public Radio
  // scope or change the global Bangers broadcast. Verify every requested song.
- const access=navigator.onLine===false?null:musicAccessActive();
+ const access=offlineMode()?null:musicAccessActive();
  const codePermitted=!!access&&(!access.restricted||access.allowed.includes(track.path));
  const testPermitted=testPurchasedPaths().has(track.path);
  if(access&&!codePermitted&&!testPermitted){say('THIS CODE DOES NOT INCLUDE THAT SONG.');return false}
@@ -2529,7 +2531,7 @@ function checkedQueueStartingAt(track){
 async function playCheckedSongs(showPlayer=true){
  const tracks=selectedTracks();
  if(!tracks.length){say('Check at least one song to play.');return false}
- const inaccessible=navigator.onLine===false?tracks.filter(t=>!canPlayTrack(t)):musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
+ const inaccessible=offlineMode()?tracks.filter(t=>!canPlayTrack(t)):musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
  if(inaccessible.length){
   say(inaccessible.length+' CHECKED SONG'+(inaccessible.length===1?' NEEDS':'S NEED')+' ACCESS · Enter a GE code to play your selection.');
   return false;
@@ -3161,7 +3163,7 @@ function render(){
         // Recover a failed cover without clearing user data or the offline library.
         let attempt=0;
         art.addEventListener('error',()=>{
-          if(navigator.onLine!==false&&attempt<2){
+          if(!offlineMode()&&attempt<2){
             attempt++;
             if(attempt===1){const retry=new URL(primary);retry.searchParams.set('v','artwork-20261126');art.src=retry.href;}
             else art.src='https://raw.githubusercontent.com/grandelement/website/main/ge-images/images/'+encodeURIComponent(filename);
@@ -3298,7 +3300,7 @@ async function offlineDownload(mode=offlineChoice,requestedPaths=null){
   setOfflineMessage(mode==='checked'?'CHECK SONGS FIRST':'CHOOSE A PLAYLIST FIRST');
   return;
  }
- if(navigator.onLine===false){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
+ if(offlineMode()){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
  if(!engine.canDownload()){
   offlineResumeAfterAccess=true;offlinePendingRequest={mode,paths:[...paths]};offlineMessageHold=true;
   setOfflineMessage('OFFLINE PERMISSION REQUIRED · ENTER CODE · '+(mode==='all'?'ALL MUSIC':mode==='update'?'UPDATE MISSING':paths.length+' SONGS QUEUED'));
@@ -3480,7 +3482,7 @@ function open(){
  musicAccessStatus();
  // Every MUSIC opening refreshes the authoritative GitHub inventory.
  // Do not let a previously loaded manifest hide newly uploaded songs.
- if(navigator.onLine===false){
+ if(offlineMode()){
   state.loading=true;state.loaded=false;state.tracks=[];state.catalogAllTracks=[];
   void fetchCatalog().catch(error=>say(String(error?.message||error))).finally(()=>{state.loading=false;});
  }else if(!state.loading){
@@ -3491,7 +3493,7 @@ function open(){
   state.loading=true;
   void fetchCatalog().finally(()=>{state.loading=false;});
  }
- if(navigator.onLine!==false){void loadPublished();void loadFanPlaylists();}
+ if(!offlineMode()){void loadPublished();void loadFanPlaylists();}
  else{const cached=readCachedFanPlaylistRows();if(cached!==null)state.fanLists=cached;}
  render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
 }
@@ -3855,7 +3857,7 @@ function shareExplicitAlbum(name){
 }
 window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,showTestLibrary:openTestLibrary,
  acceptRadioCatalog:(urls)=>{
-  if(navigator.onLine===false){void fetchCatalog();return state.tracks.length;}
+  if(offlineMode()){void fetchCatalog();return state.tracks.length;}
   const paths=[...new Set((Array.isArray(urls)?urls:[]).map(canonical).filter(Boolean))];
   if(!paths.length)throw Error('Radio supplied no playable songs');
   const unique=paths.map(details).sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
@@ -3865,7 +3867,7 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
   return unique.length;
  },
  playAll:(direction='play')=>{
-  if(navigator.onLine===false)return !!window.GESavedMusic?.play?.();
+  if(offlineMode())return !!window.GESavedMusic?.play?.();
   // PLAY never demands a code or redirects a guest before the real 33:33 Gate.
   // Vault receipts still restrict assigned songs and the preview player
   // enforces the exact 2013-second listening limit.

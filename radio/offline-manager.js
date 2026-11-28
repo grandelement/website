@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.28-offline-manager-v15-local-navigation';
+const VERSION='2026.11.28-offline-manager-v16-bookmark';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -141,13 +141,30 @@ async function shell({refresh=false}={}){
   }
   if(!controlled())return {ready:false,missing:['Radio startup worker not controlling this address. Reopen Radio online.']};
   const worker=reg.active;
-  function ask(type,ms){
+  // The exact slashless bookmark falls outside /radio/. Verify the existing
+  // root worker is active too, rather than relying on an online redirect.
+  const rootScope=new URL('../',location.href).href;
+  const bareURL=new URL('../radio',location.href).href;
+  let root=await navigator.serviceWorker.getRegistration(bareURL);
+  if((!root||root.scope!==rootScope)&&navigator.onLine!==false)
+   root=await navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'});
+  const rootReady=()=>root?.scope===rootScope&&root.active?.state==='activated'&&
+   root.active.scriptURL===new URL('../sw.js',location.href).href;
+  if(!rootReady()&&navigator.onLine!==false){
+   const deadline=Date.now()+30000;
+   while(!rootReady()&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    root=await navigator.serviceWorker.getRegistration(bareURL)||root;
+   }
+  }
+  if(!rootReady())return {ready:false,missing:['Website bookmark worker is not active. Keep Radio open online and retry.']};
+  function ask(type,ms,target=worker){
    return new Promise(done=>{
     const chan=new MessageChannel();let finished=false;
     const settle=value=>{if(finished)return;finished=true;clearTimeout(timer);chan.port1.close?.();done(value)};
     const timer=setTimeout(()=>settle({ready:false,missing:['Offline startup check timed out']}),ms);
     chan.port1.onmessage=e=>settle(e.data);
-    try{worker.postMessage({type},[chan.port2])}
+    try{target.postMessage({type},[chan.port2])}
     catch(_){settle({ready:false,missing:['Offline startup check failed']})}
    });
   }
@@ -163,6 +180,10 @@ async function shell({refresh=false}={}){
   if(status?.type!=='GE_RADIO_SHELL_STATUS'||typeof status.version!=='string'||!status.version)
    return {ready:false,missing:status?.missing?.length?status.missing:['Offline startup response invalid']};
   if(status.ready!==true)return {ready:false,missing:status.missing||[]};
+  const bookmark=await ask('GE_RADIO_BOOKMARK_STATUS',6000,root.active);
+  if(bookmark?.type!=='GE_RADIO_BOOKMARK_STATUS'||bookmark.ready!==true||
+     bookmark.target!==expectedScope)
+   return {ready:false,missing:['Bare Radio bookmark not verified. Reopen Radio online and retry.']};
   const entries=['./','./index.html','./offline-home.html'];
   const proofs=await Promise.all(entries.map(async path=>{
    const url=new URL(path,location.href);
@@ -176,7 +197,7 @@ async function shell({refresh=false}={}){
    }catch(_){return path}finally{clearTimeout(timer)}
   }));
   const missing=proofs.filter(Boolean).map(path=>'Saved launch '+path+' not verified');
-  if(!controlled())missing.push('Radio startup controller changed during verification');
+  if(!controlled()||!rootReady())missing.push('Radio startup controller changed during verification');
   return {ready:missing.length===0,missing};
  }catch(_){return {ready:false,missing:['Offline startup check failed']}}
 }

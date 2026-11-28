@@ -2,7 +2,7 @@
    Owns the homepage/website scope; radio/sw.js continues to own /radio/.
    The manually downloaded library lives in GE_SHARED_OFFLINE_V2. */
 'use strict';
-const SITE_SHELL='GE_SITE_SHELL_V21_LOCAL_RADIO_20261128';
+const SITE_SHELL='GE_SITE_SHELL_V22_RADIO_BOOKMARK_20261128';
 const SHARED_LIBRARY='GE_SHARED_OFFLINE_V2';
 const HOME=new URL('./',self.registration.scope);
 const HOME_INDEX=new URL('index.html',HOME);
@@ -136,12 +136,24 @@ async function partialResponse(request,response){
   return new Response(body,{status:206,headers});
 }
 function urlIsHome(value){const u=new URL(value);return u.pathname===HOME.pathname||u.pathname===HOME_INDEX.pathname;}
+// The same root navigation route is exercised by Radio readiness checks.
+function radioBookmark(url){
+ return url.pathname===new URL('radio',HOME).pathname||
+  LEGACY_RADIO_PATHS.some(legacy=>url.pathname===legacy.pathname)?
+  Response.redirect(new URL('radio/'+url.search,HOME).href,302):null;
+}
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='GE_RADIO_BOOKMARK_STATUS')return;
+ const response=radioBookmark(new URL('radio',HOME));
+ event.ports?.[0]?.postMessage({type:'GE_RADIO_BOOKMARK_STATUS',
+  ready:response?.status===302,target:response?.headers.get('location')});
+});
 async function navigation(request){
   const url=new URL(request.url);
   const isHome=urlIsHome(url.href);
   // Normalize the bare bookmark without contacting a server.
-  if(url.pathname===new URL('radio',HOME).pathname)
-    return Response.redirect(new URL('radio/'+url.search,HOME).href,302);
+  const bookmark=radioBookmark(url);
+  if(bookmark)return bookmark;
   try{
     if(self.navigator?.onLine===false)throw Error('Offline');
     const response=await fetch(request,{cache:'no-store'});
@@ -251,9 +263,6 @@ self.addEventListener('fetch',event=>{
   }
   if(req.mode==='navigate'){
     // Old Lite bookmarks/cached visits must land on the one canonical Radio.
-    if(LEGACY_RADIO_PATHS.some(legacy=>url.pathname===legacy.pathname)){
-      event.respondWith(Response.redirect(new URL('radio/',HOME).href,302));return;
-    }
     event.respondWith(navigation(req));return;
   }
   event.respondWith(asset(req,url));

@@ -294,9 +294,11 @@ try{
  await browser.close();
  browser=await launch();
  const cold=await browser.newPage();
+ await cold.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await cold.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1');
  await cold.setOfflineMode(true);
- // Reopen a normal Safari-style bookmark, not an existing tab.
- await cold.goto(base,{waitUntil:'domcontentloaded',timeout:30000});
+ // Test the exact slashless bookmark reported by the listener, not just /radio/.
+ await cold.goto(base.replace(/\/$/,''),{waitUntil:'domcontentloaded',timeout:30000});
  await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!window.GEMusicV5?.open,{timeout:20000});
  const restored=await cold.evaluate(async path=>{
   const status=await window.GEOfflineDownloads.inspect();
@@ -311,10 +313,22 @@ try{
  assert.equal(restored.bytes,64);
  assert.equal(restored.player,true,'Cold navigation restores the actual Radio player');
  await cold.click('#playBtn');
- await cold.waitForFunction(()=>{
-  const a=document.getElementById('player');
-  return !a.paused&&!a.error&&a.currentTime>0.25&&a.readyState>=2;
- },{timeout:25000});
+ try{
+  await cold.waitForFunction(()=>{
+   const a=document.getElementById('player');
+   return !a.paused&&!a.error&&a.currentTime>0.25&&a.readyState>=2;
+  },{timeout:25000});
+ }catch(error){
+  const diagnostic=await cold.evaluate(()=>{
+   const a=document.getElementById('player');
+   return {url:location.href,online:navigator.onLine,offline:window.GEOfflinePlaybackMode?.(),
+    active:window.GEOffline?.isActive?.(),src:a?.currentSrc,paused:a?.paused,
+    error:a?.error?.message,code:a?.error?.code,time:a?.currentTime,
+    readyState:a?.readyState,status:document.getElementById('status')?.textContent,
+    locked:window.GEGate?.isExpiredLocked?.(),errors:window.__GE_PLAYER_ERRORS?.slice(-8)};
+  });
+  throw Error('Saved PLAYER did not play: '+JSON.stringify(diagnostic),{cause:error});
+ }
  const actual=await cold.evaluate(()=>document.getElementById('player').currentSrc);
  assert.ok(actual.includes('ge_offline=1'),'Offline PLAYER must use the downloaded native recording');
  await cold.click('#playBtn');

@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.11.28-safari-local-navigation-v5';
+const VERSION='2026.11.28-offline-bookmark-v6';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -108,7 +108,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.11.28-offline-manager-v15-local-navigation']
+  './offline-manager.js':['2026.11.28-offline-manager-v16-bookmark']
  }[path];
  if(!markers)return true;
  try{const source=await response.clone().text();return markers.every(marker=>source.includes(marker))}
@@ -201,7 +201,7 @@ async function cached(request,{media=false}={}){
  const old=await caches.match(url,{ignoreSearch:true});
  return old?.ok?old:null;
 }
-async function savedIndex(){
+async function savedIndex(offline=true){
  const shell=await caches.open(SHELL_CACHE);
  for(const response of [
   await shell.match('./index.html',{ignoreSearch:true}),
@@ -211,7 +211,9 @@ async function savedIndex(){
  ])if(await validIndex(response)){
   // Recreate the saved document without the network response's final URL
   // or redirect metadata. Relative resources stay at the requested address.
-  return new Response(await response.text(),{status:200,headers:{
+  const html=await response.text();
+  const document=offline?html.replace(/<html(?=[\s>])/i,'<html data-ge-offline-boot="1"'):html;
+  return new Response(document,{status:200,headers:{
    'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'
   }});
  }
@@ -242,7 +244,7 @@ async function navigation(request){
  // attempt the current GitHub Pages HTML when online instead of returning
  // a months-old offline shell on every homepage click.
  if(path.endsWith('/radio/offline-home.html')||(url.searchParams.has('ge_home')&&self.navigator?.onLine===false)){
-  const saved=await savedIndex();
+  const saved=await savedIndex(self.navigator?.onLine===false||path.endsWith('/radio/offline-home.html'));
   if(saved.ok)return saved;
  }
  if(!path.endsWith('/radio/')&&!path.endsWith('/radio/index.html')&&!path.endsWith('/radio/offline-home.html')){

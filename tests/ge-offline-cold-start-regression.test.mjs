@@ -18,7 +18,7 @@ test('one worker verifies the startup shell and never deletes music',()=>{
  assert.match(sw,/await self\.skipWaiting\(\)/);
  assert.ok(sw.indexOf('await Promise.all(REQUIRED.map')<sw.indexOf('await self.skipWaiting()'));
  assert.match(sw,/async function savedIndex/);
- assert.match(sw,/return new Response\(await response\.text\(\),\{status:200,headers:/,'Saved navigation must not reuse network redirect metadata');
+ assert.match(sw,/return new Response\(document,\{status:200,headers:/,'Saved navigation must not reuse network redirect metadata');
  assert.match(sw,/url\.searchParams\.has\('ge_home'\)&&self\.navigator\?\.onLine===false/,
    'online homepage Radio links must use live network HTML, not a stale cached shell');
  assert.match(radio,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
@@ -178,7 +178,8 @@ test('airplane-mode worker serves cached navigation and ranged audio with no net
   return await pending;
  };
  const page=await respond({method:'GET',mode:'navigate',url:origin+'/radio/',headers:new Headers()});
- assert.equal(page.status,200);assert.match(await page.text(),/id="shipStage"/);
+ assert.equal(page.status,200);const offlineHTML=await page.text();
+ assert.match(offlineHTML,/id="shipStage"/);assert.match(offlineHTML,/data-ge-offline-boot="1"/);
  const entry=await respond({method:'GET',mode:'navigate',url:origin+'/radio/offline-home.html',headers:new Headers()});
  assert.equal(entry.status,200);assert.match(await entry.text(),/id="shipStage"/,'Existing Home Screen icons must launch Radio directly');
  const media=await respond({method:'GET',mode:'cors',destination:'audio',url:song,headers:new Headers({'Range':'bytes=2-5'})});
