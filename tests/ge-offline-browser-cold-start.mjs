@@ -260,7 +260,7 @@ try{
    audio.load();
   });
   const image=await fetch('../ge-images/images/Grand%20Element%20-%20Aether.jpg');
-  const spectrum=await fetch('./offline-spectrum.js');
+  const spectrum=await fetch('./live-spectrum.js');
   const assets=await (await fetch('./offline-assets.json')).json();
   const backgrounds=[];
   for(const filename of assets.backgrounds){
@@ -279,7 +279,7 @@ try{
  assert.equal(result.mediaStatus,206,'Saved audio range requests must work offline');
  assert.equal(result.mediaLength,128);
  assert.equal(result.imageStatus,200);
- assert.equal(result.spectrumStatus,200);
+ assert.equal(result.spectrumStatus,200,'Current live-spectrum module must be available offline');
  assert.ok(result.backgrounds.length>=6&&result.backgrounds.every(b=>b.status===200&&b.size>1000),
   'Every background in the offline package must really be fetchable in Airplane Mode: '+JSON.stringify(result.backgrounds));
  assert.ok(result.visualLoaded,'OFFLINE player background must be a loaded real image, not a broken icon: '+JSON.stringify(result));

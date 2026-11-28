@@ -2,7 +2,7 @@
    Owns the homepage/website scope; radio/sw.js continues to own /radio/.
    The manually downloaded library lives in GE_SHARED_OFFLINE_V2. */
 'use strict';
-const SITE_SHELL='GE_SITE_SHELL_V20_SAVED_PLAYER_20261128';
+const SITE_SHELL='GE_SITE_SHELL_V21_LOCAL_RADIO_20261128';
 const SHARED_LIBRARY='GE_SHARED_OFFLINE_V2';
 const HOME=new URL('./',self.registration.scope);
 const HOME_INDEX=new URL('index.html',HOME);
@@ -139,6 +139,9 @@ function urlIsHome(value){const u=new URL(value);return u.pathname===HOME.pathna
 async function navigation(request){
   const url=new URL(request.url);
   const isHome=urlIsHome(url.href);
+  // Normalize the bare bookmark without contacting a server.
+  if(url.pathname===new URL('radio',HOME).pathname)
+    return Response.redirect(new URL('radio/'+url.search,HOME).href,302);
   try{
     if(self.navigator?.onLine===false)throw Error('Offline');
     const response=await fetch(request,{cache:'no-store'});
@@ -170,9 +173,6 @@ async function navigation(request){
     }
     const saved=await fromAnyCache(request);
     if(saved)return saved;
-    if(url.pathname.endsWith('/radio')){
-      return Response.redirect(new URL('radio/',HOME).href,302);
-    }
     return offlineRecovery();
   }
 }

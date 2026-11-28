@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.11.28-safari-cold-launch-v4';
+const VERSION='2026.11.28-safari-local-navigation-v5';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -108,7 +108,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.11.28-offline-manager-v14-cold-launch']
+  './offline-manager.js':['2026.11.28-offline-manager-v15-local-navigation']
  }[path];
  if(!markers)return true;
  try{const source=await response.clone().text();return markers.every(marker=>source.includes(marker))}
@@ -208,7 +208,13 @@ async function savedIndex(){
   await shell.match('./',{ignoreSearch:true}),
   await caches.match('./index.html',{ignoreSearch:true}),
   await caches.match('./',{ignoreSearch:true})
- ])if(await validIndex(response))return response;
+ ])if(await validIndex(response)){
+  // Recreate the saved document without the network response's final URL
+  // or redirect metadata. Relative resources stay at the requested address.
+  return new Response(await response.text(),{status:200,headers:{
+   'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'
+  }});
+ }
  return new Response('Open Radio online once to repair the saved app.',{status:503,
   headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
 }

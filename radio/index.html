@@ -5762,6 +5762,9 @@ async function registerServiceWorker(){
   if(!('serviceWorker' in navigator)) return null;
   try{
     const registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    // Register the existing website worker too, for bare /radio bookmarks
+    // outside the narrower /radio/ service worker scope.
+    if(navigator.onLine!==false)void navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).catch(()=>{});
     // Recheck on return to the app or reconnect, without interrupting playback.
     if(!window.__geWorkerUpdateWatch){
       window.__geWorkerUpdateWatch=true;
@@ -10469,7 +10472,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261128-ordered-v1"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261128-safari-cold-launch-v4"></script>
+<script defer src="./offline-manager.js?v=20261128-safari-local-navigation-v5"></script>
 
 
 

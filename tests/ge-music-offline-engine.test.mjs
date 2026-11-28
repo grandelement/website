@@ -53,13 +53,14 @@ function makeHarness({safari=false}={}){
   removeItem:key=>values.delete(key)
  };
  const worker={
+  state:'activated',scriptURL:new URL('./sw.js',BASE).href,
   postMessage(data,ports){
    if(data.type==='GE_RADIO_SHELL_STATUS')ports[0].postMessage({
     type:data.type,ready:true,missing:[],version:workerVersion
    });
   }
  };
- const registration={active:worker,waiting:null,installing:null,update:async()=>{}};
+ const registration={scope:new URL('./',BASE).href,active:worker,waiting:null,installing:null,update:async()=>{}};
  class MessageChannel{
   constructor(){
    this.port1={onmessage:null,postMessage:data=>this.port2.onmessage?.({data}),close(){}};
@@ -67,7 +68,10 @@ function makeHarness({safari=false}={}){
   }
  }
  async function fetch(url){
-  const path=decodeURIComponent(new URL(url,BASE).pathname);
+  const target=new URL(url,BASE);
+  const path=decodeURIComponent(target.pathname);
+  if(target.searchParams.get('ge_offline_boot_check')==='1')
+   return new Response('<div id="shipStage"></div><audio id="player"></audio>',{headers:{'X-GE-Offline-Boot':workerVersion}});
   hits.set(path,(hits.get(path)||0)+1);
   if(path==='/radio/manifest.json')
    return new Response(JSON.stringify({files}),{status:200,headers:{'content-type':'application/json'}});
@@ -87,7 +91,7 @@ function makeHarness({safari=false}={}){
   },matchMedia:()=>({matches:!safari})};
  const navigator={
   onLine:true,userAgent:safari?'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile':'Desktop Chrome',platform:safari?'iPhone':'Linux',maxTouchPoints:safari?5:0,
-  serviceWorker:{getRegistration:async()=>registration,register:async()=>registration}
+  serviceWorker:{controller:worker,getRegistration:async()=>registration,register:async()=>registration}
  };
  const context={window,navigator,localStorage,caches:cacheAPI,fetch,MessageChannel,
   URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,console,Date,location:{href:BASE}};
@@ -267,11 +271,12 @@ test('one service worker caches essential art, startup code and catalog; not all
  assert.match(sw,/\.\/offline-assets\.json/,'One background manifest is part of the startup shell');
  assert.match(radioLayoutCSS,/#offlineLaunchBtn\[data-ge-state="ready"\]/,'Live READY color must be defined in the maintained layout CSS');
  assert.doesNotMatch(sw,/backgrounds\.map|ge-radio-backgrounds-v1/);
- assert.match(html,/\.\/offline-manager\.js\?v=20261125-library-v11/);
+ assert.match(html,/\.\/offline-manager\.js\?v=[^"']+/);
  assert.match(html,/\.\/ge-music-v5\.js\?v=[^"']+/, 'Keep the existing Music player loaded');
- assert.match(html,/sw\.js\?v=20261125-hue-preview-v8/);
+ assert.match(html,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/);
  assert.ok(workerVersion,'Service worker advertises a version');
- assert.match(source,/const VERSION='2026\.11\.25-offline-manager-v11-library'/);
+ const managerVersion=/const VERSION='([^']+)'/.exec(source)?.[1];
+ assert.ok(managerVersion&&sw.includes(managerVersion),'Worker and downloader compatibility contract');
 });
 
 test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF persists',()=>{

@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.28-offline-manager-v14-cold-launch';
+const VERSION='2026.11.28-offline-manager-v15-local-navigation';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -111,7 +111,10 @@ async function shell({refresh=false}={}){
  if(!navigator.serviceWorker)return {ready:false,missing:['Offline startup not supported']};
  try{
   let reg=await navigator.serviceWorker.getRegistration('./');
-  if(!reg&&navigator.onLine!==false)reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+  // getRegistration can return the website's broader root worker.
+  // That is not an installed Radio worker and must never count as one.
+  if((!reg||reg.scope!==new URL('./',location.href).href)&&navigator.onLine!==false)
+   reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
   if(!reg)return {ready:false,missing:['Offline startup not installed']};
   if(refresh&&navigator.onLine!==false)await reg.update().catch(()=>{});
   if(reg.installing){
