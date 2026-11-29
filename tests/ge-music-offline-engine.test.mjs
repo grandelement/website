@@ -547,3 +547,14 @@ test('authorized publishing occupies its own row and standby signal is visible',
  assert.match(html,/const visual=target\?\.closest\?\.\('#sunLabBtn/);
  assert.match(html,/!liveState.autoplayBlocked\)\{requestRadio2NativePlay\(\);\}/);
 });
+
+
+test('original Radio utility buttons stay in their native grid; EQ has its own actions',()=>{
+ const strip=html.slice(html.indexOf('<div id="geDesktopUtilityStrip"'),html.indexOf('<!-- geDesktopUtilityStrip; display:contents on mobile -->'));
+ assert.match(strip,/<div id="geUtilityRow"[^>]*>\s*<button id="offlineLaunchBtn"/);
+ assert.match(strip,/<a class="bc-btn"[^>]*>[\s\S]*?<\/a>\s*<button id="sunLabBtn"/);
+ assert.doesNotMatch(strip,/ge-eq-slot|ge-normal-slot|sunLabLocalSave|sunLabUndo/);
+ assert.match(html,/id="sunLabEditActions"[^>]*>[\s\S]*?id="sunLabLocalSave"[\s\S]*?id="sunLabUndo"[\s\S]*?id="sunLabLocalReset"/);
+ assert.doesNotMatch(css,/#geUtilityRow\{position:fixed/);
+ assert.match(html,/function syncSunDockAnchor\(/);
+});

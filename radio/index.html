@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
-<link rel="stylesheet" href="./radio-components.css?v=20261129-owner-dock-radio-contrast" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261129-restore-radio-grid" data-ge-css="components">
 
 
 
@@ -812,20 +812,16 @@ document.addEventListener('DOMContentLoaded',function(){
     <button id="installBtn">Install App</button>
   </div>
 
+  <div id="geUtilityRow" aria-label="Radio utility controls">
+    <button id="offlineLaunchBtn" type="button" aria-controls="geMusicV5Host" aria-label="Offline music" title="Offline music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></svg><span class="ge-radio-icon-label">OFFLINE</span></button>
+    <a class="bc-btn" href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Buy Grand Element music at the GE Store" title="Buy Grand Element music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-1 13h-13l-1-13Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="ge-radio-icon-label">BUY MUSIC</span></a>
+    <button id="sunLabBtn" class="tgl" type="button" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">EQ EFFECTS</span></button>
+  </div>
   </div><!-- geDesktopUtilityStrip; display:contents on mobile -->
   <div id="status" role="status" aria-live="polite"></div>
   <footer>Much Love!!</footer>
   <div id="radioCopyright">Copyright GE Studios and Grand Element. All rights reserved.</div>
 </main>
-  <div id="geUtilityRow" aria-label="Radio utility controls">
-    <div class="ge-eq-slot" style="grid-column:1"><button id="sunLabBtn" class="tgl" type="button" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">EQ EFFECTS</span></button></div>
-    <div class="ge-normal-slot" style="grid-column:2"><button id="offlineLaunchBtn" type="button" aria-controls="geMusicV5Host" aria-label="Offline music" title="Offline music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></svg><span class="ge-radio-icon-label">OFFLINE</span></button></div>
-    <div class="ge-normal-slot" style="grid-column:3"><a class="bc-btn" href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Buy Grand Element music at the GE Store" title="Buy Grand Element music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-1 13h-13l-1-13Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="ge-radio-icon-label">BUY MUSIC</span></a></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:2"><button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:3"><button id="sunLabUndo" type="button" class="sunlab-mini" hidden disabled title="Undo last Sun Lab adjustment" aria-label="Undo last Sun Lab adjustment">UNDO ↶</button></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:4"><button id="sunLabLocalReset" type="button" class="sunlab-mini" hidden>RESET</button><button id="sunLabReset" type="button" class="sunlab-mini" hidden>RESET</button></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:5" aria-hidden="true"></div>
-  </div>
   <section id="sunLabPanel" class="sunlab-panel" aria-label="EQ Effects and authorized advanced Sun Lab controls" hidden>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
     <div id="sunLabPersonalActions" hidden><span id="sunLabPersonalStatus" role="status">0 = original · SAVE to keep</span></div>
@@ -917,6 +913,12 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="waterfall" aria-label="Enable Waterfall effect"><button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Edit Waterfall controls">Waterfall</button></div>
     </div>
     <div id="sunLabOwnerActions" role="group" aria-label="Authorized EQ publishing controls" hidden><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button></div>
+    <div id="sunLabEditActions" role="group" aria-label="EQ editing actions">
+      <button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button>
+      <button id="sunLabUndo" type="button" class="sunlab-mini" hidden disabled title="Undo last Sun Lab adjustment" aria-label="Undo last Sun Lab adjustment">UNDO ↶</button>
+      <div class="ge-eq-reset-slot"><button id="sunLabLocalReset" type="button" class="sunlab-mini" hidden>RESET</button><button id="sunLabReset" type="button" class="sunlab-mini" hidden>RESET</button></div>
+      <span aria-hidden="true"></span>
+    </div>
     <button id="sunLabAdvancedToggle" type="button" aria-expanded="false" aria-controls="sunLabAdvancedTools">TESTING & RESET TOOLS ▾</button>
     <div id="sunLabAdvancedTools" style="display:contents">
     <div class="sunlab-actions">
@@ -5682,6 +5684,7 @@ window.addEventListener('click',event=>{
   }
   function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(hideNow,120);}
   function hideNow(){
+    if(document.body.classList.contains('ge-eq-open'))return;
     if(Date.now()<rotationUntil||document.body.classList.contains('iam-studio-open'))return;
     if(window.GEMusicV5?.state?.().open)return;
     if(document.body.classList.contains('hud-hidden'))return;
@@ -6689,6 +6692,15 @@ async function registerServiceWorker(){
     if(!audio.paused)void ensureLiveEQ();
     setStatus('Editing '+modeLabel(mode)+' controls.');
   }
+  function syncSunDockAnchor(){
+    if(!sunLabPanel?.classList.contains('show'))return;
+    const source=document.body.classList.contains('view-ship')?$('shipSunLabBtn'):sunLabBtn;
+    const rect=source?.getBoundingClientRect();
+    const height=window.innerHeight;
+    // Reserve the actual existing Radio row; never reparent or resize it.
+    const offset=rect&&rect.width>0&&rect.height>0&&rect.top>=64&&rect.top<height?Math.ceil(height-rect.top)+6:8;
+    sunLabPanel.style.setProperty('--ge-eq-dock-offset',offset+'px');
+  }
   function setPanelVisible(show){
     if(!sunLabPanel)return;
     const on=!!show;
@@ -6697,7 +6709,7 @@ async function registerServiceWorker(){
     document.body.classList.toggle('ge-eq-open',on);
     updateSunEditorAccess();
     if(on&&sunLabEditMode)setSunModeVisibility(sunLabEditMode);
-    if(on)requestAnimationFrame(syncSunLabControlPages);
+    if(on){syncSunDockAnchor();requestAnimationFrame(()=>{syncSunDockAnchor();syncSunLabControlPages();});}
     // Button state follows the effects, not whether the editor is open.
     sunLabBtn?.setAttribute('aria-expanded',String(on));
     if(on)void ensureLiveEQ();
@@ -6883,7 +6895,9 @@ async function registerServiceWorker(){
         sunControlPage=btn.dataset.sunPage;syncSunLabControlPages();
         const grid=$('sunLabGrid');if(grid)grid.scrollTop=0;
       });
-      window.addEventListener('resize',syncSunLabControlPages);
+      window.addEventListener('resize',()=>{syncSunDockAnchor();syncSunLabControlPages();});
+      window.addEventListener('scroll',syncSunDockAnchor,{passive:true});
+      window.visualViewport?.addEventListener('resize',syncSunDockAnchor);
     }
     if(sunLabBtn&&!sunLabBtn.dataset.bound){
       sunLabBtn.dataset.bound='1';
