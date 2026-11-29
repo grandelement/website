@@ -1791,7 +1791,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #supportText{
    display:none!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
    display:flex!important;flex-flow:row nowrap!important;
    flex:0 1 auto!important;align-items:center!important;justify-content:center!important;
    gap:clamp(3px,.32vw,6px)!important;
@@ -1811,7 +1811,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
    width:max-content!important;min-width:0!important;max-width:none!important;
    margin:0!important;padding:0!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
    display:flex!important;align-items:center!important;justify-content:center!important;
    position:relative!important;grid-area:auto!important;
    flex:0 1 auto!important;
@@ -1823,7 +1823,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
    font-size:clamp(10px,.85vw,14px)!important;line-height:1.1!important;
    text-align:center!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > [hidden]{
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > [hidden]{
    display:none!important;
  }
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #bgGroup .bg-row > #hudCombined{
@@ -1844,10 +1844,10 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip{
    gap:4px!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
    padding:3px!important;gap:3px!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
    min-width:0!important;padding-inline:5px!important;font-size:clamp(10px,.78vw,12px)!important;
  }
 }
@@ -2011,31 +2011,23 @@ html body #sunLabPanel.ge-sunlab-public #sunLabPublishTools,
 html body #sunLabPanel.ge-sunlab-public #sunLabSave,
 html body #sunLabPanel.ge-sunlab-public #sunLabCopy{display:none!important}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show{
- position:fixed!important;inset:auto max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))!important;
- width:auto!important;max-width:650px!important;margin-inline:auto!important;height:auto!important;max-height:90dvh!important;
- transform:none!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;
- padding:4px!important;z-index:2147483000!important;gap:3px!important;color:#fff;text-shadow:0 1px 4px #000,0 0 6px #000;
+ background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;
+ padding:4px!important;color:#fff;text-shadow:0 1px 4px #000,0 0 6px #000;
 }
-html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show .sunlab-title{order:4;background:transparent!important;min-height:34px!important;max-height:none!important}
-html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show .sunlab-title h3,
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show .sunlab-sub,
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabModeHint,
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunEQSourceStatus,
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #geSunLabTransparency{display:none!important}
-html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabModeBar{order:0;background:transparent!important;margin:0!important;min-height:0!important}
-html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabPersonalActions:not([hidden]){order:3;display:flex;align-items:center;gap:4px;min-height:18px;flex:none}
+html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabModeBar{background:transparent!important;margin:0!important;min-height:0!important}
+html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabPersonalActions:not([hidden]){order:0;display:flex;align-items:center;gap:4px;min-height:18px;flex:none}
 #sunLabPersonalStatus{font-size:11px;flex:1}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #geSunLabScrollArea{order:2;flex:0 1 auto!important;min-height:0!important}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabGrid{flex:1 1 auto!important;min-height:0!important;padding:0!important;gap:0!important;background:transparent!important}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabGrid .sunlab-row:not([style*="display: none"]){min-height:34px!important;padding:0!important}
-html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show .ge-sunlab-header-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important}
-html.ge-radio-ui body:has(#sunLabPanel.ge-sunlab-public.show) > .wrap > :not(header),
-html.ge-radio-ui body:has(#sunLabPanel.ge-sunlab-public.show) > .wrap > header > :is(h1,.tag),
-html.ge-radio-ui body:has(#sunLabPanel.ge-sunlab-public.show) #viewToggle,
-html.ge-radio-ui body:has(#sunLabPanel.ge-sunlab-public.show) #shipStage :is(#shipTrackTitle,#shipLeftControls,#shipRightControls,#shipProgress,#shipProgressHit,.ship-time,.ship-transport,#shipApproachPanel,#shipAttitudePanel,#autoPilotBtn,#shipHideControl,#shipBottomActions,#shipSensorLayer,#shipSpeedAlert,#shipOwnerActions){visibility:hidden!important;pointer-events:none!important}
-@media(orientation:landscape){
- html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show{left:auto!important;right:max(10px,env(safe-area-inset-right))!important;max-width:min(48vw,480px)!important;width:min(48vw,480px)!important;max-height:calc(100dvh - 16px)!important}
-}
+html.ge-radio-ui body.ge-eq-open > .wrap > :not(header),
+html.ge-radio-ui body.ge-eq-open > .wrap > header > :is(h1,.tag),
+html.ge-radio-ui body.ge-eq-open #viewToggle,
+html.ge-radio-ui body.ge-eq-open #shipStage :is(#shipTrackTitle,#shipLeftControls,#shipRightControls,#shipProgress,#shipProgressHit,.ship-time,.ship-transport,#shipApproachPanel,#shipAttitudePanel,#autoPilotBtn,#shipHideControl,#shipBottomActions,#shipSensorLayer,#shipSpeedAlert,#shipOwnerActions){visibility:hidden!important;pointer-events:none!important}
 #sunLabPublishTools{padding:6px;border:1px solid #426c8b;border-radius:8px;margin:6px 0;font-size:12px;overflow-wrap:anywhere}
 #sunLabPublishTools p{margin:0 0 6px}
 #sunLabPublishTools a{color:#d4edff;text-decoration:underline}
@@ -2077,9 +2069,26 @@ html body #sunLabPanel input.sun-hue-slider::-moz-range-thumb{
 /* Sun Lab editor: fixed header, mode tabs and meter; exactly one independent
    scrolling control surface with an explicit scrub rail on mobile Safari. */
 html.ge-radio-ui body #sunLabPanel.show{
- display:flex!important;flex-direction:column!important;gap:4px!important;
- overflow:hidden!important;min-height:0!important;box-sizing:border-box!important;
+ position:fixed!important;inset:auto max(6px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom,0px) + 54px) max(6px,env(safe-area-inset-left))!important;
+ width:auto!important;max-width:650px!important;margin-inline:auto!important;transform:none!important;height:auto!important;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 64px)!important;
+ display:flex!important;flex-direction:column!important;gap:4px!important;overflow:hidden!important;min-height:0!important;box-sizing:border-box!important;z-index:2147483000!important;
 }
+html.ge-radio-ui body #geUtilityRow{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));max-width:650px;margin-inline:auto;height:46px;display:none;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;align-items:stretch;z-index:2147483001}
+html.ge-radio-ui body.view-player:not(.hud-hidden):not(.iam-studio-open) #geUtilityRow,html.ge-radio-ui body.ge-eq-open #geUtilityRow{display:grid}
+html.ge-radio-ui body #geUtilityRow > div{grid-row:1;min-width:0}
+html.ge-radio-ui body #geUtilityRow :is(button,a.bc-btn){display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;width:100%;height:100%;min-width:0;padding:2px;font-size:clamp(9px,2.5vw,12px);line-height:1.1;text-align:center;color:#fff;background:rgba(15,40,60,.65);border:1px solid #41647e;border-radius:6px;box-sizing:border-box}
+html.ge-radio-ui body #geUtilityRow :is(button,a.bc-btn)[hidden],html.ge-radio-ui body:not(.ge-eq-open) #geUtilityRow .ge-edit-slot,html.ge-radio-ui body.ge-eq-open #geUtilityRow .ge-normal-slot{display:none!important}
+html.ge-radio-ui body #geUtilityRow #sunLabBtn[aria-expanded="true"]{border-color:#63dfff;background:#174967}
+html.ge-radio-ui body #geUtilityRow .ge-radio-icon{width:18px;height:18px}
+html.ge-radio-ui body #geUtilityRow .ge-radio-icon-label{display:block;font-size:9px}
+html.ge-radio-ui body #sunLabPanel.show #sunSpectrumBlendRow:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 8px;order:0;flex:0 0 auto;font-size:12px}
+html.ge-radio-ui body #sunLabPanel.show #sunSpectrumBlend{width:100%;min-width:0;accent-color:#63dfff;height:30px}
+html.ge-radio-ui body #sunLabPanel.show #sunSpectrumBlendValue{grid-column:1/-1;text-align:center;font-size:11px}
+html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar{order:10;flex:none}
+html.ge-radio-ui body #sunLabPanel.show #sunLabControlPages{order:1}
+html.ge-radio-ui body #sunLabPanel.show #geSunLabScrollArea{order:2}
+html.ge-radio-ui body #sunLabPanel.show #sunLabAdvancedToggle,html.ge-radio-ui body #sunLabPanel.show #sunLabAdvancedTools{order:3}
+
 html.ge-radio-ui body #sunLabPanel.show > :is(.sunlab-title,#sunLabModeBar,#spectrumMeter,#sunLabAdvancedToggle,#sunLabPublishTools){
  flex:0 0 auto!important;position:relative!important;top:auto!important;bottom:auto!important;
 }
@@ -2133,7 +2142,7 @@ html.ge-radio-ui body #sunLabPanel.show #geSpectrumSizeRow output{grid-column:3!
 html.ge-radio-ui body #sunLabPanel.show #geSpectrumSizeRow small{display:none!important}
 @media(max-width:819px),(pointer:coarse){
  html.ge-radio-ui body #sunLabPanel.show{
-  height:min(90dvh,900px)!important;max-height:90dvh!important;
+  height:auto!important;max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 64px)!important;
   padding:7px 8px!important;
  }
  html.ge-radio-ui body #sunLabPanel.show .sunlab-title{
@@ -2162,7 +2171,7 @@ html.ge-radio-ui body #sunLabPanel.show .ge-sunlab-header-actions:has(#sunLabUnd
 html.ge-radio-ui body #sunLabPanel.show #sunLabUndo:disabled{opacity:.42!important;cursor:default!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabUndo:not(:disabled){border-color:#68c6e8!important;color:#e7faff!important}
 /* Compact mode selector and mixer: one line per control, wider scroll grip. */
-html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))!important;gap:3px!important}
+html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:3px!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar button{min-width:0!important;padding:3px 2px!important;font-size:12px!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabGrid .sunlab-row:not([style*="display: none"]){
  grid-template-columns:minmax(0,.72fr) minmax(0,1.42fr) 36px!important;align-items:center!important;gap:4px!important;padding:2px 0!important;min-height:36px!important
@@ -2199,8 +2208,8 @@ html.ge-radio-ui body #sunLabPanel.show #sunLabGrid .sunlab-row label{overflow-w
 .ge-sun-effect-layer{position:absolute;inset:0;overflow:visible;pointer-events:none}
 /* One effect state checkbox and one independent editor selection per effect. */
 html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar .sunlab-effect-choice{display:flex;align-items:center;gap:3px;min-width:0}
-html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar input[data-sun-enable]{appearance:auto!important;-webkit-appearance:checkbox!important;accent-color:#63dfff;width:22px;height:22px;flex:0 0 22px;margin:0;cursor:pointer}
-html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar .sunlab-modebtn{flex:1;min-width:0;min-height:32px!important;touch-action:manipulation;background:#14202d!important;border-color:#344b60!important;box-shadow:none!important}
+html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar input[data-sun-enable]{appearance:auto!important;-webkit-appearance:checkbox!important;accent-color:#63dfff;width:18px;height:22px;flex:0 0 18px;margin:0;cursor:pointer}
+html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar .sunlab-modebtn{flex:1;min-width:0;overflow-wrap:anywhere;min-height:32px!important;touch-action:manipulation;background:#14202d!important;border-color:#344b60!important;box-shadow:none!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar .sunlab-modebtn.ge-sun-editing{background:#174967!important;border-color:#63dfff!important;box-shadow:inset 0 0 9px #42d9ff38,0 0 7px #42d9ff35!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabControlPages:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;flex:0 0 auto}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabControlPages{order:1}

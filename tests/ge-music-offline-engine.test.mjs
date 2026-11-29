@@ -408,7 +408,7 @@ test('Aether shares canonical source; Fire stays in the complete album selector;
  assert.equal(complete('Fire'),true);state.selected.delete('fire2');assert.equal(complete('Fire'),false);assert.equal(complete('Empty'),false);
 });
 test('five public presets including Water and Rainbow remain and Glow follows measured audio',()=>{
- assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['aurora','glow','waterfall','spectrum','rainbow']);
+ assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
  const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
@@ -443,7 +443,7 @@ test('EQ hue previews match all seven color sliders and relative Waterfall hues'
 
 test('Water profile remains exact and Rainbow has its own measured palette',()=>{
  assert.match(html,/data-sun-mode="spectrum"[^>]*>Water<\/button>/);
- assert.match(html,/data-sun-mode="rainbow"[^>]*>Rainbow<\/button>/);
+ assert.match(html,/id="sunSpectrumBlend"[^>]*type="range"/);
  assert.match(html,/spectrum:'spectrum',rainbow:'spectrum'/);
  const original=JSON.parse(/spectrum:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
  const warm=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
@@ -511,7 +511,7 @@ test('scheduled Radio uses one native play request and reports permission rather
 
 
 test('effect activation and editor selection are independent; every primary effect is directly accessible',()=>{
- for(const mode of ['spectrum','rainbow','aurora','glow','waterfall']){
+ for(const mode of ['spectrum','aurora','glow','waterfall']){
   assert.ok(html.includes('data-sun-enable="'+mode+'"'));
   assert.ok(html.includes('data-sun-mode="'+mode+'"'));
  }
@@ -522,4 +522,16 @@ test('effect activation and editor selection are independent; every primary effe
  assert.doesNotMatch(handlers,/pointerdown|pointerup|held/);
  assert.doesNotMatch(html,/sunSpectrumDisclosure|sunLabPersonalToggle|geSunLabScrollRail/);
  assert.match(html,/id="sunLabControlPages"/);
+});
+
+
+test('Spectrum blend preserves both endpoints and a continuous mix',()=>{
+ const line=/function sunSpectrumWeight\(mode,blend\)\{[^\n]+\}/.exec(html)[0];
+ const weight=new Function(line+';return sunSpectrumWeight')();
+ assert.deepEqual([weight('spectrum',0),weight('rainbow',0)],[1,0]);
+ assert.deepEqual([weight('spectrum',100),weight('rainbow',100)],[0,1]);
+ assert.deepEqual([weight('spectrum',50),weight('rainbow',50)],[.5,.5]);
+ assert.equal(weight('aurora',50),1);
+ assert.doesNotMatch(html,/data-sun-enable="rainbow"/);
+ assert.match(html,/setPanelVisible\(!sunLabPanel.classList.contains\('show'\)\)/);
 });
