@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
-<link rel="stylesheet" href="./radio-components.css?v=20261129-restore-radio-grid" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261129-public-sun-radius" data-ge-css="components">
 
 
 
@@ -851,13 +851,13 @@ document.addEventListener('DOMContentLoaded',function(){
     <div id="sunLabControlPages" role="group" aria-label="Effect control groups" hidden><button type="button" data-sun-page="motion" aria-pressed="true">Shape &amp; Motion</button><button type="button" data-sun-page="response" aria-pressed="false">Sound &amp; Color</button></div>
     <div id="geSunLabScrollArea">
     <div id="sunLabGrid" class="sunlab-grid no-mode">
-    <div id="geSpectrumSizeRow" class="ge-spectrum-size-row" hidden style="display:none"><label for="geSpectrumSize">Effect reach</label><output id="geSpectrumSizeValue">100%</output><input id="geSpectrumSize" type="range" min="0" max="100" step="1" value="100"><small>Small waves or waves that travel beyond the entire screen. Save your personal adjustments to keep them.</small></div>
+    <div id="geSpectrumSizeRow" class="ge-spectrum-size-row" hidden style="display:none"><label for="geSpectrumSize">Effect Reach</label><output id="geSpectrumSizeValue">100%</output><input id="geSpectrumSize" type="range" min="0" max="100" step="1" value="100"><small>0% = compact effect; 100% = maximum full-screen reach.</small></div>
       <div class="sunlab-row sunlab-public-control"><label for="slEffectTransparency">Effect Transparency</label><output id="slEffectTransparencyVal">0%</output><input id="slEffectTransparency" type="range" min="0" max="100" step="1" value="0"><small>0% = full effect, 100% = invisible. Changes only the selected effect, not the Sun, audio or other effects.</small></div>
       <div class="sunlab-row sunlab-public-control"><label for="slSpectrumSpeed">Wave Speed</label><output id="slSpectrumSpeedVal"></output><input id="slSpectrumSpeed" type="range" min="1" max="100" step="1" value="55"><small>1% = extremely slow; 5–10% = slow motion; 100% = original maximum speed.</small></div>
+      <div class="sunlab-row sunlab-public-control" id="geSunArtTransparencyRow"><label for="geAlphaSun">Blue Sun Transparency</label><output id="geAlphaSunVal" for="geAlphaSun">0%</output><input id="geAlphaSun" type="range" min="0" max="100" step="1" value="0" aria-label="Blue Sun transparency percentage"></div>
       <section id="geSunLabTransparency" aria-label="Transparency settings">
         <button id="geSunLabTransparencyToggle" type="button" aria-controls="geSunLabTransparencyFields" aria-expanded="false">TRANSPARENCY ▾</button>
         <div id="geSunLabTransparencyFields" hidden>
-          <div class="ge-alpha-row"><label for="geAlphaSun">Blue Sun</label><output id="geAlphaSunVal" for="geAlphaSun">0%</output><input id="geAlphaSun" type="range" min="0" max="100" step="1" value="0" aria-label="Blue Sun transparency percentage"></div>
           <div class="ge-alpha-row"><label for="geAlphaMusic">Music buttons</label><output id="geAlphaMusicVal" for="geAlphaMusic">50%</output><input id="geAlphaMusic" type="range" min="0" max="100" step="1" value="50" aria-label="Music buttons transparency percentage"></div>
           <div class="ge-alpha-row"><label for="geAlphaOther">Background and other buttons</label><output id="geAlphaOtherVal" for="geAlphaOther">50%</output><input id="geAlphaOther" type="range" min="0" max="100" step="1" value="50" aria-label="Background and other buttons transparency percentage"></div>
           <p id="geSunLabTransparencyHelp">0% = solid. 100% = transparent. Changes save automatically; close Sun Lab to see the whole Radio.</p>
@@ -865,7 +865,7 @@ document.addEventListener('DOMContentLoaded',function(){
       </section>
       <div class="sunlab-checks"><label id="slRadialOnWrap"><input id="slRadialOn" type="checkbox" checked><span class="sunlab-checktext"><span id="slRadialOnLabel">Radial Outward</span><small id="slRadialOnHelp">The current sun pulse that expands away from the sun.</small></span></label><label id="slCascadeOnWrap"><input id="slCascadeOn" type="checkbox"><span class="sunlab-checktext"><span>Radial Waterfall</span><small>Copies each music snapshot and sends it outward along the spokes in order.</small></span></label><label id="slGlowOnlyWrap"><input id="slGlowOnly" type="checkbox"><span class="sunlab-checktext"><span>Glow Only</span><small>Hide the visible bars and keep only the glow, fog, and residue.</small></span></label></div>
       <div class="sunlab-row"><label for="slCascadeSpeed">Radial Waterfall Speed</label><output id="slCascadeSpeedVal"></output><input id="slCascadeSpeed" type="range" min="0" max="100" step="1" value="58"><small>Higher values push each pulse down the spokes faster like a falling light trail.</small></div>
-      <div class="sunlab-row sunlab-public-control"><label for="slPosition">Position / Origin</label><output id="slPositionVal"></output><input id="slPosition" type="range" min="-30" max="30" step="1" value="0"><small>Move the effect starting radius inward or outward.</small></div>
+      <div class="sunlab-row sunlab-public-control"><label for="slPosition">Effect Origin Radius</label><output id="slPositionVal"></output><input id="slPosition" type="range" min="-100" max="100" step="1" value="0" aria-label="Effect starting radius"><small>Left = center point. Middle = original Sun edge. Right = larger starting circle.</small></div>
       <div class="sunlab-row"><label for="slDistance">Distance / Reach</label><output id="slDistanceVal"></output><input id="slDistance" type="range" min="-440" max="220" step="1" value="55"><small>Moves the effect inward toward the sun or outward away from it.</small></div>
       <div class="sunlab-row"><label for="slThickness">Thickness</label><output id="slThicknessVal"></output><input id="slThickness" type="range" min="0" max="260" step="1" value="55" dir="rtl"><small>Makes the bars or rings thinner and sharper, or thicker and fuller.</small></div>
       <div class="sunlab-row"><label for="slGap">Wave Gap</label><output id="slGapVal"></output><input id="slGap" type="range" min="0" max="85" step="1" value="0"><small>Zero means continuous. Increase to add transparent spacing between waves.</small></div>
@@ -6140,18 +6140,19 @@ async function registerServiceWorker(){
   let spectrumSize=100;
   try{const saved=localStorage.getItem(GE_SPECTRUM_SIZE_KEY);if(saved!==null&&Number.isFinite(Number(saved)))spectrumSize=clamp(Number(saved),0,100);}catch(_){}
   const SUN_REACH_KEY='GE_SUN_EFFECT_REACH_V1';
-  let sunEffectReach={spectrum:spectrumSize,rainbow:spectrumSize,aurora:spectrumSize};
-  try{const saved=JSON.parse(localStorage.getItem(SUN_REACH_KEY)||'null');for(const mode of ['spectrum','rainbow','aurora'])if(Number.isFinite(saved?.[mode]))sunEffectReach[mode]=clamp(saved[mode],0,100);}catch(_){}
+  const originalSunReach=mode=>['spectrum','rainbow','aurora'].includes(mode)?100:0;
+  let sunEffectReach={spectrum:spectrumSize,rainbow:spectrumSize,aurora:spectrumSize,glow:0,waterfall:0};
+  try{const saved=JSON.parse(localStorage.getItem(SUN_REACH_KEY)||'null');for(const mode of Object.keys(sunEffectReach))if(Number.isFinite(saved?.[mode]))sunEffectReach[mode]=clamp(saved[mode],0,100);}catch(_){}
   function persistSunEffectReach(){try{localStorage.setItem(SUN_REACH_KEY,JSON.stringify(sunEffectReach));}catch(_){}}
   function syncSpectrumSizeControl(mode){
     const row=$('geSpectrumSizeRow'),input=$('geSpectrumSize'),out=$('geSpectrumSizeValue');
     if(!row||!input)return;
-    const active=['spectrum','rainbow','aurora'].includes(mode);row.hidden=!active;row.style.display=active?'grid':'none';
+    const active=Object.hasOwn(sunEffectReach,mode);row.hidden=!active;row.style.display=active?'grid':'none';
     if(active)spectrumSize=sunEffectReach[mode];
     input.value=String(spectrumSize);if(out)out.textContent=Math.round(spectrumSize)+'%';
     if(!input.dataset.bound){input.dataset.bound='1';input.addEventListener('input',()=>{
       spectrumSize=clamp(Number(input.value),0,100);if(out)out.textContent=Math.round(spectrumSize)+'%';
-      if(['spectrum','rainbow','aurora'].includes(sunLabEditMode)){sunEffectReach[sunLabEditMode]=spectrumSize;if(geRadioSunLabPrivateAllowed())persistSunEffectReach();else personalSunStatus('UNSAVED · SAVE to keep');}
+      if(Object.hasOwn(sunEffectReach,sunLabEditMode)){sunEffectReach[sunLabEditMode]=spectrumSize;if(!geRadioSunLabPrivateAllowed()&&isSpectrumMode(sunLabEditMode)){sunEffectReach.spectrum=sunEffectReach.rainbow=spectrumSize;}if(geRadioSunLabPrivateAllowed())persistSunEffectReach();else personalSunStatus('UNSAVED · SAVE to keep');}
     });}
   }
   const SUN_LAB_DEFAULTS=Object.freeze({
@@ -6256,7 +6257,7 @@ async function registerServiceWorker(){
     button.setAttribute('aria-label',button.title);
   }
   function sunUndoSnapshot(){
-    if(!geRadioSunLabPrivateAllowed())return {personal:true,mode:sunLabEditMode,prefs:JSON.parse(JSON.stringify(sunPublicPrefs)),reaches:{...sunEffectReach},blend:sunSpectrumBlend,enabled:[...sunEnabledModes]};
+    if(!geRadioSunLabPrivateAllowed())return {personal:true,mode:sunLabEditMode,prefs:JSON.parse(JSON.stringify(sunPublicPrefs)),reaches:{...sunEffectReach},blend:sunSpectrumBlend,enabled:[...sunEnabledModes],transparency:window.GERadioTransparency?.get?.()||null};
     return {mode:sunLabEditMode,profiles:JSON.parse(JSON.stringify(sunModeProfiles)),
       current:{...sunLab},blend:sunSpectrumBlend,enabled:[...sunEnabledModes],size:spectrumSize,reaches:{...sunEffectReach},transparency:window.GERadioTransparency?.get?.()||null};
   }
@@ -6272,6 +6273,11 @@ async function registerServiceWorker(){
     if(sunUndoRestoring||!sunUndoHistory.length)return;
     const before=sunUndoHistory.pop();sunUndoGesture=null;sunUndoRestoring=true;
     try{
+      if(before.transparency)for(const [key,id] of Object.entries({sun:'geAlphaSun',music:'geAlphaMusic',other:'geAlphaOther'})){
+        const input=$(id);if(input&&Number(input.value)!==before.transparency[key]){
+          input.value=String(before.transparency[key]);input.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      }
       if(Number.isFinite(before.blend)){sunSpectrumBlend=before.blend;syncSunSpectrumBlend();if(!before.personal)persistSunBlend();}
       if(before.personal){
         if(geRadioSunLabPrivateAllowed())return;
@@ -6289,11 +6295,6 @@ async function registerServiceWorker(){
       sunModeProfiles[before.mode]={...sunLab};selectSunPreference(before.mode);
       if(Array.isArray(before.enabled)){sunEnabledModes=new Set(before.enabled.filter(validSunMode));try{localStorage.setItem(SUN_ENABLED_KEY,JSON.stringify([...sunEnabledModes]));}catch(_){}syncSunEnabledAudio();}
       spectrumSize=before.size;if(before.reaches)sunEffectReach={...before.reaches};persistSunEffectReach();
-      if(before.transparency)for(const [key,id] of Object.entries({sun:'geAlphaSun',music:'geAlphaMusic',other:'geAlphaOther'})){
-        const input=$(id);if(input&&Number(input.value)!==before.transparency[key]){
-          input.value=String(before.transparency[key]);input.dispatchEvent(new Event('input',{bubbles:true}));
-        }
-      }
       // Never roll back the published GitHub baseline. Undo only changes the working copy.
       const active=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,sunModeProfiles[mode])]));
       const baseline=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,publishedSunEQ?.profiles?.[mode])]));
@@ -6358,8 +6359,19 @@ async function registerServiceWorker(){
   // Relative personal controls. Zero is the published value, not zero signal.
   // Caps deliberately avoid the high-gain flat response in the public mixer.
   const SUN_PERSONAL_CAPS={spectrum:{bass:95,mid:95,treble:180,spectrumGain:120},rainbow:{bass:120,mid:120,treble:1500,spectrumGain:125},aurora:{bass:220,mid:220,treble:220,spectrumGain:150},waterfall:{bass:150,mid:190,treble:220},glow:{innerGlowStrength:180,outerGlowStrength:180}};
-  const SUN_PERSONAL_LIMITS={spectrumSpeed:[1,100],effectTransparency:[0,100],hueOffset:[-180,180],position:[-30,30]};
+  const SUN_PERSONAL_LIMITS={spectrumSpeed:[1,100],effectTransparency:[0,100],hueOffset:[-180,180],position:[-48,100]};
+  function sunOriginBounds(mode){return [mode==='waterfall'?-46:mode==='glow'?-48:-48,100];}
+  function sunOriginValue(offset,baseline,min,max){
+    const n=clamp(Number(offset)||0,-100,100)/100;
+    const base=clamp(Number(baseline)||0,min,max);
+    return n<0?base+(base-min)*n:base+(max-base)*n;
+  }
+  function sunOriginOffset(value,baseline,min,max){
+    const base=clamp(Number(baseline)||0,min,max),v=clamp(Number(value)||0,min,max);
+    return Math.round(clamp(v<base?(v-base)/Math.max(.001,base-min):(v-base)/Math.max(.001,max-base),-1,1)*100);
+  }
   function personalSunBounds(mode,key){
+    if(key==='position')return sunOriginBounds(mode);
     const caps=SUN_PERSONAL_CAPS[mode]||{};
     if(Object.hasOwn(caps,key))return [0,Math.max(caps[key],Number(publishedSunEQ?.profiles?.[mode]?.[key])||0)];
     return SUN_PERSONAL_LIMITS[key]||null;
@@ -6375,7 +6387,7 @@ async function registerServiceWorker(){
   const SUN_PUBLIC_PREF_KEY='GE_SUN_PUBLIC_EFFECTS_V1';
   const sunPublicPrefs={};
   const publicSunMode=mode=>['spectrum','rainbow','aurora'].includes(mode);
-  const publicSunKey=(mode,key)=>!!SUN_MODE_WAVE[mode]&&(key==='effectTransparency'||(publicSunMode(mode)&&['spectrumSpeed','hueOffset','position'].includes(key)&&!(mode==='rainbow'&&key==='hueOffset'))||centeredSunKey(mode,key));
+  const publicSunKey=(mode,key)=>!!SUN_MODE_WAVE[mode]&&(['effectTransparency','position'].includes(key)||(publicSunMode(mode)&&['spectrumSpeed','hueOffset'].includes(key)&&!(mode==='rainbow'&&key==='hueOffset'))||centeredSunKey(mode,key));
   function readSunPublicValue(mode,key,base){
     const saved=sunPublicPrefs[mode]?.[key];
     const bounds=personalSunBounds(mode,key);
@@ -6414,16 +6426,16 @@ async function registerServiceWorker(){
     if(geRadioSunLabPrivateAllowed()||!sunLabEditMode)return;
     recordSunUndo();delete sunPublicPrefs[sunLabEditMode];
     if(isSpectrumMode(sunLabEditMode)){sunSpectrumBlend=0;persistSunBlend();syncSunSpectrumBlend();}
-    if(publicSunMode(sunLabEditMode))sunEffectReach[sunLabEditMode]=100;
+    if(Object.hasOwn(sunEffectReach,sunLabEditMode))sunEffectReach[sunLabEditMode]=originalSunReach(sunLabEditMode);
     applySunLabUI();setSunModeVisibility(sunLabEditMode);
     // Reset also replaces the saved preference for this selected effect.
     // Undo remains available, and SAVE can retain the undone value.
     try{
       const saved=JSON.parse(localStorage.getItem(SUN_PUBLIC_PREF_KEY)||'{}');
       delete saved[sunLabEditMode];localStorage.setItem(SUN_PUBLIC_PREF_KEY,JSON.stringify(saved));
-      if(publicSunMode(sunLabEditMode)){
+      if(Object.hasOwn(sunEffectReach,sunLabEditMode)){
         const reach=JSON.parse(localStorage.getItem(SUN_REACH_KEY)||'{}');
-        reach[sunLabEditMode]=100;localStorage.setItem(SUN_REACH_KEY,JSON.stringify(reach));
+        reach[sunLabEditMode]=originalSunReach(sunLabEditMode);localStorage.setItem(SUN_REACH_KEY,JSON.stringify(reach));
       }
       personalSunStatus('ORIGINAL RESTORED');
     }catch(_){personalSunStatus('ORIGINAL RESTORED · Not saved');}
@@ -6449,6 +6461,7 @@ async function registerServiceWorker(){
       if(!control)continue;
       if(control.type==='checkbox'){if(typeof value==='boolean')base[key]=value;continue;}
       if(typeof value==='number'&&Number.isFinite(value)){
+        if(key==='position'){base[key]=clamp(value,...sunOriginBounds(mode));continue;}
         const max=['bass','mid','treble'].includes(key)?(['spectrum','rainbow'].includes(mode)?1000:key==='bass'?200:220):Number(control.dataset.ownerMax??control.max);
         base[key]=Math.max(Number(control.dataset.ownerMin??control.min),Math.min(max,value));
       }
@@ -6625,7 +6638,7 @@ async function registerServiceWorker(){
       recordSunUndo();
       for(const mode of Object.keys(SUN_MODE_WAVE))if(old[mode])sunModeProfiles[mode]=normalizedSunProfile(mode,old[mode]);
       const position=localStorage.getItem('GE_SUN_LAB_SPECTRUM_POSITION_V1');
-      if(position!==null&&Number.isFinite(Number(position))&&validSunMode(selected))sunModeProfiles[selected].position=Math.max(-30,Math.min(30,Number(position)));
+      if(position!==null&&Number.isFinite(Number(position))&&validSunMode(selected))sunModeProfiles[selected].position=clamp(Number(position),...sunOriginBounds(selected));
       sunLab={...sunModeProfiles[sunLabEditMode]};sunEQDraft=true;
       applySunLabUI();setSunModeVisibility(sunLabEditMode);
       sunPublishStatus('PREVIOUS DEVICE SETTINGS IMPORTED · Unsaved until SAVE TO GITHUB.',true);
@@ -6650,13 +6663,14 @@ async function registerServiceWorker(){
     const ids=new Set([...baseControls,...pulseControls]);
     if(mode)for(const [id,key] of Object.entries(SUN_PUBLIC_KEYS))if(publicSunKey(mode,key)&&(publicOnly||!centeredSunKey(mode,key)))ids.add(id);
     if(publicOnly&&mode&&grid)grid.hidden=false;
-    if(!publicOnly&&mode&&SUN_MODE_WAVE[mode]!=='glow')ids.add('slPosition');
+    if(mode)ids.add('slPosition');
     document.querySelectorAll('#sunLabGrid .sunlab-row').forEach(row=>row.style.display='none');
     document.querySelectorAll('#sunLabGrid .sunlab-checks label').forEach(label=>label.style.display='none');
     document.querySelectorAll('#sunLabGrid .sunlab-row').forEach(row=>{
       const input=row.querySelector('input,select');
-      row.classList.toggle('sunlab-public-control',!!input&&publicSunKey(mode,SUN_PUBLIC_KEYS[input.id]));
+      row.classList.toggle('sunlab-public-control',row.id==='geSunArtTransparencyRow'||!!input&&publicSunKey(mode,SUN_PUBLIC_KEYS[input.id]));
     });
+    const artRow=$('geSunArtTransparencyRow');if(artRow)artRow.style.display='grid';
     ids.forEach(id=>{const el=$(id);if(!el)return;const row=el.closest('.sunlab-row');if(row)row.style.display='grid';const label=el.closest('.sunlab-checks label');if(label)label.style.display='flex';});
     const checks=$('slRadialOn')?.closest('.sunlab-checks');if(checks){checks.style.display=[...checks.querySelectorAll('label')].some(l=>l.style.display!=='none')?'grid':'none';}
     const spectrumMeter=$('spectrumMeter');if(spectrumMeter)spectrumMeter.hidden=publicOnly||!['spectrum','rainbow','aurora'].includes(mode);
@@ -6755,6 +6769,32 @@ async function registerServiceWorker(){
       input.style.setProperty('--ge-hue-gradient','linear-gradient(to right,'+stops.join(',')+')');
     }
   }
+  function bindSunOriginControl(){
+    const input=$('slPosition'),out=$('slPositionVal');if(!input)return;
+    const baseline=mode=>Number(publishedSunEQ?.profiles?.[mode]?.position??SUN_MODE_DEFAULTS[mode]?.position??0);
+    const refresh=()=>{
+      const mode=sunLabEditMode;if(!mode)return;
+      const bounds=sunOriginBounds(mode),base=baseline(mode);
+      const v=geRadioSunLabPrivateAllowed()?sunLab.position:readSunPublicValue(mode,'position',sunLab.position);
+      const offset=sunOriginOffset(v,base,...bounds);
+      input.value=String(offset);
+      const label=offset<=-100?'Center point':offset===0?'Original':(offset>0?'+':'')+offset+'%';
+      if(out)out.textContent=label;input.setAttribute('aria-valuetext',label);
+    };
+    if(!input.dataset.bound){
+      input.dataset.bound='1';input.addEventListener('input',()=>{
+        const mode=sunLabEditMode;if(!mode)return;
+        const n=Number(input.value),v=sunOriginValue(n,baseline(mode),...sunOriginBounds(mode));
+        if(geRadioSunLabPrivateAllowed()){sunLab.position=v;sunEQDraft=true;saveCurrentSunMode();}
+        else{
+          saveSunPublicValue(mode,'position',v);
+          if(isSpectrumMode(mode)){const other=mode==='rainbow'?'spectrum':'rainbow';saveSunPublicValue(other,'position',sunOriginValue(n,baseline(other),...sunOriginBounds(other)));}
+        }
+        refresh();
+      });
+    }
+    refresh();
+  }
   function bindSunLabControl(id,key,formatter=fmtPct){
     const input=$(id),out=$(id+'Val'); if(!input) return;
     const refresh=()=>{
@@ -6770,7 +6810,9 @@ async function registerServiceWorker(){
       input.addEventListener('input',()=>{ if(publicSunControl(id)){
         const centered=!geRadioSunLabPrivateAllowed()&&centeredSunKey(sunLabEditMode,key);
         const value=centered?sunOffsetValue(Number(input.value),sunLab[key],personalSunBounds(sunLabEditMode,key)[1]):clamp(Number(input.value),Number(input.min),Number(input.max));
-        saveSunPublicValue(sunLabEditMode,SUN_PUBLIC_KEYS[id],value);refresh();return;
+        saveSunPublicValue(sunLabEditMode,SUN_PUBLIC_KEYS[id],value);
+        if(key==='effectTransparency'&&isSpectrumMode(sunLabEditMode))saveSunPublicValue(sunLabEditMode==='rainbow'?'spectrum':'rainbow',key,value);
+        refresh();return;
       } if(!geRadioSunLabPrivateAllowed()){refresh();return;} sunLab[key]=input.type==='range'?Number(input.value):input.value; sunEQDraft=true; if(out) out.textContent=formatter(sunLab[key]); if(SUN_HUE_CONTROLS.includes(id))refreshSunHuePreviews(); saveCurrentSunMode(); });
     }
     refresh();
@@ -6803,7 +6845,7 @@ async function registerServiceWorker(){
     bindSunLabToggle('slGlowOnly','glowOnly');
     const slRadial=$('slRadialOn'); if(slRadial) slRadial.checked=!!sunLab.radialOn;
     const slCascade=$('slCascadeOn'); if(slCascade) slCascade.checked=!!sunLab.cascadeOn;
-    bindSunLabControl('slPosition','position',v=>String(Math.round(Number(v)||0)));
+    bindSunOriginControl();
     bindSunLabControl('slDistance','distance');
     bindSunLabControl('slThickness','thickness');
     bindSunLabControl('slGap','gap');
@@ -7749,7 +7791,7 @@ Vector ${vector}. ${pair[1]}.`;
     // 360px image. Expansion adds history samples at constant physical pitch.
     const rect=sunEQAura.getBoundingClientRect(),vp=window.visualViewport;
     const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
-    const inner=Math.max(1,innerScale*rect.width/2),outer=Math.max(inner+1,outerScale*rect.width/2),range=outer-inner;
+    const inner=Math.max(0,innerScale*rect.width/2),outer=Math.max(inner+1,outerScale*rect.width/2),range=outer-inner;
     const left=Math.max(cx-outer,0),top=Math.max(cy-outer,0),right=Math.min(cx+outer,vp?.width||window.innerWidth),bottom=Math.min(cy+outer,vp?.height||window.innerHeight);
     const width=Math.max(1,right-left),height=Math.max(1,bottom-top);
     const density=Math.min(window.devicePixelRatio||1,Math.sqrt(SUN_MAX_CANVAS_PIXELS/(width*height)));
@@ -7783,7 +7825,7 @@ Vector ${vector}. ${pair[1]}.`;
       // Each color occupies a share proportional to its measured band energy.
       // Soft, moving boundaries avoid discrete rings, bars and rigid sectors.
       const widths=vals.map(v=>v/sum),centers=[widths[0]/2,widths[0]+widths[1]/2,1-widths[2]/2];
-      const edge=sunFieldSmooth(q/fadeWidth)*sunFieldSmooth((1-q)/.09);
+      const edge=(inner===0?1:sunFieldSmooth(q/fadeWidth))*sunFieldSmooth((1-q)/.09);
       const twist=.20*Math.sin(q*5.2-now*.00022)+q*.22+now*.000035;
       const blur=widths.map(v=>Math.min(softness,Math.max(.012,v*.42)));
       for(let a=0;a<A;a++){
@@ -7876,7 +7918,7 @@ Vector ${vector}. ${pair[1]}.`;
     const phase=clamp(sunSpectrumPhase,0,1);
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
-    const position=clamp(sunNum('position',0),-30,30)/50;
+    const position=clamp(sunNum('position',0),-48,100)/50;
     const innerScale=.96+position;
     const compactScale=innerScale+.22+reachNorm*.12;
     const rect=sunEQAura.getBoundingClientRect(),sunWidth=Math.max(1,rect.width),viewport=window.visualViewport;
@@ -7949,7 +7991,7 @@ Vector ${vector}. ${pair[1]}.`;
     const phase=clamp(sunSpectrumPhase,0,1);
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
-    const position=clamp(sunNum('position',0),-30,30)/50;
+    const position=clamp(sunNum('position',0),-48,100)/50;
     const innerScale=.96+position;
     const compactScale=innerScale+.22+reachNorm*.12;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
@@ -8042,7 +8084,7 @@ Vector ${vector}. ${pair[1]}.`;
     history.push(head);
     if(history.length>SUN_RIPPLE_HISTORY_LIMIT)history.splice(0,120);
     if(history.length>120&&sunSpectrumPhase-history[119].distance>5000)history.splice(0,120);
-    const position=clamp(sunNum('position',0),-30,30)/50;
+    const position=clamp(sunNum('position',0),-48,100)/50;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
     drawTravelingSpectrum(canvas,head,.96+position,sunWidth,thickness);
   }
@@ -8061,7 +8103,7 @@ Vector ${vector}. ${pair[1]}.`;
     const vp=window.visualViewport,rect=sunEQAura.getBoundingClientRect(),cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
     const width=vp?.width||window.innerWidth,height=vp?.height||window.innerHeight;
     const edge=Math.hypot(Math.max(Math.abs(cx),Math.abs(width-cx)),Math.max(Math.abs(cy),Math.abs(height-cy)));
-    const inner=Math.max(1,innerScale*sunWidth/2),outer=lerp(inner+32,Math.max(inner+32,edge+16),spectrumSize/100);
+    const inner=Math.max(0,innerScale*sunWidth/2),outer=lerp(inner+32,Math.max(inner+32,edge+16),spectrumSize/100);
     const range=outer-inner,cssSize=outer*2,size=cssSize+'px';
     const pixels=Math.max(64,Math.min(2048,Math.floor(Math.sqrt(SUN_MAX_CANVAS_PIXELS)),Math.ceil(cssSize*(window.devicePixelRatio||1))));
     if(canvas.width!==pixels||canvas.height!==pixels)canvas.width=canvas.height=pixels;
@@ -8131,7 +8173,13 @@ Vector ${vector}. ${pair[1]}.`;
     const innerHue=((sunNum('innerGlowHue',205)%360)+360)%360;
     const outerHue=((sunNum('outerGlowHue',188)%360)+360)%360;
     // The glow starts at the Sun surface; the outer corona expands with audio.
-    const innerSize=3+innerReach*18+pulse*24,outerSize=6+outerReach*35+pulse*48;
+    const glowScale=Math.max(0,(48+clamp(sunNum('position',0),-48,100))/48);
+    const glowRect=sunEQAura.getBoundingClientRect(),glowVP=window.visualViewport;
+    const glowX=glowRect.left+glowRect.width/2,glowY=glowRect.top+glowRect.height/2;
+    const glowEdge=Math.hypot(Math.max(Math.abs(glowX),Math.abs((glowVP?.width||innerWidth)-glowX)),Math.max(Math.abs(glowY),Math.abs((glowVP?.height||innerHeight)-glowY)));
+    const expand=Math.max(0,glowEdge-glowRect.width*glowScale/2)*spectrumSize/100;
+    const innerSize=3+innerReach*18+pulse*24,outerSize=6+outerReach*35+pulse*48+expand;
+    for(const halo of [inner,outer]){halo.style.width=(glowScale*100)+'%';halo.style.height=(glowScale*100)+'%';}
     const innerAlpha=clamp(innerStrength*(.24+pulse*.95),0,1);
     const outerAlpha=clamp(outerStrength*(.16+pulse*.85),0,1);
     inner.style.transform='translate(-50%,-50%)';
@@ -8141,7 +8189,7 @@ Vector ${vector}. ${pair[1]}.`;
     outer.style.transform='translate(-50%,-50%)';
     outer.style.background='transparent';
     outer.style.filter='none';outer.style.opacity='1';
-    outer.style.boxShadow='0 0 '+outerSize.toFixed(1)+'px '+(3+pulse*16).toFixed(1)+'px hsla('+outerHue+',100%,62%,'+outerAlpha.toFixed(3)+')';
+    outer.style.boxShadow='0 0 '+outerSize.toFixed(1)+'px '+(3+pulse*16+expand).toFixed(1)+'px hsla('+outerHue+',100%,62%,'+outerAlpha.toFixed(3)+')';
   }
 
   // Each effect owns its DOM, history, pulse processor and animation timing.
@@ -8187,7 +8235,7 @@ Vector ${vector}. ${pair[1]}.`;
         sunRenderingMode=mode;sunEQAura=layer.aura;sunEQFog=layer.fog;
         restoreSunRenderState(layer.state);
         sunLab=effectiveSunProfile(mode,mode===sunLabEditMode?editor:(sunModeProfiles[mode]||SUN_MODE_DEFAULTS[mode]));
-        if(['spectrum','rainbow','aurora'].includes(mode))spectrumSize=sunEffectReach[mode];
+        spectrumSize=sunEffectReach[mode]??originalSunReach(mode);
         eqData=raw;
         if(raw?.length&&!['spectrum','rainbow'].includes(mode)&&layer.pulse){
           // Silence lets the existing transient processor release its envelope.
@@ -8352,7 +8400,12 @@ Vector ${vector}. ${pair[1]}.`;
     if(barMode && rays.length){
       const angleOffset=-90;
       const baseRadius=46;
-      const radiusPush=clamp(sunNum('position',0),-30,30);
+      const radiusPush=clamp(sunNum('position',0),-46,100);
+      const rect=sunEQAura.getBoundingClientRect(),vp=window.visualViewport;
+      const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+      const edge=Math.hypot(Math.max(Math.abs(cx),Math.abs((vp?.width||innerWidth)-cx)),Math.max(Math.abs(cy),Math.abs((vp?.height||innerHeight)-cy)));
+      const fullRadius=100*(edge+16)/Math.max(1,rect.width);
+      const stretch=lerp(1,Math.max(1,(fullRadius-baseRadius-radiusPush)/Math.max(1,(SUN_EQ_CASCADE_STEPS-1)*2.55+1.7)),spectrumSize/100);
       const radialOn=sunLab.radialOn!==false;
       const cascadeOn=!!sunLab.cascadeOn;
       const cascadeSpeed=clamp(sunNum('cascadeSpeed',58)/100,0,1);
@@ -8375,7 +8428,7 @@ Vector ${vector}. ${pair[1]}.`;
         const length=(1.8 + Math.pow(energy,.82)*(15.5 + Math.max(distMul,0)*7.2))*wavePreset.travel;
         const theta=(pct*360+angleOffset)*Math.PI/180;
         const inner=baseRadius + radiusPush;
-        const outer=inner + length;
+        const outer=inner + length*stretch;
         const x1=50 + Math.cos(theta)*inner;
         const y1=50 + Math.sin(theta)*inner;
         const x2=50 + Math.cos(theta)*outer;
@@ -8425,8 +8478,8 @@ Vector ${vector}. ${pair[1]}.`;
             if(!line) continue;
             const e = history[j] || 0;
             const fade = 1 - (j / SUN_EQ_CASCADE_STEPS);
-            const segInner = baseRadius + radiusPush + j*2.55;
-            const segOuter = segInner + 1.7 + e*(3.0 + thickMul*1.2);
+            const segInner = baseRadius + radiusPush + j*2.55*stretch;
+            const segOuter = segInner + (1.7 + e*(3.0 + thickMul*1.2))*stretch;
             const x1=50 + Math.cos(theta)*segInner;
             const y1=50 + Math.sin(theta)*segInner;
             const x2=50 + Math.cos(theta)*segOuter;
@@ -8471,7 +8524,7 @@ Vector ${vector}. ${pair[1]}.`;
       const curl=Math.sin(t*1.18 + phase*3.2) * (1.4+mistMul*1.6);
       const angle=((Number(blob.dataset.rot)||0)-90)*Math.PI/180 + Math.sin(t*.28+phase)*0.14;
       const baseRadius=Number(blob.dataset.radius)||46.5;
-      const radius=baseRadius+drift+curl*.42;
+      const radius=Math.max(0,baseRadius+(barMode?clamp(sunNum('position',0),-46,100):0)+drift+curl*.42);
       const left=50+Math.cos(angle)*radius;
       const top=50+Math.sin(angle)*radius;
       const scale=(sizeBase*(.86+energy*(.74+mistMul*.46))*breathe).toFixed(3);

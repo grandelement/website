@@ -571,3 +571,19 @@ test('shuffle exhausts the eligible cycle and station IDs have one-second edge e
  assert.equal(f.pickWeightedShuffle(),'d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,['d']);
  state.shufflePlayed.add('d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,[]);assert.equal(f.pickWeightedShuffle(),'');
 });
+
+
+test('public artwork opacity and effect origin support the original midpoint and center point',()=>{
+ const row=html.match(/<div class="sunlab-row sunlab-public-control" id="geSunArtTransparencyRow">[^\n]+/)[0];
+ assert.match(row,/id="geAlphaSun"[^>]*min="0" max="100"/);
+ const a=html.indexOf('  function sunOriginBounds('),b=html.indexOf('  function personalSunBounds(',a);
+ const f=new Function('clamp',html.slice(a,b)+'return {sunOriginBounds,sunOriginValue,sunOriginOffset}')((v,lo,hi)=>Math.max(lo,Math.min(hi,v)));
+ for(const [mode,base] of [['spectrum',-2],['rainbow',-2],['aurora',-10],['waterfall',0],['glow',0]]){
+  const limits=f.sunOriginBounds(mode);
+  assert.equal(f.sunOriginValue(-100,base,...limits),limits[0]);
+  assert.equal(f.sunOriginValue(0,base,...limits),base);
+  assert.equal(f.sunOriginValue(100,base,...limits),limits[1]);
+  assert.equal(f.sunOriginOffset(base,base,...limits),0);
+ }
+ assert.match(html,/inner=Math.max\(0,innerScale\*sunWidth\/2\)/);
+});
