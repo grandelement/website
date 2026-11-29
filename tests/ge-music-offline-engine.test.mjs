@@ -535,3 +535,15 @@ test('Spectrum blend preserves both endpoints and a continuous mix',()=>{
  assert.doesNotMatch(html,/data-sun-enable="rainbow"/);
  assert.match(html,/setPanelVisible\(!sunLabPanel.classList.contains\('show'\)\)/);
 });
+
+
+test('authorized publishing occupies its own row and standby signal is visible',()=>{
+ const dock=html.slice(html.indexOf('<div id="geUtilityRow"'),html.indexOf('<section id="sunLabPanel"'));
+ assert.doesNotMatch(dock,/id="sunLabSave"|id="sunLabCopy"/);
+ assert.match(html,/id="sunLabOwnerActions"[^>]*hidden[^>]*>[\s\S]*?id="sunLabCopy"[\s\S]*?id="sunLabSave"/);
+ assert.match(html,/ownerActions.hidden=!\(editor\|\|pending\)/);
+ assert.match(html,/\.62\+wave.energy\*\.38/);
+ assert.match(html,/ctx.lineWidth=1.8\+wave.energy\*1.6/);
+ assert.match(html,/const visual=target\?\.closest\?\.\('#sunLabBtn/);
+ assert.match(html,/!liveState.autoplayBlocked\)\{requestRadio2NativePlay\(\);\}/);
+});

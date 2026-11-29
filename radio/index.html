@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
-<link rel="stylesheet" href="./radio-components.css?v=20261129-spectrum-blend-dock" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261129-owner-dock-radio-contrast" data-ge-css="components">
 
 
 
@@ -821,10 +821,10 @@ document.addEventListener('DOMContentLoaded',function(){
     <div class="ge-eq-slot" style="grid-column:1"><button id="sunLabBtn" class="tgl" type="button" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">EQ EFFECTS</span></button></div>
     <div class="ge-normal-slot" style="grid-column:2"><button id="offlineLaunchBtn" type="button" aria-controls="geMusicV5Host" aria-label="Offline music" title="Offline music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></svg><span class="ge-radio-icon-label">OFFLINE</span></button></div>
     <div class="ge-normal-slot" style="grid-column:3"><a class="bc-btn" href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Buy Grand Element music at the GE Store" title="Buy Grand Element music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-1 13h-13l-1-13Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="ge-radio-icon-label">BUY MUSIC</span></a></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:2"><button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button></div>
+    <div class="ge-eq-slot ge-edit-slot" style="grid-column:2"><button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button></div>
     <div class="ge-eq-slot ge-edit-slot" style="grid-column:3"><button id="sunLabUndo" type="button" class="sunlab-mini" hidden disabled title="Undo last Sun Lab adjustment" aria-label="Undo last Sun Lab adjustment">UNDO ↶</button></div>
     <div class="ge-eq-slot ge-edit-slot" style="grid-column:4"><button id="sunLabLocalReset" type="button" class="sunlab-mini" hidden>RESET</button><button id="sunLabReset" type="button" class="sunlab-mini" hidden>RESET</button></div>
-    <div class="ge-eq-slot ge-edit-slot" style="grid-column:5"><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button></div>
+    <div class="ge-eq-slot ge-edit-slot" style="grid-column:5" aria-hidden="true"></div>
   </div>
   <section id="sunLabPanel" class="sunlab-panel" aria-label="EQ Effects and authorized advanced Sun Lab controls" hidden>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
@@ -916,6 +916,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="glow" aria-label="Enable Glow effect"><button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Edit Glow controls">Glow</button></div>
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="waterfall" aria-label="Enable Waterfall effect"><button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Edit Waterfall controls">Waterfall</button></div>
     </div>
+    <div id="sunLabOwnerActions" role="group" aria-label="Authorized EQ publishing controls" hidden><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button></div>
     <button id="sunLabAdvancedToggle" type="button" aria-expanded="false" aria-controls="sunLabAdvancedTools">TESTING & RESET TOOLS ▾</button>
     <div id="sunLabAdvancedTools" style="display:contents">
     <div class="sunlab-actions">
@@ -5341,6 +5342,7 @@ audio.addEventListener('error',()=>{
   }
 });
 audio.addEventListener('canplay',()=>{
+  if(radio2.active&&state.live&&liveState.wantedPlayback&&!recentUserPause()&&!liveState.autoplayBlocked){requestRadio2NativePlay();}
   if(audio.dataset.retry==='1'){
     audio.dataset.retry='';
     if(radio2.active){requestRadio2NativePlay();return;}
@@ -5371,9 +5373,13 @@ window.addEventListener('click',event=>{
   if(!event.isTrusted||!GE_STATIC_RADIO_PRIMARY||!state.live||!liveState.wantedPlayback||
      recentUserPause()||window.GEGate?.isExpiredLocked?.()||
      window.GEIAmStudio?.isRadioSuspended?.()||geInlineMusicActive||
-     observedRadio2Progress||(!audio.paused&&!liveState.autoplayBlocked))return;
+     observedRadio2Progress||(!audio.paused&&!liveState.autoplayBlocked&&!radio2PlayPending))return;
   const target=event.target;
-  if(target?.closest?.('button,a,input,select,textarea,[role="button"],#geMusicV5Host,#geInlineMusicPanel,#geGate,#iamStudio'))return;
+  // Harmless visual interactions may supply Safari's first real activation.
+  // Never consume a music selection, pause, navigation, code or purchase tap.
+  const visual=target?.closest?.('#sunLabBtn,#shipSunLabBtn,#sunLabModeBar,#sunLabControlPages,#sunSpectrumBlend,#geBgQuickRow,#bgGroup');
+  if(!visual&&target?.closest?.('button,a,input,select,textarea,[role="button"],#geMusicV5Host,#geInlineMusicPanel,#geGate,#iamStudio'))return;
+  if(!radio2.active||!radio2.url)return;
   void requestRadioStart({userGesture:true});
 },{capture:true,passive:true});
 
@@ -6382,7 +6388,7 @@ async function registerServiceWorker(){
     const button=$('sunLabLocalSave');if(button)button.textContent=message==='SAVED ON THIS DEVICE'?'SAVED':'SAVE';
   }
   function savePersonalSun(){
-    if(geRadioSunLabPrivateAllowed())return;
+    if(geRadioSunLabPrivateAllowed()){if(!sunEQDraft){setStatus('No unpublished EQ changes to save.');return;}stashSunOwnerDraft();sunPublishStatus('DRAFT RETAINED IN THIS TAB · SAVE TO GITHUB to publish.',true);return;}
     try{
       localStorage.setItem(SUN_PUBLIC_PREF_KEY,JSON.stringify(sunPublicPrefs));
       localStorage.setItem(SUN_REACH_KEY,JSON.stringify(sunEffectReach));
@@ -6453,11 +6459,13 @@ async function registerServiceWorker(){
     if(sunEQWasEditor!==editor)clearSunUndo();
     sunEQWasEditor=editor;
     sunLabPanel?.classList.toggle('ge-sunlab-public',!editor);
-    for(const id of ['sunLabLocalSave','sunLabLocalReset','sunLabPersonalActions']){const node=$(id);if(node)node.hidden=editor;}
+    for(const id of ['sunLabLocalReset','sunLabPersonalActions']){const node=$(id);if(node)node.hidden=editor;}
+    const localSave=$('sunLabLocalSave');if(localSave){localSave.hidden=false;localSave.textContent=editor?'SAVE DRAFT':'SAVE';localSave.title=editor?'Keep this tab’s unpublished EQ draft':'Save personal EQ settings on this device';}
     const publish=$('sunLabSave'),tools=$('sunLabPublishTools'),copy=$('sunLabCopy'),legacy=$('sunLabImportLegacy');
     let pending=false;try{pending=!!sessionStorage.getItem(SUN_EQ_PENDING_DRAFT)}catch(_){}
     if(publish)publish.hidden=!(editor||pending);
     if(copy)copy.hidden=!editor;
+    const ownerActions=$('sunLabOwnerActions');if(ownerActions)ownerActions.hidden=!(editor||pending);
     if(sunLabReset)sunLabReset.hidden=!editor;
     syncSunUndoButton();
     if(tools)tools.hidden=!(editor||pending);
@@ -6892,7 +6900,7 @@ async function registerServiceWorker(){
       $('sunLabCopy')?.addEventListener('click',async()=>{
         if(!geRadioSunLabPrivateAllowed())return;
         saveCurrentSunMode();saveSunModeProfiles();saveSunLab();
-        const payload=JSON.stringify({format:'GE_SUN_LAB_EXPORT_V2',selectedMode:localStorage.getItem(SUN_MODE_SELECTED_KEY),profiles:sunModeProfiles,current:sunLab,reach:{...sunEffectReach},publicPreferences:sunPublicPrefs},null,2);
+        const payload=JSON.stringify({format:'GE_SUN_LAB_EXPORT_V2',selectedMode:localStorage.getItem(SUN_MODE_SELECTED_KEY),profiles:sunModeProfiles,current:sunLab,reach:{...sunEffectReach},spectrumBlend:sunSpectrumBlend,publicPreferences:sunPublicPrefs},null,2);
         let copied=false;
         try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(payload);copied=true;}}catch(_e){}
         if(!copied){
@@ -8520,14 +8528,14 @@ Vector ${vector}. ${pair[1]}.`;
       ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
       if(!standby)continue;
       const glow=ctx.createRadialGradient(width*.5,height*.5,0,width*.5,height*.5,width*.7);
-      glow.addColorStop(0,'rgba(255,72,96,'+(.06+geRadioR21Envelope*.24).toFixed(3)+')');
+      glow.addColorStop(0,'rgba(255,72,96,'+(.10+geRadioR21Envelope*.25).toFixed(3)+')');
       glow.addColorStop(1,'rgba(255,30,60,0)');
       ctx.fillStyle=glow;ctx.fillRect(0,0,width,height);
       for(const wave of geRadioR21Waves){
-        const p=wave.progress,alpha=Math.min(1,p/.12)*(1-p)*(.12+wave.energy*.35);
+        const p=wave.progress,alpha=Math.min(1,p/.08)*Math.pow(1-p,.65)*(.62+wave.energy*.38);
         ctx.beginPath();ctx.arc(width*.5,height*.5,3+p*width*.72,0,Math.PI*2);
-        ctx.strokeStyle='rgba(255,130,155,'+alpha.toFixed(3)+')';
-        ctx.lineWidth=1+wave.energy*1.5;ctx.stroke();
+        ctx.strokeStyle='rgba(255,210,220,'+alpha.toFixed(3)+')';
+        ctx.lineWidth=1.8+wave.energy*1.6;ctx.stroke();
       }
     }
   }
