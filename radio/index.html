@@ -7756,10 +7756,9 @@ Vector ${vector}. ${pair[1]}.`;
     sunSpectrumSampleAt=now;
     const history=sunSpectrumBandHistory;
     const levels=live?[bands.low,bands.mid,bands.high]:[0,0,0];
-    // Missing FFT frames emit zero energy but do not erase the measured
-    // wavefronts already traveling outward. Clear only when playback ends.
-    const playing=geInlineMusicActive?!geInlineMusicPaused:!audio.paused&&!audio.ended;
-    if(!playing){history.length=0;sunSpectrumPhase=0;const ctx=canvas.getContext('2d');if(ctx)ctx.clearRect(0,0,canvas.width,canvas.height);return;}
+    // A stopped or paused transport supplies silence, not an effect reset.
+    // Existing measured waves keep propagating at the selected speed until
+    // they leave the visible field. Only the effect button removes the layer.
     if(!history.length&&!levels.some(v=>v>.001))return;
     sunSpectrumPhase+=Math.min(dt,100)*pitch*speed/45;
     const head={levels,distance:sunSpectrumPhase};
@@ -7896,7 +7895,7 @@ Vector ${vector}. ${pair[1]}.`;
     if(!sunAuraRoot||!sunFogRoot)return;
     window.GEHUD?.syncEffects();
     const editor=sunLab,raw=eqData,editorReach=spectrumSize,previous=captureSunRenderState();
-    const on=sunEnabledModes.size>0&&window.GELiveAudioEQ?.isEnabled?.()!==false;
+    const on=sunEnabledModes.size>0;
     sunAuraRoot.style.opacity=sunFogRoot.style.opacity=on?'1':'0';
     for(const [mode,layer] of sunRenderLayers)if(!on||!sunEnabledModes.has(mode)){
       layer.aura.remove();layer.fog.remove();sunRenderLayers.delete(mode);
@@ -7912,8 +7911,12 @@ Vector ${vector}. ${pair[1]}.`;
         sunLab=effectiveSunProfile(mode,mode===sunLabEditMode?editor:(sunModeProfiles[mode]||SUN_MODE_DEFAULTS[mode]));
         if(['spectrum','aurora'].includes(mode))spectrumSize=sunEffectReach[mode];
         eqData=raw;
-        if(live&&raw?.length&&mode!=='spectrum'&&layer.pulse)eqData=layer.pulse.process(raw,sunLab,performance.now())||raw;
-        else if(!live)layer.pulse?.reset();
+        if(raw?.length&&mode!=='spectrum'&&layer.pulse){
+          // Silence lets the existing transient processor release its envelope.
+          // Never replay the previous FFT or synthesize a beat after playback.
+          const input=live?raw:new Uint8Array(raw.length);
+          eqData=layer.pulse.process(input,sunLab,performance.now())||input;
+        }
         // Restore native layer alpha before each render (including throttled
         // frames), then apply only this profile's transparency once.
         if(layer.nativeAuraOpacity!==undefined)layer.aura.style.opacity=layer.nativeAuraOpacity;
@@ -7937,17 +7940,11 @@ Vector ${vector}. ${pair[1]}.`;
   }
   function renderSunEffect(live){
     if(!sunEQAura||!sunEQFog)return;
-    if(window.GELiveAudioEQ?.isEnabled?.()===false){
-      sunEQAura.style.opacity='0';sunEQFog.style.opacity='0';
-      if(sunSpectrumSampleAt&&['spectrum','aurora'].includes(sunEQAura.dataset.mode)){
-        for(const ring of sunEQAura.children)ring.style.opacity='0';
-      }
-      sunSpectrumHistory=[];sunSpectrumBandHistory=[];sunSpectrumSampleAt=0;sunSpectrumPhase=0;sunSpectrumPeak=0;sunSpectrumPeakBands=null;updateSpectrumMeter({low:0,mid:0,high:0},0);return;
-    }
-    const waveType=sunLab.waveType||'plasma';
+     const waveType=sunLab.waveType||'plasma';
     ensureSunEQ(waveType);
-    // Hide fixed bars unless genuine live FFT data exists.
-    sunEQAura.style.opacity=['spectrum','aurora'].includes(waveType)?'1':live?'1':'.075';
+    // Effect visibility belongs to its ON/OFF button, not audio transport.
+    // Individual renderers release measured energy naturally into silence.
+    sunEQAura.style.opacity='1';
     const now=performance.now();
     if(now-sunEQLastPaint<33)return;
     sunEQLastPaint=now;
@@ -7955,9 +7952,7 @@ Vector ${vector}. ${pair[1]}.`;
     if(waveType==='aurora'){updateAuroraSun(live,now);return;}
     if(waveType==='spectrum'){updateSpectrumSun(live,now);return;}
     if(waveType==='glow'){updateGlowSun(live,now);return;}
-    if(sunEQFog)sunEQFog.style.opacity=live?'.9':'.04';
-
-    const playing=!audio.paused&&!audio.ended;
+    // Fog follows the remaining measured envelope below, including its tail.
     const rings=[...sunEQAura.children];
     const blobs=[...sunEQFog.children];
     const len=eqData?.length||0;
@@ -8039,7 +8034,7 @@ Vector ${vector}. ${pair[1]}.`;
       const band=Math.pow(clamp((level-.02)*(2.10*contrastMul),0,1),.80);
       const wave=Math.pow(clamp((sunEQPulseFlow[i]-.02)*(2.05*contrastMul),0,1),.88);
       const carry=i?Math.pow(clamp((sunEQPulseFlow[i-1]-.02)*(1.95*contrastMul),0,1),1.05)*(.22+.18*wavePreset.residue):0;
-      const energy=live?clamp((band*.82+wave*.88+carry)*dynamicsMul,0,1):0;
+      const energy=clamp((band*.82+wave*.88+carry)*dynamicsMul,0,1);
       const base=isBarWave(waveType)?1.0:(waveType==='plasma' ? (.58+effectReach*.28+i*.030) : (Number(rings[i]?.dataset.base)||1.006+i*.0135));
       const travel=((.0014+i*.00055)+Math.pow(energy,1.15)*(i<4?.042:.034))*effectReach*wavePreset.travel;
       const width=(3.4+Math.pow(energy,1.06)*7.6)*thickMul*wavePreset.width;
@@ -8097,7 +8092,7 @@ Vector ${vector}. ${pair[1]}.`;
         const band=sunEQLevels.length?sampleBandValue(sunEQLevels,sampleNorm):avg;
         const flow=sunEQPulseFlow.length?sampleBandValue(sunEQPulseFlow,sampleNorm):avg;
         const bandPos=sampleNorm;
-        const energy=live?clamp(Math.pow(clamp((band-.02)*(1.9*contrastMul),0,1),.86)*.78 + Math.pow(clamp((flow-.02)*(1.82*contrastMul),0,1),.90)*.82,0,1):0;
+        const energy=clamp(Math.pow(clamp((band-.02)*(1.9*contrastMul),0,1),.86)*.78 + Math.pow(clamp((flow-.02)*(1.82*contrastMul),0,1),.90)*.82,0,1);
         rayEnergy[i]=energy;
         const length=(1.8 + Math.pow(energy,.82)*(15.5 + Math.max(distMul,0)*7.2))*wavePreset.travel;
         const theta=(pct*360+angleOffset)*Math.PI/180;
@@ -8122,7 +8117,7 @@ Vector ${vector}. ${pair[1]}.`;
         line.setAttribute('stroke','hsla('+hue.toFixed(1)+','+sat.toFixed(1)+'%,'+light.toFixed(1)+'%,'+(0.25+energy*.62).toFixed(3)+')');
         line.setAttribute('stroke-width',(0.58+thickMul*1.15+energy*1.65).toFixed(2));
         line.style.filter='blur('+((glowMul*3.8)+energy*0.8).toFixed(2)+'px)';
-        const rawLineOpacity = radialOn ? (live?clamp(.08 + Math.pow(energy,.8)*.77,.08,.85):.04) : 0;
+        const rawLineOpacity = radialOn ? (live?clamp(.08 + Math.pow(energy,.8)*.77,.08,.85):clamp(.003+Math.pow(energy,.8)*.847,.003,.85)) : 0;
         line.style.opacity = String(glowOnly ? rawLineOpacity*0.10 : rawLineOpacity);
       });
 
@@ -8173,7 +8168,7 @@ Vector ${vector}. ${pair[1]}.`;
             line.setAttribute('stroke','hsla('+hue.toFixed(1)+','+sat.toFixed(1)+'%,'+light.toFixed(1)+'%,'+(0.68 + e*0.32*fade).toFixed(3)+')');
             line.setAttribute('stroke-width',(0.56 + thickMul*.7 + e*1.35).toFixed(2));
             line.style.filter='blur('+((glowMul*1.8)+(mistMul*2.2)+e*0.5).toFixed(2)+'px)';
-            const cascadeOpacity=live?clamp(.025 + e*.76*fade,.025,.79):.02;
+            const cascadeOpacity=live?clamp(.025 + e*.76*fade,.025,.79):clamp(.0015+e*.7885*fade,.0015,.79);
             line.style.opacity = String(glowOnly ? cascadeOpacity*0.10 : cascadeOpacity);
           }
         }
@@ -8183,6 +8178,8 @@ Vector ${vector}. ${pair[1]}.`;
     }
 
     const fogStrength = (barMode ? (.22 + glowMul*.62) : (wavePreset.fog*(.32+glowMul*.92))) * glowOnlyBoost;
+    const remainingEnergy=Math.max(0,...sunEQLevels,...sunEQPulseFlow);
+    if(sunEQFog)sunEQFog.style.opacity=String(live?.9:lerp(.04,.9,clamp(remainingEnergy,0,1)));
     blobs.forEach((blob,i)=>{
       const phase=Number(blob.dataset.phase)||0;
       const sizeBase=Number(blob.dataset.size)||1;
@@ -8291,7 +8288,7 @@ Vector ${vector}. ${pair[1]}.`;
   }
   function updateEQ(){
     ensureEQ(eqLeft,5);ensureEQ(eqRight,10);
-    const effectsOn=window.GELiveAudioEQ?.isEnabled?.()!==false;
+    const effectsOn=sunEnabledModes.size>0;
     if(!effectsOn){updateRadioBroadcastR21(null);eqMessage('MUSIC EQ · OFF');updateSunEQ(false);return;}
     let live=false,rawLayout='unknown';
     const inlinePlaying=geInlineMusicActive&&!geInlineMusicPaused;

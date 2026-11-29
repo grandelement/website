@@ -235,3 +235,32 @@ test('ordinary sequential playback uses the native recording directly, without t
  assert.match(preview,/audio\.src=requestedURL;/);
  assert.doesNotMatch(css,/data-ge-next-track-state|NEXT READY/);
 });
+
+test('enabled Sun effects keep their measured wavefronts after music stops',()=>{
+ const start=radio.indexOf('  function updateMeasuredTravelingSpectrum(');
+ const end=radio.indexOf('  // Light is cast across the measured radial waveform',start);
+ assert.ok(start>=0&&end>start);
+ const harness=new Function(`let sunSpectrumSampleAt=0,sunSpectrumPhase=0,sunSpectrumBandHistory=[];
+ const SUN_RIPPLE_HISTORY_LIMIT=1200;
+ const sunNum=(name,fallback)=>fallback;
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const sunEQAura={offsetWidth:140};
+ const audio={paused:false,ended:false};
+ const geInlineMusicActive=false,geInlineMusicPaused=false;
+ const frames=[];
+ const drawTravelingSpectrum=(canvas,head)=>frames.push({distance:head.distance,levels:head.levels.slice(),history:sunSpectrumBandHistory.map(x=>({...x}))});
+ ${radio.slice(start,end)}
+ return {audio,frames,update:updateMeasuredTravelingSpectrum};`)();
+ const canvas={getContext(){throw Error('Playback end must not clear the canvas')}};
+ harness.update(canvas,{low:.8,mid:.4,high:.2},true,100);
+ harness.update(canvas,{low:.4,mid:.2,high:.1},true,133);
+ harness.audio.paused=true;harness.audio.ended=true;
+ harness.update(canvas,{low:0,mid:0,high:0},false,166);
+ harness.update(canvas,{low:0,mid:0,high:0},false,199);
+ assert.equal(harness.frames.length,4);
+ assert.ok(harness.frames[3].distance>harness.frames[2].distance);
+ assert.deepEqual(harness.frames[3].levels,[0,0,0]);
+ assert.ok(harness.frames[3].history.some(frame=>frame.levels[0]===.8));
+ assert.match(radio,/const on=sunEnabledModes\.size>0;/);
+ assert.match(radio,/if\(layer&&!on\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(mode\);\}/);
+});
