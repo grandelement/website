@@ -47,7 +47,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261129-spectrum-water-rainbow" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261129-rainbow-meter" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
-<link rel="stylesheet" href="./radio-components.css?v=20261128-title-only" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261129-native-sliders" data-ge-css="components">
 
 
 
@@ -824,10 +824,11 @@ document.addEventListener('DOMContentLoaded',function(){
     </div>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
     <div id="sunLabModeBar" class="sunlab-modebar" aria-label="Sun EQ effect modes">
-      <div class="sunlab-spectrum-group" role="group" aria-label="Spectrum styles"><span class="sunlab-spectrum-label">Spectrum</span><div class="sunlab-spectrum-options"><button class="sunlab-modebtn" type="button" data-sun-mode="spectrum" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Water</button><button class="sunlab-modebtn" type="button" data-sun-mode="rainbow" aria-pressed="false" title="Tap to switch on or off. Hold to edit Rainbow.">Rainbow</button></div></div>
+      <button id="sunSpectrumDisclosure" class="sunlab-modebtn" type="button" aria-expanded="false" aria-controls="sunSpectrumOptions">Spectrum</button>
       <button class="sunlab-modebtn" type="button" data-sun-mode="aurora" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Aurora</button>
       <button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Glow</button>
       <button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Waterfall</button>
+      <div id="sunSpectrumOptions" class="sunlab-spectrum-options" role="group" aria-label="Spectrum styles" hidden><button class="sunlab-modebtn" type="button" data-sun-mode="spectrum" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Water</button><button class="sunlab-modebtn" type="button" data-sun-mode="rainbow" aria-pressed="false" title="Tap to switch on or off. Hold to edit Rainbow.">Rainbow</button></div>
     </div>
     <div id="sunLabModeHint" class="sunlab-modehint">Tap an effect to edit it.</div>
     <div id="sunLabPublishTools" hidden>
@@ -892,6 +893,8 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-row"><label for="slCompression">EQ Compression</label><output id="slCompressionVal"></output><input id="slCompression" type="range" min="0" max="120" step="1" value="0"><small>Raises weaker mids/highs and flattens giant bass spikes for a more balanced visual.</small></div>
       <div class="sunlab-row"><label for="slSmoothing">Smoothing</label><output id="slSmoothingVal"></output><input id="slSmoothing" type="range" min="0" max="95" step="1" value="10"><small>Low is twitchy and sharp. High is smoother and more blended.</small></div>
       <div class="sunlab-row"><label for="slSpectrumGain">Master Pulse Signal</label><output id="slSpectrumGainVal"></output><input id="slSpectrumGain" type="range" min="0" max="300" step="1" value="100"><small>Controls overall visual intensity. It does not change the individual Low, Mid or High readings.</small></div>
+      <div class="sunlab-row"><label for="slRainbowLowThreshold">Blue Range</label><output id="slRainbowLowThresholdVal"></output><input id="slRainbowLowThreshold" type="range" min="0" max="45" step="1" value="12"><small>Raise to keep more quiet sound blue.</small></div>
+      <div class="sunlab-row"><label for="slRainbowRedThreshold">Red Threshold</label><output id="slRainbowRedThresholdVal"></output><input id="slRainbowRedThreshold" type="range" min="10" max="100" step="1" value="58"><small>Lower to make stronger accents reach red more often.</small></div>
       <div class="sunlab-row"><label for="slBandColorMix">Band Color Separation</label><output id="slBandColorMixVal"></output><input id="slBandColorMix" type="range" min="0" max="100" step="1" value="70"><small>0 keeps the original blue field. Higher values make the individual frequency colors more distinct.</small></div>
       <div class="sunlab-row"><label for="slLowHue">Low Color</label><output id="slLowHueVal"></output><span class="sun-hue-swatch" id="slLowHuePreview" aria-hidden="true"></span><input id="slLowHue" class="sun-hue-slider" type="range" min="0" max="360" step="1" value="215"><small>Color used by bass and low frequencies in the continuous field.</small></div>
       <div class="sunlab-row"><label for="slMidHue">Mid Color</label><output id="slMidHueVal"></output><span class="sun-hue-swatch" id="slMidHuePreview" aria-hidden="true"></span><input id="slMidHue" class="sun-hue-slider" type="range" min="0" max="360" step="1" value="155"><small>Color used by middle frequencies in the continuous field.</small></div>
@@ -6092,7 +6095,7 @@ async function registerServiceWorker(){
   const SUN_MODE_CONTROLS={
     plasma:['slDistance','slThickness','slDynamics','slBrightness','slHue'],
     spectrum:['slSpectrumSpeed','slSpectrumGain','slCompression','slBandColorMix','slLowHue','slMidHue','slHighHue','slThickness','slGap','slContrast','slDynamics','slBass','slMid','slTreble'],
-    rainbow:['slSpectrumSpeed','slSpectrumGain','slCompression','slBandColorMix','slLowHue','slMidHue','slHighHue','slThickness','slGap','slContrast','slDynamics','slBass','slMid','slTreble'],
+    rainbow:['slSpectrumSpeed','slSpectrumGain','slCompression','slRainbowLowThreshold','slRainbowRedThreshold','slThickness','slGap','slBass','slMid','slTreble'],
     glow:['slInnerGlowReach','slInnerGlowStrength','slInnerGlowHue','slOuterGlowReach','slOuterGlowStrength','slOuterGlowHue'],
     waterfall:['slCascadeSpeed','slDistance','slThickness','slContrast','slDynamics','slGlow','slMist','slBlueDepth','slTipWhite','slBrightness','slHue','slHueMix','slAltHue','slBass','slMid','slTreble','slCompression','slSmoothing','slRadialOn','slGlowOnly'],
     pulse:['slDistance','slThickness','slDynamics','slBrightness','slBass','slMid','slTreble','slHue'],
@@ -6105,7 +6108,7 @@ async function registerServiceWorker(){
     plasma:{...SUN_LAB_DEFAULTS,waveType:'plasma',distance:-220,thickness:90,dynamics:105,brightness:160,hue:0,bass:72,mid:110,treble:128,compression:0,smoothing:0,glow:0,mist:0},
     // Spectrum defaults match the working test settings. Zero-value controls that did nothing are hidden.
     spectrum:{"waveType":"spectrum","effectTransparency":22,"position":-2,"distance":220,"thickness":30,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":43,"mid":43,"treble":111,"compression":51,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":6,"spectrumGain":76,"bandColorMix":42,"lowHue":255,"midHue":220,"highHue":171,"gap":0},
-    rainbow:{"waveType":"spectrum","effectTransparency":22,"position":-2,"distance":220,"thickness":30,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":55,"mid":125,"treble":145,"compression":12,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":6,"spectrumGain":100,"bandColorMix":70,"lowHue":230,"midHue":50,"highHue":0,"gap":0},
+    rainbow:{"waveType":"spectrum","effectTransparency":22,"position":-2,"distance":220,"thickness":30,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":55,"mid":125,"treble":145,"compression":0,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":6,"spectrumGain":100,"bandColorMix":70,"lowHue":230,"midHue":50,"highHue":0,"gap":0,"rainbowLowThreshold":12,"rainbowRedThreshold":58},
     // Glow is now a true two-layer corona rather than a wide set of bars/rings.
     glow:{...SUN_LAB_DEFAULTS,waveType:'glow',innerGlowReach:18,innerGlowStrength:140,innerGlowHue:205,outerGlowReach:42,outerGlowStrength:140,outerGlowHue:188,bass:10,mid:187,treble:220,compression:0,smoothing:0},
     // Waterfall remains locked to the existing implementation and working profile.
@@ -6140,6 +6143,12 @@ async function registerServiceWorker(){
       btn.setAttribute('aria-pressed',String(enabled));
       btn.setAttribute('aria-label',modeLabel(btn.dataset.sunMode)+(enabled?' on':' off')+(editing?', selected for editing':''));
     });
+    const spectrumButton=$('sunSpectrumDisclosure');
+    if(spectrumButton){
+      const active=sunEnabledModes.has('spectrum')||sunEnabledModes.has('rainbow');
+      spectrumButton.classList.toggle('active',active);
+      spectrumButton.setAttribute('aria-label','Spectrum styles'+(active?' · effect on':' · effects off'));
+    }
     for(const id of ['sunLabBtn','shipSunLabBtn']){
       const button=$(id);if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
     }
@@ -6257,7 +6266,7 @@ async function registerServiceWorker(){
   const SUN_PUBLIC_PREF_KEY='GE_SUN_PUBLIC_EFFECTS_V1';
   const sunPublicPrefs={};
   const publicSunMode=mode=>['spectrum','rainbow','aurora'].includes(mode);
-  const publicSunKey=(mode,key)=>!!SUN_MODE_WAVE[mode]&&(key==='effectTransparency'||(publicSunMode(mode)&&['spectrumSpeed','hueOffset','position'].includes(key)));
+  const publicSunKey=(mode,key)=>!!SUN_MODE_WAVE[mode]&&(key==='effectTransparency'||(publicSunMode(mode)&&['spectrumSpeed','hueOffset','position'].includes(key)&&!(mode==='rainbow'&&key==='hueOffset')));
   function readSunPublicValue(mode,key,base){
     const saved=sunPublicPrefs[mode]?.[key];
     return Number.isFinite(saved)?saved:key==='hueOffset'?0:base;
@@ -6475,6 +6484,8 @@ async function registerServiceWorker(){
     pulse:'Pulse',ripples:'Ripples',orbit:'Orbit',aurora:'Aurora'})[mode]||mode;}
   function setSunModeVisibility(mode){
     const grid=$('sunLabGrid'),hint=$('sunLabModeHint');
+    const gainLabel=document.querySelector('label[for="slSpectrumGain"]');
+    if(gainLabel)gainLabel.textContent=mode==='rainbow'?'Visual Gain':'Master Pulse Signal';
     syncSpectrumSizeControl(mode);
     grid?.classList.toggle('no-mode',!mode);
     syncSunEnabledUI();
@@ -6633,6 +6644,8 @@ async function registerServiceWorker(){
     bindSunLabControl('slSmoothing','smoothing');
     bindSunLabControl('slSpectrumSpeed','spectrumSpeed');
     bindSunLabControl('slSpectrumGain','spectrumGain');
+    bindSunLabControl('slRainbowLowThreshold','rainbowLowThreshold');
+    bindSunLabControl('slRainbowRedThreshold','rainbowRedThreshold');
     bindSunLabControl('slBandColorMix','bandColorMix');
     bindSunLabControl('slLowHue','lowHue',fmtDeg);
     bindSunLabControl('slMidHue','midHue',fmtDeg);
@@ -6686,6 +6699,12 @@ async function registerServiceWorker(){
     window.addEventListener('pageshow',updateSunEditorAccess);
     setInterval(updateSunEditorAccess,60000);
     void loadPublishedSunEQ();
+    $('sunSpectrumDisclosure')?.addEventListener('click',()=>{
+      const options=$('sunSpectrumOptions'),button=$('sunSpectrumDisclosure');
+      options.hidden=!options.hidden;
+      button.setAttribute('aria-expanded',String(!options.hidden));
+      requestAnimationFrame(syncSunLabScrollRail);
+    });
     document.querySelectorAll('.sunlab-modebtn[data-sun-mode]').forEach(btn=>{
       if(btn.dataset.bound)return;btn.dataset.bound='1';
       let downAt=0,held=false;
@@ -7441,7 +7460,7 @@ Vector ${vector}. ${pair[1]}.`;
 
   // Native MUSIC bins are logarithmic from 32 Hz to 16 kHz;
   // browser fallback FFT is linear. Remote bin layout is not declared.
-  function measuredSpectrumBands(data,layout,sampleRate,gains,compression){
+  function measuredSpectrumBands(data,layout,sampleRate,gains,compression,rainbow=false){
     const n=data?.length||0;if(!n)return {low:0,mid:0,high:0};
     const cap=Math.min(16000,sampleRate/2);
     const toIndex=hz=>layout==='log'?Math.log(Math.max(32,hz)/32)/Math.log(cap/32):
@@ -7451,6 +7470,16 @@ Vector ${vector}. ${pair[1]}.`;
     const sample=(bounds,gain)=>{
       const lo=Math.max(0,Math.min(n-1,Math.floor(n*bounds[0]))),hi=Math.max(lo+1,Math.min(n,Math.ceil(n*bounds[1])));
       let sum=0,peak=0;for(let i=lo;i<hi;i++){const v=(data[i]||0)/255;sum+=v;peak=Math.max(peak,v);}
+      if(rainbow){
+        // Peak-sensitive FFT input and a soft gain knee. No hard clipping
+        // at 100% band gain. Zero compression retains the full contrast.
+        const measured=sum/(hi-lo)*.22+peak*.78;
+        const dynamic=Math.pow(measured,1.65);
+        const shaped=lerp(dynamic,Math.pow(dynamic,.55),clamp(compression,0,1));
+        const g=clamp(gain,0,10);
+        const effective=g<=1?g:Math.pow(g,.75);
+        return effective<=1?shaped*effective:shaped*effective/(1+(effective-1)*shaped);
+      }
       const measured=sum/(hi-lo)*.55+peak*.45;
       const shaped=lerp(measured,Math.pow(measured,.52),clamp(compression,0,1));
       return clamp(shaped*clamp(gain,0,10),0,1);
@@ -7481,7 +7510,7 @@ Vector ${vector}. ${pair[1]}.`;
       if(!live||!spectrumRawBins)return {low:0,mid:0,high:0};
       return measuredSpectrumBands(spectrumRawBins,spectrumRawLayout,
         spectrumRawLayout==='linear'?(eqAudioCtx?.sampleRate||44100):44100,
-        [sunNum('bass',100)/100,sunNum('mid',100)/100,sunNum('treble',100)/100],sunNum('compression',0)/100);
+        [sunNum('bass',100)/100,sunNum('mid',100)/100,sunNum('treble',100)/100],sunNum('compression',0)/100,sunRenderingMode==='rainbow');
     }
     const len=eqData?.length||0;
     if(live&&len){
@@ -7607,7 +7636,7 @@ Vector ${vector}. ${pair[1]}.`;
       if(line){line.style.setProperty('--ge-band-color',color);line.title='Selected '+name+' hue: '+Math.round(hue)+'°';}
     }
     const combined=$('spectrumPulseMeter');
-    if(combined)combined.style.background='linear-gradient(90deg,#59778f,#d9eaff)';
+    if(combined)combined.style.background=sunRenderingMode==='rainbow'||sunLabEditMode==='rainbow'?'linear-gradient(90deg,#102491,#145df7,#00d197,#ffe01e,#ff690c,#ff140c)':'linear-gradient(90deg,#59778f,#d9eaff)';
   }
 
   function updateAuroraSun(live,now){
@@ -7686,7 +7715,9 @@ Vector ${vector}. ${pair[1]}.`;
       const drive=Math.max(bands.low,bands.mid,bands.high)*clamp(sunNum('spectrumGain',100)/100,0,3);
       energy=live&&drive>0?clamp(Math.pow(1-Math.exp(-drive*(.9+dynamics*.55)),1/(.65+contrast*.35)),0,1):0;
     }
-    updateSpectrumMeter(bands,spectrum?raw:energy);
+    const rainbow=sunRenderingMode==='rainbow';
+    const meter=rainbow?rainbowHeat(rainbowSignal([bands.low,bands.mid,bands.high],sunNum('spectrumGain',100)/100),sunNum('rainbowLowThreshold',12)/100,sunNum('rainbowRedThreshold',58)/100):(spectrum?raw:energy);
+    updateSpectrumMeter(bands,meter);
     if(spectrum){
       updateMeasuredTravelingSpectrum(canvas,bands,live,now);
       return;
@@ -7760,16 +7791,23 @@ Vector ${vector}. ${pair[1]}.`;
     const rgb=[0,1,2].map(c=>Math.round((colors[0][c]*weights[0]+colors[1][c]*weights[1]+colors[2][c]*weights[2])/sum));
     return {rgb,alpha:peak};
   }
-  // Rainbow maps measured mid/treble accents to heat. It is a separate
-  // palette, not a change to Water's existing frequency-color formula.
-  function rainbowRippleColor(levels,lowHue,midHue,highHue,separation){
-    const peak=Math.max(...levels);
-    if(peak<=0)return {rgb:[0,0,0],alpha:0};
-    const heat=clamp(Math.max(levels[0]*.28,levels[1],levels[2]*1.15),0,1);
-    const warm=clamp((heat-.16)/.84,0,1);
-    const middle=clamp(warm/.60,0,1),hot=clamp((warm-.60)/.40,0,1);
-    const hue=warm<=.60?lerp(lowHue,midHue,middle):lerp(midHue,highHue,hot);
-    return {rgb:hslRgb(hue,.94,.46+warm*.12),alpha:peak};
+  // Rainbow uses a fixed intensity lookup table, not mixed frequency hues.
+  // Band gain shapes real FFT inputs; the visual gain and endpoints alone
+  // determine heat. Every point of a traveling crest follows the same table.
+  const RAINBOW_STOPS=[[0,[12,36,145]],[.20,[20,93,247]],[.40,[0,209,151]],[.60,[255,224,30]],[.80,[255,105,12]],[1,[255,20,12]]];
+  function rainbowSignal(levels,gain){
+    return Math.max(levels[0]*.65,levels[1],levels[2])*clamp(gain,0,3);
+  }
+  function rainbowHeat(signal,low,red){
+    const floor=clamp(low,0,.45),ceiling=Math.max(floor+.05,clamp(red,.10,1));
+    return clamp((signal-floor)/(ceiling-floor),0,1);
+  }
+  function rainbowRippleColor(levels,gain,low,red){
+    const signal=rainbowSignal(levels,gain),heat=rainbowHeat(signal,low,red);
+    if(signal<=0)return {rgb:[0,0,0],alpha:0};
+    let i=1;while(i<RAINBOW_STOPS.length-1&&heat>RAINBOW_STOPS[i][0])i++;
+    const a=RAINBOW_STOPS[i-1],b=RAINBOW_STOPS[i],fraction=(heat-a[0])/(b[0]-a[0]);
+    return {rgb:a[1].map((v,k)=>Math.round(lerp(v,b[1][k],fraction))),alpha:clamp(Math.pow(signal,.62),0,1)};
   }
   function rippleRadialProfile(history,head,range,count,width){
     const levels=new Float32Array(count*3),step=range/(count-1);
@@ -7849,7 +7887,8 @@ Vector ${vector}. ${pair[1]}.`;
     if(master<=0)return;
     const gap=clamp(sunNum('gap',0)/100,0,.85);
     const count=Math.min(1000,Math.max(64,Math.ceil(range/1.3)+1));
-    const profile=rippleRadialProfile(sunSpectrumBandHistory,head,range,count,lerp(2,24,thickness));
+    const rainbow=sunRenderingMode==='rainbow';
+    const profile=rippleRadialProfile(sunSpectrumBandHistory,head,range,count,rainbow?lerp(1,8,thickness):lerp(2,24,thickness));
     const gradient=ctx.createRadialGradient(center,center,inner*scale,center,center,outer*scale);
     const heights=new Float32Array(count);
     for(let row=0;row<count;row++)heights[row]=Math.max(profile[row*3],profile[row*3+1],profile[row*3+2]);
@@ -7859,12 +7898,12 @@ Vector ${vector}. ${pair[1]}.`;
     for(let row=0;row<count;row++){
       const q=row/(count-1),d=q*range;
       const intensities=[0,1,2].map(k=>spectrumLight(profile[row*3+k],master,dynamics,contrast));
-      const ripple=sunRenderingMode==='rainbow'?rainbowRippleColor(intensities,sunNum('lowHue',230),sunNum('midHue',50),sunNum('highHue',0),separation):rippleColor(intensities,colors,separation);
+      const ripple=rainbow?rainbowRippleColor([profile[row*3],profile[row*3+1],profile[row*3+2]],master,sunNum('rainbowLowThreshold',12)/100,sunNum('rainbowRedThreshold',58)/100):rippleColor(intensities,colors,separation);
       // Gap cuts weak valleys only; it never generates artificial repeating rings.
       const gate=gap===0?1:sunFieldSmooth((ripple.alpha-gap*.65)/Math.max(.03,gap*.25));
       const edgeFade=sunFieldSmooth((range-d)/Math.max(12,range*.025));
       const alpha=clamp(ripple.alpha*edgeFade*gate,0,1);
-      const shaded=rippleRelief(ripple.rgb,heights[row],heights[Math.max(0,row-stride)],heights[Math.min(count-1,row+stride)],contrast);
+      const shaded=rainbow?ripple.rgb:rippleRelief(ripple.rgb,heights[row],heights[Math.max(0,row-stride)],heights[Math.min(count-1,row+stride)],contrast);
       gradient.addColorStop(q,'rgba('+shaded.join(',')+','+alpha.toFixed(4)+')');
     }
     ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(center,center,center,0,Math.PI*2);
@@ -9860,53 +9899,6 @@ window.GEIAmPrivateStudioBoot?.({audio,state,CONFIG,displayTitle,allowedCatalog,
   qrRadioTestBtn?.addEventListener('click',()=>open('../qr/radio/'));
   close?.addEventListener('click',shut);
   window.GEQRIntroTest={website:()=>open('../qr/'),radio:()=>open('../qr/radio/'),close:shut};
-})();
-
-// Sun Lab: direct vertical thumb scrolling and horizontal slider adjustment.
-(function enableSunLabTouchScroll(){
- const panel=document.getElementById('sunLabPanel'),grid=document.getElementById('sunLabGrid');
- if(!panel||!grid)return;
- let gesture=null;
- // Relative fine adjustment: grabbing anywhere on the slider never jumps its value.
- // One full track of thumb movement changes at most half the parameter range.
- function sliderDragValue(start,delta,width,min,max,step,direction){
-   const travel=Math.max(100,width-36),sign=direction==='rtl'?-1:1;
-   const raw=start+sign*delta/travel*(max-min)*.5;
-   return Math.max(min,Math.min(max,min+Math.round((raw-min)/step)*step));
- }
- function sliderAt(input,delta,start){
-   const rect=input.getBoundingClientRect(),min=Number(input.min||0),max=Number(input.max||100),step=Number(input.step)||1;
-   const value=sliderDragValue(start,delta,rect.width,min,max,step,getComputedStyle(input).direction);
-   if(Number(input.value)!==value){input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));}
- }
- grid.addEventListener('touchstart',event=>{
-   if(!panel.classList.contains('show')||event.touches.length!==1){gesture=null;return;}
-   const target=event.target,input=target.closest('input[type="range"]');
-   if(input?.disabled||target.closest('textarea,select,[contenteditable="true"]')){gesture=null;return;}
-   const t=event.touches[0];gesture={x:t.clientX,y:t.clientY,lastY:t.clientY,input,startValue:input?Number(input.value):0,mode:null};
-   if(input&&event.cancelable)event.preventDefault();
- },{passive:false});
- grid.addEventListener('touchmove',event=>{
-   if(!gesture||event.touches.length!==1)return;
-   const t=event.touches[0],dx=t.clientX-gesture.x,dy=t.clientY-gesture.y;
-   if(!gesture.mode&&Math.max(Math.abs(dx),Math.abs(dy))>=6)gesture.mode=gesture.input&&Math.abs(dx)>Math.abs(dy)?'slider':'scroll';
-   if(gesture.mode==='slider'){
-     sliderAt(gesture.input,dx,gesture.startValue);if(event.cancelable)event.preventDefault();event.stopPropagation();
-   }else if(gesture.mode==='scroll'&&event.cancelable){
-     grid.scrollTop+=gesture.lastY-t.clientY;event.preventDefault();event.stopPropagation();
-   }
-   gesture.lastY=t.clientY;
- },{passive:false});
- grid.addEventListener('touchend',event=>{
-   if(!gesture)return;
-   if(gesture.input&&gesture.mode!=='scroll'){
-     // A tap alone is intentionally harmless; only a horizontal drag changes a value.
-     gesture.input.dispatchEvent(new Event('change',{bubbles:true}));
-     if(event.cancelable)event.preventDefault();
-   }
-   gesture=null;
- },{passive:false});
- grid.addEventListener('touchcancel',()=>{gesture=null},{passive:true});
 })();
 
 // Native iPhone portrait must not rubber-band the entire Radio dashboard.

@@ -408,7 +408,7 @@ test('Aether shares canonical source; Fire stays in the complete album selector;
  assert.equal(complete('Fire'),true);state.selected.delete('fire2');assert.equal(complete('Fire'),false);assert.equal(complete('Empty'),false);
 });
 test('five public presets including Water and Rainbow remain and Glow follows measured audio',()=>{
- assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','rainbow','aurora','glow','waterfall']);
+ assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['aurora','glow','waterfall','spectrum','rainbow']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
  const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
@@ -449,7 +449,7 @@ test('Water profile remains exact and Rainbow has its own measured palette',()=>
  const warm=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
  assert.deepEqual([original.lowHue,original.midHue,original.highHue,original.spectrumSpeed,original.spectrumGain],[255,220,171,6,76]);
  assert.deepEqual([warm.lowHue,warm.midHue,warm.highHue],[230,50,0]);
- assert.match(html,/sunRenderingMode==='rainbow'\?rainbowRippleColor/);
+ assert.match(html,/rainbow\?rainbowRippleColor/);
 });
 test('website station shuffle uses only approved songs and inserts measured GEIDs',()=>{
  const start=html.indexOf('function buildStaticRadioRotation('),end=html.indexOf('async function fetchStaticRadioMaster()',start);
@@ -463,4 +463,21 @@ test('website station shuffle uses only approved songs and inserts measured GEID
  assert.deepEqual(shuffle.filter(t=>t.kind==='song').map(t=>t.url).sort(),songs.map(t=>t.url));
  let n=0;for(const t of shuffle){if(t.kind==='station_id'){assert.ok(n>=4&&n<=6);n=0;}else n++;}
  assert.deepEqual(build(songs.slice().reverse(),ids,'album',5),songs);
+});
+
+test('Rainbow maps measured energy through blue, green, yellow, orange and red without clipping band gain',()=>{
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+ const start=html.indexOf('  const RAINBOW_STOPS='),end=html.indexOf('  function rippleRadialProfile(',start);
+ const color=new Function('clamp','lerp',html.slice(start,end)+'return {rainbowHeat,rainbowRippleColor};')(clamp,lerp);
+ assert.deepEqual(color.rainbowRippleColor([.1,0,0],1,.12,.58).rgb,[12,36,145]);
+ assert.deepEqual(color.rainbowRippleColor([0,.58,0],1,.12,.58).rgb,[255,20,12]);
+ assert.equal(color.rainbowRippleColor([0,0,0],1,.12,.58).alpha,0);
+ const sampleStart=html.indexOf('  function measuredSpectrumBands('),sampleEnd=html.indexOf('  function auroraBandLevels(',sampleStart);
+ const sample=new Function('clamp','lerp',html.slice(sampleStart,sampleEnd)+'return measuredSpectrumBands;')(clamp,lerp);
+ const bins=new Uint8Array(64).fill(110);
+ const band=g=>sample(bins,'unknown',44100,[g,g,g],0,true).mid;
+ assert.ok(band(1)<band(3)&&band(3)<band(10)&&band(10)<1);
+ assert.ok(sample(bins,'unknown',44100,[1,1,1],1,true).mid>band(1));
+ assert.match(html,/id="sunSpectrumOptions"[^>]*hidden/);
+ assert.doesNotMatch(html,/function sliderDragValue|enableSunLabTouchScroll/);
 });

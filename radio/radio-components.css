@@ -2092,7 +2092,7 @@ html.ge-radio-ui body #sunLabPanel.show #sunLabGrid > *{flex:0 0 auto!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabGrid .sunlab-row{
  margin:0!important;padding:4px 2px!important;
 }
-html.ge-radio-ui body #sunLabPanel.show #sunLabGrid input[type=range]{touch-action:none!important}
+html.ge-radio-ui body #sunLabPanel.show #sunLabGrid input[type=range]{touch-action:auto!important}
 html.ge-radio-ui body #sunLabPanel.show #sunLabGrid::-webkit-scrollbar{width:5px}
 html.ge-radio-ui body #sunLabPanel.show #sunLabGrid::-webkit-scrollbar-thumb{background:#4a9ac0;border-radius:5px}
 html.ge-radio-ui body #sunLabPanel.show #geSunLabScrollRail:not([hidden]){
@@ -2181,8 +2181,8 @@ html.ge-radio-ui body #sunLabPanel.show #sunLabGrid .sunlab-row label{overflow-w
 #sunEQAura[data-mode="aurora"]{inset:-2%;filter:none!important}
 #sunEQAura,#sunEQFog{overflow:visible!important}
 .ge-sun-effect-layer{position:absolute;inset:0;overflow:visible;pointer-events:none}
-/* Exactly four buttons, with illumination for active effects and a thin
-   white underline for the selected editor. No additional controls or rows. */
+/* Four primary effects; Spectrum expands its two independently enabled styles.
+   Illumination marks active effects and the underline marks the selected editor. */
 html.ge-radio-ui body #sunLabPanel.show #sunLabModeBar .sunlab-modebtn{
  position:relative;min-height:32px!important;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;
 }
