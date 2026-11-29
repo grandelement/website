@@ -796,7 +796,7 @@ async function geHandleMerchandise(request,env,cors){
    routing from this endpoint. Protected by the existing owner session. */
 const GE_PUBLIC_SAVE_PATHS=new Set([
  'welcome','about','visual','albums','easySettings','merchandise','games',
- 'gateTiming','radioMoon','music.startupEnabled','music.firstTrack'
+ 'gateTiming','radioMoon','music.startupEnabled','music.firstTrack','music.radioPlaybackMode'
 ]);
 function gePublicValue(data,path){
  if(path.startsWith('music.'))return data?.music?.[path.slice(6)]??null;
@@ -833,6 +833,7 @@ async function geManagePublicSettings(request,env,cors){
   const next=structuredClone(current);
   for(const key of keys){
     const value=changes[key];
+    if(key==='music.radioPlaybackMode'&&!['shuffle','album'].includes(value))return json({ok:false,error:'Invalid radio playback mode.'},400,cors);
     if(key==='music.firstTrack'&&value===null){
       if(next.music&&typeof next.music==='object')delete next.music.firstTrack;
       continue;

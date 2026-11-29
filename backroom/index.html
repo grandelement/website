@@ -1046,6 +1046,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   </section>
     </div>
     <div id="brRouteAdvancedSection" data-br-music-section-panel="advanced" role="tabpanel" aria-labelledby="brMusicSectionAdvanced" hidden>
+      <section aria-label="Website radio playback mode">
+        <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
+        <select id="brRadioPlaybackMode"><option value="shuffle">SHUFFLE · STATION IDs</option><option value="album">ALBUM · CONSECUTIVE TRACKS</option></select>
+        <p class="brRouteHelp">Shuffle uses the approved Radio songs and GEIDs every 4–6 songs. Album keeps the approved tracks in album order with no inserted IDs. Save publishes the station mode.</p>
+      </section>
       <div id="brRouteRadioAux">
         <h3>LEGACY BLITZ / CLOUDFLARE</h3>
         <p class="brRouteHelp">Separate external station tools. Website Radio uses the published catalog selections without BLITZ.</p>
@@ -1901,7 +1906,7 @@ $('exportGithubConfig').addEventListener('click',async()=>{
   }
   const original=publisherBase;
   const keys=GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],original[key]));
-  const musicKeys=['startupEnabled','firstTrack'].filter(key=>!geGithubSame(cfg.music?.[key],original.music?.[key]));
+  const musicKeys=['startupEnabled','firstTrack','radioPlaybackMode'].filter(key=>!geGithubSame(cfg.music?.[key],original.music?.[key]));
   try{
     // Re-read GitHub-hosted public config before constructing a safe export.
     const response=await fetch('../config/site-live.json?review='+Date.now(),{cache:'no-store'});
@@ -2179,6 +2184,7 @@ function aboutPlainLinesFromHtml(raw){
   return lines;
 }
 function populate(){
+  $('brRadioPlaybackMode').value=cfg.music?.radioPlaybackMode==='album'?'album':'shuffle';
   $('brAlbumUniverseLayout').value=['squares','planets-touch','planets-gap'].includes((cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode))?(cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode):'planets-touch';
   $('brAlbumUniverseLayoutStatus').textContent='Publish Live to apply to every device.';
   $('brShuffleButtonStyle').value=cfg.albums?.shuffleButtonStyle==='classic'?'classic':'planets';
@@ -2223,7 +2229,9 @@ function populate(){
 }
 $('brAlbumUniverseLayout').addEventListener('change',()=>{mark();$('brAlbumUniverseLayoutStatus').textContent='Unsaved layout. Publish Live to apply globally.'});
 $('brShuffleButtonStyle').addEventListener('change',()=>{mark();$('brShuffleButtonStyleStatus').textContent='Unsaved design. Publish to apply globally.'});
+$('brRadioPlaybackMode').addEventListener('change',mark);
 function collect(){
+  cfg.music=cfg.music||{};cfg.music.radioPlaybackMode=$('brRadioPlaybackMode').value==='album'?'album':'shuffle';
   cfg.albums=cfg.albums||{};cfg.albums.albumUniverseMode=$('brAlbumUniverseLayout').value;cfg.albums.shuffleButtonStyle=$('brShuffleButtonStyle').value;
   cfg.version=Number(cfg.version)||1;cfg.mode='test';
   {
@@ -2624,13 +2632,13 @@ function geGithubSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
    baseline, patch ONLY edited keys through the signed Cloudflare publisher,
    then verify the exact values by re-reading GitHub. Existing master radio,
    station, playlists, Vault and music routing stay untouched. */
-window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY=()=>!!publisherBase&&($('brAlbumUniverseLayout').value!==(publisherBase.albums?.albumUniverseMode??publisherBase.music?.albumUniverseMode??'planets-touch')||$('brShuffleButtonStyle').value!==(publisherBase.albums?.shuffleButtonStyle==='classic'?'classic':'planets'));
+window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY=()=>!!publisherBase&&($('brRadioPlaybackMode').value!==(publisherBase.music?.radioPlaybackMode||'shuffle')||$('brAlbumUniverseLayout').value!==(publisherBase.albums?.albumUniverseMode??publisherBase.music?.albumUniverseMode??'planets-touch')||$('brShuffleButtonStyle').value!==(publisherBase.albums?.shuffleButtonStyle==='classic'?'classic':'planets'));
 window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(){
  if(!serverAuthenticated||!token())throw Error('Back Room owner login required. Sign in again.');
  if(!publisherBase)throw Error('The published website baseline did not load. Reopen Back Room before saving.');
  collect();
  const paths=GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
- for(const name of ['startupEnabled','firstTrack']){
+ for(const name of ['startupEnabled','firstTrack','radioPlaybackMode']){
    if(!geGithubSame(cfg.music?.[name]??null,publisherBase.music?.[name]??null))
      paths.push('music.'+name);
  }
@@ -5730,7 +5738,7 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
 <script src="./music-router.js?v=20261128-radio55-nav"></script>
 <script src="./music-section-nav.js?v=20261128-radio55-nav"></script>
-<script src="./save-center.js?v=20261128-radio55-nav"></script>
+<script src="./save-center.js?v=20261129-radio-mode"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

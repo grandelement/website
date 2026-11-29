@@ -407,8 +407,8 @@ test('Aether shares canonical source; Fire stays in the complete album selector;
  const complete=Function('selectableAlbumTracks','state',music.slice(startSelection,endSelection)+'return albumFullySelected;')(album=>album==='Fire'?[{path:'fire1'},{path:'fire2'}]:[],state);
  assert.equal(complete('Fire'),true);state.selected.delete('fire2');assert.equal(complete('Fire'),false);assert.equal(complete('Empty'),false);
 });
-test('four public presets including restored Aurora remain and Glow follows measured audio',()=>{
- assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
+test('five public presets including Water and Rainbow remain and Glow follows measured audio',()=>{
+ assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','rainbow','aurora','glow','waterfall']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
  const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
@@ -439,4 +439,28 @@ test('EQ hue previews match all seven color sliders and relative Waterfall hues'
  assert.equal(hue('slAltHue',68,0),278);
  assert.equal(hue('slAltHue',100,100),50);
  assert.match(html,/if\(SUN_HUE_CONTROLS.includes\(id\)\)refreshSunHuePreviews\(\)/);
+});
+
+test('Water profile remains exact and Rainbow has its own measured palette',()=>{
+ assert.match(html,/data-sun-mode="spectrum"[^>]*>Water<\/button>/);
+ assert.match(html,/data-sun-mode="rainbow"[^>]*>Rainbow<\/button>/);
+ assert.match(html,/spectrum:'spectrum',rainbow:'spectrum'/);
+ const original=JSON.parse(/spectrum:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ const warm=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ assert.deepEqual([original.lowHue,original.midHue,original.highHue,original.spectrumSpeed,original.spectrumGain],[255,220,171,6,76]);
+ assert.deepEqual([warm.lowHue,warm.midHue,warm.highHue],[230,50,0]);
+ assert.match(html,/sunRenderingMode==='rainbow'\?rainbowRippleColor/);
+});
+test('website station shuffle uses only approved songs and inserts measured GEIDs',()=>{
+ const start=html.indexOf('function buildStaticRadioRotation('),end=html.indexOf('async function fetchStaticRadioMaster()',start);
+ assert.ok(start>=0&&end>start);
+ const build=new Function('CONFIG','radio2ValidTrack','orderedSort',html.slice(start,end)+'return buildStaticRadioRotation;')({STATION_ID_MIN_SONGS:4,STATION_ID_MAX_SONGS:6},()=>true,(a,b)=>a.localeCompare(b));
+ const songs=Array.from({length:36},(_,i)=>({url:String(i).padStart(2,'0'),kind:'song'}));
+ const ids=[{url:'id',kind:'station_id'}];
+ const shuffle=build(songs,ids,'shuffle',5);
+ assert.deepEqual(shuffle,build(songs,ids,'shuffle',5));
+ assert.notDeepEqual(shuffle.filter(t=>t.kind==='song'),songs);
+ assert.deepEqual(shuffle.filter(t=>t.kind==='song').map(t=>t.url).sort(),songs.map(t=>t.url));
+ let n=0;for(const t of shuffle){if(t.kind==='station_id'){assert.ok(n>=4&&n<=6);n=0;}else n++;}
+ assert.deepEqual(build(songs.slice().reverse(),ids,'album',5),songs);
 });
