@@ -44,3 +44,10 @@ test('the four owner-marked transitions start preparation at the beginning, incl
  src=engine.select(next);assert.match(src,/^blob:/);assert.equal(engine.source(),next);
  assert.equal(audio.dataset.geNextTrackState,'');
 });
+
+test('song title never displays the internal next-recording buffer state',()=>{
+ const html=readFileSync('radio/index.html','utf8');
+ const css=readFileSync('radio/radio-components.css','utf8');
+ assert.doesNotMatch(html,/geUpdateNextTrackIndicator|titleBtn\.dataset\.geNextTrackState/);
+ assert.doesNotMatch(css,/data-ge-next-track-state|NEXT READY/);
+});
