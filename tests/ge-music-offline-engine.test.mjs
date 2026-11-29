@@ -481,3 +481,17 @@ test('Rainbow maps measured energy through blue, green, yellow, orange and red w
  assert.match(html,/id="sunSpectrumOptions"[^>]*hidden/);
  assert.doesNotMatch(html,/function sliderDragValue|enableSunLabTouchScroll/);
 });
+
+test('personal effect zero is the approved midpoint and never rewrites owner presets',()=>{
+ const start=html.indexOf('  function sunOffsetValue('),end=html.indexOf('  const SUN_PUBLIC_PREF_KEY=',start);
+ assert.ok(start>=0&&end>start);
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const mapper=new Function('clamp',html.slice(start,end)+'return {sunOffsetValue,sunValueOffset};')(clamp);
+ for(const [base,cap] of [[64,120],[1000,1500],[43,95],[78,125]]){
+  assert.equal(mapper.sunOffsetValue(0,base,cap),base);assert.equal(mapper.sunOffsetValue(-100,base,cap),0);assert.equal(mapper.sunOffsetValue(100,base,cap),cap);assert.equal(mapper.sunValueOffset(base,base,cap),0);
+ }
+ const rainbow=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ assert.deepEqual([rainbow.bass,rainbow.mid,rainbow.treble,rainbow.compression,rainbow.spectrumGain],[64,64,1000,0,78]);
+ assert.match(html,/function savePersonalSun\(/);assert.match(html,/function resetPersonalSun\(/);assert.match(html,/if\(before.personal\)/);
+ assert.match(html,/id="sunLabPersonalToggle"/);assert.match(html,/input.min=centered\?'-100'/);
+});
