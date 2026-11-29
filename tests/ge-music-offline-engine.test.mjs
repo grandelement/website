@@ -495,3 +495,16 @@ test('personal effect zero is the approved midpoint and never rewrites owner pre
  assert.match(html,/function savePersonalSun\(/);assert.match(html,/function resetPersonalSun\(/);assert.match(html,/if\(before.personal\)/);
  assert.match(html,/id="sunLabPersonalToggle"/);assert.match(html,/input.min=centered\?'-100'/);
 });
+
+test('scheduled Radio uses one native play request and reports permission rather than a false connection',()=>{
+ const start=html.indexOf('function requestRadio2NativePlay('),end=html.indexOf('\n}',start)+2;
+ assert.ok(start>=0&&end>start);
+ assert.match(html.slice(start,end),/play=audio\.play\(\)/);
+ assert.doesNotMatch(html.slice(start,end),/audio\.load\(|audio\.src\s*=/);
+ assert.match(html.slice(start,end),/!userGesture&&\(radio2PlayPending\|\|liveState\.autoplayBlocked\)/);
+ assert.match(html.slice(start,end),/error\?\.name==='NotAllowedError'/);
+ assert.match(html.slice(start,end),/setLiveStatus\('TAP RADIO TO PLAY'\)/);
+ assert.match(html,/if\(!deferPlay\)radio2PlayCurrent\(\{userGesture\}\)/);
+ assert.match(html,/if\(radio2.active\)\{setLiveStatus\('',false\);setStatus\('Grand Element Radio'\);\}/);
+ assert.doesNotMatch(html,/titleBtn\.textContent='Connecting to Grand Element Radio/);
+});

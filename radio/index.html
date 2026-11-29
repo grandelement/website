@@ -2343,6 +2343,7 @@ function requestUserPause(){
   liveState.userPauseUntil=Date.now()+2500;
   // Lock-screen PAUSE is deliberate: later foreground recovery must respect it.
   liveState.wantedPlayback=false;
+  if(radio2.active)invalidateRadio2Play();
   liveState.backgroundWasPlaying=false;
   liveState.backgroundReconnectNeeded=false;
   clearLiveReconnect();
@@ -2448,7 +2449,7 @@ function updateRadioStartupCue(){
     if(label&&label.textContent!=='RADIO')label.textContent='RADIO';
     const source=radio2.active?(radio2.kind==='master'?'GE Radio':radio2.kind==='bangers'?'GE Bangers Radio':'GE backup radio'):'BLITZ Radio 1';
     button.setAttribute('aria-label',connected?'Stop '+source:'Play '+source);
-    button.setAttribute('aria-busy',String((state.live||state.livePreparing)&&!signalReady));
+    button.setAttribute('aria-busy',String((state.live||state.livePreparing)&&!signalReady&&!liveState.autoplayBlocked));
   }
   const shipPlayButton=$('shipPlay');
   if(shipPlayButton){
@@ -2666,6 +2667,48 @@ function clearRadio1Retry(){
 }
 const RADIO2_PROGRAM='https://ge-radio-sync.grandelement.workers.dev/v1/program';
 const radio2={active:false,loading:false,program:null,kind:'',offset:0,index:-1,url:'',title:'',attempt:0,run:0,retryTimer:0};
+let radio2PlayPending=null,radio2PlaySerial=0;
+function invalidateRadio2Play(){
+  radio2PlaySerial++;radio2PlayPending=null;liveState.autoplayBlocked=false;
+}
+// Single native play path for scheduled Radio: initial load, trusted tap,
+// metadata readiness, lock-screen resume and the next scheduled recording.
+function requestRadio2NativePlay(userGesture=false){
+  if(!radio2.active||!state.live||!liveState.wantedPlayback||!radio2.url||
+     navigator.onLine===false||window.GEGate?.isExpiredLocked?.()||
+     window.GEIAmStudio?.isRadioSuspended?.()||recentUserPause())return;
+  if(!audio.paused&&!userGesture)return;
+  if(observedRadio2Progress&&!audio.paused)return;
+  if(!userGesture&&(radio2PlayPending||liveState.autoplayBlocked))return;
+  const serial=++radio2PlaySerial,run=radio2.run,url=radio2.url;
+  liveState.autoplayBlocked=false;
+  audio.muted=false;audio.defaultMuted=false;audio.volume=desiredPlaybackVolume(url);
+  // The real trusted click calls play synchronously on the SAME source.
+  // Do not await a network probe, EQ promise, or second connection worker.
+  let play;
+  try{play=audio.play();}catch(error){play=Promise.reject(error);}
+  const pending=Promise.resolve(play);
+  radio2PlayPending=pending;
+  void window.GEResumeLiveEQ?.();
+  const current=()=>serial===radio2PlaySerial&&run===radio2.run&&radio2.active&&state.live&&liveState.wantedPlayback&&url===radio2.url;
+  pending.then(()=>{
+    if(!current())return;
+    liveState.autoplayBlocked=false;
+    setLiveStatus('',false);
+    updateRadioStartupCue();
+  },error=>{
+    if(!current()||error?.name==='AbortError')return;
+    if(error?.name==='NotAllowedError'){
+      liveState.autoplayBlocked=true;
+      setLiveStatus('TAP RADIO TO PLAY');
+      setStatus('Tap RADIO to start audio');
+    }else{
+      setLiveStatus('RADIO · AUDIO UNAVAILABLE · TAP RADIO TO RETRY');
+    }
+    updateRadioStartupCue();
+  }).finally(()=>{if(radio2PlayPending===pending)radio2PlayPending=null;});
+}
+
 let radioAlbumPreload=null;
 function clearRadioAlbumPreload(){radioAlbumPreload?.remove();radioAlbumPreload=null;}
 function preloadRadioAlbumNext(slot){
@@ -2827,7 +2870,7 @@ async function preloadStaticRadio(){
  })().finally(()=>{if(!geStaticProgram)geStaticLoading=null;});
  return geStaticLoading;
 }
-function staticRadioBegin(program,shouldPlay){
+function staticRadioBegin(program,shouldPlay,userGesture=false){
  if(!program||!(state.live||state.livePreparing))return;
  clearRadioWatch();clearLiveReconnect();clearRadio1Retry();
  radioTimedOut=false;radioReconnectFailures=0;
@@ -2835,9 +2878,8 @@ function staticRadioBegin(program,shouldPlay){
  radio2.offset=0;radio2.active=true;radio2.loading=false;
  state.live=true;state.livePreparing=false;
  syncModeButtons();updateRadioStartupCue();
- setLiveStatus((radio2.kind==='master'?'GE RADIO':radio2.kind==='bangers'?'BANGERS':'GE BACKUP')+
-   (shouldPlay?' · CONNECTING…':' · READY · TAP RADIO TO PLAY'));
- if(shouldPlay)radio2PlayCurrent();
+ setLiveStatus(shouldPlay?'':'TAP RADIO TO PLAY',!shouldPlay);
+ if(shouldPlay)radio2PlayCurrent({userGesture});
 }
 function startStaticRadio({deferPlay=false,userGesture=false}={}){
  if(window.GEGate?.isExpiredLocked?.()){window.GEGate.restore?.();return Promise.resolve();}
@@ -2850,14 +2892,14 @@ function startStaticRadio({deferPlay=false,userGesture=false}={}){
   liveState.returnTime=Number(audio.currentTime)||0;
  }
  liveState.wantedPlayback=!deferPlay;
- if(userGesture)liveState.userActivated=true;
+ if(userGesture){liveState.userActivated=true;liveState.userPauseUntil=0;}
  state.live=true;state.livePreparing=false;syncModeButtons();
  if(radio2.active){
-  if(!deferPlay)radio2PlayCurrent();
+  if(!deferPlay)radio2PlayCurrent({userGesture});
   return Promise.resolve();
  }
  if(geStaticProgram){
-  staticRadioBegin(geStaticProgram,liveState.wantedPlayback);
+  staticRadioBegin(geStaticProgram,liveState.wantedPlayback,userGesture);
   return Promise.resolve();
  }
  if(radio2.loading)return geStaticLoading||Promise.resolve();
@@ -2874,7 +2916,7 @@ function startStaticRadio({deferPlay=false,userGesture=false}={}){
   }
  });
 }
-function radio2PlayCurrent({forceReload=false}={}){
+function radio2PlayCurrent({forceReload=false,userGesture=false}={}){
   if(!radio2.active||!state.live||!liveState.wantedPlayback||navigator.onLine===false||window.GEGate?.isExpiredLocked?.()||window.GEIAmStudio?.isRadioSuspended?.())return;
   if(radio2.retryTimer){clearTimeout(radio2.retryTimer);radio2.retryTimer=0;}
   const slot=radio2Current();
@@ -2885,13 +2927,15 @@ function radio2PlayCurrent({forceReload=false}={}){
   const url=new URL(slot.track.url,location.origin).href;
   const changed=forceReload||!!audio.error||url!==radio2.url||radio2.index!==slot.index||audio.src!==url;
   if(changed){
+    invalidateRadio2Play();
     lastRadio2Time=NaN;observedRadio2Progress=false;liveState.signalReady=false;updateRadioStartupCue();
     radio2.index=slot.index;radio2.url=url;
     radio2.title=String(slot.track.title||'').trim();
     state.currentURL=url;
     // Selecting the stream URL is not proof that Safari played its audio.
     // Show the track title only after real forward-time progress.
-    titleBtn.textContent='Connecting to Grand Element Radio…';
+    titleBtn.textContent='Grand Element Radio';
+    setLiveStatus('',false);
     refreshLoveButton();
     try{window.GEVault?.setTrackMetadata?.(audio,{
       track_id:slot.track.path||url,title:radio2.title,
@@ -2925,21 +2969,9 @@ function radio2PlayCurrent({forceReload=false}={}){
     // This is a synchronized radio clock, not a personal playlist.
     try{audio.currentTime=Math.min(slot.seconds,Number(slot.track.duration_ms)/1000-.35);}catch(_e){}
   }
-  if(audio.paused){
-    // Arm the shared analyser after assigning the actual station recording.
-    // On a trusted tap this remains in the same user-activation task.
-    void window.GEResumeLiveEQ?.();
-    let p;try{p=audio.play();}catch(error){p=Promise.reject(error);}
-    if(p&&typeof p.catch==='function')p.catch(error=>{
-      if(/NotAllowedError/i.test(String(error?.name||''))){
-        liveState.autoplayBlocked=true;updateRadioStartupCue();
-        setLiveStatus('RADIO · TAP RADIO TO LISTEN');
-      }else{
-        setLiveStatus('RADIO 2 · RECONNECTING…');
-      }
-    });
-  }
+  requestRadio2NativePlay(userGesture);
 }
+
 async function switchToRadio2(reason='radio1_unavailable'){
   if(GE_RADIO2_DISABLED)return retryRadio1Only(reason);
   if(radio2.loading||radio2.active||(!state.live&&!state.livePreparing))return;
@@ -2983,6 +3015,7 @@ async function switchToRadio2(reason='radio1_unavailable'){
   }
 }
 function resetRadio2(){
+  invalidateRadio2Play();
   clearRadioAlbumPreload();
   if(radio2.retryTimer)clearTimeout(radio2.retryTimer);
   radio2.retryTimer=0;radio2.attempt=0;
@@ -5103,8 +5136,8 @@ audio.addEventListener('timeupdate',()=>{
       refreshLoveButton();
       setLiveMediaSession();
       syncMainTransport();
-      setLiveStatus((radio2.kind==='master'?'GE RADIO':radio2.kind==='bangers'?'BANGERS':'GE BACKUP')+' · CONNECTED');
-      setStatus('Grand Element Radio · local synchronized playlist active');
+      setLiveStatus('',false);
+      setStatus('Grand Element Radio');
       updateRadioStartupCue();
       }
     }
@@ -5118,7 +5151,15 @@ audio.addEventListener('canplay',()=>{
   if(!(state.live||state.livePreparing)||audio.error)return;
   if(radio2.active){if(!radio2.url||audio.currentSrc!==radio2.url)return;}
   else if(!String(audio.currentSrc||audio.src||'').startsWith(String(CONFIG.LIVE_STREAM_URL||'')))return;
-  liveState.signalReady=true;updateRadioStartupCue();
+  liveState.signalReady=true;
+  if(radio2.active){
+    if(liveState.autoplayBlocked)setLiveStatus('TAP RADIO TO PLAY');
+    else{
+      setLiveStatus('',false);
+      if(audio.paused&&liveState.wantedPlayback)requestRadio2NativePlay();
+    }
+  }
+  updateRadioStartupCue();
 });
 // Safari sometimes advances an Icecast player's currentTime without sending
 // reliable "timeupdate" events. Sample that SAME native player's clock as a
@@ -5190,20 +5231,21 @@ audio.addEventListener('playing',()=>{
     radioReconnectFailures=0;
     liveState.hasPlayed=true;liveState.everPlayed=true;
     if(state.livePreparing){state.livePreparing=false;state.live=true;syncModeButtons();}
-    setLiveStatus(radio2.active?'RADIO 2 · CONNECTING…':'RADIO 1 · CONNECTING…');
-    setStatus('Grand Element Radio · checking playback');
+    if(radio2.active){setLiveStatus('',false);setStatus('Grand Element Radio');}
+    else if(!observedRadio1Progress){setLiveStatus('RADIO 1 · CONNECTING…');setStatus('Grand Element Radio · checking playback');}
+    else{setLiveStatus('',false);setStatus('Grand Element Radio');}
     updateRadioStartupCue();
   }
 });
 audio.addEventListener('waiting',()=>{
   if(state.live&&!audio.paused){
-    if(radio2.active){setLiveStatus('RADIO 2 · BUFFERING…');}
+    if(radio2.active){if(audio.readyState<3)setLiveStatus('RADIO · BUFFERING…');}
     else{setLiveStatus('RADIO 1 · BUFFERING…');watchRadioConnection();}
   }
 });
 audio.addEventListener('stalled',()=>{
   if(state.live&&!audio.paused){
-    if(radio2.active){setLiveStatus('RADIO 2 · RECONNECTING…');}
+    if(radio2.active){if(audio.readyState<3)setLiveStatus('RADIO · BUFFERING…');}
     else{setLiveStatus('RADIO 1 · RECONNECTING…');watchRadioConnection();}
   }
 });
@@ -5225,7 +5267,7 @@ audio.addEventListener('play',()=>{
   try{ navigator.mediaSession.playbackState='playing'; }catch(_e){}
 });
 audio.addEventListener('pause',()=>{
-  if(state.live||state.livePreparing){observedRadio1Progress=false;observedRadio2Progress=false;lastRadio1Time=lastRadio2Time=NaN;updateRadioStartupCue();}
+  if((state.live||state.livePreparing)&&audio.paused){observedRadio1Progress=false;observedRadio2Progress=false;lastRadio1Time=lastRadio2Time=NaN;updateRadioStartupCue();}
   const backgroundInterruption=
     state.live &&
     document.hidden &&
@@ -5245,8 +5287,8 @@ audio.addEventListener('pause',()=>{
     if(!audio.ended && !audio.error && !window.GEIAmStudio?.isMusicStopped?.()){
       try{
         if('audioSession' in navigator)navigator.audioSession.type='playback';
-        const resume=audio.play();
-        if(resume&&typeof resume.catch==='function')resume.catch(()=>{});
+        if(radio2.active)requestRadio2NativePlay();
+        else{const resume=audio.play();if(resume&&typeof resume.catch==='function')resume.catch(()=>{});}
       }catch(_e){}
     }
     return;
@@ -5256,7 +5298,11 @@ audio.addEventListener('pause',()=>{
     liveState.needsFreshEdge=true;
   }
   if(state.live&&recentUserPause())setLiveStatus('RADIO • paused. Tap RADIO to resume.');
-  if(!audio.ended) setStatus(state.live?'RADIO paused':'Paused');
+  if(!audio.ended&&audio.paused&&!liveState.internalReset){
+    if(radio2.active&&liveState.wantedPlayback&&!recentUserPause()){
+      if(liveState.autoplayBlocked)setLiveStatus('TAP RADIO TO PLAY');
+    }else setStatus(state.live?'RADIO paused':'Paused');
+  }
   try{ navigator.mediaSession.playbackState='paused'; }catch(_e){}
   try{if(typeof GE_IOS_AUDIO!=='undefined'&&GE_IOS_AUDIO)eqTapAudio?.pause();}catch(_e){}
   updateRadioStartupCue();
@@ -5297,6 +5343,7 @@ audio.addEventListener('error',()=>{
 audio.addEventListener('canplay',()=>{
   if(audio.dataset.retry==='1'){
     audio.dataset.retry='';
+    if(radio2.active){requestRadio2NativePlay();return;}
     audio.play().catch(()=>{});
   }
 });
@@ -5317,14 +5364,18 @@ window.addEventListener('online',()=>{
   }
 });
 
-['touchstart','pointerdown','mousedown','keydown'].forEach(eventName=>{
-  window.addEventListener(eventName,()=>{
-    if(window.GEIAmStudio?.isRadioSuspended?.())return;
-    state.userStarted=true;
-    audio.muted=false;
-    audio.volume=desiredPlaybackVolume(state.currentURL);
-  },{capture:true,passive:true,once:true});
-});
+// One trusted interaction recovery for the scheduled station. Never hijack
+// a control explicitly selecting personal music, navigation, Gate or STOP.
+// An automatic load cannot manufacture Safari's required user gesture.
+window.addEventListener('click',event=>{
+  if(!event.isTrusted||!GE_STATIC_RADIO_PRIMARY||!state.live||!liveState.wantedPlayback||
+     recentUserPause()||window.GEGate?.isExpiredLocked?.()||
+     window.GEIAmStudio?.isRadioSuspended?.()||geInlineMusicActive||
+     observedRadio2Progress||(!audio.paused&&!liveState.autoplayBlocked))return;
+  const target=event.target;
+  if(target?.closest?.('button,a,input,select,textarea,[role="button"],#geMusicV5Host,#geInlineMusicPanel,#geGate,#iamStudio'))return;
+  void requestRadioStart({userGesture:true});
+},{capture:true,passive:true});
 
 // Background controller: one owner, one set of listeners, no duplicate changes.
 (function createBackgroundController(){
@@ -10082,7 +10133,7 @@ gateTestBtn?.addEventListener('click',()=>{
   if(offlinePlaybackMode())setStatus('OFFLINE · loading saved Grand Element songs');
   else{
     setLiveStatus('',false);
-    setStatus('Grand Element Radio · connecting…');
+    setStatus('Grand Element Radio');
   }
   // Recheck a signed, revocable Vault grant from this browser after every
   // reload, including VPN changes. No code or password is stored.
