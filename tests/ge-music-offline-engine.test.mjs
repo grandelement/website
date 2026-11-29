@@ -478,7 +478,7 @@ test('Rainbow maps measured energy through blue, green, yellow, orange and red w
  const band=g=>sample(bins,'unknown',44100,[g,g,g],0,true).mid;
  assert.ok(band(1)<band(3)&&band(3)<band(10)&&band(10)<1);
  assert.ok(sample(bins,'unknown',44100,[1,1,1],1,true).mid>band(1));
- assert.match(html,/id="sunSpectrumOptions"[^>]*hidden/);
+ assert.doesNotMatch(html,/id="sunSpectrumOptions"/);
  assert.doesNotMatch(html,/function sliderDragValue|enableSunLabTouchScroll/);
 });
 
@@ -493,7 +493,7 @@ test('personal effect zero is the approved midpoint and never rewrites owner pre
  const rainbow=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
  assert.deepEqual([rainbow.bass,rainbow.mid,rainbow.treble,rainbow.compression,rainbow.spectrumGain],[64,64,1000,0,78]);
  assert.match(html,/function savePersonalSun\(/);assert.match(html,/function resetPersonalSun\(/);assert.match(html,/if\(before.personal\)/);
- assert.match(html,/id="sunLabPersonalToggle"/);assert.match(html,/input.min=centered\?'-100'/);
+ assert.match(html,/data-sun-enable="spectrum"/);assert.match(html,/input.min=centered\?'-100'/);
 });
 
 test('scheduled Radio uses one native play request and reports permission rather than a false connection',()=>{
@@ -507,4 +507,19 @@ test('scheduled Radio uses one native play request and reports permission rather
  assert.match(html,/if\(!deferPlay\)radio2PlayCurrent\(\{userGesture\}\)/);
  assert.match(html,/if\(radio2.active\)\{setLiveStatus\('',false\);setStatus\('Grand Element Radio'\);\}/);
  assert.doesNotMatch(html,/titleBtn\.textContent='Connecting to Grand Element Radio/);
+});
+
+
+test('effect activation and editor selection are independent; every primary effect is directly accessible',()=>{
+ for(const mode of ['spectrum','rainbow','aurora','glow','waterfall']){
+  assert.ok(html.includes('data-sun-enable="'+mode+'"'));
+  assert.ok(html.includes('data-sun-mode="'+mode+'"'));
+ }
+ const start=html.indexOf("modeBar.addEventListener('change'"),end=html.indexOf("const controlPages=",start);
+ const handlers=html.slice(start,end);
+ assert.match(handlers,/changeSunEnabled\(box.dataset.sunEnable,box.checked\)/);
+ assert.match(handlers,/chooseSunMode\(btn.dataset.sunMode\)/);
+ assert.doesNotMatch(handlers,/pointerdown|pointerup|held/);
+ assert.doesNotMatch(html,/sunSpectrumDisclosure|sunLabPersonalToggle|geSunLabScrollRail/);
+ assert.match(html,/id="sunLabControlPages"/);
 });

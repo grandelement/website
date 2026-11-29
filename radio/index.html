@@ -138,7 +138,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
-<link rel="stylesheet" href="./radio-components.css?v=20261129-personal-effects" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261129-independent-effect-controls" data-ge-css="components">
 
 
 
@@ -827,15 +827,15 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="ge-sunlab-header-actions"><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button><button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button><button id="sunLabLocalReset" type="button" class="sunlab-mini" hidden>RESET</button><button id="sunLabUndo" type="button" class="sunlab-mini" hidden disabled title="Undo last Sun Lab adjustment" aria-label="Undo last Sun Lab adjustment">UNDO ↶</button><button id="sunLabClose" type="button" class="sunlab-mini">CLOSE ✕</button></div>
     </div>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
-    <div id="sunLabPersonalActions" hidden><button id="sunLabPersonalToggle" class="sunlab-mini" type="button" aria-pressed="false">OFF</button><span id="sunLabPersonalStatus" role="status">0 = original · SAVE to keep</span></div>
+    <div id="sunLabPersonalActions" hidden><span id="sunLabPersonalStatus" role="status">0 = original · SAVE to keep</span></div>
     <div id="sunLabModeBar" class="sunlab-modebar" aria-label="Sun EQ effect modes">
-      <button id="sunSpectrumDisclosure" class="sunlab-modebtn" type="button" aria-expanded="false" aria-controls="sunSpectrumOptions">Spectrum</button>
-      <button class="sunlab-modebtn" type="button" data-sun-mode="aurora" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Aurora</button>
-      <button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Glow</button>
-      <button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Waterfall</button>
-      <div id="sunSpectrumOptions" class="sunlab-spectrum-options" role="group" aria-label="Spectrum styles" hidden><button class="sunlab-modebtn" type="button" data-sun-mode="spectrum" aria-pressed="false" title="Tap to switch on or off. Hold to select for editing without switching.">Water</button><button class="sunlab-modebtn" type="button" data-sun-mode="rainbow" aria-pressed="false" title="Tap to switch on or off. Hold to edit Rainbow.">Rainbow</button></div>
+      <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="spectrum" aria-label="Enable Water effect"><button class="sunlab-modebtn" type="button" data-sun-mode="spectrum" aria-pressed="false" title="Edit Water controls">Water</button></div>
+      <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="rainbow" aria-label="Enable Rainbow effect"><button class="sunlab-modebtn" type="button" data-sun-mode="rainbow" aria-pressed="false" title="Edit Rainbow controls">Rainbow</button></div>
+      <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="aurora" aria-label="Enable Aurora effect"><button class="sunlab-modebtn" type="button" data-sun-mode="aurora" aria-pressed="false" title="Edit Aurora controls">Aurora</button></div>
+      <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="glow" aria-label="Enable Glow effect"><button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Edit Glow controls">Glow</button></div>
+      <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="waterfall" aria-label="Enable Waterfall effect"><button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Edit Waterfall controls">Waterfall</button></div>
     </div>
-    <div id="sunLabModeHint" class="sunlab-modehint">Tap an effect to edit it.</div>
+    <div id="sunLabModeHint" class="sunlab-modehint">Check an effect to enable it; tap its name to edit.</div>
     <div id="sunLabPublishTools" hidden>
       <p id="sunLabPublishStatus" role="status" aria-live="polite" hidden></p>
       <button id="sunLabPublishDismiss" type="button" class="sunlab-mini" hidden aria-label="Dismiss save notification">DISMISS</button>
@@ -856,6 +856,7 @@ document.addEventListener('DOMContentLoaded',function(){
         <div class="spectrum-meter-line"><span>HIGH</span><div class="spectrum-meter-track"><i id="spectrumHighMeter"></i></div><b id="spectrumHighReadout">0%</b></div>
         <div class="spectrum-meter-line combined"><span>PULSE</span><div class="spectrum-meter-track"><i id="spectrumPulseMeter"></i></div><b id="spectrumPulseReadout">0%</b></div>
       </div>
+    <div id="sunLabControlPages" role="group" aria-label="Effect control groups" hidden><button type="button" data-sun-page="motion" aria-pressed="true">Shape &amp; Motion</button><button type="button" data-sun-page="response" aria-pressed="false">Sound &amp; Color</button></div>
     <div id="geSunLabScrollArea">
     <div id="sunLabGrid" class="sunlab-grid no-mode">
     <div id="geSpectrumSizeRow" class="ge-spectrum-size-row" hidden style="display:none"><label for="geSpectrumSize">Effect reach</label><output id="geSpectrumSizeValue">100%</output><input id="geSpectrumSize" type="range" min="0" max="100" step="1" value="100"><small>Small waves or waves that travel beyond the entire screen. Save your personal adjustments to keep them.</small></div>
@@ -912,7 +913,6 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-row"><label for="slOuterGlowHue">Outer Glow Color</label><output id="slOuterGlowHueVal"></output><span class="sun-hue-swatch" id="slOuterGlowHuePreview" aria-hidden="true"></span><input id="slOuterGlowHue" class="sun-hue-slider" type="range" min="0" max="360" step="1" value="188"><small>Changes the color of the outer glow independently.</small></div>
       <button id="sunLabImportLegacy" type="button" class="sunlab-mini" hidden>IMPORT PREVIOUS DEVICE SETTINGS</button>
     </div>
-    <div id="geSunLabScrollRail" hidden><input id="geSunLabScrollPosition" type="range" min="0" max="1000" value="0" step="1" aria-label="Scroll EQ controls from top to bottom" orient="vertical"></div>
     </div>
     <button id="sunLabAdvancedToggle" type="button" aria-expanded="false" aria-controls="sunLabAdvancedTools">TESTING & RESET TOOLS ▾</button>
     <div id="sunLabAdvancedTools" style="display:contents">
@@ -6188,21 +6188,13 @@ async function registerServiceWorker(){
   }
   function syncSunEnabledUI(){
     const on=sunEnabledModes.size>0;
+    document.querySelectorAll('[data-sun-enable]').forEach(box=>{box.checked=sunEnabledModes.has(box.dataset.sunEnable);});
     document.querySelectorAll('.sunlab-modebtn[data-sun-mode]').forEach(btn=>{
-      const enabled=sunEnabledModes.has(btn.dataset.sunMode),editing=btn.dataset.sunMode===sunLabEditMode;
-      btn.classList.toggle('active',enabled);
+      const editing=btn.dataset.sunMode===sunLabEditMode;
       btn.classList.toggle('ge-sun-editing',editing);
-      btn.setAttribute('aria-pressed',String(enabled));
-      btn.setAttribute('aria-label',modeLabel(btn.dataset.sunMode)+(enabled?' on':' off')+(editing?', selected for editing':''));
+      btn.setAttribute('aria-pressed',String(editing));
+      btn.setAttribute('aria-label','Edit '+modeLabel(btn.dataset.sunMode)+' controls');
     });
-    const personalToggle=$('sunLabPersonalToggle');
-    if(personalToggle){const active=sunEnabledModes.has(sunLabEditMode);personalToggle.textContent=active?'ON':'OFF';personalToggle.setAttribute('aria-pressed',String(active));personalToggle.setAttribute('aria-label',modeLabel(sunLabEditMode)+' '+(active?'on, switch off':'off, switch on'));}
-    const spectrumButton=$('sunSpectrumDisclosure');
-    if(spectrumButton){
-      const active=sunEnabledModes.has('spectrum')||sunEnabledModes.has('rainbow');
-      spectrumButton.classList.toggle('active',active);
-      spectrumButton.setAttribute('aria-label','Spectrum styles'+(active?' · effect on':' · effects off'));
-    }
     for(const id of ['sunLabBtn','shipSunLabBtn']){
       const button=$(id);if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
     }
@@ -6302,10 +6294,6 @@ async function registerServiceWorker(){
     $('sunLabUndo')?.addEventListener('click',undoSunLab);
     $('sunLabLocalSave')?.addEventListener('click',savePersonalSun);
     $('sunLabLocalReset')?.addEventListener('click',resetPersonalSun);
-    $('sunLabPersonalToggle')?.addEventListener('click',()=>{
-      if(geRadioSunLabPrivateAllowed()||!sunLabEditMode)return;
-      recordSunUndo();changeSunEnabled(sunLabEditMode,!sunEnabledModes.has(sunLabEditMode));
-    });
   }
   const SUN_EQ_PUBLISH_API='https://ge-backroom-publisher.grandelement.workers.dev';
   const SUN_EQ_PUBLISH_SESSION='GE_BACKROOM_PUBLISH_SESSION_V1';
@@ -6527,7 +6515,7 @@ async function registerServiceWorker(){
     const dismiss=$('sunLabPublishDismiss'),status=$('sunLabPublishStatus');
     if(dismiss)dismiss.hidden=!!show||!status||status.hidden;
     if(show){password?.focus();}else if(password){password.blur();password.value='';}
-    requestAnimationFrame(syncSunLabScrollRail);
+    requestAnimationFrame(syncSunLabControlPages);
   }
   function requestSunEQSave(){
     clearTimeout(sunPublishButtonTimer);
@@ -6634,30 +6622,31 @@ async function registerServiceWorker(){
     ids.forEach(id=>{const el=$(id);if(!el)return;const row=el.closest('.sunlab-row');if(row)row.style.display='grid';const label=el.closest('.sunlab-checks label');if(label)label.style.display='flex';});
     const checks=$('slRadialOn')?.closest('.sunlab-checks');if(checks){checks.style.display=[...checks.querySelectorAll('label')].some(l=>l.style.display!=='none')?'grid':'none';}
     const spectrumMeter=$('spectrumMeter');if(spectrumMeter)spectrumMeter.hidden=publicOnly||!['spectrum','rainbow','aurora'].includes(mode);
-    requestAnimationFrame(syncSunLabScrollRail);
+    requestAnimationFrame(syncSunLabControlPages);
     const radialLabel=$('slRadialOnLabel'),radialHelp=$('slRadialOnHelp');
     if(radialLabel)radialLabel.textContent=mode==='waterfall'?'Combine Radial Pulse':'Radial Outward';
     if(radialHelp)radialHelp.textContent=mode==='waterfall'?'Layer the normal outward pulse underneath the radial waterfall.':'The current sun pulse that expands away from the sun.';
   }
-  function syncSunLabScrollRail(){
-    const grid=$('sunLabGrid'),rail=$('geSunLabScrollRail'),slider=$('geSunLabScrollPosition');
-    if(!grid||!rail||!slider)return;
-    const extent=Math.max(0,grid.scrollHeight-grid.clientHeight);
-    rail.hidden=!sunLabPanel?.classList.contains('show')||extent<4;
-    slider.value=String(extent?Math.round(grid.scrollTop/extent*1000):0);
-    if(!slider.dataset.bound){
-      slider.dataset.bound='1';
-      slider.addEventListener('input',()=>{grid.scrollTop=(grid.scrollHeight-grid.clientHeight)*Number(slider.value)/1000;});
-      grid.addEventListener('scroll',syncSunLabScrollRail,{passive:true});
-      window.addEventListener('resize',syncSunLabScrollRail);
-      if(window.ResizeObserver)new ResizeObserver(syncSunLabScrollRail).observe(grid);
-      if(window.MutationObserver)new MutationObserver(()=>requestAnimationFrame(syncSunLabScrollRail)).observe(grid,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','style']});
-    }
+  let sunControlPage='motion';
+  function syncSunLabControlPages(){
+    const grid=$('sunLabGrid'),nav=$('sunLabControlPages');
+    if(!grid||!nav||!sunLabPanel?.classList.contains('show'))return;
+    const rows=[...grid.children];
+    for(const row of rows)row.classList.remove('ge-sun-page-hidden');
+    const visible=rows.filter(row=>!row.hidden&&getComputedStyle(row).display!=='none');
+    const group=row=>/^(sl(Pulse|Bass|Mid|Treble|Compression|Smoothing|SpectrumGain|Rainbow|BandColor|LowHue|HighHue|Hue|AltHue|BlueDepth|TipWhite|Brightness)|sl(Inner|Outer)Glow(Hue|Strength))/.test(row.querySelector('input,select')?.id||'')?'response':'motion';
+    const groups=new Set(visible.map(group));
+    const capacity=Math.max(3,Math.floor((window.innerHeight*.88-210)/36));
+    const paged=groups.size>1&&visible.length>capacity;
+    nav.hidden=!paged;
+    if(paged){for(const row of visible)row.classList.toggle('ge-sun-page-hidden',group(row)!==sunControlPage);}
+    for(const button of nav.querySelectorAll('[data-sun-page]'))button.setAttribute('aria-pressed',String(button.dataset.sunPage===sunControlPage));
   }
   function chooseSunMode(mode){
     if(!SUN_MODE_WAVE[mode])return;
     if(mode!==sunLabEditMode){sunUndoGesture=null;recordSunUndo();}
     saveCurrentSunMode();
+    if(sunLabEditMode!==mode){sunControlPage='motion';const grid=$('sunLabGrid');if(grid)grid.scrollTop=0;}
     sunLabEditMode=mode;
     const base=SUN_MODE_DEFAULTS[mode]||SUN_LAB_DEFAULTS;
     sunLab={effectTransparency:0,...base,...(sunModeProfiles[mode]||{}),waveType:SUN_MODE_WAVE[mode]};
@@ -6673,7 +6662,7 @@ async function registerServiceWorker(){
     ensureSunEQ(sunLab.waveType);
     saveCurrentSunMode();
     if(!audio.paused)void ensureLiveEQ();
-    setStatus(modeLabel(mode)+' active.');
+    setStatus('Editing '+modeLabel(mode)+' controls.');
   }
   function setPanelVisible(show){
     if(!sunLabPanel)return;
@@ -6682,7 +6671,7 @@ async function registerServiceWorker(){
     sunLabPanel.classList.toggle('show',on);
     updateSunEditorAccess();
     if(on&&sunLabEditMode)setSunModeVisibility(sunLabEditMode);
-    if(on)requestAnimationFrame(syncSunLabScrollRail);
+    if(on)requestAnimationFrame(syncSunLabControlPages);
     // Button state follows the effects, not whether the editor is open.
     sunLabBtn?.setAttribute('aria-expanded',String(on));
     if(on)void ensureLiveEQ();
@@ -6847,27 +6836,27 @@ async function registerServiceWorker(){
     window.addEventListener('pageshow',updateSunEditorAccess);
     setInterval(updateSunEditorAccess,60000);
     void loadPublishedSunEQ();
-    $('sunSpectrumDisclosure')?.addEventListener('click',()=>{
-      const options=$('sunSpectrumOptions'),button=$('sunSpectrumDisclosure');
-      options.hidden=!options.hidden;
-      button.setAttribute('aria-expanded',String(!options.hidden));
-      requestAnimationFrame(syncSunLabScrollRail);
-    });
-    document.querySelectorAll('.sunlab-modebtn[data-sun-mode]').forEach(btn=>{
-      if(btn.dataset.bound)return;btn.dataset.bound='1';
-      let downAt=0,held=false;
-      btn.addEventListener('pointerdown',()=>{downAt=performance.now();held=false;});
-      btn.addEventListener('pointerup',()=>{held=downAt>0&&performance.now()-downAt>=450;downAt=0;});
-      btn.addEventListener('pointercancel',()=>{downAt=0;held=false;});
-      btn.addEventListener('contextmenu',event=>event.preventDefault());
-      btn.addEventListener('click',event=>{
-        const mode=btn.dataset.sunMode,editOnly=held||event.shiftKey||!geRadioSunLabPrivateAllowed();held=false;
-        if(editOnly){chooseSunMode(mode);return;}
-        sunUndoGesture=null;recordSunUndo();
-        if(mode!==sunLabEditMode)chooseSunMode(mode);
-        changeSunEnabled(mode,!sunEnabledModes.has(mode));
+    const modeBar=$('sunLabModeBar');
+    if(modeBar&&!modeBar.dataset.bound){
+      modeBar.dataset.bound='1';
+      modeBar.addEventListener('change',event=>{
+        const box=event.target.closest('[data-sun-enable]');if(!box)return;
+        sunUndoGesture=null;recordSunUndo();changeSunEnabled(box.dataset.sunEnable,box.checked);
       });
-    });
+      modeBar.addEventListener('click',event=>{
+        const btn=event.target.closest('[data-sun-mode]');if(btn)chooseSunMode(btn.dataset.sunMode);
+      });
+    }
+    const controlPages=$('sunLabControlPages');
+    if(controlPages&&!controlPages.dataset.bound){
+      controlPages.dataset.bound='1';
+      controlPages.addEventListener('click',event=>{
+        const btn=event.target.closest('[data-sun-page]');if(!btn)return;
+        sunControlPage=btn.dataset.sunPage;syncSunLabControlPages();
+        const grid=$('sunLabGrid');if(grid)grid.scrollTop=0;
+      });
+      window.addEventListener('resize',syncSunLabControlPages);
+    }
     if(sunLabBtn&&!sunLabBtn.dataset.bound){
       sunLabBtn.dataset.bound='1';
       sunLabBtn.addEventListener('click',()=>{
