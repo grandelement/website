@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.11.28-title-only-v7';
+const VERSION='2026.11.28-native-sequence-v8';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -13,7 +13,7 @@ const REQUIRED=[
  './radio-base.css','./radio-components.css','./radio-layout.css',
   './ship-control-repair.css','./player-button-effects.css','./player-mobile-fit.css',
   './sun-lab-transparency.css','./sun-lab-transparency.js',
- './offline-home.html','./preview-lab.html','./ordered-audio.js','./website-update.js',
+ './offline-home.html','./preview-lab.html','./website-update.js',
  './ge-music-v5.js','./offline-manager.js','./live-spectrum.js',
  './sun-lab-compact.css','./sun-lab-compact.js','./sun-pulse-engine.js','./sun-eq-profile-share.js',
  './ge-purchase-demo.js','./iam-private-studio.js',

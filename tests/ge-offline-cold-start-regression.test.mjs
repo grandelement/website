@@ -225,3 +225,13 @@ test('READY requires active controlling Radio worker and cache-only launch proof
  assert.doesNotMatch(manager,/reg\.active\|\|navigator\.serviceWorker\.controller\|\|reg\.waiting/);
  assert.match(manager,/X-GE-Offline-Boot/);
 });
+
+test('ordinary sequential playback uses the native recording directly, without transition buffers or labels',()=>{
+ const preview=readFileSync('radio/preview-lab.html','utf8');
+ const css=readFileSync('radio/radio-components.css','utf8');
+ const eq=readFileSync('radio/live-spectrum.js','utf8');
+ for(const source of [radio,preview,sw,eq])assert.doesNotMatch(source,/ordered-audio\.js|GEOrderedAudio|GEOrderedNativeSource|geOrderedNative|geOrderedPreview|geUpdateNextTrackIndicator/);
+ assert.match(radio,/audio\.src=requested;/);
+ assert.match(preview,/audio\.src=requestedURL;/);
+ assert.doesNotMatch(css,/data-ge-next-track-state|NEXT READY/);
+});
