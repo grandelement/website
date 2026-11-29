@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.28-offline-manager-v16-bookmark';
+const VERSION='2026.11.29-offline-manager-v17-update';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -241,7 +241,9 @@ async function downloadAudio(path,cache,{force=false}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
   currentAbort=controller;
   try{
-   const response=await fetch(url,{cache:'no-store',signal:controller.signal,
+   // Keep the canonical saved key; bypass stale HTTP/CDN copies.
+   const fresh=new URL(url);fresh.searchParams.set('ge_recording_update',String(Date.now()));
+   const response=await fetch(fresh.href,{cache:'no-store',signal:controller.signal,
     headers:{'X-GE-Offline-Download':'1'}});
    if(!audioResponse(response))throw Error('Music download returned HTTP '+response.status+' ('+(response.headers.get('content-type')||'unknown type')+')');
    const blob=await response.blob();

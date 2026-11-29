@@ -1490,16 +1490,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .geOfflineChoices[hidden],.geOfflineLibrary[hidden]{display:none!important}
 .geOfflineLibrary{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.geOfflineLibraryHead,.geOfflineLibraryActions,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
+.geOfflineLibraryHead,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
 .geOfflineLibraryHead strong,.geOfflineFileName{flex:1;min-width:0;overflow-wrap:anywhere}
-.geOfflineLibraryActions button{flex:1;min-width:0;padding:6px;font-size:11px}
+.geOfflineFiles{display:flex;flex-direction:column;gap:0;min-width:0}
+.geOfflineFiles .geOfflineFileRow{flex:0 0 auto}
+.geOfflineEmpty,.geOfflineDiagnostics p{margin:0;padding:4px 0;font-size:12px;line-height:1.35;color:#b5d3e4}
+.geOfflineDiagnostics{border-top:1px solid #31536a;padding:6px 0;font-size:12px;color:#b5d3e4}
+.geOfflineDiagnostics summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.geOfflineDiagnosticsBody{display:flex;flex-direction:column;gap:2px}
 .geOfflineFileRow{border-top:1px solid #31536a;padding:6px 0}
 .geOfflineFileName{font-size:12px;line-height:1.3}
 .geOfflineFileName small{display:block;color:#b5d3e4}
 .geOfflineFileRow button,.geOfflineListClose{flex:0 0 auto;min-height:36px;padding:5px 8px;font-size:11px}
 .geOfflineLibraryStatus{font-size:12px;color:#cceaff;margin:0;overflow-wrap:anywhere}
 .geOfflineRemoveAll{border-color:#de8d92!important;background:#542e37!important}
-.geOfflineChoices:has(.geOfflineLibrary:not([hidden])){max-height:min(57dvh,430px)}
+.geOfflineChoices:has(.geOfflineLibrary:not([hidden])){display:block;max-height:min(57dvh,430px)}
+.geOfflineChoices:has(.geOfflineLibrary:not([hidden])) > :not(.geOfflineLibrary){display:none}
+.geOfflineLibraryHead{position:sticky;top:0;z-index:1;background:#08263e;padding:2px 0}
 
 .geOfflineChoices > button{min-width:0;min-height:47px;font-size:clamp(11px,3vw,14px);
  background:#103c5d;border:1px solid #8dc9ec}
@@ -1558,7 +1565,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 <div class="backdrop"></div>
 <section class="window" role="dialog" aria-modal="true" aria-label="Grand Element music library">
- <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button type="button" class="geRepairWebsite" aria-label="Check for website updates" title="Check for website updates">UPDATE</button><button class="close" type="button">CLOSE</button></div></div>
+ <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button type="button" class="geRepairWebsite" aria-label="Update website and saved music" title="Update website and saved music">UPDATE</button><button class="close" type="button">CLOSE</button></div></div>
  <div class="albumDetailNav" aria-label="Album navigation"><button type="button" class="albumDetailBack">ALBUMS</button><button type="button" class="albumDetailSongs">SONGS</button><button type="button" class="albumDetailPlaylist">PLAYLIST</button></div>
  <div class="geBrowseTools" role="search" aria-label="Find songs and playlists"><input class="geBrowseSearch" type="search" placeholder="Search songs or playlists" aria-label="Search songs or playlists"><input class="gePlaylistNameInline" type="text" maxlength="100" autocomplete="off" placeholder="Playlist name" aria-label="Name playlist to save" hidden><button class="geBrowseSave" type="button" aria-label="Save selected songs as a playlist">SAVE</button></div>
  <div class="geBrowseMessage" role="status" aria-live="polite"></div>
@@ -1592,7 +1599,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button type="button" data-ge-offline="update">UPDATE MISSING</button>
    <button type="button" class="geOfflineListBtn" aria-expanded="false">SAVED FILES</button>
    <button type="button" class="geOfflineRemoveAll">REMOVE ALL FILES</button>
-   <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><div class="geOfflineLibraryActions"><button type="button" class="geOfflineReload">RELOAD SAVED</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div></section>
+   <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div></details></section>
    <label class="geOfflinePlaylistRow" hidden>Choose playlist<select class="geOfflinePlaylist" aria-label="Playlist to download"></select></label>
   </div>
  </section>
@@ -3329,27 +3336,12 @@ async function refreshOfflineLibrary(){
  const engine=window.GEOfflineDownloads;
  if(!engine?.listSaved){libraryMessage('File inventory unavailable. Reopen Radio online.');return;}
  try{
-  const scan=engine.inspectDeviceStorage?await engine.inspectDeviceStorage():engine.inspectStorage?await engine.inspectStorage():null;
+  const scan=engine.inspectStorage?await engine.inspectStorage():null;
   const files=scan?scan.files:await engine.listSaved();
   const list=el('.geOfflineFiles');list.replaceChildren();
   const size=files.reduce((n,f)=>n+f.bytes,0);
   el('.geOfflineFileCount').textContent=files.length+' recordings · '+(scan?.copies??files.length)+' copies · '+(size/1048576).toFixed(1)+' MB'+(scan?.unknown?' + unknown size':'');
-  if(scan)list.append(elem('p','empty','Scanned '+scan.cachesScanned+' browser caches'+(Number.isFinite(scan.usage)?' · total website storage '+(scan.usage/1048576).toFixed(1)+' MB':'')+(scan.errors.length?' · some caches could not be read':'')));
-  if(scan?.categories){
-   const mb=n=>(n/1048576).toFixed(1)+' MB';
-   const lines=[
-    'Artwork / backgrounds: '+scan.categories.artwork.count+' entries · '+mb(scan.categories.artwork.bytes)+(scan.categories.artwork.unknown?' + unknown size':''),
-    'Startup files (protected): '+scan.categories.startup.count+' entries · '+mb(scan.categories.startup.bytes)+(scan.categories.startup.unknown?' + unknown size':''),
-    'Other cache entries: '+scan.categories.other.count+' · '+mb(scan.categories.other.bytes)+(scan.categories.other.unknown?' + unknown size':''),
-    'Databases: '+(scan.indexedDB.available?scan.indexedDB.names.length+' detected (protected)':'not enumerable on this browser'),
-    'Private browser files: '+(scan.privateFiles.available?scan.privateFiles.files+' · '+mb(scan.privateFiles.bytes)+(scan.privateFiles.limited?' · partial scan':''):'not accessible on this browser'),
-    'Settings: '+(scan.localStorage.bytes===null?'not accessible':mb(scan.localStorage.bytes)+' (approx., protected)'),
-    'System HTTP cache, other apps and SD cards: device settings required.'
-   ];
-   if(scan.indexedDB.protected.length)lines.push('I AM Studio recordings protected.');
-   for(const line of lines)list.append(elem('p','empty',line));
-  }
-  if(!files.length)list.append(elem('p','empty','No saved recordings in this browser cache.'));
+  if(!files.length)list.append(elem('p','geOfflineEmpty','No saved songs on this browser.'));
   for(const file of files){
    const row=elem('div','geOfflineFileRow');row.setAttribute('role','listitem');
    const track=file.station?{title:file.path.split('/').pop(),album:'Station identification'}:details(file.path);
@@ -3370,10 +3362,34 @@ async function refreshOfflineLibrary(){
   }
  }catch(error){libraryMessage('Could not read saved files: '+String(error?.message||error));}
 }
+const storageDetails=el('.geOfflineDiagnostics');
+storageDetails.addEventListener('toggle',async()=>{
+ if(!storageDetails.open)return;
+ const body=el('.geOfflineDiagnosticsBody'),engine=window.GEOfflineDownloads;
+ body.replaceChildren(elem('p','','Checking storage…'));
+ try{
+  const scan=await engine.inspectDeviceStorage();
+  body.replaceChildren(elem('p','','Scanned '+scan.cachesScanned+' browser caches'+(Number.isFinite(scan.usage)?' · total website storage '+(scan.usage/1048576).toFixed(1)+' MB':'')+(scan.errors.length?' · some caches could not be read':'')));
+  if(scan.categories){
+   const mb=n=>(n/1048576).toFixed(1)+' MB';
+   const lines=[
+    'Artwork / backgrounds: '+scan.categories.artwork.count+' entries · '+mb(scan.categories.artwork.bytes)+(scan.categories.artwork.unknown?' + unknown size':''),
+    'Startup files (protected): '+scan.categories.startup.count+' entries · '+mb(scan.categories.startup.bytes)+(scan.categories.startup.unknown?' + unknown size':''),
+    'Other cache entries: '+scan.categories.other.count+' · '+mb(scan.categories.other.bytes)+(scan.categories.other.unknown?' + unknown size':''),
+    'Databases: '+(scan.indexedDB.available?scan.indexedDB.names.length+' detected (protected)':'not enumerable on this browser'),
+    'Private browser files: '+(scan.privateFiles.available?scan.privateFiles.files+' · '+mb(scan.privateFiles.bytes)+(scan.privateFiles.limited?' · partial scan':''):'not accessible on this browser'),
+    'Settings: '+(scan.localStorage.bytes===null?'not accessible':mb(scan.localStorage.bytes)+' (approx., protected)'),
+    'System HTTP cache, other apps and SD cards: device settings required.'
+   ];
+   if(scan.indexedDB.protected.length)lines.push('I AM Studio recordings protected.');
+   for(const line of lines)body.append(elem('p','',line));
+  }
+ }catch(error){body.replaceChildren(elem('p','',String(error?.message||error)));}
+});
 el('.geOfflineListBtn').addEventListener('click',()=>{
  offlineLibrary.hidden=!offlineLibrary.hidden;
  el('.geOfflineListBtn').setAttribute('aria-expanded',String(!offlineLibrary.hidden));
- if(!offlineLibrary.hidden){libraryMessage('');void refreshOfflineLibrary();}
+ if(!offlineLibrary.hidden){offlineChoices.scrollTop=0;storageDetails.open=false;libraryMessage('');void refreshOfflineLibrary();}
 });
 el('.geOfflineListClose').addEventListener('click',()=>{
  offlineLibrary.hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');
@@ -3395,19 +3411,6 @@ el('.geOfflineRemoveAll').addEventListener('click',async()=>{
   await refreshOfflineLibrary();
   void offlineCheck();
  }finally{inventoryBusy=false;}
-});
-el('.geOfflineReload').addEventListener('click',async()=>{
- const engine=window.GEOfflineDownloads;
- if(!engine?.reloadSaved||inventoryBusy||engine.isBusy())return;
- if(!engine.canDownload()){libraryMessage('Connect online with an OFFLINE-enabled code to reload saved files.');return;}
- if(!confirm('Reload only recordings already saved on this device? Existing copies are kept if a download fails.'))return;
- inventoryBusy=true;offlineBusy=true;offlineStop.hidden=false;
- try{
-  const result=await engine.reloadSaved({onProgress:event=>{offlineProgressUpdate(event);libraryMessage('Reloading saved recordings… '+(event.percent||0)+'%');}});
-  libraryMessage(result.error?result.message:result.stopped?'Reload stopped. Existing files are safe.':'Reloaded '+result.completed+' file(s) · '+(result.failures?.length||0)+' failed · '+(result.skipped||0)+' skipped');
-  await refreshOfflineLibrary();
- }catch(error){libraryMessage(String(error?.message||error))}
- finally{inventoryBusy=false;offlineBusy=false;offlineStop.hidden=true;void offlineCheck();}
 });
 offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));
 root.querySelectorAll('[data-ge-offline]').forEach(button=>button.addEventListener('click',()=>{
@@ -3680,9 +3683,9 @@ el('.geGetCode').addEventListener('click',()=>{
   button.dataset.updateAvailable=String(state.available);
   button.disabled=state.busy;
   button.textContent=state.busy?'UPDATING…':'UPDATE';
-  button.title=state.available?'New production version available':'Check for website updates';
+  button.title=state.available?'New production version available · update website and saved music':'Update website and saved music';
   button.setAttribute('aria-label',button.title);
-  if(update.completed())show('UPDATE COMPLETE · Latest version verified.');
+  if(update.completed())show('UPDATE COMPLETE · Website and saved music checked.');
  });
  button.addEventListener('click',()=>{if(update)void update.update(show);else show('Update controller unavailable. Reopen Radio online.')});
  update?.start();

@@ -264,3 +264,11 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  assert.match(radio,/const on=sunEnabledModes\.size>0;/);
  assert.match(radio,/if\(layer&&!on\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(mode\);\}/);
 });
+
+test('explicit online song selection bypasses old cached versions while downloads retain their canonical keys',()=>{
+ const media=sw.slice(sw.indexOf('async function media(request)'),sw.indexOf('async function staticFile(request)'));
+ assert.match(media,/AUDIO\.test\(url\.pathname\)&&!url\.searchParams\.has\('ge_online'\)/);
+ assert.match(radio,/onlineRequest\.searchParams\.set\('ge_online'/);
+ assert.match(manager,/fresh\.searchParams\.set\('ge_recording_update'/);
+ assert.match(manager,/await cache\.put\(url,new Response\(blob/);
+});

@@ -23,3 +23,14 @@ test('update is production-based, preserves data and is included in the offline 
  assert.match(readFileSync('radio/release-version.json','utf8'),/site\.github\.build_revision/);
  assert.match(readFileSync('radio/sw.js','utf8'),/\.\/website-update\.js/);
 });
+
+test('the one UPDATE button refreshes saved music and the saved songs precede optional diagnostics',()=>{
+ const update=readFileSync('radio/website-update.js','utf8');
+ const music=readFileSync('radio/ge-music-v5.js','utf8');
+ assert.match(update,/await engine\.reloadSaved\(/);
+ assert.match(update,/music\.failures\?\.length\|\|music\.skipped/);
+ assert.doesNotMatch(music,/geOfflineReload|RELOAD SAVED/);
+ assert.ok(music.indexOf('class="geOfflineFiles"')<music.indexOf('class="geOfflineDiagnostics"'));
+ const inventory=music.slice(music.indexOf('async function refreshOfflineLibrary()'),music.indexOf('const storageDetails='));
+ assert.doesNotMatch(inventory,/inspectDeviceStorage|Scanned.*browser caches/);
+});

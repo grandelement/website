@@ -84,9 +84,24 @@ async function update(show=()=>{}){
    throw Error(result?.error||result?.missing?.[0]||'Application files could not be verified.');
   const verified=await ask(active,'GE_RADIO_SHELL_STATUS',15000);
   if(verified?.ready!==true)throw Error('Updated startup package is incomplete.');
+  // UPDATE owns the entire refresh operation. Reuse the authorized offline
+  // engine; never clear the library or download music the listener did not save.
+  const engine=window.GEOfflineDownloads;
+  if(!engine?.listSaved||!engine?.reloadSaved)throw Error('Saved music update unavailable. Reopen Radio online.');
+  const saved=await engine.listSaved();
+  if(saved.length){
+   if(!engine.canDownload()){
+    engine.promptCode?.();
+    throw Error('Website files checked. Enter an OFFLINE-enabled code, then press UPDATE again to refresh saved music.');
+   }
+   show('UPDATING SAVED MUSIC…');
+   const music=await engine.reloadSaved({onProgress:event=>show('UPDATING SAVED MUSIC… '+Math.min(100,event.percent||0)+'%')});
+   if(music.error||music.stopped||music.failures?.length||music.skipped||music.completed!==saved.length)
+    throw Error(music.message||'Some saved recordings were not refreshed. Press UPDATE again.');
+  }
   if(await remote()!==target)throw Error('Another release became available. Press UPDATE again.');
   put('sessionStorage',COMPLETE,target);
-  show(current===target?'UP TO DATE · Refreshing…':'UPDATE COMPLETE · Refreshing…');
+  show('UPDATE COMPLETE · Website and saved music checked. Refreshing…');
   const url=new URL(location.href);url.searchParams.set('fresh',String(Date.now()));location.replace(url.href);
  }catch(error){show(String(error?.message||error)+' Saved music, access and settings kept.')}
  finally{busy=false;notify()}

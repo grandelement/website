@@ -1061,7 +1061,13 @@ async function startTrack(t){
  // natively even if its host does not permit Web Audio inspection.
  if(new URL(geAudioSourceURL(t)).origin===location.origin)audio.crossOrigin='anonymous';
  else audio.removeAttribute('crossorigin');
- const requestedURL=geAudioSourceURL(t);
+ const mediaRequest=new URL(geAudioSourceURL(t));
+ if(mediaRequest.origin===location.origin){
+  let offline=navigator.onLine===false;
+  try{offline=offline||window.parent?.GEOfflinePlaybackMode?.()===true}catch(_){}
+  mediaRequest.searchParams.set(offline?'ge_offline':'ge_online',offline?'1':String(Date.now()));
+ }
+ const requestedURL=mediaRequest.href;
  audio.src=requestedURL;audio.preload='auto';audio.muted=false;
  // The album's own Gate already owns this audio element. Arm its existing
  // shared Web Audio graph from the original PLAY gesture for real FFT.
