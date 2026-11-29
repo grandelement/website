@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.11.29-restored-radio-grid-v18';
+const VERSION='2026.11.29-full-shuffle-station-envelope-v19';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -223,11 +223,12 @@ async function savedIndex(offline=true){
 async function rangeResponse(request,response){
  const range=request.headers.get('range');
  if(!range||!response)return response;
- const match=/^bytes=(\d+)-(\d*)$/.exec(range);
- if(!match)return response;
+ const match=/^bytes=(\d*)-(\d*)$/.exec(range);
+ if(!match||(!match[1]&&!match[2]))return response;
  const blob=await response.blob(),size=blob.size;
- const from=Number(match[1]),to=match[2]?Number(match[2]):size-1;
- if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=size||to<from)
+ const suffix=match[1]===''?Number(match[2]):null;
+ const from=suffix===null?Number(match[1]):Math.max(0,size-suffix),to=suffix===null&&match[2]?Number(match[2]):size-1;
+ if(!Number.isSafeInteger(from)||!Number.isSafeInteger(to)||from>=size||to<from||suffix===0)
   return new Response(null,{status:416,headers:{'content-range':'bytes */'+size}});
  const end=Math.min(to,size-1),headers=new Headers(response.headers);
  headers.set('content-range','bytes '+from+'-'+end+'/'+size);

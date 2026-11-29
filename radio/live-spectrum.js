@@ -3,7 +3,7 @@
    second HTMLAudioElement, or second MediaElementAudioSourceNode. */
 (()=>{
 'use strict';
-const EQ_BUILD='20261127-radio53-eq-v4';
+const EQ_BUILD='20261129-station-id-eq-v5';
 const FFT_SIZE=2048;
 const GE_IS_IOS=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -22,7 +22,7 @@ function localSong(){
   try{
     const url=new URL(src,location.href);
     return url.origin===location.origin &&
-      /\/ge-music\/music\/.*\.(mp3|m4a|ogg|wav)$/i.test(url.pathname);
+      /\/ge-music\/(?:music\/.*|clips\/GE%20Station%20Identification[^/]*)\.(mp3|m4a|ogg|wav)$/i.test(url.pathname);
   }catch(_){return false;}
 }
 function arm(){

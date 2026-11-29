@@ -5,7 +5,7 @@
   if(!main)return;
   const AudioContextType=window.AudioContext||window.webkitAudioContext;
   const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  let ctx=null,source=null,master=null,wet=null,dry=null,hasReverb=false;
+  let ctx=null,source=null,trackGain=null,master=null,wet=null,dry=null,hasReverb=false;
   let spectrumAnalyser=null,spectrumRaw=null,spectrumError='';
   let scheduled=null,blocked=false,lastError='',pendingResume=null;
   const clamp=value=>Math.max(0,Math.min(1,Number(value)||0));
@@ -79,8 +79,9 @@
         }
         // Connect the already-prepared graph only after it is complete.
         const elementSource=created.createMediaElementSource(main);
-        elementSource.connect(dryBus);
-        if(reverbInput)elementSource.connect(reverbInput);
+        const perTrack=created.createGain();perTrack.gain.value=1;
+        elementSource.connect(perTrack);perTrack.connect(dryBus);
+        if(reverbInput)perTrack.connect(reverbInput);
         // Sun EQ reads a silent fork of this SAME player source. Creating a
         // second MediaElementAudioSource would fail and could silence Safari.
         try{
@@ -90,7 +91,7 @@
           measured.maxDecibels=-24;
           measured.smoothingTimeConstant=.25;
           const silent=created.createGain();silent.gain.value=0;
-          elementSource.connect(measured);
+          perTrack.connect(measured);
           measured.connect(silent);
           silent.connect(created.destination);
           spectrumAnalyser=measured;
@@ -100,7 +101,7 @@
           // Gate must still work if audio measurements are unsupported.
           spectrumError=String(error?.message||error);
         }
-        ctx=created;source=elementSource;master=output;dry=dryBus;
+        ctx=created;source=elementSource;trackGain=perTrack;master=output;dry=dryBus;
         wet=wetBus;hasReverb=reverbReady;
       }catch(error){
         lastError='Listener Web Audio unavailable: '+String(error?.message||error);
@@ -118,6 +119,7 @@
       }catch(error){lastError=String(error?.message||error);}
     }
     applyExistingGate();
+    syncStationEnvelope();
     return !!master;
   }
 
@@ -219,6 +221,29 @@
       try{event.target.muted=true;event.target.pause();}catch(_e){}
     }
   },true);
+
+  // Station IDs use an independent one-second edge envelope, not the Gate.
+  function stationEnvelope(time,duration){
+    if(!Number.isFinite(duration)||duration<=0)return 1;
+    const edge=Math.min(1,duration/2);
+    return Math.max(0,Math.min(1,time/edge,(duration-time)/edge));
+  }
+  function syncStationEnvelope(){
+    if(!ctx||!trackGain)return;
+    const param=trackGain.gain,now=ctx.currentTime;
+    const url=main.getAttribute('src')||main.currentSrc||'';
+    const ident=/\/clips\/.*GE(?:%20| )Station(?:%20| )Identification/i.test(url);
+    const time=Math.max(0,Number(main.currentTime)||0),duration=Number(main.duration);
+    param.cancelScheduledValues(now);
+    if(!ident||!Number.isFinite(duration)||duration<=0){param.setValueAtTime(1,now);return;}
+    const edge=Math.min(1,duration/2);
+    param.setValueAtTime(stationEnvelope(time,duration),now);
+    if(main.paused||main.ended||main.seeking)return;
+    if(time<edge)param.linearRampToValueAtTime(1,now+edge-time);
+    if(time<duration-edge)param.setValueAtTime(1,now+duration-edge-time);
+    if(time<duration)param.linearRampToValueAtTime(0,now+duration-time);
+  }
+  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended'])main.addEventListener(event,syncStationEnvelope);
 
   function spectrumFrame(){
     if(!ctx||ctx.state!=='running'||!spectrumAnalyser||!spectrumRaw||

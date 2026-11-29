@@ -74,8 +74,7 @@ async function validAudio(cache,url){
  const r=await cache.match(url,{ignoreSearch:true});
  if(!audioResponse(r))return false;
  const length=Number(r.headers.get('content-length'));
- if(Number.isFinite(length)&&length>128)return true;
- try{return (await r.blob()).size>128}catch(_){return false}
+ try{const size=(await r.blob()).size;return size>128&&(!(length>0)||length===size||!!r.headers.get('content-encoding'));}catch(_){return false}
 }
 async function alreadySaved(url){
  // All old audio caches remain valid after the rebuild. Do not duplicate blobs.
@@ -247,7 +246,8 @@ async function downloadAudio(path,cache,{force=false}={}){
     headers:{'X-GE-Offline-Download':'1'}});
    if(!audioResponse(response))throw Error('Music download returned HTTP '+response.status+' ('+(response.headers.get('content-type')||'unknown type')+')');
    const blob=await response.blob();
-   if(blob.size<=128)throw Error('Music file is incomplete');
+   const declared=Number(response.headers.get('content-length'));
+   if(blob.size<=128||(!response.headers.get('content-encoding')&&declared>0&&declared!==blob.size))throw Error('Music file is incomplete');
    const headers=new Headers(response.headers);
    headers.set('Content-Length',String(blob.size));
    await cache.put(url,new Response(blob,{status:200,headers}));

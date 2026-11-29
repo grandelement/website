@@ -555,6 +555,19 @@ test('original Radio utility buttons stay in their native grid; EQ has its own a
  assert.match(strip,/<a class="bc-btn"[^>]*>[\s\S]*?<\/a>\s*<button id="sunLabBtn"/);
  assert.doesNotMatch(strip,/ge-eq-slot|ge-normal-slot|sunLabLocalSave|sunLabUndo/);
  assert.match(html,/id="sunLabEditActions"[^>]*>[\s\S]*?id="sunLabLocalSave"[\s\S]*?id="sunLabUndo"[\s\S]*?id="sunLabLocalReset"/);
- assert.doesNotMatch(css,/#geUtilityRow\{position:fixed/);
+ assert.doesNotMatch(readFileSync('radio/radio-components.css','utf8'),/#geUtilityRow\{position:fixed/);
  assert.match(html,/function syncSunDockAnchor\(/);
+});
+
+
+test('shuffle exhausts the eligible cycle and station IDs have one-second edge envelopes',()=>{
+ const gate=readFileSync('radio/ge-gate-audio.js','utf8');
+ const a=gate.indexOf('  function stationEnvelope('),b=gate.indexOf('  function syncStationEnvelope(',a);
+ const env=new Function(gate.slice(a,b)+'return stationEnvelope')();
+ assert.deepEqual([env(0,10),env(.5,10),env(1,10),env(9,10),env(9.5,10),env(10,10)],[0,.5,1,1,.5,0]);
+ const start=html.indexOf('function pickWeightedShuffle('),end=html.indexOf('function normalizationUpcomingURLs(',start);
+ const q=['a','b','c','d'],state={shuffle:true,shufflePlayed:new Set(['a','b','c']),upNext:[],currentURL:'c',recent:[]};
+ const f=new Function('state','allowedCatalog','canonicalSongPath','isCore','isLegacy','songLoves','CONFIG','loveNormalize','parseTrack',html.slice(start,end)+'return {pickWeightedShuffle,fillShuffleLookahead}')(state,()=>q,x=>x,()=>true,()=>false,new Set(),{},x=>x,x=>({song:x}));
+ assert.equal(f.pickWeightedShuffle(),'d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,['d']);
+ state.shufflePlayed.add('d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,[]);assert.equal(f.pickWeightedShuffle(),'');
 });
