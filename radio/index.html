@@ -10570,7 +10570,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  });
  let previousMode=null,position=0,holdUntil=0,lastFrame=0,raf=0,lastSong='';
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
- const COVER_SECONDS=90,HOLD_MS=3500;
+ const COVER_SECONDS=45,HOLD_MS=3500;
  const random=(a,b)=>a+Math.random()*(b-a);
  function albumStripSong(label){
    const parts=String(label||'').split('•').map(p=>p.trim());

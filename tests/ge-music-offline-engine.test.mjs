@@ -592,12 +592,12 @@ test('public artwork opacity and effect origin support the original midpoint and
 test('Continuous artwork is full-width and begins at the current song album',()=>{
  const script=html.slice(html.indexOf('<script id="ge-shuffle-album-rainbow">'),html.indexOf('<script id="ge-music-button-album-flight-v1">'));
  const a=script.indexOf(' function albumStripSong('),b=script.indexOf(' function paint(',a);
- const helpers=new Function('albums','COVER_SECONDS',script.slice(a,b)+'return {albumStripSong,advanceAlbumStrip}')(['Fundamental Groove','Trio','Live'],90);
+ const helpers=new Function('albums','COVER_SECONDS',script.slice(a,b)+'return {albumStripSong,advanceAlbumStrip}')(['Fundamental Groove','Trio','Live'],45);
  assert.deepEqual(helpers.albumStripSong('Trio • 02 • Song'),{index:1,key:'trio • song'});
  assert.deepEqual(helpers.albumStripSong('Trio • Song'),{index:1,key:'trio • song'});
  assert.equal(helpers.albumStripSong('GE Station Identification'),null);
- assert.equal(helpers.advanceAlbumStrip(1,45,3),1.5);
- assert.equal(helpers.advanceAlbumStrip(2.5,45,3),0);
+ assert.equal(helpers.advanceAlbumStrip(1,22.5,3),1.5);
+ assert.equal(helpers.advanceAlbumStrip(2.5,22.5,3),0);
  assert.match(script,/strip.replaceChildren\(\.\.\.dots,dots\[0\]\.cloneNode\(true\)\)/);
  assert.match(radioLayoutCSS,/\.ge-album-strip\{\s*position:absolute;top:0;left:0;width:100%/);
  assert.match(radioLayoutCSS,/\.ge-album-rainbow:not\(\.ge-planets-orbit\) \.ge-album-rainbow-planet\{[\s\S]*?border-radius:0/);
