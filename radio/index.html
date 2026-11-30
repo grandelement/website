@@ -10583,8 +10583,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  function advanceAlbumStrip(current,elapsed,count){
    return (current+Math.max(0,elapsed)/COVER_SECONDS)%count;
  }
+ function albumStripOffset(position,count){
+   return -100*(count-position)/(count+2);
+ }
  function paint(){
-   for(const {strip} of rows)strip.style.transform='translate3d(0,'+(-100*position/(albums.length+1)).toFixed(6)+'%,0)';
+   for(const {strip} of rows)strip.style.transform='translate3d(0,'+albumStripOffset(position,albums.length).toFixed(6)+'%,0)';
  }
  function resetFromSong(force=false){
    const song=albumStripSong(titleBtn?.textContent);
@@ -10619,9 +10622,9 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
      row.classList.toggle('ge-planets-orbit',shuffle);
      if(shuffle)row.replaceChildren(...order.map(i=>dots[i]));
      else{
-       // A single continuous column of square covers. The final duplicate
-       // makes the wrap from the last album back to the first seamless.
-       strip.replaceChildren(...dots,dots[0].cloneNode(true));
+       // Reversed physical strip lets covers travel downward while logical
+       // album order advances. Duplicate edge covers keep the loop seamless.
+       strip.replaceChildren(dots[0].cloneNode(true),...[...dots].reverse(),dots[dots.length-1].cloneNode(true));
        row.replaceChildren(strip);
      }
      if(shuffle)for(const p of settings){
@@ -10749,7 +10752,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="../ge-accessibility.js?v=20261127-radio53-consolidated-v1"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261130-continuous-album-scroll" data-ge-css="layout">
+<link rel="stylesheet" href="./radio-layout.css?v=20261130-continuous-downward" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261128-radio54-shared-effects" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">
