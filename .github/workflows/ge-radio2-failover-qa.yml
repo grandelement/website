@@ -4,6 +4,8 @@ on:
     paths:
       - 'radio/index.html'
       - 'radio/website-live.js'
+      - 'index.html'
+      - 'tests/ge-home-radio-single-stream.test.mjs'
       - 'tests/radio2-failover.test.mjs'
       - '.github/workflows/ge-radio2-failover-qa.yml'
   push:
@@ -11,6 +13,8 @@ on:
     paths:
       - 'radio/index.html'
       - 'radio/website-live.js'
+      - 'index.html'
+      - 'tests/ge-home-radio-single-stream.test.mjs'
       - 'tests/radio2-failover.test.mjs'
       - '.github/workflows/ge-radio2-failover-qa.yml'
   workflow_dispatch:
@@ -27,3 +31,6 @@ jobs:
           node-version: '22'
       - name: Confirm original BLITZ is exclusive and manual retries remain
         run: node tests/radio2-failover.test.mjs
+      - name: Confirm homepage and blue Moon share one audible BLITZ stream
+        if: always()
+        run: node tests/ge-home-radio-single-stream.test.mjs

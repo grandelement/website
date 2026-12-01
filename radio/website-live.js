@@ -15,7 +15,7 @@ if(!audio||!play)return;
 var STREAM='https://radio.grandelement.blitz.cloud/stream.mp3';
 var wants=false,mode='idle',run=0,seen=false,lastTime=NaN,lastAdvance=0;
 var watchdog=0,retryTimer=0,retries=0,waitingGesture=false;
-var signalReady=false,signalProbeInFlight=false,lastSignalProbeAt=0;
+var signalReady=false;
 function text(t){if(status)status.textContent=t}
 function visibleConnected(on){document.body.classList.toggle('ge-home-radio-connected',!!on)}
 function setSignalReady(on){
@@ -24,23 +24,6 @@ function setSignalReady(on){
  if(label)label.setAttribute('aria-label',signalReady?
   'Grand Element Radio signal ready. Open the radio player':
   'Open the Grand Element Radio player');
-}
-async function probeSignal(){
- if(!wants||signalReady||signalProbeInFlight||!allowed()||navigator.onLine===false)return;
- if(Date.now()-lastSignalProbeAt<14000)return;
- const nonce=run;lastSignalProbeAt=Date.now();signalProbeInFlight=true;
- const controller=new AbortController();
- const timeout=setTimeout(function(){controller.abort()},10000);
- try{
-  const response=await fetch(STREAM,{cache:'no-store',mode:'cors',signal:controller.signal,headers:{Accept:'audio/mpeg'}});
-  const type=(response.headers.get('content-type')||'').toLowerCase();
-  if(response.status!==200||!(type.startsWith('audio/mpeg')||type.startsWith('audio/mp3'))||
-     !response.body?.getReader)return;
-  const chunk=await response.body.getReader().read();
-  if(chunk.done||!chunk.value||chunk.value.byteLength<4||nonce!==run||!wants)return;
-  setSignalReady(true);
-  if(waitingGesture)text('RADIO SIGNAL READY · TAP PLAY TO LISTEN');
- }catch(e){}finally{clearTimeout(timeout);controller.abort();signalProbeInFlight=false}
 }
 function clearPending(){
  if(watchdog){clearTimeout(watchdog);watchdog=0}
@@ -80,7 +63,6 @@ function attempt(nonce){
   audio.removeAttribute('crossorigin');
   audio.autoplay=false;audio.preload='auto';audio.muted=false;
   audio.src=freshURL();audio.load();
-  void probeSignal();
   media();
   var promise=audio.play();
   if(promise&&typeof promise.catch==='function')promise.catch(function(error){
@@ -111,7 +93,7 @@ function failed(nonce){
  }
  retries++;
  var delay=Math.min(30000,2500*Math.pow(1.65,retries-1));
- text('BLITZ RADIO UNAVAILABLE OR BUSY · RETRYING IN '+Math.ceil(delay/1000)+'s');
+ text('BLITZ STREAM NOT DELIVERING AUDIO · RETRYING IN '+Math.ceil(delay/1000)+'s');
  retryTimer=setTimeout(function(){attempt(nonce)},delay);
 }
 function start(){
@@ -144,9 +126,8 @@ function stop(){
  try{if('mediaSession' in navigator)navigator.mediaSession.playbackState='none'}catch(e){}
 }
 audio.addEventListener('playing',function(){if(wants){media();display()}});
-audio.addEventListener('canplay',function(){
- if(wants&&audio.currentSrc&&audio.currentSrc.includes('/stream.mp3'))setSignalReady(true);
-});
+// A decoded buffer is not proof of a playing stream. Show LIVE only after
+// advancing playback time in the actual audible player.
 audio.addEventListener('pause',function(){visibleConnected(false)});
 audio.addEventListener('timeupdate',function(){
  if(!wants||audio.paused)return;
@@ -209,7 +190,6 @@ if(allowed())start();
 function gestureRetry(){
  if(!wants||!allowed())return;
  if(waitingGesture)start();
- if(!signalReady)void probeSignal();
 }
 document.addEventListener('pointerdown',gestureRetry,true);
 document.addEventListener('touchstart',gestureRetry,true);
