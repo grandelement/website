@@ -31,3 +31,20 @@ CREATE TRIGGER IF NOT EXISTS financial_events_no_update
 BEFORE UPDATE ON financial_events BEGIN SELECT RAISE(ABORT,'Financial events are append-only'); END;
 CREATE TRIGGER IF NOT EXISTS financial_events_no_delete
 BEFORE DELETE ON financial_events BEGIN SELECT RAISE(ABORT,'Financial events are append-only'); END;
+
+-- Only hashed one-time codes and session tokens; no raw bearer secrets.
+CREATE INDEX IF NOT EXISTS idx_orders_email_date ON orders(lower(trim(email)),created_at,id);
+CREATE TABLE IF NOT EXISTS customer_recovery (
+ code_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS customer_sessions (
+ session_hash TEXT PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS recovery_rate (
+ rate_key TEXT NOT NULL, bucket INTEGER NOT NULL, hits INTEGER NOT NULL, PRIMARY KEY(rate_key,bucket)
+);
+CREATE TABLE IF NOT EXISTS financial_backup_runs (
+ archive_id TEXT PRIMARY KEY, completed_at INTEGER NOT NULL, sha256 TEXT NOT NULL,
+ order_count INTEGER NOT NULL, event_count INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_financial_backup_completed ON financial_backup_runs(completed_at);

@@ -5,6 +5,9 @@ on:
       - 'backroom/**'
       - 'support/**'
       - 'index.html'
+      - 'ge-accessibility.js'
+      - 'tests/ge-finance-recovery.test.mjs'
+      - 'tests/finance_backup_test.py'
       - 'modules/hidden-text-config.js'
       - 'data/hidden.txt'
       - 'tests/ge-backroom-gear-finance-hidden.test.mjs'
@@ -18,3 +21,9 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/ge-backroom-gear-finance-hidden.test.mjs
+      - run: node --experimental-sqlite tests/ge-finance-recovery.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography
+      - run: python tests/finance_backup_test.py

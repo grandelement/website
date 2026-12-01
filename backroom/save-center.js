@@ -103,7 +103,7 @@
      if(busy)return;
      busy=true;button.disabled=true;
      show('CHECKING WEBSITE CHANGES BEFORE GITHUB SAVE…');
-     Promise.resolve().then(()=>window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS(albumLayout?'albumLayout':current==='hiddentext'?'hiddenText':undefined)).then(result=>{
+     Promise.resolve().then(()=>window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS(albumLayout?'albumLayout':current==='hiddentext'?'hiddenText':current==='about'?'about':undefined)).then(result=>{
        if(result?.cancelled)show('SAVE CANCELLED · No settings changed.');
        else if(result?.unchanged)show('NO WEBSITE CHANGES · No GitHub write was needed or attempted.','info');
        else if(result?.ok){

@@ -833,6 +833,11 @@ async function geManagePublicSettings(request,env,cors){
   const next=structuredClone(current);
   for(const key of keys){
     const value=changes[key];
+    if(key==='about'&&value?.copy!==undefined){
+      const copy=value.copy;
+      if(!copy||typeof copy!=='object'||Array.isArray(copy)||Object.keys(copy).length>100||!Object.entries(copy).every(([k,v])=>/^(language|background|clock|universe|offline|games|contact)\.[a-zA-Z0-9]+$/.test(k)&&typeof v==='string'&&v.length<=2000))
+        return json({ok:false,error:'Invalid About section text.'},400,cors);
+    }
     if(key==='hiddenText'){
       const valid=value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.enabled==='boolean'&&typeof value.randomOrder==='boolean'&&['cursor','timed','both'].includes(value.revealMode)&&[['desktopCount',0,40],['mobileCount',0,40],['intervalSeconds',5,600],['durationSeconds',1,60],['revealRadius',1,30],['opacity',10,100]].every(([k,min,max])=>Number.isInteger(value[k])&&value[k]>=min&&value[k]<=max)&&Array.isArray(value.entries)&&value.entries.length<=200&&value.entries.every(e=>e&&typeof e.text==='string'&&e.text.trim().length>0&&e.text.length<=240&&typeof e.enabled==='boolean');
       if(!valid)return json({ok:false,error:'Invalid hidden text configuration.'},400,cors);

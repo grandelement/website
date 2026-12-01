@@ -13,6 +13,7 @@ workers_dev = true
 # wallet seed, wallet xpub, or private authentication data to this repository.
 [vars]
 PAYMENTS_ENABLED = "false"
+RECOVERY_ENABLED = "false"
 DELIVERY_AUDITED = "false"
 FINANCIAL_RECORDS_AUDITED = "false"
 AQUA_RECEIVING_VERIFIED = "false"
@@ -29,3 +30,7 @@ COVER_LICENSE_VERIFIED = "false"
 
 # Owner-only finance view uses matching FINANCE_ADMIN_TOKEN secret on the payment and publisher Workers.
 # Never commit the token, wallet recovery phrase, or any private order data.
+
+# Verify the transactional sending domain and provision RECOVERY_FROM (sender email).
+# Set RESEND_API_KEY, RECOVERY_RATE_SECRET, FINANCE_BACKUP_TOKEN as Worker secrets.
+# Enable recovery separately after real email and privacy tests. A recent backup proof is required for payments.

@@ -100,7 +100,7 @@ function renderHomeControls(){
  const opt=find('#geLanguagePreference');
  if(opt){opt.value=lang;}
  const optLabel=find('#geLanguageOptionLabel');
- if(optLabel){optLabel.textContent=text('option');optLabel.setAttribute('lang',lang);}
+ if(optLabel){const custom=window.GE_SITE_CONFIG?.about?.copy?.['language.heading'];if(typeof custom==='string'&&custom.trim()){optLabel.textContent=custom;optLabel.removeAttribute('lang');}else{optLabel.textContent=text('option');optLabel.setAttribute('lang',lang);}}
  labelPlanets();
 }
 function labelPlanets(){
