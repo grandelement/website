@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 MAGIC = b"GE-FINANCE-BACKUP-1\n"
 MAX_BYTES = 128 * 1024 * 1024
 REQUIRED = {"orders", "financial_events", "customer_recovery",
-            "customer_sessions", "recovery_rate", "financial_backup_runs"}
+            "customer_sessions", "recovery_rate", "financial_backup_runs", "order_customer_details"}
 
 def key_from(path):
     key = Path(path).read_bytes()

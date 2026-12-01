@@ -932,7 +932,7 @@ async function handleMusicUpload(request,env,url,cors){
 }
 // Finance diagnostics use the existing private bridge, with a strict
 // allowlist. No raw upstream body, error, URL, token or customer record is exported.
-const FINANCE_DIAGNOSTIC_KEYS=["database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate"];
+const FINANCE_DIAGNOSTIC_KEYS=["database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate","customer_details_schema","aqua_balance_read"];
 const FINANCE_DIAGNOSTIC_STATES=new Set(["pass","missing","disabled","unverified","failed","not_checked","stale"]);
 async function financeBridgeDiagnostic(env){
  const checks={
@@ -1325,7 +1325,12 @@ export default {
       if(url.searchParams.get('diagnostic')==='1')return json(await financeBridgeDiagnostic(env),200,cors);
       if(!env.GE_FINANCE||!env.FINANCE_ADMIN_TOKEN)return json({ok:false,error:'Private financial service binding or credential is not configured. No records have been read.'},503,cors);
       try{
-        const response=await env.GE_FINANCE.fetch('https://ge-finance.internal/internal/finance',{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});
+        const target=new URL('https://ge-finance.internal/internal/finance');
+        if(url.searchParams.get('view')==='orders'){
+          target.searchParams.set('view','orders');
+          for(const key of ['from','q','status','before'])if(url.searchParams.has(key))target.searchParams.set(key,url.searchParams.get(key));
+        }
+        const response=await env.GE_FINANCE.fetch(target.toString(),{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});
         const body=await response.json();
         return json(body,response.status,cors);
       }catch(_e){return json({ok:false,error:'Private financial service unavailable. No records have been read.'},503,cors);}

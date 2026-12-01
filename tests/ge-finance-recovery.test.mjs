@@ -85,6 +85,28 @@ try{
  assert.equal(finance.data.backup.fresh,false);
  assert.equal(finance.data.orderCount,2);
  assert.ok(!JSON.stringify(finance.data).includes('@example.invalid'));
+ sql.prepare("INSERT INTO order_customer_details VALUES (?,?,?)").run(alice,'Alice Smith','Alice S.');
+ const own=env.FINANCE_ADMIN_TOKEN;
+ const named=await call('/internal/finance?view=orders&q=Alice%20S.',{token:own});
+ assert.equal(named.status,200);assert.equal(named.data.orderViewVersion,1);
+ assert.equal(named.data.matchCount,1);assert.equal(named.data.settledCents,100);
+ assert.equal(named.data.orders[0].id,alice);assert.equal(named.data.orders[0].customer_name,'Alice Smith');
+ assert.doesNotMatch(JSON.stringify(named.data),/access_hash|synthetic-hash|Bob recording/);
+ const all=await call('/internal/finance?view=orders',{token:own});
+ assert.equal(all.data.matchCount,2);assert.equal(all.data.settledCents,200);
+ assert.equal((await call('/internal/finance?view=orders',{token:second.session})).status,401);
+ const future=new Date(Date.now()+86400000).toISOString();
+ assert.equal((await call('/internal/finance?view=orders&from='+encodeURIComponent(future),{token:own})).data.matchCount,0);
+ assert.equal((await call('/internal/finance?view=orders&status=pending',{token:own})).data.matchCount,0);
+ assert.equal((await call('/internal/finance?view=orders&from=invalid',{token:own})).status,400);
+ assert.equal((await call('/internal/finance?view=orders&before=invalid',{token:own})).status,400);
+ assert.equal((await call('/internal/finance?view=orders&q='+encodeURIComponent("%' OR 1=1 --"),{token:own})).data.matchCount,0);
+ for(let i=0;i<53;i++)addOrder('paging@example.invalid','Page record');
+ const page=await call('/internal/finance?view=orders&q=paging',{token:own});
+ assert.equal(page.data.orders.length,50);assert.equal(page.data.matchCount,53);assert.ok(page.data.nextCursor);
+ const next=await call('/internal/finance?view=orders&q=paging&before='+encodeURIComponent(page.data.nextCursor),{token:own});
+ assert.equal(next.data.orders.length,3);assert.equal(next.data.nextCursor,null);
+ assert.equal(new Set([...page.data.orders,...next.data.orders].map(o=>o.id)).size,53);
  assert.equal(mail.length,3,'no live email delivery');
  console.log('PASS: independent cross-device order recovery, authorization isolation, one-time codes, sign-out/expiry, no ledger deletion, backup proof authentication and stale-backup payment gate.');
 }finally{globalThis.fetch=oldFetch;sql.close();}

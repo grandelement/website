@@ -68,9 +68,12 @@ async function createOrder(req,env,origin){
    return reply({error:"Missing secure checkout attempt. Refresh the store before trying again."},400,origin);
  const tokenHash=await digest(token),now=new Date().toISOString(),money=(totalCents/100).toFixed(2),itemsJson=JSON.stringify(items);
  const db=env.DB;
+ const customerName=typeof input.customerName==="string"?input.customerName.trim().replace(/\s+/g," ").slice(0,100):"";
+ const customerLabel=financeCustomerLabel(customerName);
  const inserted=await db.batch([
    db.prepare("INSERT OR IGNORE INTO orders (id,created_at,updated_at,status,currency,total_cents,email,items_json,access_hash) VALUES (?,?,?,'initializing','USD',?,?,?,?)").bind(id,now,now,totalCents,email,itemsJson,tokenHash),
-   db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) SELECT ?,id,'order_created',NULL,?,? FROM orders WHERE id=? AND access_hash=?").bind(id+":created",now,JSON.stringify({currency:"USD",totalCents}),id,tokenHash)
+   db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) SELECT ?,id,'order_created',NULL,?,? FROM orders WHERE id=? AND access_hash=?").bind(id+":created",now,JSON.stringify({currency:"USD",totalCents}),id,tokenHash),
+   db.prepare("INSERT OR IGNORE INTO order_customer_details (order_id,customer_name,customer_label) SELECT id,?,? FROM orders WHERE id=? AND access_hash=? AND email=?").bind(customerName,customerLabel,id,tokenHash,email)
  ]);
  if(!inserted[0]?.meta?.changes){
    const existing=await db.prepare("SELECT id,status,total_cents,email,items_json,access_hash,invoice_id,checkout_url FROM orders WHERE id=?").bind(id).first();
@@ -248,7 +251,7 @@ async function financeDiagnostics(env){
  const present=(key)=>env[key]?'pass':'missing';
  const flag=(key,off='disabled')=>env[key]==='true'?'pass':off;
  Object.assign(checks,{
-  backup_agent_secret:present('FINANCE_BACKUP_TOKEN'),
+  aqua_balance_read:'unverified',backup_agent_secret:present('FINANCE_BACKUP_TOKEN'),
   recovery_enabled:flag('RECOVERY_ENABLED'),email_api_key:present('RESEND_API_KEY'),
   email_sender:present('RECOVERY_FROM'),recovery_rate_secret:present('RECOVERY_RATE_SECRET'),
   btcpay_url:present('BTCPAY_URL'),btcpay_store:present('BTCPAY_STORE_ID'),
@@ -265,6 +268,7 @@ async function financeDiagnostics(env){
  const probes={
   database_read:'SELECT 1 AS ok',
   orders_schema:'SELECT id,created_at,status,total_cents,email,items_json,access_hash,invoice_id,checkout_url,fulfilled_at FROM orders LIMIT 0',
+  customer_details_schema:'SELECT order_id,customer_name,customer_label FROM order_customer_details LIMIT 0',
   journal_schema:'SELECT event_id,order_id,event_type,invoice_id,observed_at,data_json FROM financial_events LIMIT 0',
   recovery_schema:'SELECT r.code_hash,s.session_hash,b.rate_key FROM customer_recovery r,customer_sessions s,recovery_rate b LIMIT 0',
   backup_schema:'SELECT completed_at,archive_id,sha256,order_count,event_count FROM financial_backup_runs LIMIT 0'
@@ -286,6 +290,35 @@ async function financeDiagnostics(env){
  checks.payment_gate=enabled(env)&&!!env.FINANCE_BACKUP_TOKEN&&checks.backup_proof==='pass'?'pass':'disabled';
  return checks;
 }
+// Receipt labels are for display/search only. Do not create or reveal an access credential here.
+function financeCustomerLabel(name){
+ const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+ return parts.length>1?parts[0]+' '+Array.from(parts.at(-1))[0]+'.':parts[0]||'';
+}
+function financeOrderFilters(url){
+ const from=url.searchParams.get('from')||'',q=(url.searchParams.get('q')||'').trim().toLowerCase(),status=url.searchParams.get('status')||'all',before=url.searchParams.get('before')||'';
+ const iso=value=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
+ if(q.length>160||(from&&!iso(from))||!['all','paid','pending','fulfilled','failed'].includes(status))throw Error('Invalid order filter.');
+ const where=[],args=[];
+ if(from){where.push('o.created_at>=?');args.push(from);}
+ if(q){where.push("(instr(lower(o.id),?)>0 OR instr(lower(o.email),?)>0 OR instr(lower(coalesce(c.customer_name,'')),?)>0 OR instr(lower(coalesce(c.customer_label,'')),?)>0 OR instr(lower(coalesce(o.invoice_id,'')),?)>0)");args.push(q,q,q,q,q);}
+ const states={paid:"o.status IN ('paid_unfulfilled','fulfilled')",pending:"o.status IN ('initializing','awaiting_payment','processing')",fulfilled:"o.status='fulfilled'",failed:"o.status IN ('expired','invalid','setup_error')"};
+ if(states[status])where.push(states[status]);
+ const base=' FROM orders o LEFT JOIN order_customer_details c ON c.order_id=o.id';
+ const clause=where.length?' WHERE '+where.join(' AND '):'';
+ const nextWhere=where.slice(),nextArgs=args.slice();
+ if(before){const parts=before.split('|');if(parts.length!==2||!iso(parts[0])||!/^[a-f0-9-]{36}$/i.test(parts[1]))throw Error('Invalid order cursor.');nextWhere.push('(o.created_at<? OR (o.created_at=? AND o.id<?))');nextArgs.push(parts[0],parts[0],parts[1]);}
+ return {base,clause,args,nextClause:nextWhere.length?' WHERE '+nextWhere.join(' AND '):'',nextArgs};
+}
+async function financeOrders(env,url){
+ let f;try{f=financeOrderFilters(url);}catch(_e){return {error:'Invalid order filter.',status:400};}
+ const statement=(sql,args)=>args.length?env.DB.prepare(sql).bind(...args):env.DB.prepare(sql);
+ const totals=await statement("SELECT COUNT(*) AS n,COALESCE(SUM(CASE WHEN o.currency='USD' AND o.status IN ('paid_unfulfilled','fulfilled') THEN o.total_cents ELSE 0 END),0) AS settled"+f.base+f.clause,f.args).first();
+ const rows=(await statement("SELECT o.id,o.created_at,o.status,o.currency,o.total_cents,o.email,o.invoice_id,o.items_json,c.customer_name,c.customer_label"+f.base+f.nextClause+" ORDER BY o.created_at DESC,o.id DESC LIMIT 51",f.nextArgs).all()).results||[];
+ const orders=rows.slice(0,50).map(({items_json,...row})=>({...row,items:JSON.parse(items_json)}));
+ const last=orders.at(-1);
+ return {orderViewVersion:1,matchCount:Number(totals.n),settledCents:Number(totals.settled),orders,nextCursor:rows.length>50&&last?last.created_at+'|'+last.id:null};
+}
 async function financeRead(req,env){
  const auth=req.headers.get("Authorization")||"";
  if(!env.FINANCE_ADMIN_TOKEN||!signatureEqual(auth,"Bearer "+env.FINANCE_ADMIN_TOKEN))return reply({ok:false,error:"Owner financial authorization required."},401);
@@ -294,7 +327,10 @@ async function financeRead(req,env){
  try{
   const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first();
   const events=await env.DB.prepare("SELECT COUNT(*) AS count FROM financial_events").first();
-  const recent=await env.DB.prepare("SELECT id,created_at,status,total_cents FROM orders ORDER BY created_at DESC LIMIT 50").all();
+  const detail=new URL(req.url).searchParams.get("view")==="orders";
+  const view=detail?await financeOrders(env,new URL(req.url)):null;
+  if(view?.error)return reply({ok:false,error:view.error},view.status);
+  const recent=detail?null:await env.DB.prepare("SELECT id,created_at,status,total_cents FROM orders ORDER BY created_at DESC LIMIT 50").all();
   const missing=[];
   const backup=await lastBackup(env);
   if(!recoveryReady(env))missing.push("Verified customer email recovery not connected");
@@ -307,7 +343,7 @@ async function financeRead(req,env){
   if(env.DIGITAL_DELIVERY_READY!=="true")missing.push("Digital delivery not connected");
   if(env.RADIO_ACCESS_READY!=="true")missing.push("Radio access not connected");
   if(env.MERCH_CHECKOUT_READY!=="true")missing.push("Gear fulfillment not connected");
-  return reply({ok:true,ready:await paymentReady(env),recoveryConfigured:recoveryReady(env),backup:backup?{...backup,fresh:backupFresh(backup)}:null,orderCount:Number(count.count),eventCount:Number(events.count),orders:recent.results||[],missing});
+  return reply({ok:true,ready:await paymentReady(env),recoveryConfigured:recoveryReady(env),backup:backup?{...backup,fresh:backupFresh(backup)}:null,orderCount:Number(count.count),eventCount:Number(events.count),orders:recent?.results||[],...view,missing});
  }catch(_e){return reply({ok:false,error:"Private ledger schema or database unavailable."},503);}
 }
 export default {async fetch(request,env){

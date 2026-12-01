@@ -48,3 +48,11 @@ CREATE TABLE IF NOT EXISTS financial_backup_runs (
  order_count INTEGER NOT NULL, event_count INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_financial_backup_completed ON financial_backup_runs(completed_at);
+
+-- Optional customer-provided receipt name. Email remains the verified account identifier.
+-- Display labels are not access-code credentials or proof of identity.
+CREATE TABLE IF NOT EXISTS order_customer_details (
+ order_id TEXT PRIMARY KEY REFERENCES orders(id), customer_name TEXT NOT NULL, customer_label TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_order_customer_label ON order_customer_details(customer_label);
+CREATE INDEX IF NOT EXISTS idx_orders_date_id ON orders(created_at,id);

@@ -21,6 +21,7 @@ section{background:rgba(7,24,39,.9);border:1px solid rgba(115,205,255,.2);border
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{display:block;font-size:calc(12px * var(--scale));font-weight:850;color:#d7f0ff}label span{display:block;margin-bottom:5px}
 input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{width:100%;padding:10px;border:1px solid #28516d;border-radius:10px;background:#04111e;color:#fff}textarea{min-height:90px;resize:vertical}.check{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #21435c;border-radius:10px;background:#051521}.check input{width:21px;height:21px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.editScreen{background:#134664;border-color:#77d9ff}.rangeRow{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center}.rangeRow input{width:100%}
 .album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}
+#brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:anywhere}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}
 .brAboutSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.brAboutSections button{min-height:44px;white-space:normal}.brAboutSections button[aria-pressed=true]{background:#1481b3;border-color:#a3eaff}.brAboutCopyGroup[hidden],#brAboutCopyPanel[hidden],#brAboutIntroPanel[hidden]{display:none!important}.brAboutCopyGroup{display:grid;gap:12px}.brAboutCopyGroup label{display:grid;gap:5px}.brAboutCopyGroup textarea{min-height:100px}
 .aboutEditorShell{margin-top:10px;border:1px solid rgba(120,205,255,.28);border-radius:16px;overflow:hidden;background:#000}
 .aboutToolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:9px;background:#061522;border-bottom:1px solid rgba(120,205,255,.22)}
@@ -912,27 +913,47 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <section data-br-tab="finance" id="brFinance">
   <h2>FINANCE</h2>
-  <h3>AQUA · PAYMENT CONNECTION</h3>
-  <p>One private financial ledger for Gear, music, radio and distribution. AQUA receives funds; it is not the accounting ledger. Never enter seed phrases or private keys in Back Room.</p>
-  <button type="button" id="brFinanceRefresh">CHECK AQUA &amp; FINANCIAL VAULT</button>
-  <button type="button" id="brFinanceCopyDebug" disabled>COPY DEBUG REPORT</button>
-  <p id="brFinanceDebugStatus" role="status" aria-live="polite">Run the check to generate a safe, shareable diagnostic report.</p>
-  <label for="brFinanceDebug">FINANCE DEBUG REPORT (READ ONLY)</label>
-  <textarea id="brFinanceDebug" rows="12" readonly spellcheck="false" aria-label="Shareable Finance debug report"></textarea>
-  <p class="sub">Reports connection states and HTTP codes only. No passwords, keys, customer records, financial amounts or wallet addresses. Configuration flags are not proof of actual wallet receipt or email delivery.</p>
-  <p id="brFinanceStatus" role="status" aria-live="polite">Not checked. Payment acceptance remains locked until provisioning and verification are complete.</p>
-  <h3>TRANSACTIONS</h3>
-  <p id="brFinanceLedgerStatus">Private orders have not been verified.</p>
+  <h3>AQUA ACCOUNT</h3>
+  <div class="grid">
+    <div><label>WALLET BALANCE</label><strong id="brFinanceWalletBalance">UNAVAILABLE</strong></div>
+    <div><label>PAYMENTS</label><strong id="brFinancePaymentState">NOT VERIFIED</strong></div>
+  </div>
+  <p id="brFinanceWalletStatus" class="sub">Read-only AQUA balance connection not configured.</p>
+  <button type="button" id="brFinanceRefresh">REFRESH ACCOUNT &amp; ORDERS</button>
+  <p id="brFinanceStatus" role="status" aria-live="polite">Not checked.</p>
+  <h3>ORDERS</h3>
+  <div id="brFinancePeriods" class="grid3" role="group" aria-label="Order date range">
+    <button type="button" data-days="1" aria-pressed="false">TODAY</button>
+    <button type="button" data-days="3" aria-pressed="false">3 DAYS</button>
+    <button type="button" data-days="7" aria-pressed="false">7 DAYS</button>
+    <button type="button" data-days="30" aria-pressed="true">30 DAYS</button>
+    <button type="button" data-days="90" aria-pressed="false">90 DAYS</button>
+    <button type="button" data-days="all" aria-pressed="false">ALL ORDERS</button>
+  </div>
+  <label for="brFinanceSearch">FIND CUSTOMER / ORDER</label>
+  <input id="brFinanceSearch" type="text" maxlength="160" placeholder="Name, email, order ID, invoice ID" autocomplete="off">
+  <div class="grid">
+    <label>ORDER STATUS<select id="brFinanceOrderFilter"><option value="all">ALL STATUSES</option><option value="paid">PAID</option><option value="pending">PENDING</option><option value="fulfilled">FULFILLED</option><option value="failed">EXPIRED / INVALID</option></select></label>
+    <button id="brFinanceSearchGo" type="button">SEARCH</button>
+  </div>
+  <div class="grid">
+    <div><label>ORDERS IN RANGE</label><strong id="brFinanceCount">—</strong></div>
+    <div><label>SETTLED ORDER VALUE · USD</label><strong id="brFinanceSettled">—</strong></div>
+  </div>
+  <p id="brFinanceLedgerStatus" role="status">Not loaded.</p>
   <div id="brFinanceOrders"></div>
-  <h3>CUSTOMER PURCHASE RECOVERY</h3>
-  <p id="brFinanceRecoveryStatus" role="status">Not verified. Purchases must be recoverable on another device using a verified receipt email.</p>
-  <a href="../support/#my-purchases" target="_blank" rel="noopener noreferrer">OPEN CUSTOMER PURCHASE RECOVERY</a>
-  <h3>INDEPENDENT BACKUPS &amp; RESTORE</h3>
-  <p id="brFinanceBackupStatus" role="status">No backup verification received.</p>
-  <p>Encrypted daily backups are copied to an independent provider and restore-checked by the backup agent. New payments remain locked if backup evidence is more than 36 hours old.</p>
-  <h3>ACCOUNTING &amp; DISTRIBUTION</h3>
-  <p>Payment reconciliation, delivery/access records, royalties, tax exports and rights must still be connected and verified before accepting real payments.</p>
-  <a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">VIEW GEAR STOREFRONT</a>
+  <button id="brFinanceMore" type="button" hidden>LOAD MORE ORDERS</button>
+  <h3>CONNECTIONS</h3>
+  <p id="brFinanceRecoveryStatus" role="status">Customer recovery: not verified.</p>
+  <p id="brFinanceBackupStatus" role="status">Backups: not verified.</p>
+  <details id="brFinanceDiagnostics">
+    <summary>DEBUG · WHY NOT CONNECTED?</summary>
+    <p id="brFinanceDebugStatus" role="status" aria-live="polite">Refresh account to run diagnostics.</p>
+    <button type="button" id="brFinanceCopyDebug" disabled>COPY DEBUG REPORT</button>
+    <label for="brFinanceDebug">SAFE DEBUG REPORT</label>
+    <textarea id="brFinanceDebug" rows="12" readonly spellcheck="false" aria-label="Shareable Finance debug report"></textarea>
+  </details>
+  <div class="grid"><a href="../support/#my-purchases" target="_blank" rel="noopener noreferrer">MY PURCHASES</a><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">GEAR STORE</a></div>
 </section>
 <section data-br-tab="hiddentext" id="brHiddenText">
   <h2>HIDDEN TEXT</h2>
@@ -1624,6 +1645,7 @@ function installBackroomTabs(){
     for(const item of accessSubnav.querySelectorAll('button')){
       item.setAttribute('aria-pressed',String(item.dataset.accessView===tab));
     }
+    if(tab==='finance')window.GE_BACKROOM_FINANCE_OPEN?.();
     if(tab==='scores')window.GE_BACKROOM_SHOW_SCORES?.();
     if(tab==='music')window.GE_BACKROOM_SHOW_MUSIC?.();
     if(tab==='radio'){window.GE_BACKROOM_MASTER_LOAD?.();window.GE_BACKROOM_RADIO_STATUS_CHECK?.();}
@@ -2456,7 +2478,7 @@ $('radioMoonGlow').addEventListener('input',()=>{$('radioMoonGlowValue').textCon
 // Sections move from <main> into #backroomTabPanels during tab setup.
 // Listen on the actual mounted controls or edits never mark the draft as dirty.
 document.querySelectorAll('#backroomTabPanels input,#backroomTabPanels textarea,#backroomTabPanels select').forEach(e=>{
-  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],[data-br-tab="hiddentext"],#brMasterSection'))return;
+  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],[data-br-tab="hiddentext"],[data-br-tab="finance"],#brMasterSection'))return;
   if(e.closest('[data-br-tab="gear"]')){e.addEventListener('input',()=>{geGearDirty=true;$('brMerchSaveStatus').textContent='UNSAVED GEAR CHANGES';});return;}
   if(!['backroomTextSize','welcomeOpacity','aboutOpacity'].includes(e.id))e.addEventListener('input',mark);
 });
@@ -2761,11 +2783,12 @@ async function geMerchAction(save){
 window.GE_BACKROOM_SAVE_GEAR=()=>geMerchAction(true);
 $('brMerchReload').addEventListener('click',()=>{if(confirm('Reload published Gear settings and discard unsaved Gear edits?'))void geMerchAction(false);});
 // Safe shareable report. Only known names and enumerated statuses are copied.
-const GE_FINANCE_DEBUG_KEYS=["publisher_finance_binding","publisher_finance_secret","payment_worker_reachable","payment_worker_auth","payment_worker_diagnostic","database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate"];
+const GE_FINANCE_DEBUG_KEYS=["publisher_finance_binding","publisher_finance_secret","payment_worker_reachable","payment_worker_auth","payment_worker_diagnostic","database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate","customer_details_schema","aqua_balance_read"];
+const GE_FINANCE_DEBUG_REMEDIES={"publisher_finance_binding":"Add the GE_FINANCE service binding in backroom/wrangler.toml after deploying ge-support-payments.","publisher_finance_secret":"Set the same FINANCE_ADMIN_TOKEN secret on the publisher and payment Workers.","payment_worker_reachable":"Deploy the payment Worker and verify the service binding target.","payment_worker_auth":"The two FINANCE_ADMIN_TOKEN secrets do not match or the payment Worker rejected authorization.","payment_worker_diagnostic":"Deploy the current payment Worker diagnostic version.","database_binding":"Provision ge-support-orders D1 and bind it as DB in support/payments/wrangler.toml.","database_read":"Check the D1 binding and database availability.","orders_schema":"Apply support/payments/schema.sql to the private D1 database.","journal_schema":"Apply the financial_events schema migration.","journal_guards":"Apply both financial_events append-only triggers.","customer_details_schema":"Apply the order_customer_details schema migration.","recovery_schema":"Apply the customer recovery/session/rate-limit tables.","backup_schema":"Apply the financial_backup_runs schema.","backup_agent_secret":"Configure FINANCE_BACKUP_TOKEN on the payment Worker and independent backup host.","backup_proof":"Install and run backup_finance.py; verify independent archive readback and restore within 36 hours.","recovery_enabled":"Enable RECOVERY_ENABLED only after verifying real receipt-email delivery.","email_api_key":"Configure the RESEND_API_KEY secret.","email_sender":"Configure RECOVERY_FROM and verify the sending domain.","recovery_rate_secret":"Configure a separate RECOVERY_RATE_SECRET.","btcpay_url":"Configure the production HTTPS BTCPay server URL.","btcpay_store":"Configure the merchant BTCPay store ID.","btcpay_api_key":"Configure the scoped BTCPAY_API_KEY secret.","btcpay_webhook_secret":"Configure the BTCPAY_WEBHOOK_SECRET and verify callbacks.","aqua_balance_read":"No verified read-only AQUA balance source has been integrated. Do not use order totals as wallet balance.","aqua_receiving_verified":"Verify the real merchant receiving wallet and payment receipt.","financial_records_audited":"Complete financial reconciliation, recovery and backup audit.","delivery_audited":"Verify actual purchased-item fulfillment.","digital_delivery_ready":"Connect private music delivery and entitlements.","radio_access_ready":"Link verified purchases to the existing access-code system.","gear_fulfillment_ready":"Configure shipping, taxes and supplier fulfillment.","cover_license_verified":"Verify cover licensing before selling restricted recordings.","payments_enabled":"Leave disabled until all launch gates pass.","payment_gate":"Review the unmet prerequisites. Do not activate payments to bypass them."};
 const GE_FINANCE_DEBUG_STATES=new Set(["pass","missing","disabled","unverified","failed","not_checked","stale"]);
 async function geFinanceDebug(){
  const lines=['GE FINANCE DEBUG V1','UTC: '+new Date().toISOString(),
-  'UI build: finance-debug-v1','Screen: '+innerWidth+' x '+innerHeight,
+  'UI build: finance-orders-v2','Screen: '+innerWidth+' x '+innerHeight,
   'Browser online: '+(navigator.onLine?'yes':'no'),'Owner session present: '+(serverAuthenticated&&token()?'yes':'no')];
  const probe=async(name,call,parse)=>{
   const began=performance.now();
@@ -2778,14 +2801,14 @@ async function geFinanceDebug(){
   }),
   probe('Private finance diagnostic',()=>api('/manage/finance?diagnostic=1',{method:'GET',timeoutMs:20000}),async res=>{
    const d=await res.json();
-   if(d.diagnosticVersion!==1){lines.push('Publisher diagnostic version: unavailable');return;}
+   if(d.diagnosticVersion!==1){lines.push('Publisher diagnostic version: unavailable — deploy current Publisher Worker or sign in again.');return;}
    lines.push('Payment worker HTTP: '+(Number.isInteger(d.upstreamHttp)?d.upstreamHttp:'not_checked'));
-   for(const key of GE_FINANCE_DEBUG_KEYS){const value=d.checks?.[key];lines.push(key+': '+(GE_FINANCE_DEBUG_STATES.has(value)?value:'not_checked'));}
+   for(const key of GE_FINANCE_DEBUG_KEYS){const value=d.checks?.[key];const state=GE_FINANCE_DEBUG_STATES.has(value)?value:'not_checked';lines.push(key+': '+state);if(!['pass','not_checked'].includes(state)&&GE_FINANCE_DEBUG_REMEDIES[key])lines.push('  ACTION: '+GE_FINANCE_DEBUG_REMEDIES[key]);}
   }),
   probe('Public checkout configuration',()=>fetch('../support/checkout-config.json',{cache:'no-store',signal:AbortSignal.timeout(10000)}),async res=>{
    const d=await res.json();
    lines.push('Public live payments flag: '+(d.live_payments_enabled===true?'enabled':'disabled'));
-   lines.push('Public payment API URL configured: '+(d.bitcoin?.api_base_url?'yes':'no'));
+   lines.push('Public payment API URL configured: '+(d.bitcoin?.api_base_url?'yes':'no — set bitcoin.api_base_url in support/checkout-config.json after deploying the payment Worker'));
    lines.push('Public wallet receiving flag: '+(d.bitcoin?.receiving_address_verified===true?'verified_flag':'unverified'));
    lines.push('Public Lightning configured flag: '+(d.lightning?.configured===true?'yes':'no'));
   })
@@ -2799,31 +2822,81 @@ $('brFinanceCopyDebug').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(field.value);status.textContent='COPIED · Paste the report into ChatGPT.';}
  catch(_e){field.focus();field.select();field.setSelectionRange(0,field.value.length);try{if(document.execCommand('copy')){status.textContent='COPIED · Paste the report into ChatGPT.';return;}}catch(_copy){}status.textContent='Report selected. Use your device’s Copy command.';}
 });
-$('brFinanceRefresh').addEventListener('click',async()=>{
-  const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders');
-  if(button.disabled)return;
-  const report=$('brFinanceDebug'),copy=$('brFinanceCopyDebug'),debugStatus=$('brFinanceDebugStatus');
-  copy.disabled=true;report.value='';debugStatus.textContent='Running safe diagnostics…';
-  const debug=geFinanceDebug().then(value=>{report.value=value;copy.disabled=false;debugStatus.textContent='REPORT READY · Copy and paste into ChatGPT.';}).catch(()=>{debugStatus.textContent='Diagnostic report unavailable. Run the check again.';});
-  const recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
-  button.disabled=true;status.textContent='Checking private financial service…';ledger.textContent='Checking order records…';recovery.textContent='Checking recovery…';backup.textContent='Checking backup evidence…';orders.replaceChildren();
-  try{
-    const response=await api('/manage/finance',{method:'GET',timeoutMs:20000});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.ok!==true)throw Error(result.error||'Private financial service not verified.');
-    status.textContent=result.ready===true?'Payment service reports ready; verify AQUA receipt and recovery independently.':'NOT READY · '+(result.missing||[]).join(' · ');
-    ledger.textContent='Private order ledger verified · '+result.orderCount+' recorded orders · '+result.eventCount+' journal events · latest 50 orders shown.';
-    recovery.textContent=result.recoveryConfigured===true?'Email verification configured. Cross-device recovery must pass a real email test.':'NOT CONNECTED · Verified email provider or recovery service missing.';
-    const proof=result.backup;
-    backup.textContent=proof?(proof.fresh?'BACKUP AGENT VERIFIED · ':'STALE BACKUP · ')+new Date(proof.completed_at).toLocaleString()+' · '+proof.order_count+' orders · '+proof.event_count+' journal events · SHA-256 '+proof.sha256:'NOT VERIFIED · No independent backup/restore proof received.';
-    for(const order of result.orders||[]){
-      const row=document.createElement('p');
-      row.textContent=order.id+' · '+order.created_at+' · '+order.status+' · $'+(order.total_cents/100).toFixed(2);
-      orders.appendChild(row);
-    }
-  }catch(error){status.textContent='NOT VERIFIED · '+String(error.message||error);ledger.textContent='Financial records unavailable. This is not a zero balance or zero-order confirmation.';recovery.textContent='NOT VERIFIED · Financial service unavailable.';backup.textContent='NOT VERIFIED · Financial service unavailable.';}
-  finally{await debug;button.disabled=false;}
+let geFinanceDays='30',geFinanceCursor=null,geFinanceQuery=null,geFinanceGroups=new Map(),geFinanceBusy=false,geFinanceLoaded=false;
+const geFinanceUsd=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(cents/100);
+function geFinanceFilters(){
+ const q=new URLSearchParams({view:'orders',status:$('brFinanceOrderFilter').value});
+ const search=$('brFinanceSearch').value.trim();if(search)q.set('q',search);
+ if(geFinanceDays!=='all'){const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()-(Number(geFinanceDays)-1));q.set('from',day.toISOString());}
+ return q;
+}
+function geFinanceRenderOrder(order){
+ const email=String(order.email||'');
+ const groupKey=email.trim().toLowerCase()||'order:'+order.id;
+ let group=geFinanceGroups.get(groupKey);
+ if(!group){
+  group=document.createElement('details');const heading=document.createElement('summary');
+  heading.textContent=(order.customer_name||email||'Unnamed customer')+(order.customer_name&&email?' · '+email:'');
+  group.append(heading);$('brFinanceOrders').append(group);geFinanceGroups.set(groupKey,group);
+ }
+ const row=document.createElement('article'),title=document.createElement('strong'),meta=document.createElement('p'),id=document.createElement('p'),items=document.createElement('ul');
+ title.textContent=String(order.status||'unknown').replaceAll('_',' ').toUpperCase()+' · '+(order.currency==='USD'&&Number.isFinite(order.total_cents)?geFinanceUsd(order.total_cents):'Amount unavailable');
+ meta.textContent=new Date(order.created_at).toLocaleString()+(order.customer_label?' · '+order.customer_label:'');
+ id.textContent='ORDER '+order.id+(order.invoice_id?' · INVOICE '+order.invoice_id:'');
+ for(const item of order.items||[]){const li=document.createElement('li');li.textContent=String(item.name||item.id||'Item')+' × '+item.qty;items.append(li);}
+ row.append(title,meta,id,items);group.append(row);
+}
+async function geFinanceLoad(append=false,diagnose=false){
+ if(geFinanceBusy)return;geFinanceBusy=true;
+ const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders'),more=$('brFinanceMore');
+ const controls=[button,$('brFinanceSearchGo'),$('brFinanceSearch'),$('brFinanceOrderFilter'),more,...$('brFinancePeriods').querySelectorAll('button')];controls.forEach(e=>e.disabled=true);
+ const report=$('brFinanceDebug'),copy=$('brFinanceCopyDebug'),debugStatus=$('brFinanceDebugStatus'),recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
+ if(!append){geFinanceQuery=geFinanceFilters();geFinanceCursor=null;geFinanceGroups=new Map();orders.replaceChildren();$('brFinanceCount').textContent='—';$('brFinanceSettled').textContent='—';more.hidden=true;}
+ let debug=Promise.resolve();
+ if(diagnose||!geFinanceLoaded){
+  copy.disabled=true;report.value='';debugStatus.textContent='Running diagnostics…';
+  debug=geFinanceDebug().then(value=>{report.value=value;copy.disabled=false;debugStatus.textContent='REPORT READY · Copy and paste into ChatGPT.';}).catch(()=>{debugStatus.textContent='Diagnostic unavailable. Refresh again.';});
+ }
+ ledger.textContent='Loading private orders…';
+ try{
+  const q=new URLSearchParams(geFinanceQuery);
+  if(append&&geFinanceCursor)q.set('before',geFinanceCursor);
+  const response=await api('/manage/finance?'+q.toString(),{method:'GET',timeoutMs:20000});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok!==true)throw Error(result.error||'Private financial service not verified.');
+  if(result.orderViewVersion!==1)throw Error('Payment Worker order dashboard requires deployment.');
+  geFinanceLoaded=true;
+  $('brFinanceWalletBalance').textContent='UNAVAILABLE';
+  $('brFinanceWalletStatus').textContent='Read-only AQUA balance source not connected. Settled sales are not wallet balance.';
+  $('brFinancePaymentState').textContent=result.ready===true?'CONFIGURED':'DISABLED';
+  status.textContent=result.ready===true?'Payment gate configured.':'NOT READY · '+(result.missing||[]).join(' · ');
+  $('brFinanceCount').textContent=String(result.matchCount);
+  $('brFinanceSettled').textContent=geFinanceUsd(result.settledCents);
+  recovery.textContent='Customer recovery: '+(result.recoveryConfigured===true?'configured; real delivery test required':'not connected');
+  const proof=result.backup;
+  backup.textContent='Backups: '+(proof?(proof.fresh?'verified ':'stale ')+new Date(proof.completed_at).toLocaleString():'not verified');
+  for(const order of result.orders||[])geFinanceRenderOrder(order);
+  geFinanceCursor=result.nextCursor||null;more.hidden=!geFinanceCursor;
+  ledger.textContent=orders.children.length?'Grouped by verified receipt email · '+result.matchCount+' matching orders · dates use this device’s time zone.':'No matching orders.';
+ }catch(error){
+  if(!append){$('brFinanceWalletBalance').textContent='UNAVAILABLE';$('brFinancePaymentState').textContent='NOT VERIFIED';$('brFinanceCount').textContent='—';$('brFinanceSettled').textContent='—';}
+  status.textContent='NOT VERIFIED · '+String(error.message||error);
+  ledger.textContent='Order records unavailable. No zero balance or zero-order confirmation.';
+  recovery.textContent='Customer recovery: not verified';backup.textContent='Backups: not verified';
+ }finally{await debug;geFinanceBusy=false;controls.forEach(e=>e.disabled=false);}
+}
+$('brFinanceRefresh').addEventListener('click',async()=>{await geFinanceLoad(false,true);});
+$('brFinanceSearchGo').addEventListener('click',()=>void geFinanceLoad());
+$('brFinanceSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void geFinanceLoad();}});
+$('brFinanceOrderFilter').addEventListener('change',()=>void geFinanceLoad());
+$('brFinancePeriods').addEventListener('click',e=>{
+ const button=e.target.closest('button[data-days]');if(!button||geFinanceBusy)return;
+ geFinanceDays=button.dataset.days;
+ for(const item of $('brFinancePeriods').querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+ void geFinanceLoad();
 });
+$('brFinanceMore').addEventListener('click',()=>{if(geFinanceCursor)void geFinanceLoad(true);});
+window.GE_BACKROOM_FINANCE_OPEN=()=>{if(!geFinanceLoaded&&!geFinanceBusy&&serverAuthenticated)void geFinanceLoad(false,true);};
 
 // Public website settings are saved only by the authenticated Cloudflare
 // Publisher, which uses an automatically renewable GitHub App installation.
