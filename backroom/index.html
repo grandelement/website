@@ -21,7 +21,7 @@ section{background:rgba(7,24,39,.9);border:1px solid rgba(115,205,255,.2);border
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{display:block;font-size:calc(12px * var(--scale));font-weight:850;color:#d7f0ff}label span{display:block;margin-bottom:5px}
 input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{width:100%;padding:10px;border:1px solid #28516d;border-radius:10px;background:#04111e;color:#fff}textarea{min-height:90px;resize:vertical}.check{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #21435c;border-radius:10px;background:#051521}.check input{width:21px;height:21px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.editScreen{background:#134664;border-color:#77d9ff}.rangeRow{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center}.rangeRow input{width:100%}
 .album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}
-#brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:anywhere}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}
+#brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:anywhere}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}#brFinanceProducts{display:grid;gap:6px;margin:8px 0}#brFinanceProducts button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px}#brFinanceProducts button small{display:block;font-weight:400}#brFinanceProductFilter[hidden],#brFinanceClearProduct[hidden]{display:none!important}
 .brAboutSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.brAboutSections button{min-height:44px;white-space:normal}.brAboutSections button[aria-pressed=true]{background:#1481b3;border-color:#a3eaff}.brAboutCopyGroup[hidden],#brAboutCopyPanel[hidden],#brAboutIntroPanel[hidden]{display:none!important}.brAboutCopyGroup{display:grid;gap:12px}.brAboutCopyGroup label{display:grid;gap:5px}.brAboutCopyGroup textarea{min-height:100px}
 .aboutEditorShell{margin-top:10px;border:1px solid rgba(120,205,255,.28);border-radius:16px;overflow:hidden;background:#000}
 .aboutToolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:9px;background:#061522;border-bottom:1px solid rgba(120,205,255,.22)}
@@ -933,13 +933,26 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <label for="brFinanceSearch">FIND CUSTOMER / ORDER</label>
   <input id="brFinanceSearch" type="text" maxlength="160" placeholder="Name, email, order ID, invoice ID" autocomplete="off">
   <div class="grid">
+    <label>PRODUCT CATEGORY<select id="brFinanceCategory"><option value="all">ALL PRODUCTS</option><option value="stickers">STICKERS</option><option value="shirts">T-SHIRTS</option><option value="hats">HATS</option><option value="gear">ALL GEAR</option><option value="radio">RADIO</option><option value="albums">ALBUMS</option><option value="tracks">SONGS</option><option value="music">ALL MUSIC</option><option value="other">OTHER</option></select></label>
     <label>ORDER STATUS<select id="brFinanceOrderFilter"><option value="all">ALL STATUSES</option><option value="paid">PAID</option><option value="pending">PENDING</option><option value="fulfilled">FULFILLED</option><option value="failed">EXPIRED / INVALID</option></select></label>
     <button id="brFinanceSearchGo" type="button">SEARCH</button>
+    <button id="brFinanceClearProduct" type="button" hidden>CLEAR PRODUCT FILTER</button>
   </div>
+  <p id="brFinanceProductFilter" class="sub" hidden></p>
   <div class="grid">
     <div><label>ORDERS IN RANGE</label><strong id="brFinanceCount">—</strong></div>
     <div><label>SETTLED ORDER VALUE · USD</label><strong id="brFinanceSettled">—</strong></div>
   </div>
+  <div class="grid">
+    <div><label>UNIQUE PAYING CUSTOMERS</label><strong id="brFinanceBuyers">—</strong></div>
+    <div><label>PAID ORDERS</label><strong id="brFinancePaidOrders">—</strong></div>
+    <div><label>UNITS SOLD</label><strong id="brFinanceUnits">—</strong></div>
+    <div><label>SELECTED ITEM SALES · USD</label><strong id="brFinanceItemSales">—</strong></div>
+  </div>
+  <h3>PRODUCT SALES</h3>
+  <label>Sort products<select id="brFinanceProductSort"><option value="buyers">MOST BUYERS</option><option value="units">MOST UNITS SOLD</option><option value="value">HIGHEST ITEM SALES</option><option value="name">PRODUCT NAME</option></select></label>
+  <p id="brFinanceProductStatus" class="sub">Not loaded.</p>
+  <div id="brFinanceProducts"></div>
   <p id="brFinanceLedgerStatus" role="status">Not loaded.</p>
   <div id="brFinanceOrders"></div>
   <button id="brFinanceMore" type="button" hidden>LOAD MORE ORDERS</button>
@@ -2822,13 +2835,36 @@ $('brFinanceCopyDebug').addEventListener('click',async()=>{
  try{await navigator.clipboard.writeText(field.value);status.textContent='COPIED · Paste the report into ChatGPT.';}
  catch(_e){field.focus();field.select();field.setSelectionRange(0,field.value.length);try{if(document.execCommand('copy')){status.textContent='COPIED · Paste the report into ChatGPT.';return;}}catch(_copy){}status.textContent='Report selected. Use your device’s Copy command.';}
 });
-let geFinanceDays='30',geFinanceCursor=null,geFinanceQuery=null,geFinanceGroups=new Map(),geFinanceBusy=false,geFinanceLoaded=false;
+let geFinanceDays='30',geFinanceCursor=null,geFinanceQuery=null,geFinanceGroups=new Map(),geFinanceBusy=false,geFinanceLoaded=false,geFinanceSku='',geFinanceSkuName='',geFinanceProducts=[];
 const geFinanceUsd=cents=>new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'}).format(cents/100);
 function geFinanceFilters(){
- const q=new URLSearchParams({view:'orders',status:$('brFinanceOrderFilter').value});
+ const q=new URLSearchParams({view:'orders',status:$('brFinanceOrderFilter').value,category:$('brFinanceCategory').value});
+ if(geFinanceSku)q.set('product',geFinanceSku);
  const search=$('brFinanceSearch').value.trim();if(search)q.set('q',search);
  if(geFinanceDays!=='all'){const day=new Date();day.setHours(0,0,0,0);day.setDate(day.getDate()-(Number(geFinanceDays)-1));q.set('from',day.toISOString());}
  return q;
+}
+function geFinanceClearMetrics(){
+ for(const id of ['brFinanceCount','brFinanceSettled','brFinanceBuyers','brFinancePaidOrders','brFinanceUnits','brFinanceItemSales'])$(id).textContent='—';
+ geFinanceProducts=[];$('brFinanceProducts').replaceChildren();$('brFinanceProductStatus').textContent='Not loaded.';
+}
+function geFinanceProductSelection(id='',name=''){
+ geFinanceSku=id;geFinanceSkuName=name;
+ $('brFinanceProductFilter').hidden=!id;$('brFinanceClearProduct').hidden=!id;
+ $('brFinanceProductFilter').textContent=id?'PRODUCT: '+(name||id):'';
+}
+function geFinanceRenderProducts(){
+ const host=$('brFinanceProducts');host.replaceChildren();
+ const sort=$('brFinanceProductSort').value;
+ const value=p=>sort==='units'?p.units:sort==='value'?(p.salesCents??-1):p.buyers;
+ const rows=geFinanceProducts.slice().sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):value(b)-value(a)||a.name.localeCompare(b.name));
+ $('brFinanceProductStatus').textContent=rows.length?'Paid items only · select a product to see its buyers.':'No paid products match these filters.';
+ for(const product of rows){
+  const button=document.createElement('button'),title=document.createElement('strong'),meta=document.createElement('small');
+  button.type='button';title.textContent=product.name;
+  meta.textContent=product.buyers+' paying customers · '+product.units+' units · '+product.paidOrders+' paid orders · '+(product.salesCents===null?'Sales value unavailable':geFinanceUsd(product.salesCents));
+  button.append(title,meta);button.addEventListener('click',()=>{if(geFinanceBusy)return;geFinanceProductSelection(product.id,product.name);void geFinanceLoad();});host.append(button);
+ }
 }
 function geFinanceRenderOrder(order){
  const email=String(order.email||'');
@@ -2843,15 +2879,15 @@ function geFinanceRenderOrder(order){
  title.textContent=String(order.status||'unknown').replaceAll('_',' ').toUpperCase()+' · '+(order.currency==='USD'&&Number.isFinite(order.total_cents)?geFinanceUsd(order.total_cents):'Amount unavailable');
  meta.textContent=new Date(order.created_at).toLocaleString()+(order.customer_label?' · '+order.customer_label:'');
  id.textContent='ORDER '+order.id+(order.invoice_id?' · INVOICE '+order.invoice_id:'');
- for(const item of order.items||[]){const li=document.createElement('li');li.textContent=String(item.name||item.id||'Item')+' × '+item.qty;items.append(li);}
+ for(const item of order.items||[]){const li=document.createElement('li');li.textContent=String(item.name||item.id||'Item')+' × '+item.qty+(Number.isSafeInteger(item.totalCents)&&order.currency==='USD'?' · '+geFinanceUsd(item.totalCents):'')+(item.fit?' · '+item.fit:'')+(item.size?' · '+item.size:'');items.append(li);}
  row.append(title,meta,id,items);group.append(row);
 }
 async function geFinanceLoad(append=false,diagnose=false){
  if(geFinanceBusy)return;geFinanceBusy=true;
  const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders'),more=$('brFinanceMore');
- const controls=[button,$('brFinanceSearchGo'),$('brFinanceSearch'),$('brFinanceOrderFilter'),more,...$('brFinancePeriods').querySelectorAll('button')];controls.forEach(e=>e.disabled=true);
+ const controls=[button,$('brFinanceSearchGo'),$('brFinanceSearch'),$('brFinanceOrderFilter'),$('brFinanceCategory'),$('brFinanceProductSort'),$('brFinanceClearProduct'),more,...$('brFinancePeriods').querySelectorAll('button')];controls.forEach(e=>e.disabled=true);
  const report=$('brFinanceDebug'),copy=$('brFinanceCopyDebug'),debugStatus=$('brFinanceDebugStatus'),recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
- if(!append){geFinanceQuery=geFinanceFilters();geFinanceCursor=null;geFinanceGroups=new Map();orders.replaceChildren();$('brFinanceCount').textContent='—';$('brFinanceSettled').textContent='—';more.hidden=true;}
+ if(!append){geFinanceQuery=geFinanceFilters();geFinanceCursor=null;geFinanceGroups=new Map();orders.replaceChildren();geFinanceClearMetrics();more.hidden=true;}
  let debug=Promise.resolve();
  if(diagnose||!geFinanceLoaded){
   copy.disabled=true;report.value='';debugStatus.textContent='Running diagnostics…';
@@ -2864,7 +2900,7 @@ async function geFinanceLoad(append=false,diagnose=false){
   const response=await api('/manage/finance?'+q.toString(),{method:'GET',timeoutMs:20000});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||result.ok!==true)throw Error(result.error||'Private financial service not verified.');
-  if(result.orderViewVersion!==1)throw Error('Payment Worker order dashboard requires deployment.');
+  if(result.orderViewVersion!==2)throw Error('Payment Worker product-sales dashboard requires deployment.');
   geFinanceLoaded=true;
   $('brFinanceWalletBalance').textContent='UNAVAILABLE';
   $('brFinanceWalletStatus').textContent='Read-only AQUA balance source not connected. Settled sales are not wallet balance.';
@@ -2872,14 +2908,19 @@ async function geFinanceLoad(append=false,diagnose=false){
   status.textContent=result.ready===true?'Payment gate configured.':'NOT READY · '+(result.missing||[]).join(' · ');
   $('brFinanceCount').textContent=String(result.matchCount);
   $('brFinanceSettled').textContent=geFinanceUsd(result.settledCents);
+  $('brFinanceBuyers').textContent=String(result.productTotals.buyers);
+  $('brFinancePaidOrders').textContent=String(result.productTotals.paidOrders);
+  $('brFinanceUnits').textContent=String(result.productTotals.units);
+  $('brFinanceItemSales').textContent=result.productTotals.salesCents===null?'UNAVAILABLE':geFinanceUsd(result.productTotals.salesCents);
+  geFinanceProducts=result.products||[];geFinanceRenderProducts();
   recovery.textContent='Customer recovery: '+(result.recoveryConfigured===true?'configured; real delivery test required':'not connected');
   const proof=result.backup;
   backup.textContent='Backups: '+(proof?(proof.fresh?'verified ':'stale ')+new Date(proof.completed_at).toLocaleString():'not verified');
   for(const order of result.orders||[])geFinanceRenderOrder(order);
   geFinanceCursor=result.nextCursor||null;more.hidden=!geFinanceCursor;
-  ledger.textContent=orders.children.length?'Grouped by verified receipt email · '+result.matchCount+' matching orders · dates use this device’s time zone.':'No matching orders.';
+  ledger.textContent=orders.children.length?'Grouped by receipt email · '+result.matchCount+' matching orders · dates use this device’s time zone. Item totals exclude other items in mixed orders; order totals include the entire order.':'No matching orders.';
  }catch(error){
-  if(!append){$('brFinanceWalletBalance').textContent='UNAVAILABLE';$('brFinancePaymentState').textContent='NOT VERIFIED';$('brFinanceCount').textContent='—';$('brFinanceSettled').textContent='—';}
+  if(!append){$('brFinanceWalletBalance').textContent='UNAVAILABLE';$('brFinancePaymentState').textContent='NOT VERIFIED';geFinanceClearMetrics();}
   status.textContent='NOT VERIFIED · '+String(error.message||error);
   ledger.textContent='Order records unavailable. No zero balance or zero-order confirmation.';
   recovery.textContent='Customer recovery: not verified';backup.textContent='Backups: not verified';
@@ -2889,6 +2930,9 @@ $('brFinanceRefresh').addEventListener('click',async()=>{await geFinanceLoad(fal
 $('brFinanceSearchGo').addEventListener('click',()=>void geFinanceLoad());
 $('brFinanceSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void geFinanceLoad();}});
 $('brFinanceOrderFilter').addEventListener('change',()=>void geFinanceLoad());
+$('brFinanceCategory').addEventListener('change',()=>{geFinanceProductSelection();void geFinanceLoad();});
+$('brFinanceClearProduct').addEventListener('click',()=>{geFinanceProductSelection();void geFinanceLoad();});
+$('brFinanceProductSort').addEventListener('change',geFinanceRenderProducts);
 $('brFinancePeriods').addEventListener('click',e=>{
  const button=e.target.closest('button[data-days]');if(!button||geFinanceBusy)return;
  geFinanceDays=button.dataset.days;

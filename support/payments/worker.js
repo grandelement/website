@@ -295,20 +295,30 @@ function financeCustomerLabel(name){
  const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
  return parts.length>1?parts[0]+' '+Array.from(parts.at(-1))[0]+'.':parts[0]||'';
 }
+// Analyze persisted order-line snapshots, never current catalog prices.
+const financeLineId="json_extract(j.value,'$.id')";
+const financeLineCategory="CASE WHEN "+financeLineId+" LIKE 'sticker-%' THEN 'stickers' WHEN "+financeLineId+" LIKE 'tee-%' THEN 'shirts' WHEN "+financeLineId+" LIKE 'hat-%' THEN 'hats' WHEN "+financeLineId+" LIKE 'radio-%' THEN 'radio' WHEN "+financeLineId+" LIKE 'album-%-track-%' THEN 'tracks' WHEN "+financeLineId+" LIKE 'album-%' THEN 'albums' ELSE 'other' END";
 function financeOrderFilters(url){
- const from=url.searchParams.get('from')||'',q=(url.searchParams.get('q')||'').trim().toLowerCase(),status=url.searchParams.get('status')||'all',before=url.searchParams.get('before')||'';
+ const from=url.searchParams.get('from')||'',q=(url.searchParams.get('q')||'').trim().toLowerCase(),status=url.searchParams.get('status')||'all',before=url.searchParams.get('before')||'',category=url.searchParams.get('category')||'all',product=url.searchParams.get('product')||'';
  const iso=value=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
- if(q.length>160||(from&&!iso(from))||!['all','paid','pending','fulfilled','failed'].includes(status))throw Error('Invalid order filter.');
- const where=[],args=[];
+ if(q.length>160||(from&&!iso(from))||!['all','paid','pending','fulfilled','failed'].includes(status)||!['all','stickers','shirts','hats','gear','radio','albums','tracks','music','other'].includes(category)||product.length>160||/[\u0000-\u001f]/.test(product))throw Error('Invalid order filter.');
+ const where=[],args=[],lineWhere=[],lineArgs=[];
  if(from){where.push('o.created_at>=?');args.push(from);}
  if(q){where.push("(instr(lower(o.id),?)>0 OR instr(lower(o.email),?)>0 OR instr(lower(coalesce(c.customer_name,'')),?)>0 OR instr(lower(coalesce(c.customer_label,'')),?)>0 OR instr(lower(coalesce(o.invoice_id,'')),?)>0)");args.push(q,q,q,q,q);}
  const states={paid:"o.status IN ('paid_unfulfilled','fulfilled')",pending:"o.status IN ('initializing','awaiting_payment','processing')",fulfilled:"o.status='fulfilled'",failed:"o.status IN ('expired','invalid','setup_error')"};
  if(states[status])where.push(states[status]);
+ if(category==='gear')lineWhere.push("("+financeLineCategory+") IN ('stickers','shirts','hats')");
+ else if(category==='music')lineWhere.push("("+financeLineCategory+") IN ('albums','tracks')");
+ else if(category!=='all'){lineWhere.push("("+financeLineCategory+")=?");lineArgs.push(category);}
+ if(product){lineWhere.push(financeLineId+"=?");lineArgs.push(product);}
+ const linePredicate=lineWhere.length?' AND '+lineWhere.join(' AND '):'';
+ // Exists avoids counting mixed-product orders more than once.
+ if(lineWhere.length){where.push('EXISTS (SELECT 1 FROM json_each(o.items_json) j WHERE 1=1'+linePredicate+')');args.push(...lineArgs);}
  const base=' FROM orders o LEFT JOIN order_customer_details c ON c.order_id=o.id';
  const clause=where.length?' WHERE '+where.join(' AND '):'';
  const nextWhere=where.slice(),nextArgs=args.slice();
  if(before){const parts=before.split('|');if(parts.length!==2||!iso(parts[0])||!/^[a-f0-9-]{36}$/i.test(parts[1]))throw Error('Invalid order cursor.');nextWhere.push('(o.created_at<? OR (o.created_at=? AND o.id<?))');nextArgs.push(parts[0],parts[0],parts[1]);}
- return {base,clause,args,nextClause:nextWhere.length?' WHERE '+nextWhere.join(' AND '):'',nextArgs};
+ return {base,clause,args,nextClause:nextWhere.length?' WHERE '+nextWhere.join(' AND '):'',nextArgs,linePredicate,lineArgs};
 }
 async function financeOrders(env,url){
  let f;try{f=financeOrderFilters(url);}catch(_e){return {error:'Invalid order filter.',status:400};}
@@ -317,7 +327,16 @@ async function financeOrders(env,url){
  const rows=(await statement("SELECT o.id,o.created_at,o.status,o.currency,o.total_cents,o.email,o.invoice_id,o.items_json,c.customer_name,c.customer_label"+f.base+f.nextClause+" ORDER BY o.created_at DESC,o.id DESC LIMIT 51",f.nextArgs).all()).results||[];
  const orders=rows.slice(0,50).map(({items_json,...row})=>({...row,items:JSON.parse(items_json)}));
  const last=orders.at(-1);
- return {orderViewVersion:1,matchCount:Number(totals.n),settledCents:Number(totals.settled),orders,nextCursor:rows.length>50&&last?last.created_at+'|'+last.id:null};
+ // Aggregate across the whole filtered set, not just the visible 50 orders.
+ // Count normalized receipt emails once, even across repeated purchases.
+ const paidSource=" FROM (SELECT o.*"+f.base+f.clause+") o CROSS JOIN json_each(o.items_json) j WHERE o.status IN ('paid_unfulfilled','fulfilled') AND json_type(j.value,'$.id')='text' AND json_type(j.value,'$.qty')='integer' AND json_extract(j.value,'$.qty')>0"+f.linePredicate;
+ const paidArgs=[...f.args,...f.lineArgs];
+ const counts="COUNT(DISTINCT NULLIF(lower(trim(o.email)),'')) AS buyers,COUNT(DISTINCT o.id) AS paidOrders,COALESCE(SUM(json_extract(j.value,'$.qty')),0) AS units,CASE WHEN COUNT(*)=0 THEN 0 WHEN SUM(CASE WHEN o.currency='USD' AND json_type(j.value,'$.totalCents')='integer' AND json_extract(j.value,'$.totalCents')>=0 THEN 1 ELSE 0 END)=COUNT(*) THEN SUM(json_extract(j.value,'$.totalCents')) ELSE NULL END AS salesCents";
+ const productTotals=await statement("SELECT "+counts+paidSource,paidArgs).first();
+ const productRows=(await statement("SELECT "+financeLineId+" AS id,COALESCE(MAX(NULLIF(json_extract(j.value,'$.name'),'')),"+financeLineId+") AS name,"+financeLineCategory+" AS category,"+counts+paidSource+" GROUP BY "+financeLineId+" ORDER BY buyers DESC,units DESC,id ASC",paidArgs).all()).results||[];
+ const numeric=r=>({buyers:Number(r.buyers),paidOrders:Number(r.paidOrders),units:Number(r.units),salesCents:r.salesCents===null?null:Number(r.salesCents)});
+ const products=productRows.map(r=>({id:r.id,name:r.name,category:r.category,...numeric(r)}));
+ return {orderViewVersion:2,matchCount:Number(totals.n),settledCents:Number(totals.settled),productTotals:numeric(productTotals),products,orders,nextCursor:rows.length>50&&last?last.created_at+'|'+last.id:null};
 }
 async function financeRead(req,env){
  const auth=req.headers.get("Authorization")||"";

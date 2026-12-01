@@ -88,7 +88,7 @@ try{
  sql.prepare("INSERT INTO order_customer_details VALUES (?,?,?)").run(alice,'Alice Smith','Alice S.');
  const own=env.FINANCE_ADMIN_TOKEN;
  const named=await call('/internal/finance?view=orders&q=Alice%20S.',{token:own});
- assert.equal(named.status,200);assert.equal(named.data.orderViewVersion,1);
+ assert.equal(named.status,200);assert.equal(named.data.orderViewVersion,2);
  assert.equal(named.data.matchCount,1);assert.equal(named.data.settledCents,100);
  assert.equal(named.data.orders[0].id,alice);assert.equal(named.data.orders[0].customer_name,'Alice Smith');
  assert.doesNotMatch(JSON.stringify(named.data),/access_hash|synthetic-hash|Bob recording/);
@@ -107,6 +107,39 @@ try{
  const next=await call('/internal/finance?view=orders&q=paging&before='+encodeURIComponent(page.data.nextCursor),{token:own});
  assert.equal(next.data.orders.length,3);assert.equal(next.data.nextCursor,null);
  assert.equal(new Set([...page.data.orders,...next.data.orders].map(o=>o.id)).size,53);
+ // Mixed orders, repeat buyers and unpaid purchases: no double counting or current-price lookup.
+ const addItems=(email,items,status='fulfilled',date=new Date().toISOString())=>{
+  const id=randomUUID();
+  sql.prepare("INSERT INTO orders(id,created_at,updated_at,status,total_cents,email,items_json,access_hash) VALUES(?,?,?,?,?,?,?,?)").run(id,date,date,status,items.reduce((sum,i)=>sum+(i.totalCents||0),0),email,JSON.stringify(items),'synthetic-hash');
+  return id;
+ };
+ const sticker={id:'sticker-sun',name:'Blue Sun Sticker',qty:3,totalCents:600},radio={id:'radio-monthly',name:'Radio membership',qty:1,totalCents:600};
+ addItems('Buyer@example.invalid',[sticker,radio]);
+ addItems('buyer@example.invalid',[{...sticker,qty:2,totalCents:400}]);
+ addItems('other@example.invalid',[{...sticker,qty:1,totalCents:200}]);
+ addItems('unpaid@example.invalid',[{...sticker,qty:9,totalCents:1800}],'awaiting_payment');
+ addItems('radio2@example.invalid',[{...radio,id:'radio-forever'}]);
+ const stickers=await call('/internal/finance?view=orders&category=stickers',{token:own});
+ assert.equal(stickers.status,200);assert.equal(stickers.data.matchCount,4);
+ assert.deepEqual(stickers.data.productTotals,{buyers:2,paidOrders:3,units:6,salesCents:1200});
+ assert.equal(stickers.data.settledCents,1800,'whole-order value includes radio in mixed order');
+ assert.equal(stickers.data.products.length,1);assert.equal(stickers.data.products[0].id,'sticker-sun');
+ assert.equal(stickers.data.products[0].units,6);
+ const paidStickers=await call('/internal/finance?view=orders&category=gear&product=sticker-sun&status=paid',{token:own});
+ assert.equal(paidStickers.data.matchCount,3);assert.equal(paidStickers.data.productTotals.buyers,2);
+ const radios=await call('/internal/finance?view=orders&category=radio',{token:own});
+ assert.deepEqual(radios.data.productTotals,{buyers:2,paidOrders:2,units:2,salesCents:1200});
+ assert.equal(radios.data.products.length,2,'legacy one-time and monthly radio are distinct product IDs');
+ const pending=await call('/internal/finance?view=orders&category=stickers&status=pending',{token:own});
+ assert.equal(pending.data.matchCount,1);assert.deepEqual(pending.data.productTotals,{buyers:0,paidOrders:0,units:0,salesCents:0});
+ assert.equal((await call('/internal/finance?view=orders&category=invalid',{token:own})).status,400);
+ assert.equal((await call('/internal/finance?view=orders&product='+encodeURIComponent("' OR 1=1 --"),{token:own})).data.matchCount,0);
+ addItems('old@example.invalid',[{id:'sticker-ge',name:'GE Logo Sticker',qty:1}]);
+ const old=await call('/internal/finance?view=orders&product=sticker-ge',{token:own});
+ assert.equal(old.data.productTotals.salesCents,null,'never fabricate missing historical price');
+ for(let i=0;i<53;i++)addItems('many@example.invalid',[{id:'hat-blue',name:'Blue GE Hat',qty:1,totalCents:3300}]);
+ const hats=await call('/internal/finance?view=orders&category=hats',{token:own});
+ assert.equal(hats.data.orders.length,50);assert.equal(hats.data.productTotals.units,53);assert.equal(hats.data.productTotals.buyers,1);
  assert.equal(mail.length,3,'no live email delivery');
  console.log('PASS: independent cross-device order recovery, authorization isolation, one-time codes, sign-out/expiry, no ledger deletion, backup proof authentication and stale-backup payment gate.');
 }finally{globalThis.fetch=oldFetch;sql.close();}

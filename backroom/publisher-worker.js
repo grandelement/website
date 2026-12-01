@@ -1328,7 +1328,7 @@ export default {
         const target=new URL('https://ge-finance.internal/internal/finance');
         if(url.searchParams.get('view')==='orders'){
           target.searchParams.set('view','orders');
-          for(const key of ['from','q','status','before'])if(url.searchParams.has(key))target.searchParams.set(key,url.searchParams.get(key));
+          for(const key of ['from','q','status','before','category','product'])if(url.searchParams.has(key))target.searchParams.set(key,url.searchParams.get(key));
         }
         const response=await env.GE_FINANCE.fetch(target.toString(),{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});
         const body=await response.json();
