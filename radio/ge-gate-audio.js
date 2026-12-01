@@ -4,7 +4,8 @@
   const main=document.getElementById('player')||document.getElementById('audio');
   if(!main)return;
   const AudioContextType=window.AudioContext||window.webkitAudioContext;
-  let ctx=null,source=null,master=null,wet=null,dry=null,hasReverb=false;
+  const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  let ctx=null,source=null,trackGain=null,master=null,wet=null,dry=null,hasReverb=false;
   let spectrumAnalyser=null,spectrumRaw=null,spectrumError='';
   let scheduled=null,blocked=false,lastError='',pendingResume=null;
   const clamp=value=>Math.max(0,Math.min(1,Number(value)||0));
@@ -43,14 +44,22 @@
     // Its native no-CORS playback MUST NOT be attached to MediaElementSource:
     // Web Audio requires CORS for foreign media and would turn the Radio silent.
     // Let the native Gate volume / hard-stop fallback handle Radio 1 instead.
-    const radioSource=String(main.currentSrc||main.src||'');
-    if(main.dataset.geRadioNativeNoCors==='1'||
+    // src is the requested source; currentSrc may still point at the previous track.
+    const radioSource=String(main.getAttribute('src')||main.currentSrc||'');
+    let local=false;
+    try{local=!!radioSource&&new URL(radioSource,location.href).origin===location.origin;}catch(_){}
+    if(local)delete main.dataset.geRadioNativeNoCors;
+    if((main.dataset.geRadioNativeNoCors==='1'&&!local)||
        /^https:\/\/radio\.grandelement\.blitz\.cloud\/stream\.mp3(?:[?#]|$)/i.test(radioSource)){
       lastError='Radio 1 uses native playback while BLITZ CORS is unavailable';
       return false;
     }
     if(!AudioContextType){lastError='Web Audio unavailable';return false;}
     if(!ctx){
+      // Do not attach an unactivated, suspended iOS graph to an audible player.
+      if(ios&&navigator.userActivation&&!navigator.userActivation.isActive){
+        lastError='Tap RADIO, PLAY or EQ Effects to activate audio analysis';return false;
+      }
       try{
         const created=new AudioContextType();
         const output=created.createGain();output.gain.value=1;
@@ -70,8 +79,9 @@
         }
         // Connect the already-prepared graph only after it is complete.
         const elementSource=created.createMediaElementSource(main);
-        elementSource.connect(dryBus);
-        if(reverbInput)elementSource.connect(reverbInput);
+        const perTrack=created.createGain();perTrack.gain.value=1;
+        elementSource.connect(perTrack);perTrack.connect(dryBus);
+        if(reverbInput)perTrack.connect(reverbInput);
         // Sun EQ reads a silent fork of this SAME player source. Creating a
         // second MediaElementAudioSource would fail and could silence Safari.
         try{
@@ -81,7 +91,7 @@
           measured.maxDecibels=-24;
           measured.smoothingTimeConstant=.25;
           const silent=created.createGain();silent.gain.value=0;
-          elementSource.connect(measured);
+          perTrack.connect(measured);
           measured.connect(silent);
           silent.connect(created.destination);
           spectrumAnalyser=measured;
@@ -91,7 +101,7 @@
           // Gate must still work if audio measurements are unsupported.
           spectrumError=String(error?.message||error);
         }
-        ctx=created;source=elementSource;master=output;dry=dryBus;
+        ctx=created;source=elementSource;trackGain=perTrack;master=output;dry=dryBus;
         wet=wetBus;hasReverb=reverbReady;
       }catch(error){
         lastError='Listener Web Audio unavailable: '+String(error?.message||error);
@@ -109,6 +119,7 @@
       }catch(error){lastError=String(error?.message||error);}
     }
     applyExistingGate();
+    syncStationEnvelope();
     return !!master;
   }
 
@@ -201,7 +212,7 @@
   // Install only on trusted controls; the same graph plays Radio and songs.
   document.addEventListener('click',event=>{
     if(!event.isTrusted||blocked)return;
-    if(event.target?.closest?.('#play,#songs,#playBtn,#liveBtn,#shipPlay,#shipStage [data-proxy="liveBtn"],#gateTestBtn,#shipGateTestBtn,#trackList,#geGate')){
+    if(event.target?.closest?.('#play,#songs,#playBtn,#liveBtn,#shipPlay,#shipStage [data-proxy="liveBtn"],#gateTestBtn,#shipGateTestBtn,#trackList,#geGate,#sunLabBtn,#shipSunLabBtn,.sunlab-modebtn')){
       arm();
     }
   },true);
@@ -210,6 +221,29 @@
       try{event.target.muted=true;event.target.pause();}catch(_e){}
     }
   },true);
+
+  // Station IDs use an independent one-second edge envelope, not the Gate.
+  function stationEnvelope(time,duration){
+    if(!Number.isFinite(duration)||duration<=0)return 1;
+    const edge=Math.min(1,duration/2);
+    return Math.max(0,Math.min(1,time/edge,(duration-time)/edge));
+  }
+  function syncStationEnvelope(){
+    if(!ctx||!trackGain)return;
+    const param=trackGain.gain,now=ctx.currentTime;
+    const url=main.getAttribute('src')||main.currentSrc||'';
+    const ident=/\/clips\/.*GE(?:%20| )Station(?:%20| )Identification/i.test(url);
+    const time=Math.max(0,Number(main.currentTime)||0),duration=Number(main.duration);
+    param.cancelScheduledValues(now);
+    if(!ident||!Number.isFinite(duration)||duration<=0){param.setValueAtTime(1,now);return;}
+    const edge=Math.min(1,duration/2);
+    param.setValueAtTime(stationEnvelope(time,duration),now);
+    if(main.paused||main.ended||main.seeking)return;
+    if(time<edge)param.linearRampToValueAtTime(1,now+edge-time);
+    if(time<duration-edge)param.setValueAtTime(1,now+duration-edge-time);
+    if(time<duration)param.linearRampToValueAtTime(0,now+duration-time);
+  }
+  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended'])main.addEventListener(event,syncStationEnvelope);
 
   function spectrumFrame(){
     if(!ctx||ctx.state!=='running'||!spectrumAnalyser||!spectrumRaw||

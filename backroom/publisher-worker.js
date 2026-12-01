@@ -796,7 +796,7 @@ async function geHandleMerchandise(request,env,cors){
    routing from this endpoint. Protected by the existing owner session. */
 const GE_PUBLIC_SAVE_PATHS=new Set([
  'welcome','about','visual','albums','easySettings','merchandise','games',
- 'gateTiming','radioMoon','music.startupEnabled','music.firstTrack'
+ 'gateTiming','radioMoon','hiddenText','music.startupEnabled','music.firstTrack','music.radioPlaybackMode'
 ]);
 function gePublicValue(data,path){
  if(path.startsWith('music.'))return data?.music?.[path.slice(6)]??null;
@@ -833,6 +833,11 @@ async function geManagePublicSettings(request,env,cors){
   const next=structuredClone(current);
   for(const key of keys){
     const value=changes[key];
+    if(key==='hiddenText'){
+      const valid=value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.enabled==='boolean'&&typeof value.randomOrder==='boolean'&&['cursor','timed','both'].includes(value.revealMode)&&[['desktopCount',0,40],['mobileCount',0,40],['intervalSeconds',5,600],['durationSeconds',1,60],['revealRadius',1,30],['opacity',10,100]].every(([k,min,max])=>Number.isInteger(value[k])&&value[k]>=min&&value[k]<=max)&&Array.isArray(value.entries)&&value.entries.length<=200&&value.entries.every(e=>e&&typeof e.text==='string'&&e.text.trim().length>0&&e.text.length<=240&&typeof e.enabled==='boolean');
+      if(!valid)return json({ok:false,error:'Invalid hidden text configuration.'},400,cors);
+    }
+    if(key==='music.radioPlaybackMode'&&!['shuffle','album'].includes(value))return json({ok:false,error:'Invalid radio playback mode.'},400,cors);
     if(key==='music.firstTrack'&&value===null){
       if(next.music&&typeof next.music==='object')delete next.music.firstTrack;
       continue;
@@ -1280,6 +1285,16 @@ export default {
 
     if(url.pathname==='/manage/public-settings'&&['GET','POST'].includes(request.method))
       return geManagePublicSettings(request,env,cors);
+
+    if(url.pathname==='/manage/finance'&&request.method==='GET'){
+      if(!(await verifySession(env,bearer(request))))return json({ok:false,error:'Back Room owner sign-in required.'},401,cors);
+      if(!env.GE_FINANCE||!env.FINANCE_ADMIN_TOKEN)return json({ok:false,error:'Private financial service binding or credential is not configured. No records have been read.'},503,cors);
+      try{
+        const response=await env.GE_FINANCE.fetch('https://ge-finance.internal/internal/finance',{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});
+        const body=await response.json();
+        return json(body,response.status,cors);
+      }catch(_e){return json({ok:false,error:'Private financial service unavailable. No records have been read.'},503,cors);}
+    }
 
     if(url.pathname==='/manage/merchandise'&&['GET','POST'].includes(request.method))
       return geHandleMerchandise(request,env,cors);

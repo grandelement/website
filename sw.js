@@ -2,18 +2,19 @@
    Owns the homepage/website scope; radio/sw.js continues to own /radio/.
    The manually downloaded library lives in GE_SHARED_OFFLINE_V2. */
 'use strict';
-const SITE_SHELL='GE_SITE_SHELL_V12_SUNLAB_ALPHA_20261119';
+const SITE_SHELL='GE_SITE_SHELL_V23_NATIVE_SEQUENCE_20261128';
 const SHARED_LIBRARY='GE_SHARED_OFFLINE_V2';
 const HOME=new URL('./',self.registration.scope);
 const HOME_INDEX=new URL('index.html',HOME);
 const LEGACY_RADIO_PATHS=[new URL('lite/',HOME),new URL('lite/index.html',HOME)];
-const SHELL=['./','./index.html','./ge-offline-library.js','./radio/offline-player.html','./config/site-live.json','./ge-vault-client.js','./ge-dream.js','./radio/website-live.js','./radio/ge-home-gate-stop.js','./radio/manifest.json','./ge-accessibility.js','./ge-accessibility.css','./manifest.webmanifest'];
+const SHELL=['./','./index.html','./ge-offline-library.js','./config/site-live.json','./ge-vault-client.js','./ge-dream.js','./radio/website-live.js','./radio/ge-home-gate-stop.js','./radio/manifest.json','./ge-accessibility.js','./ge-accessibility.css','./manifest.webmanifest'];
 
 // Cache the normal website AND Radio startup files before activating a
 // replacement worker. The website must not show READY if its scripts are absent.
 const REQUIRED_OFFLINE_FILES=[
   './radio/radio-base.css',
   './radio/radio-components.css',
+  './radio/sun-lab-compact.css',
   './radio/sun-lab-transparency.css',
   './radio/sun-lab-transparency.js',
   './radio/radio-layout.css',
@@ -24,14 +25,16 @@ const REQUIRED_OFFLINE_FILES=[
   './radio/ge-gate-settings.js',
   './config/site-live.json',
   './ge-vault-client.js',
+  './ge-device-view.js',
   './ge-accessibility.js',
   './ge-accessibility.css',
   './manifest.webmanifest',
   './radio/',
   './radio/index.html',
-  './radio/offline-player.html',
+  './radio/offline-home.html',
   './radio/sw.js',
   './radio/ge-music-v5.js',
+  './radio/website-update.js',
   './radio/ge-gate-audio.js',
   './radio/iam-private-studio.js'
 ];
@@ -46,8 +49,12 @@ async function validHomepage(response){
 async function fromAnyCache(request){
   // Prefer the newest verified shell, not an older cache with a blank/partial HTML.
   const current=await caches.open(SITE_SHELL);
-  const direct=await current.match(request,{ignoreSearch:true});
-  if(direct)return direct;
+  const exact=await current.match(request);
+  if(exact?.ok)return exact;
+  const canonical=new URL(typeof request==='string'?request:request.url,HOME);
+  canonical.search='';
+  const direct=await current.match(canonical.href);
+  if(direct?.ok)return direct;
   return (await caches.match(request,{ignoreSearch:true}))||null;
 }
 function offlineRecovery(){
@@ -128,11 +135,27 @@ async function partialResponse(request,response){
   return new Response(body,{status:206,headers});
 }
 function urlIsHome(value){const u=new URL(value);return u.pathname===HOME.pathname||u.pathname===HOME_INDEX.pathname;}
+// The same root navigation route is exercised by Radio readiness checks.
+function radioBookmark(url){
+ return url.pathname===new URL('radio',HOME).pathname||
+  LEGACY_RADIO_PATHS.some(legacy=>url.pathname===legacy.pathname)?
+  Response.redirect(new URL('radio/'+url.search,HOME).href,302):null;
+}
+self.addEventListener('message',event=>{
+ if(event.data?.type!=='GE_RADIO_BOOKMARK_STATUS')return;
+ const response=radioBookmark(new URL('radio',HOME));
+ event.ports?.[0]?.postMessage({type:'GE_RADIO_BOOKMARK_STATUS',
+  ready:response?.status===302,target:response?.headers.get('location')});
+});
 async function navigation(request){
   const url=new URL(request.url);
   const isHome=urlIsHome(url.href);
+  // Normalize the bare bookmark without contacting a server.
+  const bookmark=radioBookmark(url);
+  if(bookmark)return bookmark;
   try{
-    const response=await fetch(request);
+    if(self.navigator?.onLine===false)throw Error('Offline');
+    const response=await fetch(request,{cache:'no-store'});
     if(response.ok){
       // Never promote a partial homepage into the device's offline backup.
       if(isHome){
@@ -161,9 +184,6 @@ async function navigation(request){
     }
     const saved=await fromAnyCache(request);
     if(saved)return saved;
-    if(url.pathname.endsWith('/radio')){
-      return Response.redirect(new URL('radio/',HOME).href,302);
-    }
     return offlineRecovery();
   }
 }
@@ -191,8 +211,17 @@ async function asset(request,url){
     if(cached&&cached.ok&&cached.status!==206)return partialResponse(request,cached);
     return fetch(request);
   }
+  const app=/\.(?:js|css|json|webmanifest|html)$/i.test(url.pathname);
+  const refreshable=app||/\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(url.pathname);
   try{
-    const response=await fetch(request);
+    if(self.navigator?.onLine===false)throw Error('Offline');
+    const response=await fetch(request,refreshable?{cache:'no-store'}:undefined);
+    const type=response.headers.get('content-type')||'';
+    // An HTML error page with status 200 is not a valid JS/CSS/JSON update.
+    if(app&&!/\.html$/i.test(url.pathname)&&/text\/html/i.test(type)){
+      const saved=await fromAnyCache(request);
+      return saved||new Response('Application file unavailable',{status:503});
+    }
     if(response.status>=500){
       // Serve previously cached public assets when the host has an outage.
       const saved=await fromAnyCache(request);
@@ -201,7 +230,11 @@ async function asset(request,url){
     if(response.ok&&response.status===200&&url.origin===HOME.origin&&
       /\.(js|css|json|webmanifest|png|jpe?g|webp|gif|svg|ico)$/i.test(url.pathname)){
       const cache=await caches.open(SITE_SHELL);
-      eventlessPut(cache,request,response.clone());
+      await cache.put(request,response.clone()).catch(()=>{});
+      if(app&&url.searchParams.has('v')&&[...url.searchParams.keys()].every(key=>key==='v')){
+        const canonical=new URL(url);canonical.search='';
+        await cache.put(canonical.href,response.clone()).catch(()=>{});
+      }
     }
     return response;
   }catch(_e){
@@ -216,7 +249,11 @@ function eventlessPut(cache,request,response){
 }
 self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url);
-  if(req.method!=='GET'||!acceptableAsset(url))return;
+  if(req.method!=='GET')return;
+  if(url.origin===HOME.origin&&url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check')){
+    event.respondWith(fetch(req,{cache:'no-store'}));return;
+  }
+  if(!acceptableAsset(url))return;
   // Never retain or serve an owner-only Back Room page from public offline cache.
   if(url.origin===HOME.origin){
     const relative=url.pathname.startsWith(HOME.pathname)
@@ -225,9 +262,6 @@ self.addEventListener('fetch',event=>{
   }
   if(req.mode==='navigate'){
     // Old Lite bookmarks/cached visits must land on the one canonical Radio.
-    if(LEGACY_RADIO_PATHS.some(legacy=>url.pathname===legacy.pathname)){
-      event.respondWith(Response.redirect(new URL('radio/',HOME).href,302));return;
-    }
     event.respondWith(navigation(req));return;
   }
   event.respondWith(asset(req,url));

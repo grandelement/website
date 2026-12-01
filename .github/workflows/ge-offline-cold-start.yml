@@ -7,6 +7,13 @@ on:
       - 'radio/offline-manager.js'
       - 'radio/ge-music-v5.js'
       - 'radio/offline-spectrum.js'
+      - 'radio/live-spectrum.js'
+      - 'radio/website-update.js'
+      - 'radio/release-version.json'
+      - 'tests/ge-website-update.test.mjs'
+      - 'radio/preview-lab.html'
+      - 'radio/radio-components.css'
+      - 'radio/radio-layout.css'
       - 'radio/offline-home.html'
       - 'radio/manifest.webmanifest'
       - 'tests/ge-offline-cold-start-regression.test.mjs'
@@ -22,6 +29,13 @@ on:
       - 'radio/offline-manager.js'
       - 'radio/ge-music-v5.js'
       - 'radio/offline-spectrum.js'
+      - 'radio/live-spectrum.js'
+      - 'radio/website-update.js'
+      - 'radio/release-version.json'
+      - 'tests/ge-website-update.test.mjs'
+      - 'radio/preview-lab.html'
+      - 'radio/radio-components.css'
+      - 'radio/radio-layout.css'
       - 'radio/offline-home.html'
       - 'radio/manifest.webmanifest'
       - 'tests/ge-offline-cold-start-regression.test.mjs'
@@ -44,6 +58,13 @@ jobs:
             radio/offline-manager.js
             radio/ge-music-v5.js
             radio/offline-spectrum.js
+            radio/live-spectrum.js
+            radio/website-update.js
+            radio/release-version.json
+            tests/ge-website-update.test.mjs
+            radio/preview-lab.html
+            radio/sun-lab-transparency.css
+            backroom/index.html
             radio/offline-home.html
             radio/manifest.webmanifest
             tests/ge-offline-cold-start-regression.test.mjs
@@ -54,6 +75,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test tests/ge-website-update.test.mjs
       - run: node --check radio/sw.js
       - run: node --check radio/offline-manager.js
       - run: node --check radio/ge-music-v5.js

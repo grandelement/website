@@ -3,7 +3,9 @@
    Published songs and GE DJ playlists remain source-of-truth. */
 (()=>{
 'use strict';
-const BUILD='GE-MUSIC-V7.70-20261122-EXACT-SELECTION';
+const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
+
+const BUILD='GE-MUSIC-V7.75-20261127-CONSOLIDATED';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -28,6 +30,7 @@ let catalogRouting=null;
 let publishedAlbumMode='planets-touch';
 const validAlbumMode=v=>['squares','planets-touch','planets-gap'].includes(v);
 function playerTracksFromCatalog(all){
+ if(offlineMode())return all;
  const paths=catalogRouting?.playerSongPaths;
  if(!Array.isArray(paths))return all;
  const allowed=new Set(paths);
@@ -85,7 +88,7 @@ try{const raw=JSON.parse(localStorage.getItem(store)||'[]');if(Array.isArray(raw
   }
  }catch(_){};
 const host=document.createElement('div');host.id='geMusicV5Host';host.dataset.build=BUILD;
-host.style.cssText='position:fixed;inset:0;z-index:60010;display:none;isolation:isolate';
+host.style.cssText='position:fixed;inset:0;width:100%;max-width:100%;overflow:hidden;z-index:60010;display:none;isolation:isolate';
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`
 <style>
@@ -93,7 +96,7 @@ root.innerHTML=`
 *,*::before,*::after{box-sizing:border-box}
 button,input{font:inherit}
 .backdrop{position:absolute;inset:0;background:rgba(0,4,12,.86);backdrop-filter:blur(5px)}
-.window{position:absolute;left:50%;top:max(45px,calc(env(safe-area-inset-top) + 7px));bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));transform:translateX(-50%);width:min(770px,calc(100vw - 16px));max-height:calc(100dvh - 50px);background:#061626;border:2px solid #48bfff;border-radius:15px;box-shadow:0 15px 55px #000;display:flex;flex-direction:column;overflow:hidden}
+.window{position:absolute;left:50%;top:max(45px,calc(env(safe-area-inset-top) + 7px));bottom:max(12px,calc(env(safe-area-inset-bottom) + 8px));transform:translateX(-50%);width:min(770px,calc(100% - 16px));max-height:calc(100dvh - 50px);background:#061626;border:2px solid #48bfff;border-radius:15px;box-shadow:0 15px 55px #000;display:flex;flex-direction:column;overflow:hidden}
 .header{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(110deg,#004caa,#0c89ec,#023b74);border-bottom:1px solid #64dfff}
 .brand{font-weight:900;letter-spacing:.05em;font-size:15px}.build{display:block;color:#e7f9ff;font-size:10px;font-weight:700;opacity:.9}
 button{display:inline-flex;justify-content:center;align-items:center;text-align:center;border:1px solid #4c9ac8;border-radius:9px;color:#ebfaff;background:#0e314e;min-height:39px;padding:8px 10px;font-weight:750;cursor:pointer;touch-action:manipulation}
@@ -119,6 +122,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .filterRow select[hidden]{display:none!important}
 .musicCodeTools{display:flex;align-items:center;gap:6px;margin-top:0;border:1px solid #ae83e9;border-radius:9px;padding:6px;background:linear-gradient(95deg,#30174b,#171c40 75%);box-shadow:inset 0 0 0 1px rgba(220,174,255,.12)}
 .musicCodeTools[hidden]{display:none!important}
+.musicCodeTools{flex-wrap:wrap}
+.geRepairTools{flex:0 0 100%;min-width:0;display:grid;gap:4px}
+.geRepairTools .geGetCode{width:100%;min-height:38px;white-space:normal}
+.header .geRepairWebsite{min-width:0!important;flex:0 0 auto;min-height:36px;white-space:nowrap;background:#174b69;color:#fff;border-color:#7ec4ee;animation:none}
+.header .geRepairWebsite[data-update-available="true"]:not(:disabled){background:linear-gradient(110deg,#ac245b,#a36900,#007a62,#146dc0,#783bb9,#ac245b);background-size:400% 100%;animation:geWebsiteRainbow 4s linear infinite;border-color:#bde6ff;color:#fff;text-shadow:0 1px 3px #000}
+@keyframes geWebsiteRainbow{to{background-position:400% 0}}
+@media(prefers-reduced-motion:reduce){.header .geRepairWebsite[data-update-available="true"]:not(:disabled){animation:none;background-position:40% 0}}
+@media(max-width:820px){.window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geRepairWebsite{display:none!important}}
+@media(max-width:420px){.header .geRepairWebsite{padding:5px 4px!important;font-size:10px!important}.header .geCodeIdentity{max-width:42px!important}.header .geHeaderActions{gap:3px!important}}
+.geRepairStatus{margin:0;color:#dfbaff;font-size:12px;overflow-wrap:anywhere}
+.geRepairStatus[hidden]{display:none!important}
 .musicCodeTools label{color:#eddaff;font-size:11px;font-weight:900;letter-spacing:.035em;white-space:nowrap;flex:0 0 auto}
 .musicCodeTools input{min-width:0;flex:1 1 auto;width:0;color:#fff;background:#090e23;border:1px solid #ab7bda;border-radius:7px;padding:7px 8px;font-size:16px;min-height:38px}
 .musicCodeTools button{min-height:38px;font-size:11px;padding:6px 8px;border-color:#d0a0fb;background:#673a8c}
@@ -288,7 +302,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .arrangeCommands button{min-width:0;font-size:clamp(10px,2.8vw,13px);min-height:39px;padding:5px 5px}
 .arrangeDock .arrangeHint{font-size:11px;color:#b4e0f6;line-height:1.3}
 .arrangeDock .arrangeNotice{font-size:11px;color:#ffe3a0;line-height:1.3}
-.window.arranging{top:max(2px,env(safe-area-inset-top));bottom:2px;width:min(940px,calc(100vw - 6px));max-height:calc(100dvh - 4px);border-radius:9px}
+.window.arranging{top:max(2px,env(safe-area-inset-top));bottom:2px;width:min(940px,calc(100% - 6px));max-height:calc(100dvh - 4px);border-radius:9px}
 .window.arranging .tools{display:block!important;padding:6px 8px}
 .window.arranging .tools>.search,.window.arranging .tools>.filterRow{display:none!important}
 .window.arranging .tools>.browse{display:grid!important;margin-top:5px!important}
@@ -391,7 +405,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .albumPlanetGrid .albumBrowseRow{grid-template-columns:30px minmax(0,1fr)}
 .albumPlanetGrid .album{min-height:145px}
 @media(min-width:900px) and (min-height:580px){
- .window{width:min(1320px,calc(100vw - 64px));max-height:calc(100dvh - 72px);top:36px;bottom:36px;border-radius:18px}
+ .window{width:min(1320px,calc(100% - 64px));max-height:calc(100dvh - 72px);top:36px;bottom:36px;border-radius:18px}
  .header{padding:13px 20px}.brand{font-size:24px}
  .tools{padding:12px 18px}.scroll{padding:18px 20px 30px}
  .albumPlanetGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -428,7 +442,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .selectionBar .checkedCount{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .selectionBar .selectionActions{flex:0 0 auto;min-width:0}
 @media(max-width:600px){
- .window{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));max-height:none;width:calc(100vw - 8px);border-radius:12px}
+ .window{top:max(4px,env(safe-area-inset-top));bottom:max(4px,env(safe-area-inset-bottom));max-height:none;width:calc(100% - 8px);border-radius:12px}
  .selectionBar{gap:5px}.selectionBar .quickPlaylistRow{width:100%}
  .selectionBar .checkedCount{flex:1 1 100%;font-size:11px}
  .selectionBar .selectionActions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
@@ -436,7 +450,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .selectionActions .arrangeBtn{display:none!important}
 }
 @media(max-height:520px) and (orientation:landscape){
- .window{top:2px;bottom:2px;max-height:none;width:calc(100vw - 12px)}
+ .window{top:2px;bottom:2px;max-height:none;width:calc(100% - 12px)}
  .header{padding:3px 9px;min-height:34px}.tools{padding:3px 7px}.tools .browse{margin-top:1px}
  .scroll{padding:5px 8px 12px;min-height:0}
  .albumPlanetGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
@@ -465,7 +479,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   backdrop-filter:blur(13px);
  }
  .window{
-  width:min(1480px,calc(100vw - 72px))!important;
+  width:min(1480px,calc(100% - 72px))!important;
   top:clamp(24px,4vh,58px)!important;bottom:clamp(24px,4vh,58px)!important;
   max-height:none!important;
   border:1px solid rgba(153,226,255,.76)!important;
@@ -617,7 +631,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   top:max(5px,env(safe-area-inset-top))!important;
   bottom:max(5px,env(safe-area-inset-bottom))!important;
   transform:translateX(-50%)!important;
-  width:calc(100vw - 12px)!important;max-width:100%!important;
+  width:calc(100% - 12px)!important;max-width:100%!important;
   height:auto!important;min-height:0!important;max-height:none!important;
   display:flex!important;flex-direction:column!important;overflow:hidden!important;
  }
@@ -919,7 +933,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    One fixed footer row; playlist editing remains in PLAYLISTS.
    No change to selection, access, payment or playback handlers. */
 @media(max-width:820px){
- .window{border:0!important;border-radius:0!important;box-shadow:none!important;width:100vw!important;top:env(safe-area-inset-top)!important;bottom:env(safe-area-inset-bottom)!important;background:#020817!important}
+ .window{border:0!important;border-radius:0!important;box-shadow:none!important;width:100%!important;max-width:100%!important;top:env(safe-area-inset-top)!important;bottom:env(safe-area-inset-bottom)!important;background:#020817!important}
  .header{padding:6px 10px!important;min-height:44px!important;background:rgba(2,17,36,.86)!important;border:0!important}
  .header .brand{font-size:19px!important;letter-spacing:.02em!important}
  .header button{min-height:38px!important;padding:5px 9px!important;font-size:12px!important;border-radius:7px!important}
@@ -1283,7 +1297,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
  background:transparent!important;box-shadow:none!important;
  text-shadow:none!important;
 }
-.window.geSimpleSongBrowser .scroll .song.selectedSong .geSongTitleGlow{
+.window.geSimpleSongBrowser .scroll .song.selectedSong .geSongTitleGlow,
+.window.geSimpleSongBrowser .scroll button.albumBrowseHeading[aria-pressed="true"] .geAlbumTitleGlow,
+.window.geAlbumDetailClean > .scroll button.albumDetailTitle[aria-pressed="true"] .geAlbumTitleGlow{
  background:rgba(255,255,255,.22)!important;
  box-shadow:0 0 12px 3px rgba(255,255,255,.58)!important;
  text-shadow:0 0 9px rgba(255,255,255,.92),0 1px 3px #000!important;
@@ -1319,22 +1335,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
  align-items:center!important;gap:0!important;
  background:#071524!important;border:0!important;outline:0!important;box-shadow:none!important;
 }
-/* Blend adjoining album artwork instead of exposing a hard image boundary.
-   Each following section overlaps only the previous artwork, while its heading
-   and songs stay below the transition and retain their own touch targets. */
+/* Album artwork never crosses a neighboring track or heading. */
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare{
- background:transparent!important;
+ background:linear-gradient(180deg,#0a1c32,#071524)!important;
+ pointer-events:none!important;overflow:hidden!important;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare + .geSongsAlbumSquare{
- margin-top:-72px!important;
- padding-top:92px!important;
+ margin-top:0!important;padding-top:20px!important;
 }
-.window.geSimpleSongBrowser .scroll .geSongsAlbumSquare + .geSongsAlbumSquare > .geAlbumSectionArt,
-.window.geSimpleSongBrowser .scroll .geSongsAlbumSquare + .geSongsAlbumSquare::before{
- -webkit-mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.25) 22px,#000 72px);
- mask-image:linear-gradient(to bottom,transparent 0,rgba(0,0,0,.25) 22px,#000 72px);
+.window.geSimpleSongBrowser .scroll .geSongsAlbumSquare > :is(.albumBrowseHeading,.song),
+.window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .songTitlePlay{
+ pointer-events:auto!important;touch-action:manipulation!important;
 }
-/* Real image elements avoid CSS-background failures and a painted section seam. */
+/* Real image elements avoid CSS-background failures. */
+.window.geSimpleSongBrowser .scroll .geAlbumArtUnavailable > .geAlbumSectionArt{visibility:hidden!important}
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare > .geAlbumSectionArt{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
  object-position:center;z-index:0;pointer-events:none;margin:0;padding:0;border:0;
@@ -1373,7 +1387,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare{
   min-height:min(100vw,100dvh)!important;
   height:auto!important;max-height:none!important;aspect-ratio:auto!important;
-  overflow:visible!important;row-gap:4px!important;
+  overflow:hidden!important;row-gap:4px!important;
   padding:20px 12px 24px!important;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .albumBrowseHeading{
@@ -1474,7 +1488,26 @@ button:disabled{opacity:.5;cursor:not-allowed}
  max-height:min(38dvh,246px);overflow-y:auto;overflow-x:hidden;
  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 }
-.geOfflineChoices[hidden]{display:none!important}
+.geOfflineChoices[hidden],.geOfflineLibrary[hidden]{display:none!important}
+.geOfflineLibrary{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.geOfflineLibraryHead,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
+.geOfflineLibraryHead strong,.geOfflineFileName{flex:1;min-width:0;overflow-wrap:anywhere}
+.geOfflineFiles{display:flex;flex-direction:column;gap:0;min-width:0}
+.geOfflineFiles .geOfflineFileRow{flex:0 0 auto}
+.geOfflineEmpty,.geOfflineDiagnostics p{margin:0;padding:4px 0;font-size:12px;line-height:1.35;color:#b5d3e4}
+.geOfflineDiagnostics{border-top:1px solid #31536a;padding:6px 0;font-size:12px;color:#b5d3e4}
+.geOfflineDiagnostics summary{cursor:pointer;min-height:36px;display:flex;align-items:center}
+.geOfflineDiagnosticsBody{display:flex;flex-direction:column;gap:2px}
+.geOfflineFileRow{border-top:1px solid #31536a;padding:6px 0}
+.geOfflineFileName{font-size:12px;line-height:1.3}
+.geOfflineFileName small{display:block;color:#b5d3e4}
+.geOfflineFileRow button,.geOfflineListClose{flex:0 0 auto;min-height:36px;padding:5px 8px;font-size:11px}
+.geOfflineLibraryStatus{font-size:12px;color:#cceaff;margin:0;overflow-wrap:anywhere}
+.geOfflineRemoveAll{border-color:#de8d92!important;background:#542e37!important}
+.geOfflineChoices:has(.geOfflineLibrary:not([hidden])){display:block;max-height:min(57dvh,430px)}
+.geOfflineChoices:has(.geOfflineLibrary:not([hidden])) > :not(.geOfflineLibrary){display:none}
+.geOfflineLibraryHead{position:sticky;top:0;z-index:1;background:#08263e;padding:2px 0}
+
 .geOfflineChoices > button{min-width:0;min-height:47px;font-size:clamp(11px,3vw,14px);
  background:#103c5d;border:1px solid #8dc9ec}
 .geOfflineChoices > button[aria-pressed="true"]{background:#126eaa;border-color:#e4f9ff}
@@ -1510,14 +1543,33 @@ button:disabled{opacity:.5;cursor:not-allowed}
  flex:1 1 0!important;min-width:0!important;min-height:44px!important;
  touch-action:manipulation!important;
 }
+
+/* Album title uses the same text-sized soft halo as a selected song.
+   The larger heading and its full-width selection target remain unchanged. */
+.window.geSimpleSongBrowser .scroll button.albumBrowseHeading,
+.window.geAlbumDetailClean > .scroll button.albumDetailTitle{
+ color:#fff!important;background:transparent!important;
+ border:0!important;box-shadow:none!important;overflow:visible!important;
+}
+.window.geSimpleSongBrowser .scroll button.albumBrowseHeading .geAlbumTitleGlow,
+.window.geAlbumDetailClean > .scroll button.albumDetailTitle .geAlbumTitleGlow{
+ display:inline-block;box-sizing:border-box;max-width:100%;padding:5px 10px;
+ border:0;border-radius:11px;background:transparent;
+ box-shadow:none;overflow-wrap:anywhere;
+}
+.window.geSimpleSongBrowser .scroll button.albumBrowseHeading:focus-visible,
+.window.geAlbumDetailClean > .scroll button.albumDetailTitle:focus-visible{
+ outline:2px solid #b9eeff!important;outline-offset:2px;
+}
+.geUniverseAlbum.geAlbumAllSelected{outline:2px solid #fff!important;outline-offset:-3px!important;box-shadow:inset 0 0 14px #fff,0 0 16px #fff!important;}
 </style>
 <div class="backdrop"></div>
 <section class="window" role="dialog" aria-modal="true" aria-label="Grand Element music library">
- <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button class="close" type="button">CLOSE</button></div></div>
+ <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button type="button" class="geRepairWebsite" aria-label="Update website and saved music" title="Update website and saved music">UPDATE</button><button class="close" type="button">CLOSE</button></div></div>
  <div class="albumDetailNav" aria-label="Album navigation"><button type="button" class="albumDetailBack">ALBUMS</button><button type="button" class="albumDetailSongs">SONGS</button><button type="button" class="albumDetailPlaylist">PLAYLIST</button></div>
  <div class="geBrowseTools" role="search" aria-label="Find songs and playlists"><input class="geBrowseSearch" type="search" placeholder="Search songs or playlists" aria-label="Search songs or playlists"><input class="gePlaylistNameInline" type="text" maxlength="100" autocomplete="off" placeholder="Playlist name" aria-label="Name playlist to save" hidden><button class="geBrowseSave" type="button" aria-label="Save selected songs as a playlist">SAVE</button></div>
  <div class="geBrowseMessage" role="status" aria-live="polite"></div>
- <div class="tools"><div class="musicCodeTools" hidden><label for="geMusicV5Code">ACCESS CODE</label><input id="geMusicV5Code" class="musicCodeInput" type="password" autocomplete="off" spellcheck="false" placeholder="Enter code" aria-label="GE Music access code"><button class="musicCodeUnlock" type="button">UNLOCK</button><button class="musicCodeClear" type="button" title="Clear active code" aria-label="Clear active Music code" hidden>×</button></div><div class="musicCodeState" role="status" aria-live="polite" hidden></div><nav class="browse" aria-label="Music workspaces"><button type="button" data-tab="albums" aria-pressed="true">ALBUMS</button><button type="button" data-tab="songs" aria-pressed="false">SONGS</button><button type="button" data-tab="playlists" aria-pressed="false">PLAYLISTS</button></nav><input class="search" type="search" placeholder="Find a song, album, or playlist" aria-label="Search music or playlists">
+ <div class="tools"><div class="musicCodeTools" hidden><label for="geMusicV5Code">ACCESS CODE</label><input id="geMusicV5Code" class="musicCodeInput" type="password" autocomplete="off" spellcheck="false" placeholder="Enter code" aria-label="GE Music access code"><button class="musicCodeUnlock" type="button">UNLOCK</button><button class="musicCodeClear" type="button" title="Clear active code" aria-label="Clear active Music code" hidden>×</button><div class="geRepairTools"><button class="geGetCode" type="button">GET CODE</button></div></div><p class="geRepairStatus" role="status" aria-live="polite" hidden></p><div class="musicCodeState" role="status" aria-live="polite" hidden></div><nav class="browse" aria-label="Music workspaces"><button type="button" data-tab="albums" aria-pressed="true">ALBUMS</button><button type="button" data-tab="songs" aria-pressed="false">SONGS</button><button type="button" data-tab="playlists" aria-pressed="false">PLAYLISTS</button></nav><input class="search" type="search" placeholder="Find a song, album, or playlist" aria-label="Search music or playlists">
  <div class="playlistActionsBar" aria-label="Playlist saving controls"><button data-action="clear" type="button">CLEAR</button><button data-action="save" type="button">SAVE PLAYLIST</button></div><div class="filterRow"><select class="songFilter" aria-label="Choose album"><option value="albums">ALBUMS</option></select><label class="songSelectAll"><input class="selectAllSongs" type="checkbox" aria-label="Select all available songs">SELECT ALL</label><select class="playlistFilter" aria-label="Filter playlists" hidden><option value="user-playlists">USER PLAYLISTS</option><option value="ge-playlists">GE PLAYLISTS</option><option value="playlist-order">CHECKED SONGS · ARRANGE</option></select></div><div class="notice" role="status" aria-live="polite"></div></div>
  <div class="arrangeDock" aria-label="Arrange playlist workspace">
    <div class="arrangeTitle"><strong class="arrangeCount">ARRANGE</strong><span class="arrangeTitleActions"><button type="button" class="arrangeEdit" aria-pressed="false" aria-label="Edit playlist songs">EDIT</button><button type="button" class="arrangeDone" aria-label="Play this playlist in the Music player">PLAY</button></span></div>
@@ -1545,6 +1597,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
    <button type="button" data-ge-offline="playlist">PLAYLIST</button>
    <button type="button" data-ge-offline="update">UPDATE MISSING</button>
+   <button type="button" class="geOfflineListBtn" aria-expanded="false">SAVED FILES</button>
+   <button type="button" class="geOfflineRemoveAll">REMOVE ALL FILES</button>
+   <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div></details></section>
    <label class="geOfflinePlaylistRow" hidden>Choose playlist<select class="geOfflinePlaylist" aria-label="Playlist to download"></select></label>
   </div>
  </section>
@@ -1740,17 +1795,19 @@ function renderStandaloneAlbums(){
  board.replaceChildren();
  setUniverseZoom(1);
  if(!state.loaded){const loading=document.createElement('p');loading.textContent='Loading albums…';board.append(loading);return;}
- const access=musicAccessActive();
+ const access=offlineMode()?null:musicAccessActive();
  const allowed=access?.restricted?new Set(access.allowed):null;
  const names=[...new Set((state.catalogAllTracks||state.tracks).filter(t=>!allowed||allowed.has(t.path)).map(t=>t.album))]
   // FRONT album artwork is independent of PLAYER song availability.
-  .filter(name=>Array.isArray(catalogRouting?.frontAlbums)?catalogRouting.frontAlbums.includes(name):name!=='Singles')
+  .filter(name=>name!=='Singles'&&(offlineMode()||!Array.isArray(catalogRouting?.frontAlbums)||catalogRouting.frontAlbums.includes(name)))
   .sort((a,b)=>rank(a)-rank(b));
  board.style.setProperty('--ge-album-count',String(Math.max(1,names.length)));
  for(const name of names){
   const item=document.createElement('button');item.type='button';item.className='geUniverseAlbum';
   item.dataset.album=name;
-  item.setAttribute('aria-label','Open '+name+' album');
+  const complete=albumFullySelected(name);
+  item.classList.toggle('geAlbumAllSelected',complete);
+  item.setAttribute('aria-label','Open '+name+' album'+(complete?' · All songs selected':''));
   const image=document.createElement('img');
   image.src=new URL('../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg',location.href).href;
   image.alt='';image.loading='eager';image.decoding='async';image.setAttribute('fetchpriority','high');image.onerror=()=>image.remove();
@@ -1875,6 +1932,7 @@ function openTestLibrary(){
  render();scroller.scrollTop=0;
 }
 function canPlayTrack(track){
+ if(offlineMode())return !!window.GEOffline?.isActive?.()&&state.tracks.some(t=>t.path===track.path);
  const access=musicAccessActive();
  return (!!access&&(!access.restricted||access.allowed.includes(track.path)))||testPurchasedPaths().has(track.path);
 }
@@ -1901,7 +1959,7 @@ async function fetchCatalog(options={}){
   inventory.sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
   state.catalogAllTracks=inventory;
   const unique=playerTracksFromCatalog(inventory);
-  state.tracks=unique;state.loaded=inventory.length>0;state.loading=!state.loaded&&!final;
+  state.tracks=unique;state.loaded=inventory.length>0||(offlineMode()&&final);state.loading=!state.loaded&&!final;
   if(!state.activePlaylist)restoreWorkingOrder();
   const filter=el('.songFilter'),prior=filter.value;
   // One album selector. Never recreate the retired ALL SONGS / CHECKED SONGS interface.
@@ -1916,6 +1974,14 @@ async function fetchCatalog(options={}){
    try{window.dispatchEvent(new CustomEvent('ge-music-catalog-ready',{detail:{count:unique.length}}))}catch(_){}
   }else if(final)say('The published library could not be loaded. Check network and refresh.');
  };
+ if(offlineMode()){
+  // The Radio cache scanner is authoritative for saved playable recordings, not the manifest.
+  const saved=await window.GESavedMusic?.scan?.();
+  const paths=(saved?.songs||[]).map(canonical).filter(Boolean);
+  publishCatalog(paths,true);
+  if(!paths.length)say('No downloaded songs found on this device.');
+  return {ok:true,count:state.tracks.length,source:'saved-recordings'};
+ }
  // The committed master manifest is authoritative. Check the published copy
  // too, but never replace a newer GitHub manifest with an older CDN snapshot.
  // Offline always starts from the catalog that was saved with the music,
@@ -1954,13 +2020,7 @@ async function fetchCatalog(options={}){
   publishCatalog(cachedPaths,true);
   state.loading=true; // In-flight refresh must not start a second fetch.
  }
- if(navigator.onLine===false){
-  if(!state.loaded){
-   publishCatalog([],true);
-   say('No saved album catalog found. Reconnect once and use OFFLINE to repair.');
-  }
-  return {ok:state.loaded,count:state.tracks.length,source:'saved-offline'};
- }
+ if(offlineMode())return fetchCatalog(options);
  const sources=[
   'https://raw.githubusercontent.com/grandelement/website/main/radio/manifest.json',
   './manifest.json'
@@ -2205,6 +2265,21 @@ async function saveSharedArrangement(){
  const name=active?.source==='ge'&&(!typed||typed.toLowerCase()===active.name.toLowerCase())
   ?(active.name+' User').slice(0,100):typed;
  if(!name){say('ENTER A USER PLAYLIST NAME TO SAVE.');render();return}
+ if(offlineMode()){
+  const saved=new Set(state.tracks.map(t=>t.path));
+  if(tracks.some(path=>!saved.has(path))){say('SELECT DOWNLOADED SONGS ONLY.');return;}
+  const rows=readMine(),existing=rows.find(p=>p.id===active?.id&&active?.source==='user')||rows.find(p=>p.name===name);
+  const id=existing?.id||('local-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));
+  const entry={id,name,songs:tracks.slice(),source:'user'};
+  try{
+   localStorage.setItem(myKey,JSON.stringify([entry,...rows.filter(p=>p.id!==id)].slice(0,100)));
+   const verified=readMine().find(p=>p.id===id);
+   if(!verified||verified.songs.join('\n')!==tracks.join('\n'))throw Error('Device playlist verification failed.');
+   state.activePlaylist={source:'user',origin:'local',id,name};state.playlistDraftName=name;
+   saveSelected();say('PLAYLIST SAVED ON THIS DEVICE · '+name);render();
+  }catch(error){say('PLAYLIST NOT SAVED · '+String(error?.message||error))}
+  return;
+ }
  await saveFanArrangement(name,tracks);
 }
 function saveArrangement(){
@@ -2327,14 +2402,18 @@ function clearMusicAccess(){
  musicAccessStatus();say('Music code cleared. Guest previews remain available.');render();
 }
 async function musicCodeRequest(body){
- const response=await fetch(musicSessionEndpoint,{
-   method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-   body:JSON.stringify(body)
- });
- const data=await response.json().catch(()=>({ok:false,error:'Invalid Vault response'}));
- if(!response.ok||data?.ok!==true)
-   throw Error(String(data.error||('Vault HTTP '+response.status)));
- return data;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(musicSessionEndpoint,{
+    method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+    body:JSON.stringify(body),signal:controller.signal
+  });
+  const data=await response.json().catch(()=>({ok:false,error:'Invalid Vault response'}));
+  if(!response.ok||data?.ok!==true)
+    throw Error(String(data.error||('Vault HTTP '+response.status)));
+  return data;
+ }catch(error){if(error?.name==='AbortError')throw Error('Vault request timed out. Try again online.');throw error;}
+ finally{clearTimeout(timer);}
 }
 async function redeemMusicCode(){
  if(state.redeemBusy)return;
@@ -2356,11 +2435,12 @@ async function redeemMusicCode(){
    try{sessionStorage.setItem(musicSessionKey,JSON.stringify(access))}catch(_){}
    el('.musicCodeInput').value='';musicAccessStatus();
    if(access.restricted){
-     if(!restoreWorkingOrder()){state.activePlaylist=null;state.playlistDraftName='';state.selected=new Set()}
+     // Access changes playback/download permission, not deliberate selections.
+     // A pending offline request owns an immutable copy of the chosen tracks.
      saveSelected();void loadPublished();
      say('Code verified. Assigned songs unlocked in the same Music screen.');
    }else{
-     if(!restoreWorkingOrder()){state.activePlaylist=null;state.playlistDraftName=''}
+     saveSelected();
      say('Music code verified for the full library.');
    }
    // Notify the embedded audio engine that the SAME Music UI verified a code.
@@ -2372,14 +2452,20 @@ async function redeemMusicCode(){
    // A code changes permissions, not pages, tabs or music screen designs.
    render();
    if(offlineResumeAfterAccess){
-    if(access.offlineEnabled===true){
+    if(window.GEOfflineDownloads?.canDownload?.()){
      window.dispatchEvent(new Event('ge-access-experience-updated'));
+     resumeRequestedOffline();
     }else{
-     say('This code opens MUSIC, but does not include OFFLINE downloads.');
+     const message='CODE VERIFIED · OFFLINE PERMISSION NOT INCLUDED. Checked songs kept.';
+     setOfflineMessage(message);say(message);
+     el('.musicCodeTools').hidden=false;el('.accessToggle').setAttribute('aria-expanded','true');
+     el('.musicCodeState').hidden=false;el('.musicCodeState').textContent=message;
     }
    }
  }catch(error){
-   clearMusicAccess();say('MUSIC CODE NOT ACTIVE · '+String(error.message||error));
+   const message='CODE NOT VERIFIED · '+String(error.message||error);
+   say(message);el('.musicCodeState').hidden=false;el('.musicCodeState').textContent=message;
+   if(offlineResumeAfterAccess)setOfflineMessage(message+' · Checked songs kept.');
  }finally{state.redeemBusy=false;el('.musicCodeUnlock').disabled=false}
 }
 function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
@@ -2387,7 +2473,7 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
  // looked successful to Radio even when the iframe was not ready.
  // A code-restricted Music session can NEVER substitute the public Radio
  // scope or change the global Bangers broadcast. Verify every requested song.
- const access=musicAccessActive();
+ const access=offlineMode()?null:musicAccessActive();
  const codePermitted=!!access&&(!access.restricted||access.allowed.includes(track.path));
  const testPermitted=testPurchasedPaths().has(track.path);
  if(access&&!codePermitted&&!testPermitted){say('THIS CODE DOES NOT INCLUDE THAT SONG.');return false}
@@ -2452,7 +2538,7 @@ function checkedQueueStartingAt(track){
 async function playCheckedSongs(showPlayer=true){
  const tracks=selectedTracks();
  if(!tracks.length){say('Check at least one song to play.');return false}
- const inaccessible=musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
+ const inaccessible=offlineMode()?tracks.filter(t=>!canPlayTrack(t)):musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
  if(inaccessible.length){
   say(inaccessible.length+' CHECKED SONG'+(inaccessible.length===1?' NEEDS':'S NEED')+' ACCESS · Enter a GE code to play your selection.');
   return false;
@@ -2461,13 +2547,29 @@ async function playCheckedSongs(showPlayer=true){
  // selections into a restricted Vault or owner-test playlist.
  const queue=tracks.map(t=>t.path);
  recordPlaylistInteraction('control_change',{control:'music_play_checked',song_count:queue.length});
- return await playTrack(tracks[0],queue,showPlayer);
+ const accepted=playTrack(tracks[0],queue,showPlayer);
+ if(accepted){
+  // The Radio bridge owns a separate snapshot of the playback queue.
+  // Consume only the temporary checked set; never edit saved playlists.
+  state.selected.clear();
+  state.activePlaylist=null;
+  state.playlistDraftName='';
+  state.arranging=false;
+  gePlaylistEditMode=false;
+  state.lastSelectedAlbum='';
+  // Prevent catalog refresh or the next MUSIC opening from reloading
+  // the consumed working selection. Keep the actual saved playlist records.
+  try{localStorage.removeItem(workingKey+':'+workingScope())}catch(_){}
+  saveSelected();
+  if(state.open){updateMeta();render();}
+ }
+ return accepted;
 }
 function isArrangeView(){return state.arranging&&(state.view==='checked'||state.view==='playlist-order')}
 function appendSong(parent,track){
  const sorting=isArrangeView();
  const row=elem('div','song'),label=elem('div','songInfo'),checkbox=elem('input');
- const simpleBrowser=state.view==='browse-songs'||state.view.startsWith('album:')||state.view==='playlist-display';
+ row.dataset.songPath=track.path;row.dataset.songTitle=track.title;
  if(sorting){row.classList.add('sortable');row.dataset.songPath=track.path;
   row.title='Hold and slide this song to reorder, or use ↑ ↓';}
  checkbox.type='checkbox';checkbox.checked=state.selected.has(track.path);
@@ -2478,7 +2580,10 @@ function appendSong(parent,track){
    saveSelected();updateMeta();
    say(state.selected.size+' SONG'+(state.selected.size===1?'':'S')+' SELECTED');
    row.classList.toggle('selectedSong',checkbox.checked);
-   if(state.view==='checked'||state.view==='playlist-order'||state.view==='browse-songs'||state.view==='playlist-display'||state.view.startsWith('album:')||state.view==='albums')render();
+   songText.setAttribute('aria-pressed',String(checkbox.checked));
+   songText.setAttribute('aria-label',(checkbox.checked?'Deselect ':'Select ')+track.title);
+   if(state.view==='browse-songs')syncBrowseSongSelections();
+   else if(state.view==='checked'||state.view==='playlist-order'||state.view==='playlist-display'||state.view.startsWith('album:')||state.view==='albums')render();
    recordPlaylistInteraction('control_change',{
      track_id:track.path,track_title:track.title,album:track.album,
      control:'playlist_song_selection',choice:checkbox.checked?'add':'remove',
@@ -2497,24 +2602,12 @@ function appendSong(parent,track){
     checkbox.checked=!state.selected.has(track.path);
     checkbox.dispatchEvent(new Event('change',{bubbles:true}));
    });
-  label.append(checkbox,songText);
+  songText.setAttribute('aria-pressed',String(checkbox.checked));
+  label.append(songText);
  applyAlbumStyle(row,track.album);
  row.classList.toggle('selectedSong',checkbox.checked);
- // Song title itself remains the play control; no duplicate PLAY button.
+ // The title is the only per-song selection control; PLAY remains explicit.
  row.append(label);
- if(simpleBrowser){
-  const add=elem('button','geSongAdd',state.selected.has(track.path)?'✓':'');
-  add.type='button';add.classList.toggle('isAdded',state.selected.has(track.path));
-  add.setAttribute('aria-label',(state.selected.has(track.path)?'Remove ':'Add ')+track.title+' from working playlist');
-  add.addEventListener('click',()=>{
-   if(state.selected.has(track.path))state.selected.delete(track.path);else state.selected.add(track.path);
-   // Editing a loaded list creates a working copy; the existing Vault record is untouched until SAVE.
-   saveSelected();updateMeta();render();
-   recordPlaylistInteraction('control_change',{control:'quick_playlist_toggle',track_id:track.path,album:track.album});
-  });
-  // Invisible left hit target until selected; selection is independent of playback.
-  row.insertBefore(add,label);
- }
  if(sorting){
    const ordered=[...state.selected],index=ordered.indexOf(track.path);
    const swap=other=>{
@@ -2698,6 +2791,25 @@ function selectableAlbumTracks(album){
  const allowed=access?.restricted?new Set(access.allowed):null;
  return state.tracks.filter(track=>track.album===album&&(!allowed||allowed.has(track.path)));
 }
+function albumFullySelected(album){
+ const available=selectableAlbumTracks(album);
+ return available.length>0&&available.every(track=>state.selected.has(track.path));
+}
+// Keep existing artwork nodes and scroll position when a song is selected.
+function syncBrowseSongSelections(){
+ updateMeta();
+ el('.geBrowseSave').disabled=state.savingShared||!state.selected.size;
+ el('.geBrowseMessage').textContent=state.notice||'';
+ for(const section of scroller.querySelectorAll('.geSongsAlbumSquare')){
+  const heading=section.querySelector('.albumBrowseHeading'),complete=albumFullySelected(section.dataset.album);
+  if(heading){heading.setAttribute('aria-pressed',String(complete));heading.setAttribute('aria-label',(complete?'Deselect':'Select')+' all songs on '+section.dataset.album);}
+  for(const row of section.querySelectorAll('.song[data-song-path]')){
+   const checked=state.selected.has(row.dataset.songPath),button=row.querySelector('.songTitlePlay');
+   row.classList.toggle('selectedSong',checked);
+   if(button){button.setAttribute('aria-pressed',String(checked));button.setAttribute('aria-label',(checked?'Deselect ':'Select ')+row.dataset.songTitle);}
+  }
+ }
+}
 function toggleAlbumTracks(album){
  const tracks=selectableAlbumTracks(album);
  if(!tracks.length){say('No available songs on '+album);return;}
@@ -2708,7 +2820,7 @@ function toggleAlbumTracks(album){
  }
  if(!allSelected)state.lastSelectedAlbum=album;
  saveSelected();
- render();
+ if(state.view==='browse-songs')syncBrowseSongSelections();else render();
 }
 function albumSelectAll(parent,album,tracks,compact=false){
  const label=elem('label','albumPicker'),box=elem('input');box.type='checkbox';
@@ -2789,7 +2901,8 @@ function render(){
  allCheck.checked=allTracks.length>0&&allCount===allTracks.length;
  allCheck.indeterminate=allCount>0&&allCount<allTracks.length;
  // The dropdown always reflects the album currently displayed.
- const albumNames=[...new Set(allTracks.filter(t=>t.album!=='Singles').map(t=>t.album))].sort((a,b)=>rank(a)-rank(b));
+ const catalogScope=allowed?state.tracks.filter(t=>allowed.has(t.path)):state.tracks;
+ const albumNames=[...new Set(catalogScope.filter(t=>t.album!=='Singles').map(t=>t.album))].sort((a,b)=>rank(a)-rank(b));
  songFilter.replaceChildren(new Option('ALBUMS','albums'));
  for(const name of albumNames)songFilter.add(new Option('ALBUM · '+name,'album:'+name));
  songFilter.value=albumDetail?state.view:'albums';
@@ -3052,12 +3165,26 @@ function render(){
         const art=document.createElement('img');
         art.className='geAlbumSectionArt';
         art.alt='';art.loading='eager';art.decoding='async';
-        art.src=new URL('../ge-images/images/Grand Element - '+encodeURIComponent(track.album)+'.jpg',location.href).href;
-        art.addEventListener('error',()=>console.warn('Album artwork unavailable:',art.src),{once:true});
+        const filename='Grand Element - '+track.album+'.jpg';
+        const primary=new URL('../ge-images/images/'+encodeURIComponent(filename),location.href);
+        // Recover a failed cover without clearing user data or the offline library.
+        let attempt=0;
+        art.addEventListener('error',()=>{
+          if(!offlineMode()&&attempt<2){
+            attempt++;
+            if(attempt===1){const retry=new URL(primary);retry.searchParams.set('v','artwork-20261126');art.src=retry.href;}
+            else art.src='https://raw.githubusercontent.com/grandelement/website/main/ge-images/images/'+encodeURIComponent(filename);
+          }else{section.classList.add('geAlbumArtUnavailable');console.warn('Album artwork unavailable:',filename);}
+        });
+        art.addEventListener('load',()=>section.classList.remove('geAlbumArtUnavailable'));
+        art.src=primary.href;
         section.append(art);
-        const heading=elem('button','albumBrowseHeading',track.album);
+        const heading=elem('button','albumBrowseHeading');
+        heading.append(elem('span','geAlbumTitleGlow',track.album));
         heading.type='button';heading.dataset.album=track.album;
-        heading.setAttribute('aria-label','Select all songs on '+track.album);
+        const complete=albumFullySelected(track.album);
+        heading.setAttribute('aria-pressed',String(complete));
+        heading.setAttribute('aria-label',(complete?'Deselect':'Select')+' all songs on '+track.album);
         heading.addEventListener('click',()=>toggleAlbumTracks(track.album));
         section.append(heading);
         scroller.append(section);
@@ -3067,10 +3194,10 @@ function render(){
   }else if(state.view.startsWith('album:')){
     const name=state.view.slice(6);
     const bar=elem('div','albumCollectionHeading');
-    const albumTitle=elem('button','albumDetailTitle',name);
+    const albumTitle=elem('button','albumDetailTitle');
+    albumTitle.append(elem('span','geAlbumTitleGlow',name));
     albumTitle.type='button';
-    const selectable=selectableAlbumTracks(name);
-    const allSelected=selectable.length>0&&selectable.every(track=>state.selected.has(track.path));
+    const allSelected=albumFullySelected(name);
     albumTitle.setAttribute('aria-pressed',String(allSelected));
     albumTitle.setAttribute('aria-label',(allSelected?'Deselect':'Select')+' all songs on '+name);
     albumTitle.title=(allSelected?'Deselect':'Select')+' all songs on '+name;
@@ -3091,7 +3218,7 @@ function render(){
 
 // The single OFFLINE downloader is controlled from a thin MUSIC dock.
 // Playback, selections, playlists and Radio transport stay available while it runs.
-let offlineChoice='all',offlineBusy=false,offlineResumeAfterAccess=false,offlinePlaylistChoices=[];
+let offlineChoice='all',offlineBusy=false,offlineResumeAfterAccess=false,offlinePlaylistChoices=[],offlinePendingRequest=null,offlineMessageHold=false;
 const offlinePanel=el('.geOfflineWorkspace');
 const offlineStatus=el('.geOfflineStatus');
 const offlineStop=el('.geOfflineStop');
@@ -3126,8 +3253,10 @@ function showOfflineChoices(open){
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
  if(visible)fillOfflinePlaylists();
+ else{el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){
+ if(!offlineResumeAfterAccess)offlineMessageHold=false;
  if(!state.open)open();
  // The ALBUMS universe has no bottom controls by design: jump to songs to
  // show the existing MUSIC footer and its inline OFFLINE strip.
@@ -3153,11 +3282,11 @@ async function offlineCheck(){
  if(!engine){setOfflineMessage('OFFLINE UNAVAILABLE');return}
  try{
   const result=await engine.inspect();
-  if(offlineBusy||engine.isBusy())return;
+  if(offlineBusy||engine.isBusy()||offlineMessageHold)return;
   setOfflineProgress(result.ready?100:result.percent);
   setOfflineMessage(result.ready?'READY FOR AIRPLANE MODE':
    result.partial?'PARTIAL · UPDATE MISSING':'NOT READY · TAP OFFLINE');
- }catch(_){setOfflineMessage('NOT READY · RECONNECT TO REPAIR')}
+ }catch(_){if(!offlineMessageHold)setOfflineMessage('NOT READY · RECONNECT TO REPAIR')}
 }
 function offlineProgressUpdate(event){
  if(Number.isFinite(event.percent))setOfflineProgress(event.percent,event.etaSeconds);
@@ -3166,24 +3295,25 @@ function offlineProgressUpdate(event){
  else if(event.phase==='verifying'||event.phase==='checking')setOfflineMessage('VERIFYING…');
  else if(event.phase==='error')setOfflineMessage(event.message||'DOWNLOAD INTERRUPTED');
 }
-async function offlineDownload(mode=offlineChoice){
+async function offlineDownload(mode=offlineChoice,requestedPaths=null){
  if(offlineBusy||window.GEOfflineDownloads?.isBusy?.())return;
  const engine=window.GEOfflineDownloads;
  if(!engine){setOfflineMessage('OFFLINE UNAVAILABLE · RECONNECT');return}
  offlineChoice=mode;
  let paths=[];
- if(mode==='checked')paths=[...state.selected];
- if(mode==='playlist')paths=offlinePlaylistPaths();
+ if(mode==='checked')paths=requestedPaths===null?[...state.selected]:[...requestedPaths];
+ if(mode==='playlist')paths=requestedPaths===null?offlinePlaylistPaths():[...requestedPaths];
  if((mode==='checked'||mode==='playlist')&&!paths.length){
   setOfflineMessage(mode==='checked'?'CHECK SONGS FIRST':'CHOOSE A PLAYLIST FIRST');
   return;
  }
- if(navigator.onLine===false){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
+ if(offlineMode()){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
  if(!engine.canDownload()){
-  offlineResumeAfterAccess=true;
-  setOfflineMessage('CODE NEEDS OFFLINE PERMISSION');
+  offlineResumeAfterAccess=true;offlinePendingRequest={mode,paths:[...paths]};offlineMessageHold=true;
+  setOfflineMessage('OFFLINE PERMISSION REQUIRED · ENTER CODE · '+(mode==='all'?'ALL MUSIC':mode==='update'?'UPDATE MISSING':paths.length+' SONGS QUEUED'));
   openCodeEntry();return;
  }
+ offlineResumeAfterAccess=false;offlinePendingRequest=null;offlineMessageHold=true;
  showOfflineChoices(false);
  offlineBusy=true;
  offlineStop.hidden=false;
@@ -3199,6 +3329,89 @@ async function offlineDownload(mode=offlineChoice){
  }catch(error){setOfflineMessage('DOWNLOAD INTERRUPTED · '+String(error?.message||error).slice(0,85))}
  finally{offlineBusy=false;offlineStop.hidden=true}
 }
+const offlineLibrary=el('.geOfflineLibrary');
+let inventoryBusy=false;
+function libraryMessage(message){el('.geOfflineLibraryStatus').textContent=message;}
+async function refreshOfflineLibrary(){
+ const engine=window.GEOfflineDownloads;
+ if(!engine?.listSaved){libraryMessage('File inventory unavailable. Reopen Radio online.');return;}
+ try{
+  const scan=engine.inspectStorage?await engine.inspectStorage():null;
+  const files=scan?scan.files:await engine.listSaved();
+  const list=el('.geOfflineFiles');list.replaceChildren();
+  const size=files.reduce((n,f)=>n+f.bytes,0);
+  el('.geOfflineFileCount').textContent=files.length+' recordings · '+(scan?.copies??files.length)+' copies · '+(size/1048576).toFixed(1)+' MB'+(scan?.unknown?' + unknown size':'');
+  if(!files.length)list.append(elem('p','geOfflineEmpty','No saved songs on this browser.'));
+  for(const file of files){
+   const row=elem('div','geOfflineFileRow');row.setAttribute('role','listitem');
+   const track=file.station?{title:file.path.split('/').pop(),album:'Station identification'}:details(file.path);
+   const label=elem('div','geOfflineFileName',track.title);
+   label.append(elem('small','',track.album+' · '+(file.bytes/1048576).toFixed(1)+' MB'+(file.unknownCopies?' + unknown size':'')+(file.copies>1?' · '+file.copies+' copies':'')));
+   const remove=elem('button','','DELETE');remove.type='button';remove.setAttribute('aria-label','Delete saved '+track.title);
+   remove.addEventListener('click',async()=>{
+    if(inventoryBusy||engine.isBusy())return libraryMessage('Stop the current download first.');
+    if(!confirm('Remove '+track.title+' from this device?'))return;
+    inventoryBusy=true;
+    try{
+     const result=await engine.removeSaved([file.path]);
+     libraryMessage(result.error?result.message:'Removed '+result.removed+' file(s).');
+     await refreshOfflineLibrary();void offlineCheck();
+    }finally{inventoryBusy=false;}
+   });
+   row.append(label,remove);list.append(row);
+  }
+ }catch(error){libraryMessage('Could not read saved files: '+String(error?.message||error));}
+}
+const storageDetails=el('.geOfflineDiagnostics');
+storageDetails.addEventListener('toggle',async()=>{
+ if(!storageDetails.open)return;
+ const body=el('.geOfflineDiagnosticsBody'),engine=window.GEOfflineDownloads;
+ body.replaceChildren(elem('p','','Checking storage…'));
+ try{
+  const scan=await engine.inspectDeviceStorage();
+  body.replaceChildren(elem('p','','Scanned '+scan.cachesScanned+' browser caches'+(Number.isFinite(scan.usage)?' · total website storage '+(scan.usage/1048576).toFixed(1)+' MB':'')+(scan.errors.length?' · some caches could not be read':'')));
+  if(scan.categories){
+   const mb=n=>(n/1048576).toFixed(1)+' MB';
+   const lines=[
+    'Artwork / backgrounds: '+scan.categories.artwork.count+' entries · '+mb(scan.categories.artwork.bytes)+(scan.categories.artwork.unknown?' + unknown size':''),
+    'Startup files (protected): '+scan.categories.startup.count+' entries · '+mb(scan.categories.startup.bytes)+(scan.categories.startup.unknown?' + unknown size':''),
+    'Other cache entries: '+scan.categories.other.count+' · '+mb(scan.categories.other.bytes)+(scan.categories.other.unknown?' + unknown size':''),
+    'Databases: '+(scan.indexedDB.available?scan.indexedDB.names.length+' detected (protected)':'not enumerable on this browser'),
+    'Private browser files: '+(scan.privateFiles.available?scan.privateFiles.files+' · '+mb(scan.privateFiles.bytes)+(scan.privateFiles.limited?' · partial scan':''):'not accessible on this browser'),
+    'Settings: '+(scan.localStorage.bytes===null?'not accessible':mb(scan.localStorage.bytes)+' (approx., protected)'),
+    'System HTTP cache, other apps and SD cards: device settings required.'
+   ];
+   if(scan.indexedDB.protected.length)lines.push('I AM Studio recordings protected.');
+   for(const line of lines)body.append(elem('p','',line));
+  }
+ }catch(error){body.replaceChildren(elem('p','',String(error?.message||error)));}
+});
+el('.geOfflineListBtn').addEventListener('click',()=>{
+ offlineLibrary.hidden=!offlineLibrary.hidden;
+ el('.geOfflineListBtn').setAttribute('aria-expanded',String(!offlineLibrary.hidden));
+ if(!offlineLibrary.hidden){offlineChoices.scrollTop=0;storageDetails.open=false;libraryMessage('');void refreshOfflineLibrary();}
+});
+el('.geOfflineListClose').addEventListener('click',()=>{
+ offlineLibrary.hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');
+});
+el('.geOfflineRemoveAll').addEventListener('click',async()=>{
+ const engine=window.GEOfflineDownloads;
+ if(!engine?.removeSaved)return;
+ if(inventoryBusy||engine.isBusy())return setOfflineMessage('STOP THE CURRENT DOWNLOAD FIRST');
+ if(!confirm('Deep scan and remove all GE recordings, including older cached copies, from this browser? Playlists, settings and access codes will be kept.'))return;
+ inventoryBusy=true;
+ try{
+  const result=await engine.removeSaved();
+  const message=result.error?result.message:
+   'REMOVED '+(result.removedCopies??result.removed)+' COPIES · '+((result.removedBytes||0)/1048576).toFixed(1)+' MB'+(result.unknownBytes?' + unknown size':'')+
+   ' · '+(result.targetCopiesRemaining??result.remaining)+' LEFT'+(result.errors?.length?' · CHECK SCAN ERRORS':'');
+  setOfflineMessage(message);
+  offlineLibrary.hidden=false;el('.geOfflineListBtn').setAttribute('aria-expanded','true');
+  libraryMessage(message+(Number.isFinite(result.afterUsage)?' · total website storage '+(result.afterUsage/1048576).toFixed(1)+' MB':'')+'. Android system/browser cache may require device settings.');
+  await refreshOfflineLibrary();
+  void offlineCheck();
+ }finally{inventoryBusy=false;}
+});
 offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));
 root.querySelectorAll('[data-ge-offline]').forEach(button=>button.addEventListener('click',()=>{
  offlineChoice=button.dataset.geOffline;
@@ -3227,10 +3440,10 @@ window.addEventListener('ge-radio-offline-status',event=>{
   offlineStop.hidden=false;
   offlineProgressUpdate({phase:info.percent>0?'audio':'preparing',
    percent:info.percent,etaSeconds:info.etaSeconds});
- }else if(info.state==='ready'){
+ }else if(info.state==='ready'&&!offlineMessageHold){
   offlineBusy=false;offlineStop.hidden=true;
   setOfflineProgress(100);setOfflineMessage('READY FOR AIRPLANE MODE');
- }else if(info.state==='partial'||info.state==='missing'){
+ }else if((info.state==='partial'||info.state==='missing')&&!offlineMessageHold){
   if(!window.GEOfflineDownloads?.isBusy?.()){
    offlineBusy=false;offlineStop.hidden=true;
    if(Number.isFinite(info.percent))setOfflineProgress(info.percent);
@@ -3238,13 +3451,15 @@ window.addEventListener('ge-radio-offline-status',event=>{
   }
  }
 });
-window.addEventListener('ge-access-experience-updated',()=>{
- if(!offlineResumeAfterAccess)return;
- if(window.GEOfflineDownloads?.canDownload?.()){
-  offlineResumeAfterAccess=false;
-  void offlineDownload(offlineChoice);
- }
-});
+function resumeRequestedOffline(){
+ if(!offlineResumeAfterAccess||!offlinePendingRequest)return;
+ if(!window.GEOfflineDownloads?.canDownload?.())return;
+ const request=offlinePendingRequest;
+ offlineResumeAfterAccess=false;offlinePendingRequest=null;
+ void offlineDownload(request.mode,request.paths);
+}
+window.addEventListener('ge-access-experience-updated',resumeRequestedOffline);
+window.addEventListener('ge-vault-music-access-updated',resumeRequestedOffline);
 const persistedOfflineState=window.GEOfflineDownloads?.status?.();
 if(persistedOfflineState?.state==='ready'){
  setOfflineProgress(100);setOfflineMessage('READY FOR AIRPLANE MODE');
@@ -3255,7 +3470,8 @@ if(persistedOfflineState?.state==='ready'){
 let previousFocus=null,oldBodyOverflow='';
 function open(){
  if(state.open)return;
- // MUSIC always opens at the ALBUMS universe. Song selections and playlists are retained.
+ // MUSIC opens at the ALBUMS universe. Unplayed selections are retained;
+ // successfully submitted checked queues have already been cleared.
  state.view='albums';state.arranging=false;state.term='';
  if(!state.activePlaylist)restoreWorkingOrder();
  el('.search').value='';
@@ -3269,7 +3485,10 @@ function open(){
  musicAccessStatus();
  // Every MUSIC opening refreshes the authoritative GitHub inventory.
  // Do not let a previously loaded manifest hide newly uploaded songs.
- if(navigator.onLine!==false&&!state.loading){
+ if(offlineMode()){
+  state.loading=true;state.loaded=false;state.tracks=[];state.catalogAllTracks=[];
+  void fetchCatalog().catch(error=>say(String(error?.message||error))).finally(()=>{state.loading=false;});
+ }else if(!state.loading){
   state.loading=true;
   void fetchCatalog().catch(error=>console.warn('MUSIC live catalog refresh',error))
    .finally(()=>{state.loading=false;});
@@ -3277,7 +3496,9 @@ function open(){
   state.loading=true;
   void fetchCatalog().finally(()=>{state.loading=false;});
  }
- void loadPublished();void loadFanPlaylists();render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
+ if(!offlineMode()){void loadPublished();void loadFanPlaylists();}
+ else{const cached=readCachedFanPlaylistRows();if(cached!==null)state.fanLists=cached;}
+ render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
 }
 function close(){
  if(!state.open)return;
@@ -3445,6 +3666,30 @@ el('.gePlaylistPicker').addEventListener('click',event=>{
 });
 
 el('.arrangeCurrentName').addEventListener('input',event=>{state.playlistDraftName=event.target.value;});
+// Access acquisition is separate from device recovery. The existing store is a preview until checkout is enabled.
+el('.geGetCode').addEventListener('click',()=>{
+ const tracks=selectedTracks();
+ if(tracks.length){
+  try{sessionStorage.setItem('GE_MUSIC_SHOP_SELECTION_V1',JSON.stringify({version:1,mode:'tracks',paths:tracks.map(t=>t.path),express:true}));}catch(_){say('Unable to prepare the shopping selection on this device.');return;}
+  location.assign('../support/?section=music&flow=shop&ge_music_buy=1');
+ }else location.assign('../support/?section=music&flow=shop');
+});
+// Public update uses the one shared application update controller.
+{
+ const button=el('.geRepairWebsite'),status=el('.geRepairStatus');
+ const show=message=>{status.hidden=false;status.textContent=message;say(message)};
+ const update=window.GEWebsiteUpdate;
+ update?.subscribe(state=>{
+  button.dataset.updateAvailable=String(state.available);
+  button.disabled=state.busy;
+  button.textContent=state.busy?'UPDATING…':'UPDATE';
+  button.title=state.available?'New production version available · update website and saved music':'Update website and saved music';
+  button.setAttribute('aria-label',button.title);
+  if(update.completed())show('UPDATE COMPLETE · Website and saved music checked.');
+ });
+ button.addEventListener('click',()=>{if(update)void update.update(show);else show('Update controller unavailable. Reopen Radio online.')});
+ update?.start();
+}
 el('.accessToggle').addEventListener('click',()=>{
  const panel=el('.musicCodeTools'),opened=panel.hidden;
  panel.hidden=!opened;el('.accessToggle').setAttribute('aria-expanded',String(opened));
@@ -3539,10 +3784,8 @@ musicAccessStatus();
 window.addEventListener('ge-vault-music-access-updated',()=>{
  const access=musicAccessActive();
  if(access?.restricted){
-  if(!restoreWorkingOrder()){
-    state.activePlaylist=null;state.playlistDraftName='';
-    state.selected=new Set([...state.selected].filter(path=>access.allowed.includes(path)));
-   }
+  // Preserve the user's checked songs, even if this particular code cannot
+  // download or play all of them. The entitlement boundary enforces access.
   saveSelected();void loadPublished();
  }
  // Access update must never switch to another Music interface.
@@ -3617,6 +3860,7 @@ function shareExplicitAlbum(name){
 }
 window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,showTestLibrary:openTestLibrary,
  acceptRadioCatalog:(urls)=>{
+  if(offlineMode()){void fetchCatalog();return state.tracks.length;}
   const paths=[...new Set((Array.isArray(urls)?urls:[]).map(canonical).filter(Boolean))];
   if(!paths.length)throw Error('Radio supplied no playable songs');
   const unique=paths.map(details).sort((a,b)=>rank(a.album)-rank(b.album)||a.album.localeCompare(b.album)||a.number-b.number||a.title.localeCompare(b.title));
@@ -3626,6 +3870,7 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
   return unique.length;
  },
  playAll:(direction='play')=>{
+  if(offlineMode())return !!window.GESavedMusic?.play?.();
   // PLAY never demands a code or redirects a guest before the real 33:33 Gate.
   // Vault receipts still restrict assigned songs and the preview player
   // enforces the exact 2013-second listening limit.
@@ -3669,6 +3914,8 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
  syncUserPlaylists:loadFanPlaylists,
  reportPlayback:message=>say(message),
  build:BUILD,state:()=>({loaded:state.loaded,open:state.open,count:state.selected.size,arranging:state.arranging})};
+window.addEventListener('offline',()=>{state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();void fetchCatalog().catch(error=>say(String(error?.message||error)));});
+window.addEventListener('online',()=>{void fetchCatalog().catch(error=>console.warn('MUSIC reconnect',error));});
 // Load at startup rather than making the listener press PLAY twice while
 // the library downloads its manifest and initializes the music queue.
 void loadCatalogRouting();

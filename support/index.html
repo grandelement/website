@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050d1b">
-<meta name="description" content="Support Grand Element. Explore music, merchandise and future live experiences.">
+<meta name="description" content="Support Grand Element. Explore music, Gear and future live experiences.">
 <title>SUPPORT · GRAND ELEMENT</title>
 <style>
 :root{color-scheme:dark;--bg:#050b17;--panel:#0b1729;--panel2:#102139;--line:#245174;--text:#e9f5ff;--muted:#9db8ce;--blue:#53c7ff;--bright:#a1e6ff;--gold:#d3b57b}
@@ -164,7 +164,7 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <nav aria-label="Main">
 <a class="navbtn textNav" href="../">HOME</a>
 <button class="navbtn textNav" type="button" data-section="music">MUSIC</button>
-<button class="navbtn textNav" type="button" data-section="merch">MERCH</button>
+<button class="navbtn textNav" type="button" data-section="merch">GEAR</button>
 <button class="navbtn textNav" type="button" data-section="booking">BOOKING</button>
 <a class="navbtn navHome" href="../">HOME</a>
 <button class="navbtn" id="openCart" type="button" aria-label="Open shopping cart">CART <span id="cartCount">0</span></button>
@@ -179,7 +179,7 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 </section>
 <div class="sectionNav" role="tablist" aria-label="Support categories">
 <button type="button" role="tab" data-section="music" aria-selected="true">ALBUMS</button>
-<button type="button" role="tab" data-section="merch" aria-selected="false">MERCH</button>
+<button type="button" role="tab" data-section="merch" aria-selected="false">GEAR</button>
 <button type="button" role="tab" data-section="radio" aria-selected="false">RADIO</button>
 <button type="button" role="tab" data-section="booking" aria-selected="false">BOOKING</button>
 </div>
@@ -215,7 +215,7 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <div class="product highlight" style="max-width:420px"><div class="details"><div class="eyebrow">Monthly Radio Membership</div><h3 class="name">Grand Element Radio</h3><p class="muted">Grand Element Radio membership, $6 per month. Recurring billing and member access require verified checkout; cancellation and renewal controls will be available before subscriptions launch.</p><div class="price">$6.00 / month</div><div class="actions"><button class="primary" id="addRadio" type="button">Add Radio to Cart</button><a class="outline" href="../radio/" style="text-align:center;text-decoration:none">Listen / Explore</a></div></div></div>
 </section>
 <section id="section-merch" class="ge-merch-layout-two" role="tabpanel" hidden>
-<div class="sectionIntro"><div><h2>GE MERCHANDISE</h2><p>Choose a product, size and quantity.</p></div><div class="geMerchLayoutControls"><button class="outline" id="merchLayoutToggle" type="button" aria-pressed="true" title="Compare the original merchandise layout">LAYOUT 1</button><button class="outline sectionClose" type="button" data-close-section>CLOSE ×</button></div></div>
+<div class="sectionIntro"><div><h2>GE GEAR</h2><p>Choose a product, size and quantity.</p></div><div class="geMerchLayoutControls"><button class="outline" id="merchLayoutToggle" type="button" aria-pressed="true" title="Compare the original Gear layout">LAYOUT 1</button><button class="outline sectionClose" type="button" data-close-section>CLOSE ×</button></div></div>
 <div class="note">Concept mockups based on your uploaded photos and artwork. Shirts and hats are planned at $33 each, subject to confirmed manufacturing costs. Sticker pricing, printers, and fulfillment are not yet finalized.</div>
 <div class="gallery" id="merchGallery"></div>
 </section>
@@ -517,7 +517,7 @@ function applyFreePassStatus(){
  get('geFreePassReturn').hidden=!active;
  if(active){
   const subtotal=state.cart.reduce((n,x)=>n+Number(x.qty||0)*Number(x.price||0),0);
-  geFreePassStatus.textContent='LOVE ACCEPTED BY GE VAULT · '+money(subtotal)+' cart subtotal waived → $0.00 to pay. Music and Radio are unlocked for this signed session. Merchandise, bookings and private downloads are NOT fulfilled by this preview.';
+  geFreePassStatus.textContent='LOVE ACCEPTED BY GE VAULT · '+money(subtotal)+' cart subtotal waived → $0.00 to pay. Music and Radio are unlocked for this signed session. Gear, bookings and private downloads are NOT fulfilled by this preview.';
   get('payCrypto').disabled=true;
  }else if(geFreePassSession)geFreePassSession=null;
 }
@@ -600,15 +600,26 @@ get("payCrypto").addEventListener("click",async()=>{
   const email=get("checkoutEmail").value.trim();
   if(!/^\S+@\S+\.\S+$/.test(email)){get("checkoutEmail").focus();status.textContent="Enter a valid email for your receipt.";return}
   if(state.cart.some(x=>["tee-white","tee-black","hat-blue","hat-black","sticker-sun","sticker-ge"].includes(x.id))){
-    status.textContent="Merchandise shipping and production are not yet ready. Check out music or radio separately.";
+    status.textContent="Gear shipping and production are not yet ready. Check out music or radio separately.";
     return;
   }
   btn.disabled=true;status.textContent="Creating a secure invoice…";
   try{
-    const requestBody={email,items:state.cart.map(x=>({id:x.id,qty:x.qty,fit:x.fit||"",size:x.size||""}))};
+    const items=state.cart.map(x=>({id:x.id,qty:x.qty,fit:x.fit||"",size:x.size||""}));
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify({email,items})));
+    const fingerprint=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+    const key="ge_support_pending_order";
+    let attempt;
+    try{attempt=JSON.parse(sessionStorage.getItem(key)||"null")}catch(_e){}
+    if(!attempt||attempt.fingerprint!==fingerprint){
+      const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+      attempt={requestId:crypto.randomUUID(),accessToken:token,fingerprint};
+      sessionStorage.setItem(key,JSON.stringify(attempt));
+    }
+    const requestBody={email,items,requestId:attempt.requestId,accessToken:attempt.accessToken};
     const res=await fetch(activeCryptoBase+"/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(requestBody)});
     const data=await res.json().catch(()=>({}));
-    if(!res.ok)throw Error(data.error||"Secure invoice could not be created.");
+    if(!res.ok)throw Error((data.error||"Secure invoice could not be created.")+(data.orderId?" Order: "+data.orderId:""));
     const url=new URL(data.checkoutUrl);
     if(url.protocol!=="https:")throw Error("Invalid checkout address");
     try{sessionStorage.setItem("ge_support_last_order",JSON.stringify({orderId:data.orderId,token:data.accessToken}))}catch(_e){}
@@ -764,7 +775,7 @@ const btn=el("button","primary full","Add to Cart");btn.type="button";btn.addEve
     selected=n;
     merch.classList.toggle("ge-merch-layout-two",selected===2);
     button.textContent=selected===2?"LAYOUT 1":"LAYOUT 2";
-    button.setAttribute("aria-label",selected===2?"Switch merchandise to original Layout 1":"Switch merchandise to picture-led Layout 2");
+    button.setAttribute("aria-label",selected===2?"Switch Gear to original Layout 1":"Switch Gear to picture-led Layout 2");
     button.setAttribute("aria-pressed",String(selected===2));
     try{sessionStorage.setItem("ge_merch_layout_v2",String(selected))}catch(_e){}
   }
@@ -830,7 +841,7 @@ if(previewMode){
   // Arriving from the RADIO Play button opens this exact preview section.
   setTimeout(()=>get('gePreviewMeter').scrollIntoView({block:'start',behavior:'smooth'}),150);
 }
-}).catch(err=>{get("musicGallery").append(el("p","note","Unable to load the music catalog. "+err.message));get("merchGallery").append(el("p","note","Unable to load merchandise. Refresh the page."))});
+}).catch(err=>{get("musicGallery").append(el("p","note","Unable to load the music catalog. "+err.message));get("merchGallery").append(el("p","note","Unable to load Gear. Refresh the page."))});
 })();
 </script>
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>

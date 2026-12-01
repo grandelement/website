@@ -3,32 +3,30 @@
    second HTMLAudioElement, or second MediaElementAudioSourceNode. */
 (()=>{
 'use strict';
+const EQ_BUILD='20261129-station-id-eq-v5';
 const FFT_SIZE=2048;
 const GE_IS_IOS=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const GE_IOS_PREVIEW=new URLSearchParams(location.search).get('eq_preview')==='1';
-const IOS_OPT_IN_KEY='GE_IOS_LIVE_EQ_ENABLED_V1';
-let savedIOSOptIn=false;
-try{savedIOSOptIn=localStorage.getItem(IOS_OPT_IN_KEY)==='1';}catch(_){}
-let geIOSLiveOptIn=GE_IOS_PREVIEW||savedIOSOptIn,lastError='',lastSignal=0;
+// Default ON for every listener. Only an explicit OFF survives reloads.
+const EQ_OFF_KEY='GE_SUN_EQ_EXPLICIT_OFF_V1';
+let enabled=true,lastError='',lastSignal=0;
+try{enabled=localStorage.getItem(EQ_OFF_KEY)!=='1';}catch(_){}
 const bins=new Uint8Array(256);
 const element=()=>document.getElementById('player');
 function localSong(){
   const audio=element();
   if(!audio)return false;
-  const src=audio.currentSrc||audio.src||'';
+  const src=audio.getAttribute('src')||audio.currentSrc||'';
   if(!src)return true;
   try{
     const url=new URL(src,location.href);
     return url.origin===location.origin &&
-      /\/ge-music\/music\/.*\.(mp3|m4a|ogg|wav)$/i.test(url.pathname);
+      /\/ge-music\/(?:music\/.*|clips\/GE%20Station%20Identification[^/]*)\.(mp3|m4a|ogg|wav)$/i.test(url.pathname);
   }catch(_){return false;}
 }
 function arm(){
-  if(GE_IS_IOS&&!geIOSLiveOptIn){
-    lastError='Tap ENABLE LIVE EQ in Sun Lab to activate on iPhone';
-    return false;
-  }
+  if(!enabled)return false;
   if(!localSong())return false;
   const gate=window.GEAudioGain;
   if(!gate?.arm||!gate?.getSpectrumFrame){
@@ -47,7 +45,7 @@ function arm(){
 function read(){
   const audio=element();
   if(!audio||audio.paused||audio.ended||document.hidden||!localSong()||
-     (GE_IS_IOS&&!geIOSLiveOptIn))return null;
+     !enabled)return null;
   const frame=window.GEAudioGain?.getSpectrumFrame?.();
   if(!frame?.bins?.length)return null;
   const raw=frame.bins;
@@ -75,35 +73,46 @@ function status(){
     context:graph?.contextState||'off',
     live:lastSignal>0&&performance.now()-lastSignal<1500,
     iosPreview:GE_IOS_PREVIEW,
-    iosEnabled:!GE_IS_IOS||geIOSLiveOptIn,
+    iosEnabled:enabled,enabled,
     error:lastError||graph?.spectrumError||''
   };
 }
 function showEnableControl(){
-  const button=document.getElementById('geSunEQEnable');
-  if(!button)return;
-  button.hidden=!GE_IS_IOS;
-  if(!GE_IS_IOS)return;
-  button.textContent=geIOSLiveOptIn?'RECONNECT LIVE EQ':'ENABLE LIVE EQ';
-  button.setAttribute('aria-label',geIOSLiveOptIn?
-    'Reconnect real time iPhone audio analyzer':'Enable real time iPhone music visualizer');
+  for(const id of ['sunLabBtn','shipSunLabBtn']){
+    const button=document.getElementById(id);
+    if(!button)continue;
+    button.setAttribute('aria-pressed',String(enabled));
+    button.setAttribute('aria-label','Open EQ Effects — '+(enabled?'effects on':'effects off'));
+  }
 }
-function enable(){
-  geIOSLiveOptIn=true;
-  try{localStorage.setItem(IOS_OPT_IN_KEY,'1');}catch(_){}
-  lastError='';
-  showEnableControl();
-  return arm();
+function setEnabled(value){
+  enabled=!!value;
+  try{localStorage.setItem(EQ_OFF_KEY,enabled?'0':'1');}catch(_){}
+  lastError='';lastSignal=0;showEnableControl();
+  if(enabled){arm();window.GEResumeLiveEQ?.();}
+  else window.GEStopEQTapIfUnused?.();
+  return enabled;
 }
-const triggers='#liveBtn,#playBtn,#shipPlay,#shipLive,#sunLabBtn,#shipSunLabBtn';
+function enable(){return setEnabled(true);}
+const triggers='#liveBtn,#playBtn,#shipPlay,#shipLive,#shipStage [data-proxy="liveBtn"],#sunLabBtn,#shipSunLabBtn,.sunlab-modebtn,#trackList';
 document.addEventListener('click',event=>{
-  if(event.target?.closest?.('#geSunEQEnable')){enable();return;}
-  if(event.target?.closest?.(triggers))arm();
+  if(enabled&&event.isTrusted&&event.target?.closest?.(triggers))arm();
 },true);
+function recover(){
+  const audio=element();
+  if(!enabled||document.hidden||!audio||audio.paused||audio.ended)return;
+  // Resume the existing graph; never create a competing audio element.
+  const graph=window.GEAudioGain?.getStatus?.();
+  if(localSong()&&(!graph?.spectrumReady||graph.contextState!=='running'))arm();
+  if(!localSong())window.GEResumeLiveEQ?.();
+}
 showEnableControl();
-element()?.addEventListener('playing',()=>{if(localSong())arm();});
-document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden&&!element()?.paused&&localSong())arm();
-});
-window.GELiveAudioEQ={arm,enable,read,status};
+for(const event of ['play','playing','loadeddata','seeked','canplay'])element()?.addEventListener(event,recover);
+document.addEventListener('visibilitychange',recover);
+window.addEventListener('pageshow',recover);
+window.addEventListener('focus',recover);
+setInterval(recover,1500);
+window.GELiveAudioEQ={build:EQ_BUILD,arm,enable,setEnabled,isEnabled:()=>enabled,read,status};
+window.addEventListener('online',recover);
+recover();
 })();

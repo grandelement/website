@@ -8,10 +8,10 @@ const SKUS={"album-fire":{"kind":"album","name":"Fire · Complete Album","priceC
 const CATALOG_VERSION=2;
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const ALLOWED_ORIGINS=new Set(["https://grandelement.com","https://www.grandelement.com"]);
-function cors(origin) {return ALLOWED_ORIGINS.has(origin)?{"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"600"}:{"vary":"Origin"}}
+function cors(origin) {return ALLOWED_ORIGINS.has(origin)?{"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type, X-Order-Token","access-control-max-age":"600"}:{"vary":"Origin"}}
 function reply(data,status=200,origin=""){return new Response(JSON.stringify(data),{status,headers:{...JSON_HEADERS,...cors(origin)}})}
 function requestAllowed(req){const o=req.headers.get("Origin");return o&&ALLOWED_ORIGINS.has(o)}
-function enabled(env){return env.PAYMENTS_ENABLED==="true"&&env.DELIVERY_AUDITED==="true"&&!!(env.DB&&env.BTCPAY_URL&&env.BTCPAY_STORE_ID&&env.BTCPAY_API_KEY&&env.BTCPAY_WEBHOOK_SECRET)}
+function enabled(env){return env.PAYMENTS_ENABLED==="true"&&env.DELIVERY_AUDITED==="true"&&env.FINANCIAL_RECORDS_AUDITED==="true"&&env.AQUA_RECEIVING_VERIFIED==="true"&&!!(env.DB&&env.BTCPAY_URL&&env.BTCPAY_STORE_ID&&env.BTCPAY_API_KEY&&env.BTCPAY_WEBHOOK_SECRET)}
 function paidMethods(){return ["Bitcoin (on-chain)","Lightning (via the configured BTCPay store)"]}
 function sanitizeItems(items,env){
  if(!Array.isArray(items)||!items.length||items.length>30)throw new Error("Choose between 1 and 30 products.");
@@ -45,6 +45,11 @@ function sanitizeItems(items,env){
 function secureToken(){const bytes=crypto.getRandomValues(new Uint8Array(32));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")}
 async function digest(s){const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")}
 function checkInvoiceUrl(str,env){const actual=new URL(str),expected=new URL(env.BTCPAY_URL);if(expected.protocol!=="https:"||actual.protocol!=="https:"||actual.origin!==expected.origin||!actual.pathname.startsWith("/i/"))throw new Error("Unexpected payment URL from payment provider");return actual.href}
+// Append-only journal entries are written in the same D1 batch as order changes.
+function journal(db,id,orderId,kind,invoiceId,data,at=new Date().toISOString()){
+ return db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) VALUES (?,?,?,?,?,?)")
+  .bind(id,orderId,kind,invoiceId||null,at,JSON.stringify(data));
+}
 async function createOrder(req,env,origin){
  if(!enabled(env))return reply({error:"Payments are not active. Complete BTCPay, wallet and delivery setup before accepting orders."},503,origin);
  const len=Number(req.headers.get("content-length")||0);if(len>12000)return reply({error:"Order too large"},413,origin);
@@ -53,8 +58,25 @@ async function createOrder(req,env,origin){
  const email=typeof input.email==="string"?input.email.trim():"";
  if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))return reply({error:"A valid receipt email is required."},400,origin);
  if(items.some(x=>SKUS[x.id].kind==="merch"))return reply({error:"Merchandise checkout must calculate address-based shipping and taxes before it can accept payment."},503,origin);
- const id=crypto.randomUUID(),token=secureToken(),tokenHash=await digest(token),now=new Date().toISOString(),money=(totalCents/100).toFixed(2);
- await env.DB.prepare("INSERT INTO orders (id,created_at,updated_at,status,currency,total_cents,email,items_json,access_hash) VALUES (?,?,?,'initializing','USD',?,?,?,?)").bind(id,now,now,totalCents,email,JSON.stringify(items),tokenHash).run();
+ // The client must preserve this attempt ID and random bearer token across retries.
+ // A retry never creates a second invoice for the same attempt, including an uncertain response.
+ const id=String(input.requestId||""),token=String(input.accessToken||"");
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)||!/^[a-f0-9]{64}$/i.test(token))
+   return reply({error:"Missing secure checkout attempt. Refresh the store before trying again."},400,origin);
+ const tokenHash=await digest(token),now=new Date().toISOString(),money=(totalCents/100).toFixed(2),itemsJson=JSON.stringify(items);
+ const db=env.DB;
+ const inserted=await db.batch([
+   db.prepare("INSERT OR IGNORE INTO orders (id,created_at,updated_at,status,currency,total_cents,email,items_json,access_hash) VALUES (?,?,?,'initializing','USD',?,?,?,?)").bind(id,now,now,totalCents,email,itemsJson,tokenHash),
+   db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) SELECT ?,id,'order_created',NULL,?,? FROM orders WHERE id=? AND access_hash=?").bind(id+":created",now,JSON.stringify({currency:"USD",totalCents}),id,tokenHash)
+ ]);
+ if(!inserted[0]?.meta?.changes){
+   const existing=await db.prepare("SELECT id,status,total_cents,email,items_json,access_hash,invoice_id,checkout_url FROM orders WHERE id=?").bind(id).first();
+   if(!existing||!signatureEqual(existing.access_hash,tokenHash)||existing.email!==email||existing.items_json!==itemsJson||existing.total_cents!==totalCents)
+     return reply({error:"Checkout attempt does not match the recorded order."},409,origin);
+   if(existing.checkout_url&&["awaiting_payment","processing"].includes(existing.status))
+     return reply({orderId:id,accessToken:token,checkoutUrl:checkInvoiceUrl(existing.checkout_url,env),paymentMethods:paidMethods(),totalCents},200,origin);
+   return reply({error:"This order already exists with status "+existing.status+". Check your order before retrying; no new invoice was created.",orderId:id},409,origin);
+ }
  try{
   const target=new URL(env.BTCPAY_URL);if(target.protocol!=="https:")throw new Error("BTCPay URL must use HTTPS");
   const api=new URL("/api/v1/stores/"+encodeURIComponent(env.BTCPAY_STORE_ID)+"/invoices",target);
@@ -63,11 +85,17 @@ async function createOrder(req,env,origin){
   const invoice=await response.json();
   if(!invoice.id||!invoice.checkoutLink)throw new Error("Missing provider invoice fields");
   const checkoutUrl=checkInvoiceUrl(invoice.checkoutLink,env);
-  await env.DB.prepare("UPDATE orders SET status='awaiting_payment',invoice_id=?,checkout_url=?,updated_at=? WHERE id=?").bind(String(invoice.id),checkoutUrl,new Date().toISOString(),id).run();
+  const recordedAt=new Date().toISOString();
+  await db.batch([
+   db.prepare("UPDATE orders SET status=CASE WHEN status='initializing' THEN 'awaiting_payment' ELSE status END,invoice_id=?,checkout_url=?,updated_at=? WHERE id=? AND (invoice_id IS NULL OR invoice_id=?)").bind(String(invoice.id),checkoutUrl,recordedAt,id,String(invoice.id)),
+   journal(db,id+":invoice",id,"invoice_created",String(invoice.id),{currency:"USD",totalCents},recordedAt)
+  ]);
   return reply({orderId:id,accessToken:token,checkoutUrl,paymentMethods:paidMethods(),totalCents},201,origin);
  }catch(e){
-  await env.DB.prepare("UPDATE orders SET status='setup_error',updated_at=? WHERE id=?").bind(new Date().toISOString(),id).run();
-  return reply({error:"Unable to start the payment invoice. No charge has been made."},502,origin);
+  // A timeout can occur after the provider created an invoice. Do not mark the
+  // order as failed or create another invoice until it has been reconciled.
+  await journal(db,id+":invoice-uncertain",id,"invoice_setup_uncertain",null,{requiresReconciliation:true}).run();
+  return reply({error:"Could not confirm invoice creation. This attempt is preserved for reconciliation; do not make a second payment.",orderId:id},502,origin);
  }
 }
 function signatureEqual(a,b){if(a.length!==b.length)return false;let bad=0;for(let i=0;i<a.length;i++)bad|=a.charCodeAt(i)^b.charCodeAt(i);return bad===0}
@@ -90,29 +118,60 @@ async function webhook(req,env){
  if(!await verifyWebhook(bytes,req.headers.get("BTCPay-Sig"),env.BTCPAY_WEBHOOK_SECRET))return reply({error:"Invalid webhook signature"},401);
  let event;try{event=JSON.parse(new TextDecoder().decode(bytes))}catch{return reply({error:"Malformed payload"},400)}
  if(!event.invoiceId||event.storeId!==env.BTCPAY_STORE_ID)return reply({error:"Invalid invoice/store"},400);
- const row=await env.DB.prepare("SELECT id,status,total_cents FROM orders WHERE invoice_id=?").bind(String(event.invoiceId)).first();
- if(!row)return reply({error:"Unknown invoice"},404);
+ const db=env.DB;
  const invoice=await fetchProviderInvoice(String(event.invoiceId),env);
  if(String(invoice.id)!==String(event.invoiceId)||String(invoice.storeId)!==String(env.BTCPAY_STORE_ID))return reply({error:"Invoice mismatch"},409);
- if(Number(Math.round(Number(invoice.amount)*100))!==row.total_cents||invoice.currency!=="USD")return reply({error:"Invoice amount mismatch"},409);
+ let row=await db.prepare("SELECT id,status,total_cents,invoice_id FROM orders WHERE invoice_id=?").bind(String(event.invoiceId)).first();
+ // Recover a provider invoice created just before a network interruption by
+ // linking the verified provider metadata to the existing initializing order.
+ if(!row&&typeof invoice.metadata?.orderId==="string"){
+   row=await db.prepare("SELECT id,status,total_cents,invoice_id FROM orders WHERE id=? AND invoice_id IS NULL").bind(invoice.metadata.orderId).first();
+ }
+ if(!row)return reply({error:"Unknown invoice"},404);
+ if(invoice.metadata?.orderId!==row.id||Math.round(Number(invoice.amount)*100)!==row.total_cents||invoice.currency!=="USD")return reply({error:"Invoice amount or order mismatch"},409);
  const current=String(invoice.status);
- const status=current==="Settled"?"paid_unfulfilled":current==="Expired"?"expired":current==="Invalid"?"invalid":current==="Processing"?"processing":"awaiting_payment";
- // Never regress a confirmed order or treat merely broadcast/processing funds as delivered.
- if(row.status==="paid_unfulfilled"||row.status==="fulfilled")return reply({ok:true});
- await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(status,new Date().toISOString(),row.id).run();
- // Fulfillment is deliberately NOT performed here: wire an audited idempotent worker first.
+ const status=current==="Settled"?"paid_unfulfilled":current==="Expired"?"expired":current==="Invalid"?"invalid":current==="Processing"?"processing":current==="New"?"awaiting_payment":null;
+ if(!status)return reply({error:"Unrecognized provider invoice status; reconcile before delivery."},409);
+ const observedAt=new Date().toISOString(),eventDigest=await digest(new TextDecoder().decode(bytes));
+ const checkoutUrl=invoice.checkoutLink?checkInvoiceUrl(invoice.checkoutLink,env):null;
+ await db.batch([
+   journal(db,row.id+":provider:"+eventDigest+":"+current,row.id,"provider_invoice_verified",String(invoice.id),{providerStatus:current,currency:invoice.currency,totalCents:row.total_cents,webhookDigest:eventDigest},observedAt),
+   db.prepare("UPDATE orders SET invoice_id=COALESCE(invoice_id,?),checkout_url=COALESCE(checkout_url,?),status=CASE WHEN status IN ('paid_unfulfilled','fulfilled') THEN status ELSE ? END,updated_at=? WHERE id=? AND (invoice_id IS NULL OR invoice_id=?)").bind(String(invoice.id),checkoutUrl,status,observedAt,row.id,String(invoice.id))
+ ]);
+ // A Settled invoice is paid_unfulfilled, never fulfilled by a webhook alone.
  return reply({ok:true});
 }
 async function orderStatus(req,env,origin,url){
  if(!env.DB)return reply({error:"Not configured"},503,origin);
- const id=url.searchParams.get("id"),token=req.headers.get("x-order-token")||url.searchParams.get("token");
+ const id=url.searchParams.get("id"),token=req.headers.get("x-order-token");
  if(!id||!token||!/^[0-9a-f-]{36}$/i.test(id)||!/^[0-9a-f]{64}$/i.test(token))return reply({error:"Missing order access"},401,origin);
  const row=await env.DB.prepare("SELECT id,status,total_cents,access_hash FROM orders WHERE id=?").bind(id).first();
  if(!row||!signatureEqual(row.access_hash,await digest(token)))return reply({error:"Order not found"},404,origin);
  return reply({orderId:row.id,status:row.status,totalCents:row.total_cents},200,origin);
 }
+async function financeRead(req,env){
+ const auth=req.headers.get("Authorization")||"";
+ if(!env.FINANCE_ADMIN_TOKEN||!signatureEqual(auth,"Bearer "+env.FINANCE_ADMIN_TOKEN))return reply({ok:false,error:"Owner financial authorization required."},401);
+ if(!env.DB)return reply({ok:false,error:"Private orders database not bound."},503);
+ try{
+  const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first();
+  const events=await env.DB.prepare("SELECT COUNT(*) AS count FROM financial_events").first();
+  const recent=await env.DB.prepare("SELECT id,created_at,status,total_cents FROM orders ORDER BY created_at DESC LIMIT 50").all();
+  const missing=[];
+  if(env.PAYMENTS_ENABLED!=="true")missing.push("Payments disabled");
+  if(!env.BTCPAY_URL||!env.BTCPAY_STORE_ID||!env.BTCPAY_API_KEY||!env.BTCPAY_WEBHOOK_SECRET)missing.push("BTCPay connection not configured");
+  if(env.AQUA_RECEIVING_VERIFIED!=="true")missing.push("AQUA receiving wallet not verified");
+  if(env.FINANCIAL_RECORDS_AUDITED!=="true")missing.push("Financial records and recovery not audited");
+  if(env.DELIVERY_AUDITED!=="true")missing.push("Delivery not audited");
+  if(env.DIGITAL_DELIVERY_READY!=="true")missing.push("Digital delivery not connected");
+  if(env.RADIO_ACCESS_READY!=="true")missing.push("Radio access not connected");
+  if(env.MERCH_CHECKOUT_READY!=="true")missing.push("Gear fulfillment not connected");
+  return reply({ok:true,ready:enabled(env),orderCount:Number(count.count),eventCount:Number(events.count),orders:recent.results||[],missing});
+ }catch(_e){return reply({ok:false,error:"Private ledger schema or database unavailable."},503);}
+}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
+ if(url.pathname==="/internal/finance"&&request.method==="GET")return financeRead(request,env);
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
  if(url.pathname==="/health"&&request.method==="GET")return reply({service:"GE Studios BTCPay Checkout",ready:enabled(env),catalogVersion:CATALOG_VERSION,paymentMethods:enabled(env)?paidMethods():[]},200,origin);
  if(url.pathname==="/webhooks/btcpay"&&request.method==="POST")return webhook(request,env);

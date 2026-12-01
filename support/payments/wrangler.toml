@@ -14,6 +14,8 @@ workers_dev = true
 [vars]
 PAYMENTS_ENABLED = "false"
 DELIVERY_AUDITED = "false"
+FINANCIAL_RECORDS_AUDITED = "false"
+AQUA_RECEIVING_VERIFIED = "false"
 DIGITAL_DELIVERY_READY = "false"
 RADIO_ACCESS_READY = "false"
 MERCH_CHECKOUT_READY = "false"
@@ -24,3 +26,6 @@ COVER_LICENSE_VERIFIED = "false"
 
 # Use 'npx wrangler secret put BTCPAY_API_KEY' and
 # 'npx wrangler secret put BTCPAY_WEBHOOK_SECRET' only after merchant setup.
+
+# Owner-only finance view uses matching FINANCE_ADMIN_TOKEN secret on the payment and publisher Workers.
+# Never commit the token, wallet recovery phrase, or any private order data.

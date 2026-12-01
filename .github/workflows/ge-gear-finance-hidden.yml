@@ -1,0 +1,20 @@
+name: GE Gear, Finance and Hidden Text
+on:
+  pull_request:
+    paths:
+      - 'backroom/**'
+      - 'support/**'
+      - 'index.html'
+      - 'modules/hidden-text-config.js'
+      - 'data/hidden.txt'
+      - 'tests/ge-backroom-gear-finance-hidden.test.mjs'
+      - '.github/workflows/ge-gear-finance-hidden.yml'
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/ge-backroom-gear-finance-hidden.test.mjs

@@ -21,15 +21,17 @@ const initialize='const $=id=>document.getElementById(id);\n'+back.slice(start,s
 const legacyCss=[...back.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n');
 assert.equal((legacyCss.match(/#backroomMain\s+\.backroomTabs\s*\{/g)||[]).length,0,
   'Historical navigation grid patches must be consolidated.');
-const tabs=['radio','access','fans','website','welcome','about','universe','games','moon','gate','scores'];
+const tabs=['radio','access','fans','website','welcome','about','universe','hiddentext','gear','finance','games','moon','gate','scores'];
 const children=tabs.map(tab=>{
  const contents=tab==='radio'
    ?'<button id="brRouteSave">SAVE ROUTING</button><p id="brRouteStatus"></p>'+
-    '<button id="brPlaylistSave">SAVE PLAYLIST</button><p id="brPlaylistStatus"></p>'
+    '<button id="brPlaylistSave">SAVE PLAYLIST</button><p id="brPlaylistStatus"></p><section id="brAlbumUniverseSettings">ALBUM VIEW</section>'
    :tab==='website'
     ?'<button id="brPublicPlayerSave">SAVE PROFILE</button><p id="brPublicPlayerStatus"></p>'
+   :tab==='gear'
+   ?'<button data-open-br="finance">AQUA</button>'
    :tab==='access'
-   ?'<div id="brAccessEditor"></div><button id="brAccessIssue">SAVE NEW</button>'+
+   ?'<div id="brAccessEditor"></div><button id="brAccessSavePrimary">SAVE NEW</button>'+
      '<button id="brAccessSave" hidden>SAVE EDIT</button><p id="brAccessStatus"></p>'
    :tab==='fans'
    ?'<details id="brCodeFansPanel" open><div id="brFanActiveProfile" hidden></div>'+
@@ -49,18 +51,21 @@ const browser=await puppeteer.launch({
 try{
  const page=await browser.newPage();
  page.on('dialog',dialog=>void dialog.accept());
- await page.setViewport({width:1024,height:800,isMobile:true,deviceScaleFactor:2});
+ await page.setViewport({width:1280,height:800,isMobile:true,deviceScaleFactor:2});
  await page.setContent(document,{waitUntil:'domcontentloaded',timeout:15000});
  await page.addScriptTag({content:initialize});
  await page.evaluate(()=>{
-   window.__calls={github:0,radio:0,profile:0,access:0,fan:0};
-   window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async()=>{
-     window.__calls.github++;
-     return {ok:true,commit:'123456789abcdef',paths:['welcome']};
+   window.__calls={github:0,radio:0,profile:0,access:0,fan:0,gear:0,hidden:0,album:0};
+   window.GE_BACKROOM_SAVE_GEAR=async()=>{window.__calls.gear++;return {ok:true,commit:'gear-verified-12345',paths:['merchandise']}};
+   window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async(scope)=>{
+     if(scope==='hiddenText')window.__calls.hidden++;
+     else if(scope==='albumLayout')window.__calls.album++;
+     else window.__calls.github++;
+     return {ok:true,commit:'123456789abcdef',paths:[scope||'welcome']};
    };
    document.getElementById('brRouteSave').addEventListener('click',()=>window.__calls.radio++);
    document.getElementById('brPublicPlayerSave').addEventListener('click',()=>{window.__calls.profile++;document.getElementById('brPublicPlayerStatus').textContent='CANNOT SAVE · Current published settings have not loaded. Repair the Publisher connection to GitHub, then REFRESH.';});
-   document.getElementById('brAccessIssue').addEventListener('click',()=>window.__calls.access++);
+   document.getElementById('brAccessSavePrimary').addEventListener('click',()=>window.__calls.access++);
    document.getElementById('brSaveFanCode').addEventListener('click',()=>window.__calls.fan++);
  });
  await page.addScriptTag({content:center});
@@ -71,8 +76,8 @@ try{
    fansRect:document.getElementById('brTabFans')?.getBoundingClientRect().toJSON(),
    saveRect:document.getElementById('brTopSave')?.getBoundingClientRect().toJSON()
  }));
- assert.deepEqual(navState.ids,['brTabRadio','brTabAccess','brTabFans','brTopSave'],
-   'SAVE must be fourth, immediately to the right of FANS on the desktop.');
+ assert.deepEqual(navState.ids,['brTabWebsite','brTabRadio','brTabGear','brTabFinance','brTabAccess','brTabFans','brTopSave'],
+   'The seven main controls preserve Website first and SAVE after FANS.');
  assert.equal(navState.legacyHidden,true);
  assert.equal(navState.text,'SAVE TO GITHUB');
  assert.equal(navState.fansRect.y,navState.saveRect.y);
@@ -85,8 +90,7 @@ try{
      saveY:sr.y,fansY:fr.y,saveX:sr.x,fansX:fr.x,height:sr.height};
  });
  assert.equal(mobile.hit,'brTopSave','SAVE must not be covered by an old CSS overlay');
- assert.equal(mobile.saveY,mobile.fansY,'SAVE and FANS must share the second row on a phone.');
- assert.ok(mobile.saveX>mobile.fansX&&mobile.height>=54);
+ assert.ok(mobile.saveY>mobile.fansY&&mobile.height>=54,'SAVE occupies the full row after FANS on a phone.');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.radio),1);
  await page.click('#brTabAccess');
@@ -97,17 +101,31 @@ try{
  await page.evaluate(()=>document.getElementById('brFanActiveProfile').hidden=false);
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.fan),1);
- await page.click('#brMoreTools > summary');
+ await page.click('#brTabGear');
+ await page.click('#brTopSave');
+ await page.waitForFunction(()=>window.__calls.gear===1&&!document.getElementById('brTopSave').disabled);
+ assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED · GEAR/);
+ await page.click('#brPanel-gear [data-open-br="finance"]');
+ assert.equal(await page.$eval('#brPanel-finance',e=>e.hidden),false);
  await page.click('#brTabWebsite');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.profile),1);
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus').textContent.includes('NOT SAVED · PUBLIC PLAYER PROFILE'));
  assert.doesNotMatch(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/CONFIRMED/);
  await page.click('#brMoreTools > summary');
+ assert.equal(await page.$eval('#brAlbumUniverseSettings',e=>e.closest('#brMoreTools')?.id),'brMoreTools');
+ await page.evaluate(()=>window.GE_BACKROOM_MORE_TOOLS_DIRTY=()=>true);
+ await page.click('#brTopSave');
+ await page.waitForFunction(()=>window.__calls.album===1&&!document.getElementById('brTopSave').disabled);
+ await page.evaluate(()=>window.GE_BACKROOM_MORE_TOOLS_DIRTY=()=>false);
+ await page.click('#brTabHiddentext');
+ assert.equal(await page.$eval('#brPanel-hiddentext',e=>e.hidden),false);
+ await page.click('#brTopSave');
+ await page.waitForFunction(()=>window.__calls.hidden===1&&!document.getElementById('brTopSave').disabled);
  await page.click('#brTabWelcome');
  await page.waitForFunction(()=>document.getElementById('brTopSave')?.textContent==='SAVE TO GITHUB');
  await page.click('#brTopSave');
  await page.waitForFunction(()=>window.__calls.github===1);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED/);
- console.log('PASS: actual Back Room init places SAVE right of FANS on desktop and mobile; four controls only; GitHub/Radio/Access/Fan dispatch and More Tools routing correct.');
+ console.log('PASS: actual Back Room init places SAVE right of FANS on desktop and mobile; seven main controls; scoped Gear and hidden text save, AQUA navigation, More Tools and existing dispatch correct.');
 }finally{await browser.close()}

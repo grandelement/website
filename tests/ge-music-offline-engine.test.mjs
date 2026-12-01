@@ -35,6 +35,7 @@ function makeHarness({safari=false}={}){
      return undefined;
     },
     async put(url,response){map.set(k(url),response.clone())},
+    delete:async url=>map.delete(k(url)),
     keys:async()=>[...map.keys()].map(u=>new Request(u))
    };
   },
@@ -52,13 +53,19 @@ function makeHarness({safari=false}={}){
   removeItem:key=>values.delete(key)
  };
  const worker={
+  state:'activated',scriptURL:new URL('./sw.js',BASE).href,
   postMessage(data,ports){
    if(data.type==='GE_RADIO_SHELL_STATUS')ports[0].postMessage({
     type:data.type,ready:true,missing:[],version:workerVersion
    });
   }
  };
- const registration={active:worker,waiting:null,installing:null,update:async()=>{}};
+ const registration={scope:new URL('./',BASE).href,active:worker,waiting:null,installing:null,update:async()=>{}};
+ const rootWorker={state:'activated',scriptURL:new URL('../sw.js',BASE).href,
+  postMessage(data,ports){if(data.type==='GE_RADIO_BOOKMARK_STATUS')ports[0].postMessage({
+   type:data.type,ready:true,target:new URL('./',BASE).href
+  })}};
+ const rootRegistration={scope:new URL('../',BASE).href,active:rootWorker};
  class MessageChannel{
   constructor(){
    this.port1={onmessage:null,postMessage:data=>this.port2.onmessage?.({data}),close(){}};
@@ -66,7 +73,10 @@ function makeHarness({safari=false}={}){
   }
  }
  async function fetch(url){
-  const path=decodeURIComponent(new URL(url,BASE).pathname);
+  const target=new URL(url,BASE);
+  const path=decodeURIComponent(target.pathname);
+  if(target.searchParams.get('ge_offline_boot_check')==='1')
+   return new Response('<div id="shipStage"></div><audio id="player"></audio>',{headers:{'X-GE-Offline-Boot':workerVersion}});
   hits.set(path,(hits.get(path)||0)+1);
   if(path==='/radio/manifest.json')
    return new Response(JSON.stringify({files}),{status:200,headers:{'content-type':'application/json'}});
@@ -86,10 +96,10 @@ function makeHarness({safari=false}={}){
   },matchMedia:()=>({matches:!safari})};
  const navigator={
   onLine:true,userAgent:safari?'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile':'Desktop Chrome',platform:safari?'iPhone':'Linux',maxTouchPoints:safari?5:0,
-  serviceWorker:{getRegistration:async()=>registration,register:async()=>registration}
+  serviceWorker:{controller:worker,getRegistration:async path=>path===new URL('../radio',BASE).href?rootRegistration:registration,register:async path=>path==='../sw.js'?rootRegistration:registration}
  };
  const context={window,navigator,localStorage,caches:cacheAPI,fetch,MessageChannel,
-  URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,console,Date,location:{href:BASE}};
+  URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,console,Date,location:{href:BASE,origin:new URL(BASE).origin}};
  runInNewContext(source,context);
  return {
   engine:window.GEOfflineDownloads,
@@ -266,9 +276,332 @@ test('one service worker caches essential art, startup code and catalog; not all
  assert.match(sw,/\.\/offline-assets\.json/,'One background manifest is part of the startup shell');
  assert.match(radioLayoutCSS,/#offlineLaunchBtn\[data-ge-state="ready"\]/,'Live READY color must be defined in the maintained layout CSS');
  assert.doesNotMatch(sw,/backgrounds\.map|ge-radio-backgrounds-v1/);
- assert.match(html,/\.\/offline-manager\.js\?v=20261122-offline-manager-v10/);
+ assert.match(html,/\.\/offline-manager\.js\?v=[^"']+/);
  assert.match(html,/\.\/ge-music-v5\.js\?v=[^"']+/, 'Keep the existing Music player loaded');
- assert.match(html,/sw\.js\?v=20261122-public-eq-live-home-v1/);
+ assert.match(html,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/);
  assert.ok(workerVersion,'Service worker advertises a version');
- assert.match(source,/const VERSION='2026\.11\.22-offline-manager-v10-exact-scope'/);
+ const managerVersion=/const VERSION='([^']+)'/.exec(source)?.[1];
+ assert.ok(managerVersion&&sw.includes(managerVersion),'Worker and downloader compatibility contract');
+});
+
+test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF persists',()=>{
+ const js=readFileSync('radio/live-spectrum.js','utf8');
+ const values=new Map();
+ function start(){
+  const handlers={},button={attrs:{},setAttribute(k,v){this.attrs[k]=v}};
+  const audio={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
+  let arms=0,state='suspended';
+  const window={GEAudioGain:{arm(){arms++;state='running';return true},getStatus(){return {contextState:state,spectrumReady:true}},getSpectrumFrame(){return {bins:new Uint8Array(1024).fill(80),fftSize:2048,sampleRate:44100}}},addEventListener(k,v){handlers[k]=v}};
+  const document={hidden:false,getElementById(id){return id==='player'?audio:id==='sunLabBtn'?button:null},addEventListener(k,v){handlers[k]=v}};
+  runInNewContext(js,{window,document,navigator:{userAgent:'iPhone',platform:'iPhone',maxTouchPoints:1},location:{search:'',href:BASE,origin:'https://example.test'},localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},setInterval:fn=>{handlers.timer=fn},performance:{now:()=>1000},URL,URLSearchParams});
+  return {eq:window.GELiveAudioEQ,button,handlers,arms:()=>arms,interrupt:()=>{state='interrupted'}};
+ }
+ const first=start();
+ assert.equal(first.eq.isEnabled(),true);
+ assert.equal(first.button.attrs['aria-pressed'],'true');
+ assert.equal(first.arms(),1);
+ assert.equal(first.eq.read().length,256);
+ first.interrupt();first.handlers.timer();assert.equal(first.arms(),2);
+ first.eq.setEnabled(false);assert.equal(first.button.attrs['aria-pressed'],'false');first.interrupt();first.handlers.playing();
+ assert.equal(first.arms(),2);assert.equal(first.eq.read(),null);
+ const reopened=start();assert.equal(reopened.eq.isEnabled(),false);assert.equal(reopened.arms(),0);
+ reopened.eq.setEnabled(true);assert.equal(reopened.eq.isEnabled(),true);assert.equal(reopened.arms(),1);
+});
+test('Sun EQ release contains no old reconnect button and rays start inside the image radius',()=>{
+ const js=readFileSync('radio/live-spectrum.js','utf8');
+ const css=readFileSync('radio/radio-components.css','utf8');
+ const marker=/const UI_MARKER='([^']+)'/.exec(sw)?.[1];
+ assert.ok(marker&&html.includes(marker));
+ assert.match(html,/id="sunEQAura"[^>]*style="inset:0!important"/);
+ assert.match(css,/#sunEQAura\{inset:0!important\}/);
+ assert.ok(Number(/const baseRadius=(\d+);/.exec(html)?.[1])<50);
+ assert.ok(!js.includes('RECONNECT LIVE EQ')&&!html.includes('id="geSunEQEnable"')&&!html.includes('id="geSunEQToggle"'));
+ assert.match(html,/eq\.setEnabled\(sunEnabledModes\.size>0\)/);
+ assert.match(sw,/const MEDIA_CACHE='ge-radio-media-v4'/);
+});
+
+test('saved inventory includes actual cached recordings; single delete and reload preserve other files',async()=>{
+ const h=makeHarness();h.succeedPrana();
+ await h.engine.save({mode:'checked',paths:[songs[0],songs[1]]});
+ const inventory=await h.engine.listSaved();
+ assert.equal(inventory.length,2);
+ assert.ok(inventory.some(f=>f.path===songs[0]&&f.bytes===256));
+ const removed=await h.engine.removeSaved([songs[0]]);
+ assert.equal(removed.removed,1);
+ assert.equal(await h.has(songs[0]),false);
+ assert.equal(await h.has(songs[1]),true);
+ const before=h.count(songs[1]);
+ const reload=await h.engine.reloadSaved();
+ assert.equal(reload.completed,1);
+ assert.equal(h.count(songs[1]),before+1);
+ assert.equal(await h.has(songs[0]),false);
+ const cleared=await h.engine.removeSaved();
+ assert.equal(cleared.remaining,0);
+ assert.equal(h.engine.active(),false);
+ assert.equal((await h.engine.listSaved()).length,0);
+});
+
+test('EQ preset publishing is owner-only, code scope is advanced editing only, and visitors retain local preferences',()=>{
+ assert.match(html,/id="sunLabSave"[^>]*hidden[^>]*>SAVE TO GITHUB/);
+ assert.ok(!html.includes('>SAVE ON DEVICE</button>'));
+ assert.match(html,/function geRadioSunLabAllowed\(\)\{return true;\}/);
+ assert.match(html,/if\(geSunOwnerVerified\)return true;/);
+ assert.match(html,/receipt\.sunLab===true/);
+ assert.match(html,/if\(!geRadioSunLabPrivateAllowed\(\)\)\{refresh\(\);return;\}/);
+ assert.match(html,/if\(!geSunOwnerVerified\|\|!button\|\|button\.disabled\)return;/);
+ assert.match(html,/changes:\{visual\},expected:\{visual:current\}/);
+ assert.match(html,/proof\.settings\?\.visual\?\.sunEQ/);
+ assert.match(html,/setPublishedSunEQ\(data\?\.visual\?\.sunEQ\)/);
+ assert.match(html,/setItem\(SUN_MODE_SELECTED_KEY,mode\)/);
+ assert.doesNotMatch(html,/localStorage\.setItem\(SUN_(?:LAB|MODE)_KEY,/);
+ assert.doesNotMatch(html,/<script[^>]+src="\.\/sun-(?:lab-compact|eq-profile-share)\.js/);
+ const css=readFileSync('radio/radio-components.css','utf8');
+ assert.match(css,/#sunLabPanel\.ge-sunlab-public #sunLabGrid \.sunlab-row/);
+ const backroom=readFileSync('backroom/index.html','utf8');
+ assert.match(backroom,/id="brTuneEQ" href="\.\.\/radio\/\?eq_admin=1"/);
+ assert.match(backroom,/ADVANCED EQ KNOBS · FOR THIS CODE ONLY/);
+});
+
+test('public ACCESS repair reuses healthy files and never fetches or deletes music',async()=>{
+ const origin='https://example.test';
+ const assets=new Map(),musicAssets=new Map([['saved.mp3','original recording']]);
+ const fetches=[];
+ const self={location:{href:origin+'/radio/sw.js'},navigator:{onLine:true},addEventListener(){}};
+ const key=path=>new URL(typeof path==='string'?path:path.url,self.location.href).href;
+ const cache={match:async path=>assets.get(key(path))?.clone(),
+  put:async(path,res)=>assets.set(key(path),res.clone())};
+ const caches={open:async name=>{assert.match(name,/^ge-radio-shell-/);return cache}};
+ const payload=(path)=>new Response(
+  path.endsWith('offline-assets.json')?JSON.stringify({backgrounds:['31.gif','47.gif']}):
+  path.endsWith('index.html')?'<!doctype html><title>Grand Element Radio</title><div id="shipStage"></div><audio id="player"></audio>GE_RADIO_UI_BUILD_20261125_HUE_PREVIEW_V8':
+  'geOfflineListBtn geRepairWebsite albumFullySelected Use the canonical same-origin recording for every album 20261125-eq-offline-v4 Published EQ editor: #sunEQAura{inset:0!important} .sun-hue-swatch 2026.11.25-offline-manager-v11-library',
+  {headers:{'Content-Type':/\.json$/.test(path)?'application/json':/\.gif$/.test(path)?'image/gif':/\.jpg$/.test(path)?'image/jpeg':'text/plain'}});
+ const ctx={self,caches,URL,Response,AbortController,setTimeout,clearTimeout,fetch:async path=>{fetches.push(String(path));return payload(String(path))}};
+ const vm=await import('node:vm');
+ const api=vm.runInNewContext(sw+'\n;({repairShell,REQUIRED})',ctx);
+ for(const path of [...api.REQUIRED,'./index.html','./','../ge-images/img/47.gif'])assets.set(key(path),payload(key(path)));
+ const healthy=await api.repairShell();
+ assert.equal(healthy.ready,true);assert.equal(healthy.repaired,0);assert.equal(fetches.length,0);
+ const missing=key('../ge-images/img/47.gif');assets.delete(missing);
+ const restored=await api.repairShell();
+ assert.equal(restored.ready,true);assert.equal(restored.repaired,1);assert.deepEqual(fetches,[missing]);
+ assets.delete(missing);self.navigator.onLine=false;
+ const offline=await api.repairShell();
+ assert.equal(offline.ready,false);assert.equal(fetches.length,1);
+ assert.equal(musicAssets.get('saved.mp3'),'original recording');
+ assert.match(music,/class="geRepairWebsite"/);
+ assert.match(music,/type:'GE_RADIO_SHELL_REPAIR'/);
+});
+
+test('Aether shares canonical source; Fire stays in the complete album selector; full selections illuminate',()=>{
+ const preview=readFileSync('radio/preview-lab.html','utf8');
+ const start=preview.indexOf('function geAudioSourceURL(t)'),end=preview.indexOf('async function startTrack(t)',start);
+ const source=Function('URL','location','cleanMusicPath',preview.slice(start,end)+'return geAudioSourceURL;')(URL,{href:'https://example.test/radio/preview-lab.html',origin:'https://example.test'},path=>path);
+ const path='ge-music/music/Grand Element - 2026 - Aether/Aether_04-Prana.mp3';
+ assert.equal(source({path}), 'https://example.test/'+path.split('/').map(encodeURIComponent).join('/'));
+ assert.match(music,/const albumNames=\[\.\.\.new Set\(catalogScope\.filter/);
+ assert.match(music,/heading\.setAttribute\('aria-pressed',String\(complete\)\)/);
+ assert.match(music,/albumBrowseHeading\[aria-pressed="true"\]/);
+ const startSelection=music.indexOf('function albumFullySelected('),endSelection=music.indexOf('function toggleAlbumTracks(',startSelection);
+ const state={selected:new Set(['fire1','fire2'])};
+ const complete=Function('selectableAlbumTracks','state',music.slice(startSelection,endSelection)+'return albumFullySelected;')(album=>album==='Fire'?[{path:'fire1'},{path:'fire2'}]:[],state);
+ assert.equal(complete('Fire'),true);state.selected.delete('fire2');assert.equal(complete('Fire'),false);assert.equal(complete('Empty'),false);
+});
+test('five public presets including Water and Rainbow remain and Glow follows measured audio',()=>{
+ assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
+ const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
+ const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
+ const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
+ const update=Function('sunEQAura','sunEQFog','eqData','sunNum','clamp','lerp','currentAudioEnergy',html.slice(a,b)+'return updateGlowSun;')(aura,{style:{}},bins,(k,v)=>v,(v,a,b)=>Math.max(a,Math.min(b,v)),(a,b,t)=>a+(b-a)*t,()=>.2);
+ update(false,0);const quiet=outer.style.boxShadow;bins.fill(220,0,64);update(true,33);
+ assert.notEqual(outer.style.boxShadow,quiet);const loud=outer.style.boxShadow;
+ bins.fill(0);update(false,66);assert.notEqual(outer.style.boxShadow,loud);
+});
+test('Hide Text moves the live EQ nodes rather than replacing the effect',()=>{
+ assert.match(html,/const effectLayers=\[\$\('sunEQFog'\),\$\('sunEQAura'\)\]/);
+ assert.match(html,/target\.insertBefore\(layer,anchor\)/);
+ assert.match(html,/syncHiddenSunEffects\(\)/);
+ assert.match(readFileSync('radio/sun-lab-transparency.css','utf8'),/#geFloatingSunImg\{\s*opacity:var\(--ge-sun-art-opacity,1\)/);
+});
+
+test('EQ hue previews match all seven color sliders and relative Waterfall hues',()=>{
+ const ids=['slHue','slAltHue','slLowHue','slMidHue','slHighHue','slInnerGlowHue','slOuterGlowHue'];
+ for(const id of ids){
+  assert.match(html,new RegExp('id="'+id+'Preview"'));
+  assert.match(html,new RegExp('id="'+id+'" class="sun-hue-slider"'));
+ }
+ const start=html.indexOf('  function sunHuePreview('),end=html.indexOf('  function refreshSunHuePreviews()',start);
+ const hue=Function(html.slice(start,end)+'return sunHuePreview;')();
+ assert.equal(hue('slLowHue',256),256);
+ assert.equal(hue('slMidHue',169),169);
+ assert.equal(hue('slHighHue',197),197);
+ assert.equal(hue('slHue',0),210);
+ assert.equal(hue('slAltHue',68,0),278);
+ assert.equal(hue('slAltHue',100,100),50);
+ assert.match(html,/if\(SUN_HUE_CONTROLS.includes\(id\)\)refreshSunHuePreviews\(\)/);
+});
+
+test('Water profile remains exact and Rainbow has its own measured palette',()=>{
+ assert.match(html,/data-sun-mode="spectrum"[^>]*>Water<\/button>/);
+ assert.match(html,/id="sunSpectrumBlend"[^>]*type="range"/);
+ assert.match(html,/spectrum:'spectrum',rainbow:'spectrum'/);
+ const original=JSON.parse(/spectrum:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ const warm=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ assert.deepEqual([original.lowHue,original.midHue,original.highHue,original.spectrumSpeed,original.spectrumGain],[255,220,171,6,76]);
+ assert.deepEqual([warm.lowHue,warm.midHue,warm.highHue],[230,50,0]);
+ assert.match(html,/rainbow\?rainbowRippleColor/);
+});
+test('website station shuffle uses only approved songs and inserts measured GEIDs',()=>{
+ const start=html.indexOf('function buildStaticRadioRotation('),end=html.indexOf('async function fetchStaticRadioMaster()',start);
+ assert.ok(start>=0&&end>start);
+ const build=new Function('CONFIG','radio2ValidTrack','orderedSort',html.slice(start,end)+'return buildStaticRadioRotation;')({STATION_ID_MIN_SONGS:4,STATION_ID_MAX_SONGS:6},()=>true,(a,b)=>a.localeCompare(b));
+ const songs=Array.from({length:36},(_,i)=>({url:String(i).padStart(2,'0'),kind:'song'}));
+ const ids=[{url:'id',kind:'station_id'}];
+ const shuffle=build(songs,ids,'shuffle',5);
+ assert.deepEqual(shuffle,build(songs,ids,'shuffle',5));
+ assert.notDeepEqual(shuffle.filter(t=>t.kind==='song'),songs);
+ assert.deepEqual(shuffle.filter(t=>t.kind==='song').map(t=>t.url).sort(),songs.map(t=>t.url));
+ let n=0;for(const t of shuffle){if(t.kind==='station_id'){assert.ok(n>=4&&n<=6);n=0;}else n++;}
+ assert.deepEqual(build(songs.slice().reverse(),ids,'album',5),songs);
+});
+
+test('Rainbow maps measured energy through blue, green, yellow, orange and red without clipping band gain',()=>{
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+ const start=html.indexOf('  const RAINBOW_STOPS='),end=html.indexOf('  function rippleRadialProfile(',start);
+ const color=new Function('clamp','lerp',html.slice(start,end)+'return {rainbowHeat,rainbowRippleColor};')(clamp,lerp);
+ assert.deepEqual(color.rainbowRippleColor([.1,0,0],1,.12,.58).rgb,[12,36,145]);
+ assert.deepEqual(color.rainbowRippleColor([0,.58,0],1,.12,.58).rgb,[255,20,12]);
+ assert.equal(color.rainbowRippleColor([0,0,0],1,.12,.58).alpha,0);
+ const sampleStart=html.indexOf('  function measuredSpectrumBands('),sampleEnd=html.indexOf('  function auroraBandLevels(',sampleStart);
+ const sample=new Function('clamp','lerp',html.slice(sampleStart,sampleEnd)+'return measuredSpectrumBands;')(clamp,lerp);
+ const bins=new Uint8Array(64).fill(110);
+ const band=g=>sample(bins,'unknown',44100,[g,g,g],0,true).mid;
+ assert.ok(band(1)<band(3)&&band(3)<band(10)&&band(10)<1);
+ assert.ok(sample(bins,'unknown',44100,[1,1,1],1,true).mid>band(1));
+ assert.doesNotMatch(html,/id="sunSpectrumOptions"/);
+ assert.doesNotMatch(html,/function sliderDragValue|enableSunLabTouchScroll/);
+});
+
+test('personal effect zero is the approved midpoint and never rewrites owner presets',()=>{
+ const start=html.indexOf('  function sunOffsetValue('),end=html.indexOf('  const SUN_PUBLIC_PREF_KEY=',start);
+ assert.ok(start>=0&&end>start);
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const mapper=new Function('clamp',html.slice(start,end)+'return {sunOffsetValue,sunValueOffset};')(clamp);
+ for(const [base,cap] of [[64,120],[1000,1500],[43,95],[78,125]]){
+  assert.equal(mapper.sunOffsetValue(0,base,cap),base);assert.equal(mapper.sunOffsetValue(-100,base,cap),0);assert.equal(mapper.sunOffsetValue(100,base,cap),cap);assert.equal(mapper.sunValueOffset(base,base,cap),0);
+ }
+ const rainbow=JSON.parse(/rainbow:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
+ assert.deepEqual([rainbow.bass,rainbow.mid,rainbow.treble,rainbow.compression,rainbow.spectrumGain],[64,64,1000,0,78]);
+ assert.match(html,/function savePersonalSun\(/);assert.match(html,/function resetPersonalSun\(/);assert.match(html,/if\(before.personal\)/);
+ assert.match(html,/data-sun-enable="spectrum"/);assert.match(html,/input.min=centered\?'-100'/);
+});
+
+test('scheduled Radio uses one native play request and reports permission rather than a false connection',()=>{
+ const start=html.indexOf('function requestRadio2NativePlay('),end=html.indexOf('\n}',start)+2;
+ assert.ok(start>=0&&end>start);
+ assert.match(html.slice(start,end),/play=audio\.play\(\)/);
+ assert.doesNotMatch(html.slice(start,end),/audio\.load\(|audio\.src\s*=/);
+ assert.match(html.slice(start,end),/!userGesture&&\(radio2PlayPending\|\|liveState\.autoplayBlocked\)/);
+ assert.match(html.slice(start,end),/error\?\.name==='NotAllowedError'/);
+ assert.match(html.slice(start,end),/setLiveStatus\('TAP RADIO TO PLAY'\)/);
+ assert.match(html,/if\(!deferPlay\)radio2PlayCurrent\(\{userGesture\}\)/);
+ assert.match(html,/if\(radio2.active\)\{setLiveStatus\('',false\);setStatus\('Grand Element Radio'\);\}/);
+ assert.doesNotMatch(html,/titleBtn\.textContent='Connecting to Grand Element Radio/);
+});
+
+
+test('effect activation and editor selection are independent; every primary effect is directly accessible',()=>{
+ for(const mode of ['spectrum','aurora','glow','waterfall']){
+  assert.ok(html.includes('data-sun-enable="'+mode+'"'));
+  assert.ok(html.includes('data-sun-mode="'+mode+'"'));
+ }
+ const start=html.indexOf("modeBar.addEventListener('change'"),end=html.indexOf("const controlPages=",start);
+ const handlers=html.slice(start,end);
+ assert.match(handlers,/changeSunEnabled\(box.dataset.sunEnable,box.checked\)/);
+ assert.match(handlers,/chooseSunMode\(btn.dataset.sunMode\)/);
+ assert.doesNotMatch(handlers,/pointerdown|pointerup|held/);
+ assert.doesNotMatch(html,/sunSpectrumDisclosure|sunLabPersonalToggle|geSunLabScrollRail/);
+ assert.match(html,/id="sunLabControlPages"/);
+});
+
+
+test('Spectrum blend preserves both endpoints and a continuous mix',()=>{
+ const line=/function sunSpectrumWeight\(mode,blend\)\{[^\n]+\}/.exec(html)[0];
+ const weight=new Function(line+';return sunSpectrumWeight')();
+ assert.deepEqual([weight('spectrum',0),weight('rainbow',0)],[1,0]);
+ assert.deepEqual([weight('spectrum',100),weight('rainbow',100)],[0,1]);
+ assert.deepEqual([weight('spectrum',50),weight('rainbow',50)],[.5,.5]);
+ assert.equal(weight('aurora',50),1);
+ assert.doesNotMatch(html,/data-sun-enable="rainbow"/);
+ assert.match(html,/setPanelVisible\(!sunLabPanel.classList.contains\('show'\)\)/);
+});
+
+
+test('authorized publishing occupies its own row and standby signal is visible',()=>{
+ const dock=html.slice(html.indexOf('<div id="geUtilityRow"'),html.indexOf('<section id="sunLabPanel"'));
+ assert.doesNotMatch(dock,/id="sunLabSave"|id="sunLabCopy"/);
+ assert.match(html,/id="sunLabOwnerActions"[^>]*hidden[^>]*>[\s\S]*?id="sunLabCopy"[\s\S]*?id="sunLabSave"/);
+ assert.match(html,/ownerActions.hidden=!\(editor\|\|pending\)/);
+ assert.match(html,/\.62\+wave.energy\*\.38/);
+ assert.match(html,/ctx.lineWidth=1.8\+wave.energy\*1.6/);
+ assert.match(html,/const visual=target\?\.closest\?\.\('#sunLabBtn/);
+ assert.match(html,/!liveState.autoplayBlocked\)\{requestRadio2NativePlay\(\);\}/);
+});
+
+
+test('original Radio utility buttons stay in their native grid; EQ has its own actions',()=>{
+ const strip=html.slice(html.indexOf('<div id="geDesktopUtilityStrip"'),html.indexOf('<!-- geDesktopUtilityStrip; display:contents on mobile -->'));
+ assert.match(strip,/<div id="geUtilityRow"[^>]*>\s*<button id="offlineLaunchBtn"/);
+ assert.match(strip,/<a class="bc-btn"[^>]*>[\s\S]*?<\/a>\s*<button id="sunLabBtn"/);
+ assert.doesNotMatch(strip,/ge-eq-slot|ge-normal-slot|sunLabLocalSave|sunLabUndo/);
+ assert.match(html,/id="sunLabEditActions"[^>]*>[\s\S]*?id="sunLabLocalSave"[\s\S]*?id="sunLabUndo"[\s\S]*?id="sunLabLocalReset"/);
+ assert.doesNotMatch(readFileSync('radio/radio-components.css','utf8'),/#geUtilityRow\{position:fixed/);
+ assert.match(html,/function syncSunDockAnchor\(/);
+});
+
+
+test('shuffle exhausts the eligible cycle and station IDs have one-second edge envelopes',()=>{
+ const gate=readFileSync('radio/ge-gate-audio.js','utf8');
+ const a=gate.indexOf('  function stationEnvelope('),b=gate.indexOf('  function syncStationEnvelope(',a);
+ const env=new Function(gate.slice(a,b)+'return stationEnvelope')();
+ assert.deepEqual([env(0,10),env(.5,10),env(1,10),env(9,10),env(9.5,10),env(10,10)],[0,.5,1,1,.5,0]);
+ const start=html.indexOf('function pickWeightedShuffle('),end=html.indexOf('function normalizationUpcomingURLs(',start);
+ const q=['a','b','c','d'],state={shuffle:true,shufflePlayed:new Set(['a','b','c']),upNext:[],currentURL:'c',recent:[]};
+ const f=new Function('state','allowedCatalog','canonicalSongPath','isCore','isLegacy','songLoves','CONFIG','loveNormalize','parseTrack',html.slice(start,end)+'return {pickWeightedShuffle,fillShuffleLookahead}')(state,()=>q,x=>x,()=>true,()=>false,new Set(),{},x=>x,x=>({song:x}));
+ assert.equal(f.pickWeightedShuffle(),'d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,['d']);
+ state.shufflePlayed.add('d');f.fillShuffleLookahead(5);assert.deepEqual(state.upNext,[]);assert.equal(f.pickWeightedShuffle(),'');
+});
+
+
+test('public artwork opacity and effect origin support the original midpoint and center point',()=>{
+ const row=html.match(/<div class="sunlab-row sunlab-public-control" id="geSunArtTransparencyRow">[^\n]+/)[0];
+ assert.match(row,/id="geAlphaSun"[^>]*min="0" max="100"/);
+ const a=html.indexOf('  function sunOriginBounds('),b=html.indexOf('  function personalSunBounds(',a);
+ const f=new Function('clamp',html.slice(a,b)+'return {sunOriginBounds,sunOriginValue,sunOriginOffset}')((v,lo,hi)=>Math.max(lo,Math.min(hi,v)));
+ for(const [mode,base] of [['spectrum',-2],['rainbow',-2],['aurora',-10],['waterfall',0],['glow',0]]){
+  const limits=f.sunOriginBounds(mode);
+  assert.equal(f.sunOriginValue(-100,base,...limits),limits[0]);
+  assert.equal(f.sunOriginValue(0,base,...limits),base);
+  assert.equal(f.sunOriginValue(100,base,...limits),limits[1]);
+  assert.equal(f.sunOriginOffset(base,base,...limits),0);
+ }
+ assert.match(html,/inner=Math.max\(0,innerScale\*sunWidth\/2\)/);
+});
+
+
+test('Continuous artwork is full-width and begins at the current song album',()=>{
+ const script=html.slice(html.indexOf('<script id="ge-shuffle-album-rainbow">'),html.indexOf('<script id="ge-music-button-album-flight-v1">'));
+ const a=script.indexOf(' function albumStripSong('),b=script.indexOf(' function paint(',a);
+ const helpers=new Function('albums','COVER_SECONDS',script.slice(a,b)+'return {albumStripSong,advanceAlbumStrip,albumStripOffset}')(['Fundamental Groove','Trio','Live'],10);
+ assert.deepEqual(helpers.albumStripSong('Trio • 02 • Song'),{index:1,key:'trio • song'});
+ assert.deepEqual(helpers.albumStripSong('Trio • Song'),{index:1,key:'trio • song'});
+ assert.equal(helpers.albumStripSong('GE Station Identification'),null);
+ assert.equal(helpers.advanceAlbumStrip(1,5,3),1.5);
+ assert.equal(helpers.advanceAlbumStrip(2.5,5,3),0);
+ assert.equal(helpers.albumStripOffset(0,3),-60);
+ assert.equal(helpers.albumStripOffset(1,3),-40);
+ assert.ok(helpers.albumStripOffset(1.5,3)>helpers.albumStripOffset(1,3),'Artwork moves downward');
+ assert.match(script,/strip.replaceChildren\(dots\[0\]\.cloneNode\(true\),\.\.\.\[\.\.\.dots\]\.reverse\(\),dots\[dots.length-1\]\.cloneNode\(true\)\)/);
+ assert.match(radioLayoutCSS,/\.ge-album-strip\{\s*position:absolute;top:0;left:0;width:100%/);
+ assert.match(radioLayoutCSS,/\.ge-album-rainbow:not\(\.ge-planets-orbit\) \.ge-album-rainbow-planet\{[\s\S]*?border-radius:0/);
 });

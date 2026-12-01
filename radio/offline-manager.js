@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.22-offline-manager-v10-exact-scope';
+const VERSION='2026.11.29-offline-manager-v17-update';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -26,8 +26,9 @@ let lastStatus={state:'missing',percent:0,etaSeconds:null,message:''};
 try{
  const saved=JSON.parse(localStorage.getItem(STATUS)||'null');
  if(saved&&['ready','partial','downloading','missing'].includes(saved.state)){
-  lastStatus={state:saved.state==='downloading'?'partial':saved.state,
-   percent:Math.max(0,Math.min(100,Number(saved.percent)||0)),
+  // Previous READY must be reverified in this browser session.
+  lastStatus={state:['downloading','ready'].includes(saved.state)?'partial':saved.state,
+   percent:Math.max(0,Math.min(99,Number(saved.percent)||0)),
    etaSeconds:null,message:''};
  }
 }catch(_){}
@@ -73,8 +74,7 @@ async function validAudio(cache,url){
  const r=await cache.match(url,{ignoreSearch:true});
  if(!audioResponse(r))return false;
  const length=Number(r.headers.get('content-length'));
- if(Number.isFinite(length)&&length>128)return true;
- try{return (await r.blob()).size>128}catch(_){return false}
+ try{const size=(await r.blob()).size;return size>128&&(!(length>0)||length===size||!!r.headers.get('content-encoding'));}catch(_){return false}
 }
 async function alreadySaved(url){
  // All old audio caches remain valid after the rebuild. Do not duplicate blobs.
@@ -110,7 +110,10 @@ async function shell({refresh=false}={}){
  if(!navigator.serviceWorker)return {ready:false,missing:['Offline startup not supported']};
  try{
   let reg=await navigator.serviceWorker.getRegistration('./');
-  if(!reg&&navigator.onLine!==false)reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+  // getRegistration can return the website's broader root worker.
+  // That is not an installed Radio worker and must never count as one.
+  if((!reg||reg.scope!==new URL('./',location.href).href)&&navigator.onLine!==false)
+   reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
   if(!reg)return {ready:false,missing:['Offline startup not installed']};
   if(refresh&&navigator.onLine!==false)await reg.update().catch(()=>{});
   if(reg.installing){
@@ -123,23 +126,78 @@ async function shell({refresh=false}={}){
    }),new Promise(done=>setTimeout(done,16000))]);
   }
   reg=await navigator.serviceWorker.getRegistration('./')||reg;
-  // Check the active Radio worker first, not an update still waiting to activate.
-  const worker=reg.active||navigator.serviceWorker.controller||reg.waiting;
-  if(!worker)return {ready:false,missing:['Offline startup inactive']};
-  const status=await new Promise(done=>{
-   const chan=new MessageChannel();
-   let finished=false;
-   const settle=value=>{if(finished)return;finished=true;clearTimeout(timer);chan.port1.close?.();done(value)};
-   const timer=setTimeout(()=>settle({ready:false,missing:['Offline startup check timed out']}),6500);
-   chan.port1.onmessage=e=>settle(e.data);
-   try{worker.postMessage({type:'GE_RADIO_SHELL_STATUS'},[chan.port2])}
-   catch(_){settle({ready:false,missing:['Offline startup check failed']})}
-  });
-  // Manager and service worker have independent release versions. The worker
-  // verifies its own cached shell; matching their version strings is incorrect.
+  // A waiting worker cannot serve a closed Safari tab or its next navigation.
+  const expectedScope=new URL('./',location.href).href;
+  const expectedScript=new URL('./sw.js',location.href).href;
+  const controlled=()=>reg.scope===expectedScope&&reg.active?.state==='activated'&&
+   navigator.serviceWorker.controller===reg.active&&reg.active.scriptURL===expectedScript;
+  if(!controlled()&&navigator.onLine!==false){
+   const deadline=Date.now()+25000;
+   while(!controlled()&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    reg=await navigator.serviceWorker.getRegistration('./')||reg;
+   }
+  }
+  if(!controlled())return {ready:false,missing:['Radio startup worker not controlling this address. Reopen Radio online.']};
+  const worker=reg.active;
+  // The exact slashless bookmark falls outside /radio/. Verify the existing
+  // root worker is active too, rather than relying on an online redirect.
+  const rootScope=new URL('../',location.href).href;
+  const bareURL=new URL('../radio',location.href).href;
+  let root=await navigator.serviceWorker.getRegistration(bareURL);
+  if((!root||root.scope!==rootScope)&&navigator.onLine!==false)
+   root=await navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'});
+  const rootReady=()=>root?.scope===rootScope&&root.active?.state==='activated'&&
+   root.active.scriptURL===new URL('../sw.js',location.href).href;
+  if(!rootReady()&&navigator.onLine!==false){
+   const deadline=Date.now()+30000;
+   while(!rootReady()&&Date.now()<deadline){
+    await new Promise(resolve=>setTimeout(resolve,250));
+    root=await navigator.serviceWorker.getRegistration(bareURL)||root;
+   }
+  }
+  if(!rootReady())return {ready:false,missing:['Website bookmark worker is not active. Keep Radio open online and retry.']};
+  function ask(type,ms,target=worker){
+   return new Promise(done=>{
+    const chan=new MessageChannel();let finished=false;
+    const settle=value=>{if(finished)return;finished=true;clearTimeout(timer);chan.port1.close?.();done(value)};
+    const timer=setTimeout(()=>settle({ready:false,missing:['Offline startup check timed out']}),ms);
+    chan.port1.onmessage=e=>settle(e.data);
+    try{target.postMessage({type},[chan.port2])}
+    catch(_){settle({ready:false,missing:['Offline startup check failed']})}
+   });
+  }
+  let status=await ask('GE_RADIO_SHELL_STATUS',15000);
+  // Repair verified application files once in the SAME download request;
+  // never clear access, selection or media, and never pretend offline is ready.
+  if(refresh&&navigator.onLine!==false&&status?.ready!==true&&!stopped){
+   const repaired=await ask('GE_RADIO_SHELL_REPAIR',65000);
+   if(repaired?.type==='GE_RADIO_SHELL_REPAIR_RESULT'&&repaired.ready===true)
+    status=await ask('GE_RADIO_SHELL_STATUS',15000);
+   else if(repaired?.missing?.length)status={...status,missing:repaired.missing};
+  }
   if(status?.type!=='GE_RADIO_SHELL_STATUS'||typeof status.version!=='string'||!status.version)
-   return {ready:false,missing:['Offline startup response invalid']};
-  return {ready:status?.ready===true,missing:status?.missing||[]};
+   return {ready:false,missing:status?.missing?.length?status.missing:['Offline startup response invalid']};
+  if(status.ready!==true)return {ready:false,missing:status.missing||[]};
+  const bookmark=await ask('GE_RADIO_BOOKMARK_STATUS',6000,root.active);
+  if(bookmark?.type!=='GE_RADIO_BOOKMARK_STATUS'||bookmark.ready!==true||
+     bookmark.target!==expectedScope)
+   return {ready:false,missing:['Bare Radio bookmark not verified. Reopen Radio online and retry.']};
+  const entries=['./','./index.html','./offline-home.html'];
+  const proofs=await Promise.all(entries.map(async path=>{
+   const url=new URL(path,location.href);
+   url.searchParams.set('ge_offline_boot_check','1');
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6000);
+   try{
+    const response=await fetch(url.href,{cache:'no-store',signal:abort.signal});
+    if(!response.ok||response.headers.get('X-GE-Offline-Boot')!==status.version)return path;
+    const html=await response.text();
+    return html.includes('id="player"')&&html.includes('id="shipStage"')?null:path;
+   }catch(_){return path}finally{clearTimeout(timer)}
+  }));
+  const missing=proofs.filter(Boolean).map(path=>'Saved launch '+path+' not verified');
+  if(!controlled()||!rootReady())missing.push('Radio startup controller changed during verification');
+  return {ready:missing.length===0,missing};
  }catch(_){return {ready:false,missing:['Offline startup check failed']}}
 }
 async function inspect({onProgress}={}){
@@ -174,19 +232,22 @@ function stop(){
  report(null,{phase:'stopped',message:'Stopped. Previously saved recordings remain available.'});
  try{currentAbort?.abort()}catch(_){}
 }
-async function downloadAudio(path,cache){
+async function downloadAudio(path,cache,{force=false}={}){
  const url=address(path);
- if(await alreadySaved(url))return;
+ if(!force&&await alreadySaved(url))return;
  let last;
  for(let attempt=0;attempt<3&&!stopped;attempt++){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
   currentAbort=controller;
   try{
-   const response=await fetch(url,{cache:'no-store',signal:controller.signal,
+   // Keep the canonical saved key; bypass stale HTTP/CDN copies.
+   const fresh=new URL(url);fresh.searchParams.set('ge_recording_update',String(Date.now()));
+   const response=await fetch(fresh.href,{cache:'no-store',signal:controller.signal,
     headers:{'X-GE-Offline-Download':'1'}});
-   if(!audioResponse(response))throw Error('Music file did not download correctly');
+   if(!audioResponse(response))throw Error('Music download returned HTTP '+response.status+' ('+(response.headers.get('content-type')||'unknown type')+')');
    const blob=await response.blob();
-   if(blob.size<=128)throw Error('Music file is incomplete');
+   const declared=Number(response.headers.get('content-length'));
+   if(blob.size<=128||(!response.headers.get('content-encoding')&&declared>0&&declared!==blob.size))throw Error('Music file is incomplete');
    const headers=new Headers(response.headers);
    headers.set('Content-Length',String(blob.size));
    await cache.put(url,new Response(blob,{status:200,headers}));
@@ -206,12 +267,16 @@ async function save({mode='all',paths=[],onProgress}={}){
   return {error:'selection',message:'Choose a valid download option.'};
  if(navigator.onLine===false)return {error:'offline',message:'Connect online to download new music'};
  if(!canDownload())return {error:'access',message:'Enter your OFFLINE access code before downloading. Saved music stays available.'};
+ // Best-effort browser persistence, requested only during an explicit download.
+ // A denied request must not interrupt downloads or imply storage is guaranteed.
+ if(mode!=='update'){try{void navigator.storage?.persist?.()?.catch(()=>{});}catch(_){}}
  busy=true;stopped=false;
  let failures=[],completed=0;
  const start=Date.now();
  try{
   report(onProgress,{phase:'preparing',percent:0,etaSeconds:null});
   const engine=await shell({refresh:true});
+  if(stopped)return {error:'stopped',message:'Stopped. Existing music is safe.'};
   if(!engine.ready)return {error:'engine',
    message:'Radio startup did not verify: '+String(engine.missing?.[0]||'Unknown file')+
     '. Reconnect, reopen Radio, and retry. Existing music is safe.'};
@@ -222,7 +287,17 @@ async function save({mode='all',paths=[],onProgress}={}){
   const chosen=mode==='all'?allowed:
    mode==='update'?previous.filter(p=>allow.has(p)):
    unique(paths).filter(p=>safe(p,SONG)&&allow.has(p));
-  if(!chosen.length)return {error:'selection',message:'Choose songs or a playlist inside MUSIC.'};
+  if(mode==='checked'||mode==='playlist'){
+   const requested=unique(paths);
+   const known=new Set(list.songs);
+   const missing=requested.filter(p=>!known.has(p));
+   const denied=requested.filter(p=>known.has(p)&&!allow.has(p));
+   if(missing.length||denied.length)return {error:'selection',message:
+    (missing.length?missing.length+' selected song(s) not in the current catalog. ':'')+
+    (denied.length?denied.length+' selected song(s) not covered by this offline code. ':'')+
+    'Selection kept; no partial download started.'};
+  }
+  if(!chosen.length)return {error:'selection',message:'No authorized selected songs. Check your selection and offline code.'};
   // A valid MUSIC code alone is not proof of OFFLINE entitlement. Ask the
   // existing server to verify a signed OFFLINE-enabled session before saving.
   if(typeof bridge().verify==='function'){
@@ -268,7 +343,7 @@ async function save({mode='all',paths=[],onProgress}={}){
   const quota=failures.some(f=>/quota|storage|space|disk/i.test(f.error));
   const result={...checked,mode,failures,stopped,completed,attempted:total,
    message:quota?'Device storage limit reached. Saved songs are safe. Free some space and use UPDATE MISSING.':
-    failures.length?'Some recordings could not be saved. Use UPDATE MISSING.':''
+    failures.length?failures.length+' file(s) failed: '+failures[0].path.split('/').pop()+' · '+failures[0].error:''
   };
   if(checked.ready||stopped||quota)clearPending();
   report(onProgress,{phase:'finished',percent:checked.ready?100:checked.percent,
@@ -282,6 +357,176 @@ async function save({mode='all',paths=[],onProgress}={}){
   report(onProgress,{phase:'error',message:detail});
   return {error:'download',message:detail,failures};
  }finally{busy=false;currentAbort=null}
+}
+// Inventory is read from actual Cache Storage keys, including earlier cache
+// versions. Never infer downloaded files from the current selection or plan.
+// Scan all browser cache namespaces, including historical GE repository URLs.
+const LEGACY_AUDIO=/^ge-music\/(?:music|clips)\/.+\.(?:mp3|wav|m4a|ogg|aac|flac|opus|webm)$/i;
+function recordingPath(request){
+ try{
+  const url=new URL(typeof request==='string'?request:request.url,location.href);
+  let path=decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  if(url.origin===location.origin)path=path.replace(/^(?:website|radio)\/(?=ge-music\/)/i,'');
+  else if(url.hostname==='raw.githubusercontent.com'){
+   const match=path.match(/^grandelement\/website\/[^/]+\/(ge-music\/.+)$/i);
+   if(!match)return '';path=match[1];
+  }else if(url.hostname==='grandelement.github.io')path=path.replace(/^website\//i,'');
+  else return '';
+  return safe(path,LEGACY_AUDIO)?path:'';
+ }catch(_){return ''}
+}
+async function recordingEntries(errors=[]){
+ const entries=[];
+ if(typeof caches==='undefined')throw Error('This browser does not expose website Cache Storage.');
+ for(const name of await caches.keys()){
+  try{
+   const cache=await caches.open(name);
+   for(const request of await cache.keys()){
+    const path=recordingPath(request);
+    if(path)entries.push({cache,request,path,name});
+   }
+  }catch(error){errors.push(name+': '+String(error?.message||error))}
+ }
+ return entries;
+}
+async function storageEstimate(){
+ try{const e=await navigator.storage?.estimate?.();return Number.isFinite(e?.usage)?e.usage:null}
+ catch(_){return null}
+}
+async function entryBytes(cache,request){
+ const response=await cache.match(request,{ignoreSearch:false,ignoreVary:true});
+ const n=Number(response?.headers.get('content-length'));
+ return Number.isFinite(n)&&n>0?n:0;
+}
+async function inspectStorage(){
+ const errors=[],entries=await recordingEntries(errors),files=new Map();
+ let bytes=0,unknown=0;
+ for(const {cache,request,path} of entries){
+  let size=0;
+  try{size=await entryBytes(cache,request)}catch(error){errors.push(path+': '+String(error?.message||error))}
+  if(!size)unknown++;
+  bytes+=size;
+  const record=files.get(path)||{path,bytes:0,copies:0,unknownCopies:0,station:!safe(path,SONG)};
+  record.bytes+=size;record.copies++;if(!size)record.unknownCopies++;
+  files.set(path,record);
+ }
+ return {files:[...files.values()].sort((a,b)=>a.path.localeCompare(b.path)),copies:entries.length,bytes,unknown,
+  cachesScanned:(await caches.keys()).length,errors,usage:await storageEstimate()};
+}
+async function inspectDeviceStorage(){
+ const scan=await inspectStorage();
+ const categories={artwork:{count:0,bytes:0,unknown:0},startup:{count:0,bytes:0,unknown:0},other:{count:0,bytes:0,unknown:0}};
+ for(const name of await caches.keys()){
+  try{
+   const cache=await caches.open(name);
+   for(const request of await cache.keys()){
+    if(recordingPath(request))continue;
+    let url;try{url=new URL(request.url,location.href)}catch(_){continue}
+    const kind=url.pathname.includes('/ge-images/')||/\.(?:png|jpe?g|gif|webp|svg|ico)$/i.test(url.pathname)?'artwork':
+      /^ge-radio-shell-|^ge-radio-app-/i.test(name)?'startup':'other';
+    const item=categories[kind];item.count++;
+    const n=await entryBytes(cache,request).catch(()=>0);item.bytes+=n;if(!n)item.unknown++;
+   }
+  }catch(error){scan.errors.push(name+': '+String(error?.message||error))}
+ }
+ const info={indexedDB:{available:false,names:[],protected:[]},privateFiles:{available:false,files:0,bytes:0,limited:false},localStorage:{bytes:null},details:null};
+ try{
+  if(typeof indexedDB!=='undefined'&&typeof indexedDB.databases==='function'){
+   const dbs=await indexedDB.databases();info.indexedDB.available=true;
+   info.indexedDB.names=dbs.map(d=>String(d.name||'Unnamed'));info.indexedDB.protected=info.indexedDB.names.filter(n=>/iam|studio/i.test(n));
+  }
+ }catch(error){scan.errors.push('Database inventory: '+String(error?.message||error))}
+ try{
+  if(typeof navigator.storage?.getDirectory==='function'){
+   const root=await navigator.storage.getDirectory();info.privateFiles.available=true;
+   let visited=0;
+   async function walk(dir,depth){
+    if(depth>12){info.privateFiles.limited=true;return;}
+    for await(const [,handle] of dir.entries()){
+     if(++visited>2000){info.privateFiles.limited=true;return;}
+     if(handle.kind==='directory')await walk(handle,depth+1);
+     else if(handle.kind==='file'){try{const file=await handle.getFile();info.privateFiles.files++;info.privateFiles.bytes+=file.size}catch(_){info.privateFiles.limited=true}}
+     if(visited>2000)return;
+    }
+   }
+   await walk(root,0);
+  }
+ }catch(error){scan.errors.push('Private file inventory: '+String(error?.message||error))}
+ try{let size=0;for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);size+=2*(key.length+(localStorage.getItem(key)||'').length)}info.localStorage.bytes=size}catch(_){}
+ try{const estimate=await navigator.storage?.estimate?.();info.details=estimate?.usageDetails||null}catch(_){}
+ return {...scan,categories,...info};
+}
+async function listSaved(){return (await inspectStorage()).files}
+async function removeSaved(paths=null){
+ if(busy)return {error:'busy',message:'Stop the current download first.'};
+ busy=true;
+ try{
+  const beforeUsage=await storageEstimate();
+  const targets=paths===null?null:new Set(unique(paths).filter(p=>safe(p,LEGACY_AUDIO)));
+  const removed=new Set(),errors=[];
+  let removedCopies=0,removedBytes=0,unknownBytes=0;
+  for(let pass=0;pass<3;pass++){
+   const entries=(await recordingEntries(errors)).filter(e=>!targets||targets.has(e.path));
+   if(!entries.length)break;
+   for(const {cache,request,path} of entries){
+    try{
+     const size=await entryBytes(cache,request).catch(()=>0);
+     if(await cache.delete(request,{ignoreSearch:false,ignoreVary:true})){
+      removed.add(path);removedCopies++;removedBytes+=size;if(!size)unknownBytes++;
+     }
+    }catch(error){errors.push(path+': '+String(error?.message||error))}
+   }
+  }
+  if(paths===null){setPlan([],'checked');clearPending();try{localStorage.removeItem(ACTIVATED)}catch(_){}}
+  else{setPlan(plan().filter(p=>!targets.has(p)),planMode());clearPending();}
+  try{await bridge().rescan?.()}catch(_){}
+  const remaining=await inspectStorage();
+  if(!remaining.copies)try{localStorage.removeItem(ACTIVATED)}catch(_){}
+  const left=targets?remaining.files.filter(f=>targets.has(f.path)).reduce((n,f)=>n+f.copies,0):remaining.copies;
+  return {removed:removed.size,removedCopies,removedBytes,unknownBytes,remaining:remaining.files.length,
+   remainingCopies:remaining.copies,targetCopiesRemaining:left,cachesScanned:remaining.cachesScanned,
+   beforeUsage,afterUsage:remaining.usage,errors:[...new Set([...errors,...remaining.errors])]};
+ }catch(error){return {error:'remove',message:String(error?.message||error)}}
+ finally{busy=false;void syncStatus()}
+}
+async function reloadSaved({paths=null,onProgress}={}){
+ if(busy)return {error:'busy',message:'Download already running'};
+ if(!canDownload())return {error:'access',message:'Connect online with an OFFLINE-enabled code to reload files.'};
+ busy=true;stopped=false;
+ const failures=[];let completed=0;
+ try{
+  const inventory=await listSaved(),catalogue=await catalog();
+  const chosen=paths===null?inventory.map(f=>f.path):unique(paths);
+  const present=new Set(inventory.map(f=>f.path)),allowed=new Set(authorized(catalogue.songs));
+  const stations=new Set(catalogue.stations);
+  const permitted=chosen.filter(p=>present.has(p)&&(allowed.has(p)||stations.has(p)));
+  if(!permitted.length)return {error:'selection',message:'No saved files eligible for reload.'};
+  if(typeof bridge().verify==='function'){
+   const first=permitted.find(p=>allowed.has(p))||[...allowed][0];
+   if(!first||await bridge().verify(first)!==true)return {error:'access',message:'OFFLINE permission could not be verified.'};
+  }
+  const cache=await caches.open(AUDIO);
+  report(onProgress,{phase:'preparing',percent:0});
+  for(const path of permitted){
+   if(stopped)break;
+   try{
+    // Replace only after a complete successful fetch, leaving the old copy on failure.
+    await downloadAudio(path,cache,{force:true});
+    const url=address(path);
+    // Remove older duplicate variants only AFTER the canonical replacement verifies.
+    for(const entry of await recordingEntries()){
+     if(entry.path===path&&!(entry.name===AUDIO&&entry.request.url===url))
+      await entry.cache.delete(entry.request,{ignoreSearch:false});
+    }
+   }catch(error){failures.push({path,error:String(error?.message||error)});}
+   completed++;
+   report(onProgress,{phase:'audio',percent:Math.floor(completed/permitted.length*98)});
+  }
+  try{await bridge().rescan?.()}catch(_){}
+  const checked=await inspect();
+  return {...checked,completed,failures,skipped:chosen.length-permitted.length,stopped};
+ }catch(error){return {error:'reload',message:String(error?.message||error),failures}}
+ finally{busy=false;void syncStatus()}
 }
 async function repair(args={}){return save({...args,mode:'update'})}
 async function syncStatus(){
@@ -306,7 +551,7 @@ try{
  if(document?.readyState==='complete')setTimeout(onReturn,0);
 }catch(_){}
 window.GEOffline={isActive:active};
-window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,
+window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,listSaved,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
  promptCode:()=>bridge().promptCode?.()};
 })();

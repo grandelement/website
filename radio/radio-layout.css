@@ -155,17 +155,17 @@
  /* High-specificity slots replace older CODE/CONTACT/SHARE grid-area
     declarations. Every control occupies ONE cell on the SAME row. */
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > #sunLabBtn{grid-area:var(--ge-utility-row,2)/1/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > #offlineLaunchBtn{grid-area:var(--ge-utility-row,2)/2/span 1/span 1!important}
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > #offlineLaunchBtn{grid-area:var(--ge-utility-row,2)/5/span 1/span 1!important}
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #contactLaunchBtn{grid-area:var(--ge-utility-row,2)/3/span 1/span 1!important}
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > a.bc-btn{grid-area:var(--ge-utility-row,2)/4/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #accessLaunchBtn{grid-area:var(--ge-utility-row,2)/5/span 1/span 1!important}
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #accessLaunchBtn{grid-area:var(--ge-utility-row,2)/2/span 1/span 1!important}
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #shareBtn{grid-area:var(--ge-utility-row,2)/6/span 1/span 1!important}
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #geUtilityRow > a.bc-btn{
    background:rgba(15,97,68,.86)!important;border:1px solid #00ffa8!important;
    box-shadow:0 0 8px rgba(0,255,168,.26)!important;
  }
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #bottomActions > #shareBtn{
-   background:rgba(185,165,232,.75)!important;border-color:rgba(224,209,255,.95)!important;
+   background:rgba(9,34,68,.84)!important;border-color:#67b8e5!important;
  }
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip .ge-radio-icon{
    display:block!important;width:23px!important;height:23px!important;flex:0 0 auto!important;
@@ -180,11 +180,48 @@
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) > .wrap > footer{
    margin-top:6px!important;font-size:clamp(11px,3vw,13px)!important;
  }
- /* On tall portrait phones the remaining free height is placed entirely
-    before the seek bar, keeping the middle artwork open. */
- @media (min-height:740px){
-   html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) > .wrap > #playerSeekWrap{
-     margin-top:auto!important;
+ /* The artwork gap is a layout invariant, not a tall-phone feature.
+    The actual Safari visual viewport determines usable height. */
+}
+/* Protected portrait wireframe: upper Sun/title; flexible artwork gap;
+   lower seek/transport/background/utilities/footer. Only the normal closed
+   player is locked; expanded panels retain their own existing scrolling. */
+@media (orientation:portrait) and (max-width:700px){
+ html.ge-radio-ui[class]:has(body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open)) {
+   overflow:hidden!important;overscroll-behavior:none!important;
+ }
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) {
+   height:var(--ge-radio-visible-h,100dvh)!important;
+   min-height:0!important;max-height:none!important;overflow:hidden!important;
+   overscroll-behavior:none!important;
+ }
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap{
+   height:var(--ge-radio-visible-h,100dvh)!important;
+   min-height:0!important;max-height:none!important;
+   box-sizing:border-box!important;display:flex!important;flex-direction:column!important;
+   justify-content:flex-start!important;overflow:hidden!important;
+   padding:max(8px,env(safe-area-inset-top)) 12px max(8px,env(safe-area-inset-bottom))!important;
+   gap:4px!important;
+ }
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > header{
+   flex:0 0 auto!important;
+   /* Allow about 8px more headroom for the Sun's expanding EQ halo. */
+   margin:clamp(12px,5.2dvh,42px) auto 0!important;
+ }
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > #playerSeekWrap{
+   flex:0 0 auto!important;
+   margin: auto auto 6px!important;
+ }
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > :is(#musicGroup,#geDesktopUtilityStrip,footer,#radioCopyright){
+   flex:0 0 auto!important;
+ }
+ @media(max-height:600px){
+   html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > header .logo-wrap{
+     width:clamp(76px,17dvh,112px)!important;height:clamp(76px,17dvh,112px)!important;
+     margin-bottom:5px!important;
+   }
+   html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > header{
+     margin-top:0!important;
    }
  }
 }
@@ -438,20 +475,19 @@
 }
 
 
-/* Player footer buttons retain legible white labels on dark glass.
-   SHARE alone uses the approved soft violet accent. */
+/* Player footer buttons retain legible white labels on matching dark glass. */
 html.ge-radio-ui body.view-player:not(.iam-studio-open) #bottomActions > :is(#accessLaunchBtn,#contactLaunchBtn){
  color:#fff!important;
  text-shadow:0 1px 2px rgba(0,0,0,.75)!important;
 }
 html.ge-radio-ui body.view-player:not(.iam-studio-open) #bottomActions > #shareBtn{
- background:rgba(185,165,232,.75)!important;
- border-color:rgba(224,209,255,.95)!important;
+ background:rgba(9,34,68,.84)!important;
+ border-color:#67b8e5!important;
  color:#fff!important;
- text-shadow:0 1px 2px rgba(25,12,48,.75)!important;
+ text-shadow:0 1px 2px rgba(0,0,0,.75)!important;
 }
 html.ge-radio-ui body.view-player:not(.iam-studio-open) #bottomActions > #shareBtn:active{
- background:rgba(205,184,252,.85)!important;
+ background:rgba(23,77,119,.85)!important;
 }
 
 
@@ -506,14 +542,7 @@ html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="partial"]{
  }
 }
 
-/* RADIO CONTROL: the only visual state owner.
-   No media-progress-based colors. The glow exists only before the first tap. */
-@keyframes geRadioFirstTapOnlyHeartbeat{
-  0%,8%,23%,40%,100%{opacity:0;transform:scale(.99)}
-  12%{opacity:.72;transform:scale(1.02)}
-  29%{opacity:1;transform:scale(1.04)}
-  36%{opacity:.08;transform:scale(1)}
-}
+/* RADIO CONTROL: a verified standby signal flashes before playback only. */
 html.ge-radio-ui[class] body[class] #musicGroup > #liveBtn,
 html.ge-radio-ui[class] body[class] #shipStage button[data-proxy="liveBtn"]{
   position:relative!important;isolation:isolate!important;
@@ -544,20 +573,235 @@ html.ge-radio-ui #shipStage button[data-proxy="liveBtn"] .ge-radio-control-label
   font:800 clamp(14px,2.5vw,19px)/1.2 system-ui,sans-serif!important;
   letter-spacing:.04em;color:#fff!important;opacity:1!important;
 }
-html.ge-radio-ui #musicGroup #liveBtn .ge-radio-heartbeat,
-html.ge-radio-ui #shipStage button[data-proxy="liveBtn"] .ge-radio-heartbeat{
-  display:block!important;position:absolute!important;inset:-5px!important;
+html.ge-radio-ui #musicGroup #liveBtn .ge-radio-broadcast-r21,
+html.ge-radio-ui #shipStage button[data-proxy="liveBtn"] .ge-radio-broadcast-r21{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;
   border-radius:inherit!important;pointer-events:none!important;z-index:1;
-  box-shadow:0 0 13px 4px rgba(255,62,102,.72)!important;
-  opacity:0;animation:none;
-}
-html.ge-radio-ui body:not(.ge-radio-pulse-ack) #musicGroup #liveBtn .ge-radio-heartbeat,
-html.ge-radio-ui body:not(.ge-radio-pulse-ack) #shipStage button[data-proxy="liveBtn"] .ge-radio-heartbeat{
-  animation:geRadioFirstTapOnlyHeartbeat 2.6s ease-in-out infinite!important;
+  opacity:1!important;animation:none!important;box-shadow:none!important;
 }
 @media(prefers-reduced-motion:reduce){
-  html.ge-radio-ui #musicGroup #liveBtn .ge-radio-heartbeat,
-  html.ge-radio-ui #shipStage button[data-proxy="liveBtn"] .ge-radio-heartbeat{
-    animation:none!important;opacity:0!important;
-  }
+  html.ge-radio-ui .ge-radio-broadcast-r21{display:none!important}
+}
+
+/* The EQ switch indicates playback effects, not panel visibility. */
+html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > #sunLabBtn[aria-pressed="true"]{
+ outline:2px solid #23ffd0!important;border-color:#23ffd0!important;
+ background:rgba(15,74,88,.48)!important;box-shadow:0 0 16px rgba(35,255,208,.30) inset,0 0 8px rgba(35,255,208,.22)!important;
+}
+
+/* Radio presentation contract: EQ stays attached to the Sun, below readable
+   text. Do not move the analyser, change EQ parameters, or cover the artwork gap. */
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > header{
+ isolation:isolate!important;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > header > :is(h1,.tag){
+ position:relative!important;z-index:30!important;
+ color:#fff!important;text-shadow:0 1px 3px #00101f,0 0 8px #00101f,0 0 15px #00101f!important;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #titleBtn{
+ position:relative!important;z-index:31!important;
+ text-shadow:0 1px 3px #00101f,0 0 8px #00101f!important;
+}
+@media (orientation:portrait) and (max-width:700px) and (min-height:601px){
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open):not(.ge-bg-options-open) > .wrap > header > .logo-wrap{
+   /* Reserve clearance for effects extending roughly 25% beyond the disc. */
+   margin-bottom:clamp(28px,5dvh,40px)!important;
+ }
+}
+/* One active accent for normal player toggles. RADIO's dedicated red
+   station state and explicit error/downloading statuses are not toggles. */
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open){
+ --accent:#42d9ff;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) :is(#musicGroup,#geDesktopUtilityStrip) button[aria-pressed="true"]:not(#liveBtn):not(#offlineLaunchBtn),
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #accessLaunchBtn[data-ge-code-active="true"],
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"]{
+ outline:2px solid #42d9ff!important;outline-offset:-2px!important;border-color:#42d9ff!important;
+ background:rgba(13,77,114,.72)!important;background-image:none!important;
+ box-shadow:0 0 12px rgba(66,217,255,.35),inset 0 0 12px rgba(66,217,255,.20)!important;
+ color:#fff!important;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #bottomActions > #shareBtn{
+ background:rgba(9,34,68,.84)!important;border-color:#67b8e5!important;box-shadow:none!important;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #bottomActions > #shareBtn:active{
+ background:rgba(23,77,119,.85)!important;
+}
+
+/* Full-screen Spectrum is an artwork layer, never a clickable overlay.
+   Keep the entire interface above it; do not alter the reserved center gap. */
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > header{
+ position:relative!important;z-index:0!important;overflow:visible!important;
+}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > :is(#titleBtn,#playerSeekWrap,#musicGroup,#geDesktopUtilityStrip,#gePlaylistQuick,#radioPreviewClock,#status,footer,#radioCopyright){
+ z-index:32;
+}
+html.ge-radio-ui body #sunEQAura[data-mode="spectrum"] .sun-spectrum-ring{
+ will-change:auto!important;pointer-events:none!important;
+ background:transparent!important;
+}
+html.ge-radio-ui #geSpectrumSizeRow[hidden]{display:none!important}
+html.ge-radio-ui #geSpectrumSizeRow:not([hidden]){
+ display:grid!important;margin:6px 0 10px;padding:8px;
+ border:1px solid rgba(66,217,255,.32);border-radius:9px;
+}
+#geSpectrumSize{touch-action:pan-x;accent-color:#42d9ff;width:100%}
+.ge-sun-motion-trace{
+ position:fixed;z-index:31009;pointer-events:none;border-radius:50%;
+ transform:translate(-50%,-50%);border:1px solid rgba(87,212,255,.48);
+ box-shadow:0 0 16px rgba(49,167,255,.30),inset 0 0 9px rgba(86,216,255,.20);
+ animation:geSunTraceDissolve 1s ease-out forwards;
+}
+@keyframes geSunTraceDissolve{
+ from{opacity:.48;transform:translate(-50%,-50%) scale(.98)}
+ to{opacity:0;transform:translate(-50%,-50%) scale(1.12)}
+}
+body:not(.hud-hidden) .ge-sun-motion-trace,body.sun-faded .ge-sun-motion-trace{display:none!important}
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #musicGroup > #geMusicV5Button{
+ position:relative!important;isolation:isolate!important;overflow:hidden!important;
+}
+#geMusicV5Button > .ge-music-album-flight{
+ position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;border-radius:inherit;
+}
+#geMusicV5Button > :is(svg,.ge-radio-icon-label){position:relative;z-index:1;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ge-sun-motion-trace{display:none!important}}
+
+/* R7: continuous slow standby canvas; solid red immediately on activation. */
+html.ge-radio-ui[class][class] body[class] :is(#musicGroup > #liveBtn,#shipStage button[data-proxy="liveBtn"]) .ge-radio-broadcast-r21{display:none!important}
+html.ge-radio-ui[class][class] body.ge-radio-standby-ready:not(.ge-radio-on)[class] :is(#musicGroup > #liveBtn,#shipStage button[data-proxy="liveBtn"]){border-color:#ff6574!important;outline-color:#ff6574!important}
+html.ge-radio-ui[class][class] body.ge-radio-standby-ready:not(.ge-radio-on)[class] :is(#musicGroup > #liveBtn,#shipStage button[data-proxy="liveBtn"]) .ge-radio-broadcast-r21{display:block!important}
+html.ge-radio-ui[class][class] body.ge-radio-on[class] :is(#musicGroup > #liveBtn,#shipStage button[data-proxy="liveBtn"]) .ge-radio-broadcast-r21{display:none!important}
+@media(prefers-reduced-motion:reduce){
+ html.ge-radio-ui[class][class] body.ge-radio-standby-ready:not(.ge-radio-on)[class] :is(#musicGroup > #liveBtn,#shipStage button[data-proxy="liveBtn"]) .ge-radio-broadcast-r21{display:none!important}
+}
+
+/* Owner-approved B8 Bioluminescence. Keep the existing blue glass beneath
+   independent randomly generated particles; preserve icon and tap target. */
+html.ge-radio-ui[class] body[class] #musicGroup > #shuffleBtn,
+html.ge-radio-ui[class] body[class] #shipStage [data-proxy="shuffleBtn"]{
+ position:relative!important;isolation:isolate!important;overflow:hidden!important;
+}
+html.ge-radio-ui[class] body[class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-shuffle-b8-canvas{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ border-radius:inherit!important;pointer-events:none!important;z-index:0;display:none!important;
+}
+html.ge-radio-ui[class] body[data-ge-shuffle-style="classic"][class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"])[aria-pressed="true"] > .ge-shuffle-b8-canvas{
+ display:block!important;
+}
+html.ge-radio-ui[class] body[class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > :is(svg,.ge-radio-icon-label,.ge-shuffle-label){
+ position:relative!important;z-index:2;pointer-events:none;
+}
+@media(prefers-reduced-motion:reduce){
+ html.ge-radio-ui[class] body[data-ge-shuffle-style="classic"][class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"])[aria-pressed="true"] > .ge-shuffle-b8-canvas{display:none!important}
+}
+
+/* Keep the page's top edge free of authored borders. Safari's own chrome
+   separator is outside the document and cannot be styled by this page. */
+html.ge-radio-ui,html.ge-radio-ui body,html.ge-radio-ui body.view-player > .wrap,html.ge-radio-ui body #bgImage{
+ border-top:0!important;outline:0!important;
+}
+html.ge-radio-ui[class][class] body[class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-shuffle-b8-canvas{
+ z-index:1!important;opacity:1!important;filter:none!important;mix-blend-mode:screen!important;
+}
+html.ge-radio-ui[class][class] body[class] :is(#shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > :is(svg,.ge-radio-icon-label,.ge-shuffle-label){z-index:2!important}
+
+/* Preserve icon, label and B8 canvas together on portrait phones. */
+html.ge-radio-ui[class][class] body.view-player.portrait-player:not(.iam-studio-open)[class][class] #musicGroup > #shuffleBtn{display:flex!important;align-items:center!important;justify-content:center!important;flex-direction:row!important;gap:6px!important}
+html.ge-radio-ui[class][class] body.view-player.portrait-player:not(.iam-studio-open)[class][class] #musicGroup > #shuffleBtn > svg{display:block!important;width:clamp(17px,4.5vw,24px)!important;height:clamp(17px,4.5vw,24px)!important;flex:0 0 auto!important}
+
+/* Main player lettering follows RADIO; no change to controls' footprints. */
+html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][class] #musicGroup > button,
+html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][class] #musicGroup > button > .ge-radio-icon-label,
+html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][class] #musicGroup > button > .ge-radio-control-label{
+ font-size:clamp(14px,2.5vw,19px)!important;font-weight:800!important;letter-spacing:.04em!important;
+}
+
+/* One persistent mobile background behind both frames. Restore the
+   original viewport-cover dimensions and intrinsic image aspect ratio.
+   Rotation changes only the visible crop, never the source or focal settings. */
+html.ge-radio-ui.ge-mobile-device body:not(.ge-live-video):not(.ge-bg-hidden) #bgImage{
+ /* Protected edge bleed: four CSS pixels per side, not a zoom change. */
+ --ge-background-bleed:4px;
+ top:calc(0px - var(--ge-background-bleed))!important;bottom:auto!important;
+ left:calc(0px - var(--ge-background-bleed))!important;right:auto!important;
+ width:calc(100vw + 2 * var(--ge-background-bleed))!important;
+ height:calc(100dvh + 2 * var(--ge-background-bleed))!important;
+}
+/* Reference concept: green shuffle with drifting planets; blue continuous with a fixed centered row. */
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]){
+ position:relative!important;isolation:isolate!important;overflow:hidden!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > svg.ge-mode-symbol{
+ display:block!important;width:clamp(24px,6vw,34px)!important;height:90%!important;max-height:44px!important;
+ flex:0 0 auto!important;position:relative!important;z-index:2!important;transform:none!important;overflow:visible!important;
+ filter:drop-shadow(0 1px 3px #001a24)!important;
+}
+.ge-mode-symbol .ge-mode-shuffle,.ge-mode-symbol .ge-mode-ordered{display:none}
+:is(#shuffleBtn,[data-proxy="shuffleBtn"])[aria-pressed="true"] .ge-mode-shuffle,
+:is(#shuffleBtn,[data-proxy="shuffleBtn"]):not([aria-pressed="true"]) .ge-mode-ordered{display:inline}
+html.ge-radio-ui[class][class][class] body.view-player:not(.iam-studio-open)[class][class][class] #musicGroup > #shuffleBtn[aria-pressed="true"],
+html.ge-radio-ui[class][class][class] body[class][class][class] #shipStage [data-proxy="shuffleBtn"][aria-pressed="true"]{
+ background:linear-gradient(180deg,rgba(12,100,61,var(--ge-music-button-alpha,.85)),rgba(6,46,31,var(--ge-music-button-alpha,.85)))!important;
+ border-color:#52ed96!important;outline:2px solid #52ed96!important;outline-offset:-2px!important;color:#d6ffe5!important;
+ box-shadow:inset 0 0 10px #52ed9635!important;
+}
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-album-rainbow{
+ position:absolute!important;pointer-events:none!important;z-index:1!important;
+}
+.ge-album-rainbow-planet{display:block;position:relative;aspect-ratio:1;width:100%;max-width:13px;justify-self:center;overflow:hidden;border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff44}
+.ge-album-rainbow-planet img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-album-rainbow.ge-planets-orbit{
+ inset:0!important;transform:none;display:block!important;
+}
+.ge-album-rainbow.ge-planets-orbit .ge-album-rainbow-planet{
+ position:absolute;left:var(--planet-x);top:var(--planet-y);width:clamp(7px,2.4vw,15px);max-width:none;
+ transform:translate(-50%,-50%);animation:geAlbumOrbitDrift var(--planet-period,10s) var(--planet-delay,0s) ease-in-out infinite;
+ box-shadow:0 0 4px #a2ffce44,inset 0 0 0 1px #ffffff55;
+}
+@keyframes geAlbumOrbitDrift{
+ 0%,100%{transform:translate(calc(-50% + var(--planet-dx)), -50%)}
+ 25%{transform:translate(-50%,calc(-50% + var(--planet-dy)))}
+ 50%{transform:translate(calc(-50% - var(--planet-dx)), -50%)}
+ 75%{transform:translate(-50%,calc(-50% - var(--planet-dy)))}
+}
+@media(prefers-reduced-motion:reduce){.ge-album-rainbow.ge-planets-orbit .ge-album-rainbow-planet{animation:none!important}}
+
+/* Continuous: full-width square album covers move downward behind the fixed
+   mode symbol. The original button footprint clips the moving artwork. */
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-album-rainbow:not(.ge-planets-orbit){
+ inset:0!important;width:auto!important;height:auto!important;transform:none;
+ display:block!important;overflow:hidden;
+}
+.ge-album-rainbow:not(.ge-planets-orbit) .ge-album-strip{
+ position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:0;will-change:transform;
+}
+.ge-album-rainbow:not(.ge-planets-orbit) .ge-album-rainbow-planet{
+ width:100%;max-width:none;height:auto;max-height:none;aspect-ratio:1;
+ flex:0 0 auto;min-height:0;overflow:hidden;border-radius:0;box-shadow:none;
+}
+.ge-album-rainbow:not(.ge-planets-orbit) .ge-album-rainbow-planet img{width:100%;height:100%;object-fit:cover;border-radius:0}
+html.ge-radio-ui[class][class][class] body[class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]):not([aria-pressed="true"]) > svg.ge-mode-symbol{
+ filter:drop-shadow(0 1px 2px #001a24) drop-shadow(0 0 3px #001a24)!important;
+}
+
+/* Classic mode preserves the original B8 shuffle / ALBUM text and blue glass. */
+html.ge-radio-ui[class][class][class][class] body[data-ge-shuffle-style="classic"][class][class][class] :is(#musicGroup > #shuffleBtn,#shipStage [data-proxy="shuffleBtn"]) > .ge-album-rainbow{display:none!important}
+html.ge-radio-ui[class][class][class][class] body[data-ge-shuffle-style="classic"].view-player:not(.iam-studio-open)[class][class][class] #musicGroup > #shuffleBtn[aria-pressed="true"],
+html.ge-radio-ui[class][class][class][class] body[data-ge-shuffle-style="classic"][class][class][class] #shipStage [data-proxy="shuffleBtn"][aria-pressed="true"]{
+ background:linear-gradient(180deg,rgba(77,159,212,var(--ge-music-button-alpha,.85)),rgba(18,70,112,var(--ge-music-button-alpha,.85)))!important;border-color:#9fe8ff!important;outline:1px solid #9fe8ff!important;outline-offset:-1px!important;box-shadow:inset 0 0 10px #b4edff35!important;color:#fff!important;
+}
+html.ge-radio-ui body[data-ge-shuffle-style="classic"] .ge-planets-orbit .ge-album-rainbow-planet{animation:none!important}
+
+/* Playlist dropdown owns its stacking context; later transport controls must
+   never paint across the song rows. Open upward on portrait touch screens. */
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #gePlaylistQuick:has(#gePlaylistQuickSongs:not([hidden])){z-index:80!important;}
+html.ge-radio-ui body.view-player #gePlaylistQuickSongs{background:#071c2e!important;}
+@media (orientation:portrait) and (pointer:coarse){
+ html.ge-radio-ui body.view-player #gePlaylistQuickSongs{
+  top:auto!important;bottom:calc(100% + 4px)!important;
+  max-height:min(48dvh,var(--ge-playlist-room,42dvh),420px)!important;
+ }
 }

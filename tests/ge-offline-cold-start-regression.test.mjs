@@ -18,10 +18,17 @@ test('one worker verifies the startup shell and never deletes music',()=>{
  assert.match(sw,/await self\.skipWaiting\(\)/);
  assert.ok(sw.indexOf('await Promise.all(REQUIRED.map')<sw.indexOf('await self.skipWaiting()'));
  assert.match(sw,/async function savedIndex/);
+ assert.match(sw,/return new Response\(document,\{status:200,headers:/,'Saved navigation must not reuse network redirect metadata');
  assert.match(sw,/url\.searchParams\.has\('ge_home'\)&&self\.navigator\?\.onLine===false/,
    'online homepage Radio links must use live network HTML, not a stale cached shell');
- assert.match(radio,/sw\.js\?v=20261122-public-eq-live-home-v1/,
-   'service worker URL must change when live homepage navigation policy changes');
+ assert.match(radio,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
+   'Radio must update its stable worker URL without HTTP cache');
+ assert.match(manager,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
+   'MUSIC must register the exact same worker and update policy');
+ const workerMarker=/const UI_MARKER='([^']+)'/.exec(sw)?.[1];
+ const managerVersion=/const VERSION='([^']+)'/.exec(manager)?.[1];
+ assert.ok(workerMarker&&radio.includes(workerMarker),'Startup HTML must match the worker release');
+ assert.ok(managerVersion&&sw.includes(managerVersion),'Worker must accept the actual offline manager release');
  assert.match(sw,/'.\/offline-home\.html'/);
  assert.doesNotMatch(sw,/'.\/offline-control\.js'/);
  assert.match(sw,/'.\/offline-manager\.js'/);
@@ -32,6 +39,17 @@ test('one worker verifies the startup shell and never deletes music',()=>{
  assert.match(sw,/ge-images\/img\/31\.gif/);
  assert.match(sw,/ARTWORK\.map/);
  assert.doesNotMatch(sw,/ge-radio-backgrounds-v1/);
+});
+test('current EQ module satisfies the worker startup and repair contract',async()=>{
+ const live=readFileSync('radio/live-spectrum.js','utf8');
+ const managerSource=readFileSync('radio/offline-manager.js','utf8');
+ const self={location:{href:'https://example.test/radio/sw.js'},addEventListener(){}};
+ const validate=vm.runInNewContext(sw+'\n;validRepairAsset',{self,URL,Response});
+ const asset=source=>new Response(source,{headers:{'content-type':'application/javascript'}});
+ assert.equal(await validate('./live-spectrum.js',asset(live)),true,'Current EQ script must be accepted before deployment');
+ assert.equal(await validate('./offline-manager.js',asset(managerSource)),true,'Current download engine must be accepted before deployment');
+ assert.equal(await validate('./live-spectrum.js',asset('/* obsolete empty script */')),false);
+ assert.doesNotMatch(sw,/20261125-eq-offline-v4/,'Obsolete EQ build cannot block installation');
 });
 test('network recovery is bounded when Safari reports online incorrectly',()=>{
  assert.match(sw,/async function timeoutFetch\(/);
@@ -85,7 +103,8 @@ test('MUSIC owns offline actions and local playback activation survives access e
  assert.match(music,/class="geOfflineChoices"/,'Four OFFLINE choices are in the dock');
  assert.doesNotMatch(music,/class="geOfflineStart"/,'No second giant DOWNLOAD button');
  assert.match(radio,/offlinePlaybackMode\(\)&&window\.GEOffline\?\.isActive\?\.\(\)/);
- assert.match(radio,/SUN_MODE_PUBLIC_CONTROLS/);
+ assert.match(radio,/const publicOnly=!geRadioSunLabPrivateAllowed\(\)/,'Public listeners must not receive private EQ variables');
+ assert.match(radio,/const baseControls=mode&&!publicOnly\?\(SUN_MODE_CONTROLS\[mode\]\|\|\[\]\):\[\]/,'Advanced EQ controls require editor access');
  assert.match(radio,/geRadioSunLabPrivateAllowed/);
  assert.match(spectrum,/decodeAudioData/);
  assert.match(spectrum,/getChannelData/);
@@ -159,7 +178,8 @@ test('airplane-mode worker serves cached navigation and ranged audio with no net
   return await pending;
  };
  const page=await respond({method:'GET',mode:'navigate',url:origin+'/radio/',headers:new Headers()});
- assert.equal(page.status,200);assert.match(await page.text(),/id="shipStage"/);
+ assert.equal(page.status,200);const offlineHTML=await page.text();
+ assert.match(offlineHTML,/id="shipStage"/);assert.match(offlineHTML,/data-ge-offline-boot="1"/);
  const entry=await respond({method:'GET',mode:'navigate',url:origin+'/radio/offline-home.html',headers:new Headers()});
  assert.equal(entry.status,200);assert.match(await entry.text(),/id="shipStage"/,'Existing Home Screen icons must launch Radio directly');
  const media=await respond({method:'GET',mode:'cors',destination:'audio',url:song,headers:new Headers({'Range':'bytes=2-5'})});
@@ -177,5 +197,78 @@ test('airplane-mode worker serves cached navigation and ranged audio with no net
  const homeAgain=await respond({method:'GET',mode:'navigate',url:origin+'/radio/offline-home.html',headers:new Headers()});
  assert.equal(homeAgain.status,200);
  assert.match(await homeAgain.text(),/id="shipStage"/);
+ self.navigator.onLine=false;
+ for(const entry of ['/radio/','/radio/index.html?ge_home=1','/radio/offline-home.html']){
+  const reopened=await respond({method:'GET',mode:'navigate',url:origin+entry,headers:new Headers()});
+  assert.equal(reopened.status,200);assert.match(await reopened.text(),/id="player"/);
+ }
+ for(const entry of ['/radio/','/radio/index.html','/radio/offline-home.html']){
+  const proof=await respond({method:'GET',mode:'cors',url:origin+entry+'?ge_offline_boot_check=1',headers:new Headers()});
+  assert.equal(proof.headers.get('X-GE-Offline-Boot'),workerVersion);
+  assert.match(await proof.text(),/id="player"/);
+ }
  assert.equal(networkCalls,0,'Installed offline launch and saved music must not retry the network');
+});
+
+test('offline PLAYER routes before the online preview, and MUSIC uses verified cached songs',()=>{
+ const player=radio.slice(radio.indexOf("playBtn?.addEventListener('click',()=>{"),radio.indexOf("playerSeek?.addEventListener('input'"));
+ assert.ok(player.indexOf('if(offlinePlaybackMode()){startSavedPlayer();return;}')<player.indexOf('if(geInlineMusicActive)'));
+ assert.match(radio,/window\.GESavedMusic=\{scan:\(\)=>discoverOfflineMediaFromCaches\(\)/);
+ assert.match(radio,/response\.status!==200/);
+ assert.match(music,/const saved=await window\.GESavedMusic\?\.scan\?\.\(\)/);
+ assert.match(music,/PLAYLIST SAVED ON THIS DEVICE/);
+});
+
+test('READY requires active controlling Radio worker and cache-only launch proofs',()=>{
+ assert.match(manager,/navigator\.serviceWorker\.controller===reg\.active/);
+ assert.match(manager,/reg\.active\?\.state==='activated'/);
+ assert.doesNotMatch(manager,/reg\.active\|\|navigator\.serviceWorker\.controller\|\|reg\.waiting/);
+ assert.match(manager,/X-GE-Offline-Boot/);
+});
+
+test('ordinary sequential playback uses the native recording directly, without transition buffers or labels',()=>{
+ const preview=readFileSync('radio/preview-lab.html','utf8');
+ const css=readFileSync('radio/radio-components.css','utf8');
+ const eq=readFileSync('radio/live-spectrum.js','utf8');
+ for(const source of [radio,preview,sw,eq])assert.doesNotMatch(source,/ordered-audio\.js|GEOrderedAudio|GEOrderedNativeSource|geOrderedNative|geOrderedPreview|geUpdateNextTrackIndicator/);
+ assert.match(radio,/audio\.src=requested;/);
+ assert.match(preview,/audio\.src=requestedURL;/);
+ assert.doesNotMatch(css,/data-ge-next-track-state|NEXT READY/);
+});
+
+test('enabled Sun effects keep their measured wavefronts after music stops',()=>{
+ const start=radio.indexOf('  function updateMeasuredTravelingSpectrum(');
+ const end=radio.indexOf('  // Light is cast across the measured radial waveform',start);
+ assert.ok(start>=0&&end>start);
+ const harness=new Function(`let sunSpectrumSampleAt=0,sunSpectrumPhase=0,sunSpectrumBandHistory=[];
+ const SUN_RIPPLE_HISTORY_LIMIT=1200;
+ const sunNum=(name,fallback)=>fallback;
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const sunEQAura={offsetWidth:140};
+ const audio={paused:false,ended:false};
+ const geInlineMusicActive=false,geInlineMusicPaused=false;
+ const frames=[];
+ const drawTravelingSpectrum=(canvas,head)=>frames.push({distance:head.distance,levels:head.levels.slice(),history:sunSpectrumBandHistory.map(x=>({...x}))});
+ ${radio.slice(start,end)}
+ return {audio,frames,update:updateMeasuredTravelingSpectrum};`)();
+ const canvas={getContext(){throw Error('Playback end must not clear the canvas')}};
+ harness.update(canvas,{low:.8,mid:.4,high:.2},true,100);
+ harness.update(canvas,{low:.4,mid:.2,high:.1},true,133);
+ harness.audio.paused=true;harness.audio.ended=true;
+ harness.update(canvas,{low:0,mid:0,high:0},false,166);
+ harness.update(canvas,{low:0,mid:0,high:0},false,199);
+ assert.equal(harness.frames.length,4);
+ assert.ok(harness.frames[3].distance>harness.frames[2].distance);
+ assert.deepEqual(harness.frames[3].levels,[0,0,0]);
+ assert.ok(harness.frames[3].history.some(frame=>frame.levels[0]===.8));
+ assert.match(radio,/const on=sunEnabledModes\.size>0;/);
+ assert.match(radio,/if\(layer&&!on\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(mode\);\}/);
+});
+
+test('explicit online song selection bypasses old cached versions while downloads retain their canonical keys',()=>{
+ const media=sw.slice(sw.indexOf('async function media(request)'),sw.indexOf('async function staticFile(request)'));
+ assert.match(media,/AUDIO\.test\(url\.pathname\)&&!url\.searchParams\.has\('ge_online'\)/);
+ assert.match(radio,/onlineRequest\.searchParams\.set\('ge_online'/);
+ assert.match(manager,/fresh\.searchParams\.set\('ge_recording_update'/);
+ assert.match(manager,/await cache\.put\(url,new Response\(blob/);
 });

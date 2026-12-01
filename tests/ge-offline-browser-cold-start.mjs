@@ -260,7 +260,7 @@ try{
    audio.load();
   });
   const image=await fetch('../ge-images/images/Grand%20Element%20-%20Aether.jpg');
-  const spectrum=await fetch('./offline-spectrum.js');
+  const spectrum=await fetch('./live-spectrum.js');
   const assets=await (await fetch('./offline-assets.json')).json();
   const backgrounds=[];
   for(const filename of assets.backgrounds){
@@ -279,7 +279,7 @@ try{
  assert.equal(result.mediaStatus,206,'Saved audio range requests must work offline');
  assert.equal(result.mediaLength,128);
  assert.equal(result.imageStatus,200);
- assert.equal(result.spectrumStatus,200);
+ assert.equal(result.spectrumStatus,200,'Current live-spectrum module must be available offline');
  assert.ok(result.backgrounds.length>=6&&result.backgrounds.every(b=>b.status===200&&b.size>1000),
   'Every background in the offline package must really be fetchable in Airplane Mode: '+JSON.stringify(result.backgrounds));
  assert.ok(result.visualLoaded,'OFFLINE player background must be a loaded real image, not a broken icon: '+JSON.stringify(result));
@@ -294,8 +294,11 @@ try{
  await browser.close();
  browser=await launch();
  const cold=await browser.newPage();
+ await cold.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await cold.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1');
  await cold.setOfflineMode(true);
- await cold.goto(base+'index.html?ge_home=1',{waitUntil:'domcontentloaded',timeout:30000});
+ // Test the exact slashless bookmark reported by the listener, not just /radio/.
+ await cold.goto(base.replace(/\/$/,''),{waitUntil:'domcontentloaded',timeout:30000});
  await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!window.GEMusicV5?.open,{timeout:20000});
  const restored=await cold.evaluate(async path=>{
   const status=await window.GEOfflineDownloads.inspect();
@@ -309,6 +312,26 @@ try{
  assert.equal(restored.media,206,'Cold player must seek saved audio offline');
  assert.equal(restored.bytes,64);
  assert.equal(restored.player,true,'Cold navigation restores the actual Radio player');
+ await cold.click('#playBtn');
+ try{
+  await cold.waitForFunction(()=>{
+   const a=document.getElementById('player');
+   return !a.paused&&!a.error&&a.currentTime>0.25&&a.readyState>=2;
+  },{timeout:25000});
+ }catch(error){
+  const diagnostic=await cold.evaluate(()=>{
+   const a=document.getElementById('player');
+   return {url:location.href,online:navigator.onLine,offline:window.GEOfflinePlaybackMode?.(),
+    active:window.GEOffline?.isActive?.(),src:a?.currentSrc,paused:a?.paused,
+    error:a?.error?.message,code:a?.error?.code,time:a?.currentTime,
+    readyState:a?.readyState,status:document.getElementById('status')?.textContent,
+    locked:window.GEGate?.isExpiredLocked?.(),errors:window.__GE_PLAYER_ERRORS?.slice(-8)};
+  });
+  throw Error('Saved PLAYER did not play: '+JSON.stringify(diagnostic),{cause:error});
+ }
+ const actual=await cold.evaluate(()=>document.getElementById('player').currentSrc);
+ assert.ok(actual.includes('ge_offline=1'),'Offline PLAYER must use the downloaded native recording');
+ await cold.click('#playBtn');
  await cold.waitForFunction(()=>document.getElementById('offlineLaunchBtn')?.dataset.geState==='ready',{timeout:20000});
  // Regression for the actual iPhone screenshot: after the entire browser
  // process closes in Airplane Mode, tapping MUSIC must show saved albums,
@@ -317,7 +340,7 @@ try{
  await cold.waitForFunction(()=>{
   const root=document.getElementById('geMusicV5Host')?.shadowRoot;
   return window.GEMusicV5?.state()?.loaded===true&&
-    root?.querySelectorAll('.geStandaloneAlbumUniverse.isActive .geUniverseAlbum').length>=7;
+    root?.querySelectorAll('.geStandaloneAlbumUniverse.isActive .geUniverseAlbum').length===1;
  },{timeout:15000});
  const coldMusic=await cold.evaluate(()=>{
   const root=document.getElementById('geMusicV5Host').shadowRoot;
@@ -331,11 +354,13 @@ try{
  });
  assert.equal(coldMusic.loaded,true,'MUSIC must load its saved catalog directly from Cache Storage');
  assert.equal(coldMusic.coverLoaded,true,'Offline album artwork must be readable without network');
- assert.ok(coldMusic.names.includes('Aether')&&coldMusic.names.includes('Fire'),
-  'Offline MUSIC should restore actual saved albums: '+JSON.stringify(coldMusic));
+ assert.deepEqual(coldMusic.names,['Sessions I'],'Offline MUSIC must show only the album containing the downloaded song: '+JSON.stringify(coldMusic));
  assert.ok(!/loading albums/i.test(coldMusic.message),'Offline MUSIC cannot hang on Loading albums');
  assert.ok(!coldMusic.names.some(name=>/^singles?$/i.test(name)),'Singles is not an album');
  await cold.evaluate(()=>window.GEMusicV5.close());
+ await cold.goto(base+'index.html?ge_home=1',{waitUntil:'domcontentloaded',timeout:25000});
+ await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!document.getElementById('player'),{timeout:20000});
+ assert.equal(await cold.evaluate(async()=>(await window.GEOfflineDownloads.inspect()).ready),true);
  // Old Home Screen shortcuts must open the same cached Radio player.
  await cold.goto(base+'offline-home.html',{waitUntil:'domcontentloaded',timeout:25000});
  await cold.waitForFunction(()=>!!window.GEOfflineDownloads&&!!document.getElementById('player'),{timeout:20000});

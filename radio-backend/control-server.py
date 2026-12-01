@@ -658,7 +658,7 @@ def track_duration_seconds(commit_sha, path):
             threading.Thread(target=_probe_track_duration, args=(commit_sha, path, key), daemon=True, name="ge-duration-probe").start()
     return 0.0
 
-def annotation(entry, commit_sha, cross=None):
+def annotation(entry, commit_sha, cross=None, fade_in=None, fade_out=None):
     fields = [
         'artist="Grand Element"',
         f'title="{q(entry.get("title",""))}"',
@@ -668,8 +668,8 @@ def annotation(entry, commit_sha, cross=None):
     ]
     if cross is not None:
         fields.append(f'liq_cross_duration="{cross:.1f}"')
-        fields.append(f'liq_fade_in="{cross:.1f}"')
-        fields.append(f'liq_fade_out="{cross:.1f}"')
+        fields.append(f'liq_fade_in="{(cross if fade_in is None else fade_in):.1f}"')
+        fields.append(f'liq_fade_out="{(cross if fade_out is None else fade_out):.1f}"')
         fields.append('liq_fade_in_type="sin"')
         fields.append('liq_fade_out_type="sin"')
     path = entry.get("path", "")
@@ -679,6 +679,11 @@ def annotation(entry, commit_sha, cross=None):
         source = raw_url(commit_sha, path)
     return "annotate:" + ",".join(fields) + ":" + source
 
+def transition_seconds(outgoing, incoming, ordinary):
+    if outgoing.get("kind") == "station_id" or incoming.get("kind") == "station_id":
+        return min(1.0, ordinary)
+    return ordinary
+
 def rewrite_playlist(rotation):
     commit_sha = rotation.get("commit", "")
     entries = rotation.get("entries", [])
@@ -687,9 +692,12 @@ def rewrite_playlist(rotation):
     crossfade = station_settings().get("crossfade_seconds", 5.0)
     lines = ["#EXTM3U"]
     for i, entry in enumerate(entries):
-        next_entry = entries[i + 1] if i + 1 < len(entries) else {}
-        short = entry.get("kind") == "station_id" or next_entry.get("kind") == "station_id"
-        lines.append(annotation(entry, commit_sha, cross=1.2 if short else crossfade))
+        previous_entry = entries[(i - 1) % len(entries)]
+        next_entry = entries[(i + 1) % len(entries)]
+        incoming = transition_seconds(previous_entry, entry, crossfade)
+        outgoing = transition_seconds(entry, next_entry, crossfade)
+        lines.append(annotation(entry, commit_sha, cross=outgoing,
+                                fade_in=incoming, fade_out=outgoing))
     tmp = PLAYLIST.with_suffix(".m3u.tmp")
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     tmp.replace(PLAYLIST)

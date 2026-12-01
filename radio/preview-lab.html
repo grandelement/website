@@ -348,7 +348,7 @@ body.ge-site-music-embedded #geSitePreviewRemaining{display:block;text-align:cen
   </section>
 </div>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261120-shared-music-fft-v1"></script>
+<script src="./ge-gate-audio.js?v=20261129-station-id-envelope"></script>
 <script>
 /* Former 33-second samples, merchandise queue and Soul Comet are preserved
    in preview-merch-legacy.html. Their feature flag is OFF in this player. */
@@ -1033,17 +1033,12 @@ function showAlbums(){
  }
 }
 let geTrackRequestSerial=0;
-// AETHER files exist in GitHub but can be absent from a published Pages build.
-// Use their repository-backed audio URLs rather than treating a catalog entry
-// as proof that /ge-music/ was deployed. Keep the original local URL for
-// every other album so previously working recordings are unchanged.
+// Use the canonical same-origin recording for every album. This is the
+// URL used by saved-file playback and the shared Web Audio analyser.
 function geAudioSourceURL(t){
  const path=cleanMusicPath(t?.path);
- if(path.startsWith('ge-music/music/Grand Element - 2026 - Aether/')){
-  return 'https://raw.githubusercontent.com/grandelement/website/main/'+
-   path.split('/').map(encodeURIComponent).join('/');
- }
- return new URL(t.url,location.origin).href;
+ return path?new URL('../'+path.split('/').map(encodeURIComponent).join('/'),location.href).href:
+  new URL(t.url,location.origin).href;
 }
 async function startTrack(t){
  const requestSerial=++geTrackRequestSerial;
@@ -1066,7 +1061,13 @@ async function startTrack(t){
  // natively even if its host does not permit Web Audio inspection.
  if(new URL(geAudioSourceURL(t)).origin===location.origin)audio.crossOrigin='anonymous';
  else audio.removeAttribute('crossorigin');
- const requestedURL=geAudioSourceURL(t);
+ const mediaRequest=new URL(geAudioSourceURL(t));
+ if(mediaRequest.origin===location.origin){
+  let offline=navigator.onLine===false;
+  try{offline=offline||window.parent?.GEOfflinePlaybackMode?.()===true}catch(_){}
+  mediaRequest.searchParams.set(offline?'ge_offline':'ge_online',offline?'1':String(Date.now()));
+ }
+ const requestedURL=mediaRequest.href;
  audio.src=requestedURL;audio.preload='auto';audio.muted=false;
  // The album's own Gate already owns this audio element. Arm its existing
  // shared Web Audio graph from the original PLAY gesture for real FFT.
@@ -1217,8 +1218,12 @@ function nextTrack(){
  if(geMusicQueueShuffle&&albumTracks.length>1){
   if(geShuffleVisitOrder.length!==albumTracks.length||geShuffleVisitPos<0)
    geRebuildShuffleVisitOrder(trackIndex);
-  if(geShuffleVisitPos>=geShuffleVisitOrder.length-1)
-   geRebuildShuffleVisitOrder(trackIndex);
+  if(geShuffleVisitPos>=geShuffleVisitOrder.length-1){
+   const last=trackIndex,next=albumTracks.map((_,i)=>i);
+   for(let i=next.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[next[i],next[j]]=[next[j],next[i]];}
+   if(next.length>1&&next[0]===last){const i=1+Math.floor(Math.random()*(next.length-1));[next[0],next[i]]=[next[i],next[0]];}
+   geShuffleVisitOrder=next;geShuffleVisitPos=-1;
+  }
   geShuffleVisitPos=Math.min(geShuffleVisitOrder.length-1,geShuffleVisitPos+1);
   trackIndex=geShuffleVisitOrder[geShuffleVisitPos];
  }else trackIndex=(trackIndex+1)%albumTracks.length;
