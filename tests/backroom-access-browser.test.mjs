@@ -137,7 +137,7 @@ try{
    'ACCESS CODES must return to codes even after visiting FANS');
  // Verify the actual full application on a phone, tablet and desktop.
  for(const width of [390,768,1280]){
-   await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:1});
+   await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:2});
    await page.click('#brTabGear');
    assert.equal(await page.$eval('#brPanel-gear',el=>el.hidden),false);
    assert.equal(await page.$eval('#brMerchControls',el=>!!el.getBoundingClientRect().height),true);
