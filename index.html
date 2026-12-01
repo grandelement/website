@@ -14128,9 +14128,12 @@ addEventListener('unhandledrejection',e=>{try{window.GE_RUNTIME_ERRORS.push({t:D
 
 <script id="ge-moon-live-meter-v1">
 (()=>{
-  const moon=document.getElementById('moon');if(!moon)return;
+  // The Moon reads the ONE audible player. Never open a second BLITZ stream:
+  // a hidden audio element or AudioContext source can consume the broadcast
+  // and a cross-origin analyser can silence playback on browsers without CORS.
+  const moon=document.getElementById('moon'),player=document.getElementById('gePlayer');
+  if(!moon||!player)return;
   const LIVE_URL='https://radio.grandelement.blitz.cloud/stream.mp3';
-  const AudioCtx=window.AudioContext||window.webkitAudioContext;
   const settings=window.GE_EASY_SETTINGS||{};
   const TUNING={
     size:Math.max(.65,Math.min(1.25,Number(settings.MOON_GLOW_SIZE)||.90)),
@@ -14141,78 +14144,53 @@ addEventListener('unhandledrejection',e=>{try{window.GE_RUNTIME_ERRORS.push({t:D
     sampleMs:Math.max(40,Math.min(240,Number(settings.MOON_EQ_SAMPLE_MS)||84)),
     noSignalMs:Math.max(1000,Number(settings.MOON_EQ_NO_SIGNAL_MS)||5500)
   };
-  const SAMPLE_MS=TUNING.sampleMs,NO_SIGNAL_MS=TUNING.noSignalMs;
-  let audio=null,ctx=null,source=null,analyser=null,data=null,timer=0;
-  let connected=false,level=0,lastSignalAt=0,starting=false,externalUntil=0;
-  function paint(v){
-    v=Math.max(0,Math.min(1,Number(v)||0));
+  let connected=false,level=0,lastSignalAt=0,staleTimer=0;
+  function playing(){
+    return !player.paused&&document.body.classList.contains('ge-home-radio-connected');
+  }
+  function paint(value){
+    const v=Math.max(0,Math.min(1,Number(value)||0));
     level+=(v-level)*(v>level?TUNING.attack:TUNING.release);
     const visual=Math.min(1,Math.sqrt(level)*TUNING.response);
-    const scale=(.92+visual*.28)*TUNING.size;
-    const opacity=(.14+visual*.35)*TUNING.brightness;
     moon.style.setProperty('--moon-level',visual.toFixed(4));
-    moon.style.setProperty('--moon-scale',scale.toFixed(4));
-    moon.style.setProperty('--moon-opacity',opacity.toFixed(4));
+    moon.style.setProperty('--moon-scale',((.92+visual*.28)*TUNING.size).toFixed(4));
+    moon.style.setProperty('--moon-opacity',((.14+visual*.35)*TUNING.brightness).toFixed(4));
     moon.classList.add('radio-live-reactive');moon.dataset.radioMeter='live';
   }
   function fallback(disconnect=false){
-    if(disconnect)connected=false;level=0;
+    if(disconnect)connected=false;
+    level=0;
+    clearTimeout(staleTimer);staleTimer=0;
     moon.classList.remove('radio-live-reactive');
-    moon.style.setProperty('--moon-level','0');moon.style.setProperty('--moon-scale',(.92*TUNING.size).toFixed(4));moon.style.setProperty('--moon-opacity',(.12*TUNING.brightness).toFixed(4));
+    moon.style.setProperty('--moon-level','0');
+    moon.style.setProperty('--moon-scale',(.92*TUNING.size).toFixed(4));
+    moon.style.setProperty('--moon-opacity',(.12*TUNING.brightness).toFixed(4));
     moon.dataset.radioMeter='fallback';
   }
-  function readLevel(){
-    if(Date.now()<externalUntil)return;
-    if(!connected||!analyser||!data){fallback(false);return;}
-    analyser.getByteTimeDomainData(data);
-    let sum=0;for(let i=0;i<data.length;i++){const x=(data[i]-128)/128;sum+=x*x;}
-    const rms=Math.sqrt(sum/data.length),mapped=Math.max(0,Math.min(1,(rms-.008)*8.2)),now=Date.now();
-    if(mapped>.012)lastSignalAt=now;
-    if(lastSignalAt&&now-lastSignalAt<=NO_SIGNAL_MS)paint(mapped);else fallback(false);
+  function sync(){
+    connected=playing();
+    if(!connected)fallback(true);
   }
-  function ensureTimer(){if(!timer)timer=setInterval(readLevel,SAMPLE_MS)}
-  async function ensureGraph(){
-    if(!AudioCtx||starting)return false;starting=true;
-    try{
-      if(!audio){
-        audio=document.createElement('audio');audio.crossOrigin='anonymous';audio.preload='none';audio.playsInline=true;
-        audio.setAttribute('playsinline','');audio.setAttribute('aria-hidden','true');audio.style.display='none';audio.muted=true;audio.src=LIVE_URL;
-        document.body.appendChild(audio);
-        audio.addEventListener('playing',()=>{connected=true;lastSignalAt=Date.now();ensureTimer()});
-        audio.addEventListener('canplay',()=>{connected=true});
-        ['error','abort','emptied'].forEach(ev=>audio.addEventListener(ev,()=>fallback(true)));
-        audio.addEventListener('stalled',()=>setTimeout(()=>{if(audio&&audio.readyState<2)fallback(true)},1800));
-      }
-      if(!ctx){
-        ctx=new AudioCtx();source=ctx.createMediaElementSource(audio);analyser=ctx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.62;
-        source.connect(analyser);
-        /* Never connect source or analyser to ctx.destination. */
-        data=new Uint8Array(analyser.fftSize);
-      }
-      try{if(ctx.state==='suspended')await ctx.resume()}catch(_e){}
-      if(source&&analyser)audio.muted=false;
-      try{await audio.play()}catch(_e){}
-      ensureTimer();return !!(source&&analyser);
-    }catch(_e){try{if(audio)audio.muted=true}catch(__e){};fallback(true);return false}
-    finally{starting=false}
-  }
-  function startVisible(){if(!document.hidden)ensureGraph()}
-  setTimeout(startVisible,900);
-  const unlock=async()=>{
-    const ok=await ensureGraph();
-    if(!ok){try{if(audio)audio.muted=true}catch(_e){};return}
-    try{if(ctx?.state==='suspended')await ctx.resume();if(audio?.paused)await audio.play()}catch(_e){}
-  };
-  document.addEventListener('pointerdown',unlock,{passive:true,once:true,capture:true});
-  document.addEventListener('touchstart',unlock,{passive:true,once:true,capture:true});
-  document.addEventListener('keydown',unlock,{passive:true,once:true,capture:true});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){try{audio?.pause()}catch(_e){};fallback(true)}else startVisible()},{passive:true});
+  for(const name of ['playing','timeupdate','pause','error','ended','emptied'])
+    player.addEventListener(name,sync,{passive:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)fallback(true);
+    else sync();
+  },{passive:true});
   window.GE_MOON_RADIO_METER={
-    set(levelValue,live=true){externalUntil=Date.now()+1800;if(live){lastSignalAt=Date.now();paint(levelValue)}else fallback(false)},
-    fallback:()=>fallback(false),reconnect:startVisible,
-    getState(){return{live:moon.classList.contains('radio-live-reactive'),level,url:LIVE_URL,lastSignalAt,connected,tuning:{...TUNING}}},
+    // Only a real external FFT signal may animate the EQ; never fake a level.
+    set(value,live=true){
+      if(!live||!playing()){fallback(true);return;}
+      connected=true;lastSignalAt=Date.now();paint(value);
+      clearTimeout(staleTimer);
+      staleTimer=setTimeout(()=>fallback(false),TUNING.noSignalMs);
+    },
+    fallback:()=>fallback(true),reconnect:sync,
+    getState(){return{live:moon.classList.contains('radio-live-reactive'),
+      level,url:LIVE_URL,lastSignalAt,connected:playing(),tuning:{...TUNING}}},
     tuning:TUNING
   };
+  fallback(true);
 })();
 </script>
 
