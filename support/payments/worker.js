@@ -8,10 +8,10 @@ const SKUS={"album-fire":{"kind":"album","name":"Fire · Complete Album","priceC
 const CATALOG_VERSION=2;
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const ALLOWED_ORIGINS=new Set(["https://grandelement.com","https://www.grandelement.com"]);
-function cors(origin) {return ALLOWED_ORIGINS.has(origin)?{"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type","access-control-max-age":"600"}:{"vary":"Origin"}}
+function cors(origin) {return ALLOWED_ORIGINS.has(origin)?{"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type, X-Order-Token, Authorization","access-control-max-age":"600"}:{"vary":"Origin"}}
 function reply(data,status=200,origin=""){return new Response(JSON.stringify(data),{status,headers:{...JSON_HEADERS,...cors(origin)}})}
 function requestAllowed(req){const o=req.headers.get("Origin");return o&&ALLOWED_ORIGINS.has(o)}
-function enabled(env){return env.PAYMENTS_ENABLED==="true"&&env.DELIVERY_AUDITED==="true"&&!!(env.DB&&env.BTCPAY_URL&&env.BTCPAY_STORE_ID&&env.BTCPAY_API_KEY&&env.BTCPAY_WEBHOOK_SECRET)}
+function enabled(env){return recoveryReady(env)&&env.PAYMENTS_ENABLED==="true"&&env.DELIVERY_AUDITED==="true"&&env.FINANCIAL_RECORDS_AUDITED==="true"&&env.AQUA_RECEIVING_VERIFIED==="true"&&!!(env.DB&&env.BTCPAY_URL&&env.BTCPAY_STORE_ID&&env.BTCPAY_API_KEY&&env.BTCPAY_WEBHOOK_SECRET)}
 function paidMethods(){return ["Bitcoin (on-chain)","Lightning (via the configured BTCPay store)"]}
 function sanitizeItems(items,env){
  if(!Array.isArray(items)||!items.length||items.length>30)throw new Error("Choose between 1 and 30 products.");
@@ -45,29 +45,60 @@ function sanitizeItems(items,env){
 function secureToken(){const bytes=crypto.getRandomValues(new Uint8Array(32));return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("")}
 async function digest(s){const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")}
 function checkInvoiceUrl(str,env){const actual=new URL(str),expected=new URL(env.BTCPAY_URL);if(expected.protocol!=="https:"||actual.protocol!=="https:"||actual.origin!==expected.origin||!actual.pathname.startsWith("/i/"))throw new Error("Unexpected payment URL from payment provider");return actual.href}
+// Append-only journal entries are written in the same D1 batch as order changes.
+function journal(db,id,orderId,kind,invoiceId,data,at=new Date().toISOString()){
+ return db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) VALUES (?,?,?,?,?,?)")
+  .bind(id,orderId,kind,invoiceId||null,at,JSON.stringify(data));
+}
 async function createOrder(req,env,origin){
- if(!enabled(env))return reply({error:"Payments are not active. Complete BTCPay, wallet and delivery setup before accepting orders."},503,origin);
+ if(!await paymentReady(env))return reply({error:"Payments are not active. Complete BTCPay, wallet and delivery setup before accepting orders."},503,origin);
  const len=Number(req.headers.get("content-length")||0);if(len>12000)return reply({error:"Order too large"},413,origin);
  let input;try{input=await req.json()}catch{return reply({error:"Invalid JSON"},400,origin)}
  let items,totalCents;try{({items,totalCents}=sanitizeItems(input.items,env))}catch(e){return reply({error:e.message},400,origin)}
- const email=typeof input.email==="string"?input.email.trim():"";
+ const customer=await customerSession(req,env);
+ if(!customer)return reply({error:"Verify your receipt email before paying."},401,origin);
+ const email=normalizeEmail(input.email);
+ if(email!==customer.email)return reply({error:"Checkout email must match your verified account."},403,origin);
  if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))return reply({error:"A valid receipt email is required."},400,origin);
  if(items.some(x=>SKUS[x.id].kind==="merch"))return reply({error:"Merchandise checkout must calculate address-based shipping and taxes before it can accept payment."},503,origin);
- const id=crypto.randomUUID(),token=secureToken(),tokenHash=await digest(token),now=new Date().toISOString(),money=(totalCents/100).toFixed(2);
- await env.DB.prepare("INSERT INTO orders (id,created_at,updated_at,status,currency,total_cents,email,items_json,access_hash) VALUES (?,?,?,'initializing','USD',?,?,?,?)").bind(id,now,now,totalCents,email,JSON.stringify(items),tokenHash).run();
+ // The client must preserve this attempt ID and random bearer token across retries.
+ // A retry never creates a second invoice for the same attempt, including an uncertain response.
+ const id=String(input.requestId||""),token=String(input.accessToken||"");
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id)||!/^[a-f0-9]{64}$/i.test(token))
+   return reply({error:"Missing secure checkout attempt. Refresh the store before trying again."},400,origin);
+ const tokenHash=await digest(token),now=new Date().toISOString(),money=(totalCents/100).toFixed(2),itemsJson=JSON.stringify(items);
+ const db=env.DB;
+ const inserted=await db.batch([
+   db.prepare("INSERT OR IGNORE INTO orders (id,created_at,updated_at,status,currency,total_cents,email,items_json,access_hash) VALUES (?,?,?,'initializing','USD',?,?,?,?)").bind(id,now,now,totalCents,email,itemsJson,tokenHash),
+   db.prepare("INSERT OR IGNORE INTO financial_events (event_id,order_id,event_type,invoice_id,observed_at,data_json) SELECT ?,id,'order_created',NULL,?,? FROM orders WHERE id=? AND access_hash=?").bind(id+":created",now,JSON.stringify({currency:"USD",totalCents}),id,tokenHash)
+ ]);
+ if(!inserted[0]?.meta?.changes){
+   const existing=await db.prepare("SELECT id,status,total_cents,email,items_json,access_hash,invoice_id,checkout_url FROM orders WHERE id=?").bind(id).first();
+   if(!existing||!signatureEqual(existing.access_hash,tokenHash)||existing.email!==email||existing.items_json!==itemsJson||existing.total_cents!==totalCents)
+     return reply({error:"Checkout attempt does not match the recorded order."},409,origin);
+   if(existing.checkout_url&&["awaiting_payment","processing"].includes(existing.status))
+     return reply({orderId:id,accessToken:token,checkoutUrl:checkInvoiceUrl(existing.checkout_url,env),paymentMethods:paidMethods(),totalCents},200,origin);
+   return reply({error:"This order already exists with status "+existing.status+". Check your order before retrying; no new invoice was created.",orderId:id},409,origin);
+ }
  try{
   const target=new URL(env.BTCPAY_URL);if(target.protocol!=="https:")throw new Error("BTCPay URL must use HTTPS");
   const api=new URL("/api/v1/stores/"+encodeURIComponent(env.BTCPAY_STORE_ID)+"/invoices",target);
-  const response=await fetch(api.toString(),{method:"POST",headers:{"Authorization":"token "+env.BTCPAY_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({amount:money,currency:"USD",metadata:{orderId:id,buyerEmail:email}}),signal:AbortSignal.timeout(15000)});
+  const response=await fetch(api.toString(),{method:"POST",headers:{"Authorization":"token "+env.BTCPAY_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({amount:money,currency:"USD",metadata:{orderId:id}}),signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw new Error("BTCPay API returned "+response.status);
   const invoice=await response.json();
   if(!invoice.id||!invoice.checkoutLink)throw new Error("Missing provider invoice fields");
   const checkoutUrl=checkInvoiceUrl(invoice.checkoutLink,env);
-  await env.DB.prepare("UPDATE orders SET status='awaiting_payment',invoice_id=?,checkout_url=?,updated_at=? WHERE id=?").bind(String(invoice.id),checkoutUrl,new Date().toISOString(),id).run();
+  const recordedAt=new Date().toISOString();
+  await db.batch([
+   db.prepare("UPDATE orders SET status=CASE WHEN status='initializing' THEN 'awaiting_payment' ELSE status END,invoice_id=?,checkout_url=?,updated_at=? WHERE id=? AND (invoice_id IS NULL OR invoice_id=?)").bind(String(invoice.id),checkoutUrl,recordedAt,id,String(invoice.id)),
+   journal(db,id+":invoice",id,"invoice_created",String(invoice.id),{currency:"USD",totalCents},recordedAt)
+  ]);
   return reply({orderId:id,accessToken:token,checkoutUrl,paymentMethods:paidMethods(),totalCents},201,origin);
  }catch(e){
-  await env.DB.prepare("UPDATE orders SET status='setup_error',updated_at=? WHERE id=?").bind(new Date().toISOString(),id).run();
-  return reply({error:"Unable to start the payment invoice. No charge has been made."},502,origin);
+  // A timeout can occur after the provider created an invoice. Do not mark the
+  // order as failed or create another invoice until it has been reconciled.
+  await journal(db,id+":invoice-uncertain",id,"invoice_setup_uncertain",null,{requiresReconciliation:true}).run();
+  return reply({error:"Could not confirm invoice creation. This attempt is preserved for reconciliation; do not make a second payment.",orderId:id},502,origin);
  }
 }
 function signatureEqual(a,b){if(a.length!==b.length)return false;let bad=0;for(let i=0;i<a.length;i++)bad|=a.charCodeAt(i)^b.charCodeAt(i);return bad===0}
@@ -90,33 +121,162 @@ async function webhook(req,env){
  if(!await verifyWebhook(bytes,req.headers.get("BTCPay-Sig"),env.BTCPAY_WEBHOOK_SECRET))return reply({error:"Invalid webhook signature"},401);
  let event;try{event=JSON.parse(new TextDecoder().decode(bytes))}catch{return reply({error:"Malformed payload"},400)}
  if(!event.invoiceId||event.storeId!==env.BTCPAY_STORE_ID)return reply({error:"Invalid invoice/store"},400);
- const row=await env.DB.prepare("SELECT id,status,total_cents FROM orders WHERE invoice_id=?").bind(String(event.invoiceId)).first();
- if(!row)return reply({error:"Unknown invoice"},404);
+ const db=env.DB;
  const invoice=await fetchProviderInvoice(String(event.invoiceId),env);
  if(String(invoice.id)!==String(event.invoiceId)||String(invoice.storeId)!==String(env.BTCPAY_STORE_ID))return reply({error:"Invoice mismatch"},409);
- if(Number(Math.round(Number(invoice.amount)*100))!==row.total_cents||invoice.currency!=="USD")return reply({error:"Invoice amount mismatch"},409);
+ let row=await db.prepare("SELECT id,status,total_cents,invoice_id FROM orders WHERE invoice_id=?").bind(String(event.invoiceId)).first();
+ // Recover a provider invoice created just before a network interruption by
+ // linking the verified provider metadata to the existing initializing order.
+ if(!row&&typeof invoice.metadata?.orderId==="string"){
+   row=await db.prepare("SELECT id,status,total_cents,invoice_id FROM orders WHERE id=? AND invoice_id IS NULL").bind(invoice.metadata.orderId).first();
+ }
+ if(!row)return reply({error:"Unknown invoice"},404);
+ if(invoice.metadata?.orderId!==row.id||Math.round(Number(invoice.amount)*100)!==row.total_cents||invoice.currency!=="USD")return reply({error:"Invoice amount or order mismatch"},409);
  const current=String(invoice.status);
- const status=current==="Settled"?"paid_unfulfilled":current==="Expired"?"expired":current==="Invalid"?"invalid":current==="Processing"?"processing":"awaiting_payment";
- // Never regress a confirmed order or treat merely broadcast/processing funds as delivered.
- if(row.status==="paid_unfulfilled"||row.status==="fulfilled")return reply({ok:true});
- await env.DB.prepare("UPDATE orders SET status=?,updated_at=? WHERE id=?").bind(status,new Date().toISOString(),row.id).run();
- // Fulfillment is deliberately NOT performed here: wire an audited idempotent worker first.
+ const status=current==="Settled"?"paid_unfulfilled":current==="Expired"?"expired":current==="Invalid"?"invalid":current==="Processing"?"processing":current==="New"?"awaiting_payment":null;
+ if(!status)return reply({error:"Unrecognized provider invoice status; reconcile before delivery."},409);
+ const observedAt=new Date().toISOString(),eventDigest=await digest(new TextDecoder().decode(bytes));
+ const checkoutUrl=invoice.checkoutLink?checkInvoiceUrl(invoice.checkoutLink,env):null;
+ await db.batch([
+   journal(db,row.id+":provider:"+eventDigest+":"+current,row.id,"provider_invoice_verified",String(invoice.id),{providerStatus:current,currency:invoice.currency,totalCents:row.total_cents,webhookDigest:eventDigest},observedAt),
+   db.prepare("UPDATE orders SET invoice_id=COALESCE(invoice_id,?),checkout_url=COALESCE(checkout_url,?),status=CASE WHEN status IN ('paid_unfulfilled','fulfilled') THEN status ELSE ? END,updated_at=? WHERE id=? AND (invoice_id IS NULL OR invoice_id=?)").bind(String(invoice.id),checkoutUrl,status,observedAt,row.id,String(invoice.id))
+ ]);
+ // A Settled invoice is paid_unfulfilled, never fulfilled by a webhook alone.
  return reply({ok:true});
 }
 async function orderStatus(req,env,origin,url){
  if(!env.DB)return reply({error:"Not configured"},503,origin);
- const id=url.searchParams.get("id"),token=req.headers.get("x-order-token")||url.searchParams.get("token");
+ const id=url.searchParams.get("id"),token=req.headers.get("x-order-token");
  if(!id||!token||!/^[0-9a-f-]{36}$/i.test(id)||!/^[0-9a-f]{64}$/i.test(token))return reply({error:"Missing order access"},401,origin);
  const row=await env.DB.prepare("SELECT id,status,total_cents,access_hash FROM orders WHERE id=?").bind(id).first();
  if(!row||!signatureEqual(row.access_hash,await digest(token)))return reply({error:"Order not found"},404,origin);
  return reply({orderId:row.id,status:row.status,totalCents:row.total_cents},200,origin);
 }
+// Email-verified customer recovery is independent of payment and device storage.
+function normalizeEmail(value){return typeof value==="string"?value.trim().toLowerCase():"";}
+function validEmail(value){return value.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);}
+function recoveryReady(env){return env.RECOVERY_ENABLED==="true"&&!!(env.DB&&env.RESEND_API_KEY&&env.RECOVERY_FROM&&env.RECOVERY_RATE_SECRET);}
+async function rateKey(env,value){
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.RECOVERY_RATE_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const bytes=await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(value));
+ return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function allowRecovery(db,key,max,seconds){
+ const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/seconds)*seconds;
+ const hit=await db.prepare("INSERT INTO recovery_rate (rate_key,bucket,hits) VALUES (?,?,1) ON CONFLICT(rate_key,bucket) DO UPDATE SET hits=hits+1 WHERE hits<? RETURNING hits").bind(key,bucket,max).first();
+ return !!hit;
+}
+async function boundedJSON(req,max=3000){
+ const raw=await req.text();if(raw.length>max)throw Error("Request too large");return JSON.parse(raw);
+}
+async function startRecovery(req,env,origin){
+ if(!recoveryReady(env))return reply({error:"Purchase recovery is not connected."},503,origin);
+ let body;try{body=await boundedJSON(req)}catch{return reply({error:"Invalid request."},400,origin)}
+ const email=normalizeEmail(body?.email);
+ if(!validEmail(email))return reply({error:"Enter a valid email address."},400,origin);
+ const db=env.DB,ip=req.headers.get("CF-Connecting-IP")||"unknown",now=Date.now();
+ if(!await allowRecovery(db,await rateKey(env,"mail-ip:"+ip),10,3600)||
+    !await allowRecovery(db,await rateKey(env,"mail-global"),120,3600)||
+    !await allowRecovery(db,await rateKey(env,"mail:"+email),3,3600))
+   return reply({error:"Too many recovery requests. Try again later."},429,origin);
+ const code=secureToken(),hash=await digest(code);
+ await db.prepare("INSERT INTO customer_recovery (code_hash,email,expires_at,used_at) VALUES (?,?,?,NULL)").bind(hash,email,now+15*60*1000).run();
+ try{
+   const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.RECOVERY_FROM,to:[email],subject:"GE Studios purchase recovery",text:"Your one-time Grand Element verification code:\n\n"+code+"\n\nOpen https://grandelement.com/support/ and select MY PURCHASES. Paste this code within 15 minutes. Do not share it. If you did not request it, ignore this message."}),signal:AbortSignal.timeout(15000)});
+   if(!sent.ok)throw Error("Email delivery unavailable");
+   return reply({ok:true,message:"Check your email for the one-time verification code."},200,origin);
+ }catch(_e){await db.prepare("DELETE FROM customer_recovery WHERE code_hash=? AND used_at IS NULL").bind(hash).run();return reply({error:"Verification email could not be sent. Try again later."},503,origin);}
+}
+async function finishRecovery(req,env,origin){
+ if(!recoveryReady(env))return reply({error:"Purchase recovery is not connected."},503,origin);
+ let body;try{body=await boundedJSON(req)}catch{return reply({error:"Invalid request."},400,origin)}
+ const email=normalizeEmail(body?.email),code=String(body?.code||"").trim().toLowerCase(),now=Date.now(),db=env.DB;
+ if(!validEmail(email)||!/^[a-f0-9]{64}$/.test(code))return reply({error:"Invalid or expired verification code."},401,origin);
+ if(!await allowRecovery(db,await rateKey(env,"verify-ip:"+(req.headers.get("CF-Connecting-IP")||"unknown")),30,900))return reply({error:"Try again later."},429,origin);
+ const codeHash=await digest(code),session=secureToken(),sessionHash=await digest(session);
+ // Consume once and create the session atomically.
+ const result=await db.batch([
+   db.prepare("INSERT INTO customer_sessions (session_hash,email,expires_at,created_at) SELECT ?,email,?,? FROM customer_recovery WHERE code_hash=? AND email=? AND used_at IS NULL AND expires_at>?").bind(sessionHash,now+86400000,now,codeHash,email,now),
+   db.prepare("UPDATE customer_recovery SET used_at=? WHERE code_hash=? AND email=? AND used_at IS NULL AND expires_at>?").bind(now,codeHash,email,now)
+ ]);
+ if(!result[0]?.meta?.changes)return reply({error:"Invalid or expired verification code."},401,origin);
+ return reply({ok:true,session,email,expiresAt:now+86400000},200,origin);
+}
+async function customerSession(req,env){
+ if(!env.DB)return null;
+ const match=(req.headers.get("Authorization")||"").match(/^Bearer ([a-f0-9]{64})$/);
+ if(!match)return null;
+ return env.DB.prepare("SELECT email FROM customer_sessions WHERE session_hash=? AND expires_at>?").bind(await digest(match[1]),Date.now()).first();
+}
+async function customerPurchases(req,env,origin,url){
+ const user=await customerSession(req,env);
+ if(!user)return reply({error:"Verify your email to view purchases."},401,origin);
+ const cursor=url.searchParams.get("before")||"";
+ if(cursor&&!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z\|[a-f0-9-]{36}$/i.test(cursor))return reply({error:"Invalid page cursor."},400,origin);
+ const [date,id]=cursor.split("|");
+ const sql="SELECT id,created_at,status,currency,total_cents,items_json,fulfilled_at FROM orders WHERE lower(trim(email))=?"+(cursor?" AND (created_at<? OR (created_at=? AND id<?))":"")+" ORDER BY created_at DESC,id DESC LIMIT 51";
+ const query=env.DB.prepare(sql),result=await (cursor?query.bind(user.email,date,date,id):query.bind(user.email)).all();
+ const rows=result.results||[],more=rows.length>50,orders=rows.slice(0,50).map(({items_json,...row})=>({...row,items:JSON.parse(items_json)}));
+ const last=orders.at(-1);
+ return reply({ok:true,orders,nextCursor:more&&last?last.created_at+"|"+last.id:null},200,origin);
+}
+async function customerLogout(req,env,origin){
+ const match=(req.headers.get("Authorization")||"").match(/^Bearer ([a-f0-9]{64})$/);
+ if(match&&env.DB)await env.DB.prepare("DELETE FROM customer_sessions WHERE session_hash=?").bind(await digest(match[1])).run();
+ return reply({ok:true},200,origin);
+}
+// The backup agent reports successful independent readback and isolated restoration.
+async function lastBackup(env){
+ if(!env.DB)return null;
+ try{return await env.DB.prepare("SELECT completed_at,archive_id,sha256,order_count,event_count FROM financial_backup_runs ORDER BY completed_at DESC LIMIT 1").first()}catch{return null}
+}
+function backupFresh(row){return !!row&&Date.now()-row.completed_at<=36*60*60*1000&&row.completed_at<=Date.now()+5*60*1000;}
+async function paymentReady(env){return enabled(env)&&!!env.FINANCE_BACKUP_TOKEN&&backupFresh(await lastBackup(env));}
+async function backupProof(req,env){
+ const auth=req.headers.get("Authorization")||"";
+ if(!env.FINANCE_BACKUP_TOKEN||!signatureEqual(auth,"Bearer "+env.FINANCE_BACKUP_TOKEN))return reply({error:"Backup agent authorization required."},401);
+ if(!env.DB)return reply({error:"Database not bound."},503);
+ let b;try{b=await boundedJSON(req)}catch{return reply({error:"Invalid backup proof."},400)}
+ if(!b||!/^ge-finance-[0-9TZ-]+-[a-f0-9]{12}\.sql\.gebackup$/.test(String(b.archiveId||""))||!/^[a-f0-9]{64}$/.test(String(b.sha256||""))||!Number.isSafeInteger(b.completedAt)||Math.abs(Date.now()-b.completedAt)>15*60*1000||!Number.isSafeInteger(b.orderCount)||b.orderCount<0||!Number.isSafeInteger(b.eventCount)||b.eventCount<0||b.restoreVerified!==true||b.remoteReadback!==true)
+  return reply({error:"Incomplete or stale backup evidence."},400);
+ await env.DB.prepare("INSERT OR IGNORE INTO financial_backup_runs (archive_id,completed_at,sha256,order_count,event_count) VALUES (?,?,?,?,?)").bind(b.archiveId,b.completedAt,b.sha256,b.orderCount,b.eventCount).run();
+ return reply({ok:true},200);
+}
+async function financeRead(req,env){
+ const auth=req.headers.get("Authorization")||"";
+ if(!env.FINANCE_ADMIN_TOKEN||!signatureEqual(auth,"Bearer "+env.FINANCE_ADMIN_TOKEN))return reply({ok:false,error:"Owner financial authorization required."},401);
+ if(!env.DB)return reply({ok:false,error:"Private orders database not bound."},503);
+ try{
+  const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first();
+  const events=await env.DB.prepare("SELECT COUNT(*) AS count FROM financial_events").first();
+  const recent=await env.DB.prepare("SELECT id,created_at,status,total_cents FROM orders ORDER BY created_at DESC LIMIT 50").all();
+  const missing=[];
+  const backup=await lastBackup(env);
+  if(!recoveryReady(env))missing.push("Verified customer email recovery not connected");
+  if(!backupFresh(backup))missing.push("Independent backup and restore not verified within 36 hours");
+  if(env.PAYMENTS_ENABLED!=="true")missing.push("Payments disabled");
+  if(!env.BTCPAY_URL||!env.BTCPAY_STORE_ID||!env.BTCPAY_API_KEY||!env.BTCPAY_WEBHOOK_SECRET)missing.push("BTCPay connection not configured");
+  if(env.AQUA_RECEIVING_VERIFIED!=="true")missing.push("AQUA receiving wallet not verified");
+  if(env.FINANCIAL_RECORDS_AUDITED!=="true")missing.push("Financial records and recovery not audited");
+  if(env.DELIVERY_AUDITED!=="true")missing.push("Delivery not audited");
+  if(env.DIGITAL_DELIVERY_READY!=="true")missing.push("Digital delivery not connected");
+  if(env.RADIO_ACCESS_READY!=="true")missing.push("Radio access not connected");
+  if(env.MERCH_CHECKOUT_READY!=="true")missing.push("Gear fulfillment not connected");
+  return reply({ok:true,ready:await paymentReady(env),recoveryConfigured:recoveryReady(env),backup:backup?{...backup,fresh:backupFresh(backup)}:null,orderCount:Number(count.count),eventCount:Number(events.count),orders:recent.results||[],missing});
+ }catch(_e){return reply({ok:false,error:"Private ledger schema or database unavailable."},503);}
+}
 export default {async fetch(request,env){
  const url=new URL(request.url),origin=request.headers.get("Origin")||"";
+ if(url.pathname==="/internal/finance"&&request.method==="GET")return financeRead(request,env);
+ if(url.pathname==="/internal/backup-proof"&&request.method==="POST")return backupProof(request,env);
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(origin)});
- if(url.pathname==="/health"&&request.method==="GET")return reply({service:"GE Studios BTCPay Checkout",ready:enabled(env),catalogVersion:CATALOG_VERSION,paymentMethods:enabled(env)?paidMethods():[]},200,origin);
+ if(url.pathname==="/health"&&request.method==="GET"){const ready=await paymentReady(env);return reply({service:"GE Studios BTCPay Checkout",ready,recoveryReady:recoveryReady(env),catalogVersion:CATALOG_VERSION,paymentMethods:ready?paidMethods():[]},200,origin);}
  if(url.pathname==="/webhooks/btcpay"&&request.method==="POST")return webhook(request,env);
  if(!requestAllowed(request))return reply({error:"Origin not allowed"},403,origin);
+ if(url.pathname==="/customer/recover/start"&&request.method==="POST")return startRecovery(request,env,origin);
+ if(url.pathname==="/customer/recover/verify"&&request.method==="POST")return finishRecovery(request,env,origin);
+ if(url.pathname==="/customer/purchases"&&request.method==="GET")return customerPurchases(request,env,origin,url);
+ if(url.pathname==="/customer/logout"&&request.method==="POST")return customerLogout(request,env,origin);
  if(url.pathname==="/checkout"&&request.method==="POST")return createOrder(request,env,origin);
  if(url.pathname==="/order"&&request.method==="GET")return orderStatus(request,env,origin,url);
  return reply({error:"Not found"},404,origin);

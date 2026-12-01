@@ -21,6 +21,7 @@ section{background:rgba(7,24,39,.9);border:1px solid rgba(115,205,255,.2);border
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{display:block;font-size:calc(12px * var(--scale));font-weight:850;color:#d7f0ff}label span{display:block;margin-bottom:5px}
 input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{width:100%;padding:10px;border:1px solid #28516d;border-radius:10px;background:#04111e;color:#fff}textarea{min-height:90px;resize:vertical}.check{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #21435c;border-radius:10px;background:#051521}.check input{width:21px;height:21px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.editScreen{background:#134664;border-color:#77d9ff}.rangeRow{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center}.rangeRow input{width:100%}
 .album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}
+.brAboutSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.brAboutSections button{min-height:44px;white-space:normal}.brAboutSections button[aria-pressed=true]{background:#1481b3;border-color:#a3eaff}.brAboutCopyGroup[hidden],#brAboutCopyPanel[hidden],#brAboutIntroPanel[hidden]{display:none!important}.brAboutCopyGroup{display:grid;gap:12px}.brAboutCopyGroup label{display:grid;gap:5px}.brAboutCopyGroup textarea{min-height:100px}
 .aboutEditorShell{margin-top:10px;border:1px solid rgba(120,205,255,.28);border-radius:16px;overflow:hidden;background:#000}
 .aboutToolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:9px;background:#061522;border-bottom:1px solid rgba(120,205,255,.22)}
 .aboutToolbar button,.aboutToolbar select,.aboutToolbar input[type=color]{height:36px;min-width:38px;padding:6px 9px;border-radius:9px}
@@ -715,7 +716,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </style>
 <link rel="stylesheet" href="./music-router.css?v=20261123-album-order-playlist-save-v1">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261128-radio55-nav">
-<link rel="stylesheet" href="./save-center.css?v=20261128-radio55-nav">
+<script src="../modules/hidden-text-config.js?v=20261130"></script>
+<link rel="stylesheet" href="./save-center.css?v=20261130-gear-finance-hidden">
 </head>
 <body>
 <div id="lockScreen">
@@ -763,6 +765,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brTabWelcome" type="button" role="tab" data-tab="welcome" aria-selected="true">WELCOME</button>
   <button id="brTabAbout" type="button" role="tab" data-tab="about" aria-selected="false">ABOUT</button>
   <button id="brTabUniverse" type="button" role="tab" data-tab="universe" aria-selected="false">UNIVERSE</button>
+  <button id="brTabHiddentext" type="button" role="tab" data-tab="hiddentext" aria-selected="false">HIDDEN TEXT</button>
+  <button id="brTabGear" type="button" role="tab" data-tab="gear" aria-selected="false">GEAR</button>
+  <button id="brTabFinance" type="button" role="tab" data-tab="finance" aria-selected="false">FINANCE</button>
   <button id="brTabGames" type="button" role="tab" data-tab="games" aria-selected="false">GAMES</button>
   <button id="brTabMusic" type="button" role="tab" data-tab="music" aria-selected="false" hidden aria-hidden="true" tabindex="-1" style="display:none!important">MUSIC (MOVED TO RADIO)</button>
   <button id="brTabRadio" type="button" role="tab" data-tab="radio" aria-selected="false">RADIO</button>
@@ -820,8 +825,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <section data-br-tab="about">
   <h2>ABOUT</h2>
-  <p>Edit the About wording in the same size, width, spacing, alignment and glow used on the website.</p>
-  <div class="aboutEditorShell">
+  <p>Choose any About section to edit its public wording. Links, buttons, time-zone values and runtime functionality remain unchanged. Press SAVE TO GITHUB to publish.</p>
+  <div id="brAboutSections" class="brAboutSections" role="group" aria-label="About editing sections"></div>
+  <p id="brAboutCopyStatus" role="status" aria-live="polite">Loading all About sections…</p>
+  <div class="aboutEditorShell" id="brAboutIntroPanel">
     <div class="aboutToolbar" id="aboutToolbar">
       <button type="button" data-cmd="bold" title="Bold"><b>B</b></button>
       <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
@@ -845,6 +852,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <div id="aboutIntro" class="aboutLiveText" contenteditable="true" spellcheck="true"></div>
     </div>
   </div>
+  <div id="brAboutCopyPanel" hidden></div>
   <input id="aboutOpacity" type="hidden" value="96"><span id="aboutOpacityValue" hidden>96%</span>
   
 </section>
@@ -878,30 +886,68 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </section>
 
 
-<section data-br-tab="universe" id="brMerchControls">
-  <h2>MERCHANDISE</h2>
-  <p>Control the shirt and hat floating through space. Changes take effect after PUBLISH.</p>
+<section data-br-tab="gear" id="brMerchControls">
+  <h2>GEAR</h2>
+  <p>Control the shirt and hat floating through space. Press SAVE TO GITHUB to publish Gear settings.</p>
+  <div class="grid"><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">OPEN GE GEAR STOREFRONT</a><button type="button" data-open-br="finance">AQUA</button></div>
   <div class="grid">
-    <label><span>MERCHANDISE size (%)</span><input id="brMerchSize" type="number" min="25" max="250" step="5" value="100"></label>
-    <label><span>MERCHANDISE speed (%)</span><input id="brMerchSpeed" type="number" min="25" max="400" step="5" value="100"></label>
-    <label><span>MERCHANDISE rotation (%)</span><input id="brMerchRotation" type="number" min="0" max="400" step="5" value="100"></label>
-    <label><span>MERCHANDISE direction</span><select id="brMerchDirection"><option value="normal">CLOCKWISE</option><option value="reverse">COUNTERCLOCKWISE</option></select></label>
+    <label><span>GEAR size (%)</span><input id="brMerchSize" type="number" min="25" max="250" step="5" value="100"></label>
+    <label><span>GEAR speed (%)</span><input id="brMerchSpeed" type="number" min="25" max="400" step="5" value="100"></label>
+    <label><span>GEAR rotation (%)</span><input id="brMerchRotation" type="number" min="0" max="400" step="5" value="100"></label>
+    <label><span>GEAR direction</span><select id="brMerchDirection"><option value="normal">CLOCKWISE</option><option value="reverse">COUNTERCLOCKWISE</option></select></label>
     <label><span>ENTRY direction</span><select id="brMerchEntryDirection"><option value="random">RANDOM LEFT / RIGHT</option><option value="left">FROM LEFT</option><option value="right">FROM RIGHT</option></select></label>
     <label><span>ENTRY timing</span><select id="brMerchEntryTiming"><option value="random">RANDOM INTERVAL</option><option value="fixed">FIXED INTERVAL</option></select></label>
     <label><span>ENTRY minimum (seconds)</span><input id="brMerchEntryMin" type="number" min="5" max="600" step="1" value="45"></label>
     <label><span>ENTRY maximum (seconds)</span><input id="brMerchEntryMax" type="number" min="5" max="600" step="1" value="75"></label>
-    <label><span>MERCHANDISE quantity</span><select id="brMerchQuantity"><option value="2">BOTH ITEMS</option><option value="1">HAT ONLY</option><option value="0">HIDE BOTH</option></select></label>
+    <label><span>GEAR quantity</span><select id="brMerchQuantity"><option value="2">BOTH ITEMS</option><option value="1">HAT ONLY</option><option value="0">HIDE BOTH</option></select></label>
   </div>
   <p class="brMerchHelp">100% is normal. The hat is already 25% smaller than its original size.</p>
   <div class="brMerchSaveTools" style="display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid #417994;border-radius:10px;background:#061d2e">
-    <button id="brMerchSave" class="primary" type="button" style="min-height:54px;font-size:16px;font-weight:900">SAVE MERCHANDISE TO LIVE WEBSITE</button>
-    <button id="brMerchReload" type="button" style="min-height:44px">RELOAD SAVED MERCHANDISE</button>
+    <button id="brMerchReload" type="button" style="min-height:44px">RELOAD SAVED GEAR</button>
     <p id="brMerchSaveStatus" role="status" aria-live="polite" style="margin:0;font-size:13px;overflow-wrap:anywhere">
       These controls save only floating shirt and hat settings. Live website changes appear after GitHub Pages deployment.
     </p>
   </div>
 </section>
 
+<section data-br-tab="finance" id="brFinance">
+  <h2>FINANCE</h2>
+  <h3>AQUA · PAYMENT CONNECTION</h3>
+  <p>One private financial ledger for Gear, music, radio and distribution. AQUA receives funds; it is not the accounting ledger. Never enter seed phrases or private keys in Back Room.</p>
+  <button type="button" id="brFinanceRefresh">CHECK AQUA &amp; FINANCIAL VAULT</button>
+  <p id="brFinanceStatus" role="status" aria-live="polite">Not checked. Payment acceptance remains locked until provisioning and verification are complete.</p>
+  <h3>TRANSACTIONS</h3>
+  <p id="brFinanceLedgerStatus">Private orders have not been verified.</p>
+  <div id="brFinanceOrders"></div>
+  <h3>CUSTOMER PURCHASE RECOVERY</h3>
+  <p id="brFinanceRecoveryStatus" role="status">Not verified. Purchases must be recoverable on another device using a verified receipt email.</p>
+  <a href="../support/#my-purchases" target="_blank" rel="noopener noreferrer">OPEN CUSTOMER PURCHASE RECOVERY</a>
+  <h3>INDEPENDENT BACKUPS &amp; RESTORE</h3>
+  <p id="brFinanceBackupStatus" role="status">No backup verification received.</p>
+  <p>Encrypted daily backups are copied to an independent provider and restore-checked by the backup agent. New payments remain locked if backup evidence is more than 36 hours old.</p>
+  <h3>ACCOUNTING &amp; DISTRIBUTION</h3>
+  <p>Payment reconciliation, delivery/access records, royalties, tax exports and rights must still be connected and verified before accepting real payments.</p>
+  <a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">VIEW GEAR STOREFRONT</a>
+</section>
+<section data-br-tab="hiddentext" id="brHiddenText">
+  <h2>HIDDEN TEXT</h2>
+  <h3>HIDDEN TEXT · UNIVERSE DISCOVERIES</h3>
+  <p>These are public website messages. Turn individual messages on or off, edit them, or add new ones. SAVE TO GITHUB publishes the list and appearance settings.</p>
+  <label class="check"><input type="checkbox" id="brHiddenEnabled" checked> ENABLE HIDDEN TEXT</label>
+  <div class="grid">
+    <label>DESKTOP MESSAGE COUNT<input id="brHiddenDesktop" type="number" min="0" max="40" step="1" value="12"></label>
+    <label>PHONE MESSAGE COUNT<input id="brHiddenMobile" type="number" min="0" max="40" step="1" value="3"></label>
+    <label>REVEAL MODE<select id="brHiddenMode"><option value="cursor">CURSOR / TOUCH</option><option value="timed">TIMED</option><option value="both">BOTH</option></select></label>
+    <label>TIME BETWEEN REVEALS (SECONDS)<input id="brHiddenInterval" type="number" min="5" max="600" step="1" value="30"></label>
+    <label>VISIBLE DURATION (SECONDS)<input id="brHiddenDuration" type="number" min="1" max="60" step="1" value="4"></label>
+    <label>CURSOR REVEAL RADIUS (%)<input id="brHiddenRadius" type="number" min="1" max="30" step="1" value="3"></label>
+    <label>TEXT OPACITY (%)<input id="brHiddenOpacity" type="number" min="10" max="100" step="1" value="100"></label>
+    <label class="check"><input type="checkbox" id="brHiddenRandom" checked> RANDOM MESSAGE ORDER</label>
+  </div>
+  <div id="brHiddenRows" aria-label="Hidden messages"></div>
+  <button id="brHiddenAdd" type="button">ADD HIDDEN TEXT</button>
+  <p id="brHiddenStatus" role="status" aria-live="polite">Loading existing messages…</p>
+</section>
 <section data-br-tab="games">
   <h2>GAMES AVAILABLE</h2>
   <p>Choose which games appear in the public Game Control. Each game keeps its own options.</p>
@@ -1034,7 +1080,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <option value="planets-touch">PLANETS TOUCHING</option>
       <option value="planets-gap">PLANETS WITH GAP</option>
     </select>
-    <p id="brAlbumUniverseLayoutStatus" role="status" style="font-size:12px;margin:5px 0">Controls the public album layout. Publish Live to apply to every device.</p>
+    <p id="brAlbumUniverseLayoutStatus" role="status" style="font-size:12px;margin:5px 0">Controls the public album layout. SAVE TO GITHUB to apply to every device.</p>
   </section>
   <section id="brShuffleButtonSettings" aria-label="Shuffle button design" style="padding:10px 0;margin:8px 0 16px">
     <label for="brShuffleButtonStyle" style="display:block;font-weight:800;margin-bottom:7px">SHUFFLE BUTTON DESIGN</label>
@@ -1415,20 +1461,21 @@ window.GE_BACKROOM_SHOW_MUSIC=function(){
 };
 function installBackroomTabs(){
   const nav=$('backroomTabs'),tabButtons=[...nav.querySelectorAll('button[data-tab]:not([hidden])')];
-  const categories=['website','welcome','about','universe','games','music','radio','moon','gate','access','fans','scores','presets'],panelCategories=[...categories,'playlists'],panels=new Map();
+  const categories=['website','welcome','about','universe','hiddentext','gear','finance','games','music','radio','moon','gate','access','fans','scores','presets'],panelCategories=[...categories,'playlists'],panels=new Map();
   const sections=[...document.querySelectorAll('#backroomMain > section[data-br-tab]')];
   // The four owner jobs are always visible. Less-used pages live in one drawer.
-  const primaryTabs=['website','radio','access','fans'];
+  const primaryTabs=['website','radio','gear','finance','access','fans'];
   const secondaryGroups=[
-    {label:'WEBSITE',tabs:['welcome','about','universe']},
+    {label:'WEBSITE',tabs:['welcome','about','universe','hiddentext']},
     {label:'OTHER SETTINGS',tabs:['games','moon','gate','scores']}
   ];
   const secondaryCategories=secondaryGroups.flatMap(group=>group.tabs);
+  const websiteTools=document.createElement('div');websiteTools.id='brWebsiteTools';websiteTools.hidden=true;
   const moreTools=document.createElement('details');moreTools.id='brMoreTools';
   const moreSummary=document.createElement('summary');
-  moreSummary.textContent='WEBSITE TOOLS';
+  moreSummary.textContent='MORE TOOLS';
   moreTools.appendChild(moreSummary);
-  nav.setAttribute('aria-label','Main controls: Website, Radio, Access Codes, Fans, Save');
+  nav.setAttribute('aria-label','Main controls: Website, Radio, Gear, Finance, Access Codes, Fans, Save');
   // Place only three primary editors plus the single SAVE control in the
   // visible bar. Previously SAVE was stranded BEFORE the moved tab buttons.
   // Move hidden legacy tabs out of the grid without deleting their handlers.
@@ -1454,9 +1501,11 @@ function installBackroomTabs(){
       const button=tabButtons.find(item=>item.dataset.tab===tab);
       if(button)buttons.appendChild(button);
     }
-    section.append(title,buttons);moreTools.appendChild(section);
+    section.append(title,buttons);websiteTools.appendChild(section);
   }
-  nav.insertAdjacentElement('afterend',moreTools);
+  nav.insertAdjacentElement('afterend',websiteTools);
+  websiteTools.insertAdjacentElement('afterend',moreTools);
+  const albumView=$('brAlbumUniverseSettings');if(albumView)moreTools.appendChild(albumView);
   let accessView='access';
   const accessSubnav=document.createElement('nav');
   accessSubnav.id='brAccessViews';accessSubnav.setAttribute('aria-label','Access views');accessSubnav.hidden=true;
@@ -1479,7 +1528,7 @@ function installBackroomTabs(){
     const heading=section.querySelector(':scope > h2');if(!heading)continue;
     // The GATE tab contains a single settings section: no duplicate section
     // heading or '+' gate to click through. Display its fields immediately.
-    if(category==='website'||category==='gate'||category==='welcome'||category==='about'||category==='access'||category==='fans'||category==='radio'||category==='playlists'||category==='moon'||category==='music'){
+    if(category==='gear'||category==='finance'||category==='hiddentext'||category==='website'||category==='gate'||category==='welcome'||category==='about'||category==='access'||category==='fans'||category==='radio'||category==='playlists'||category==='moon'||category==='music'){
       heading.remove();
       section.classList.add('brDirectSection');
       continue;
@@ -1576,9 +1625,9 @@ function installBackroomTabs(){
     if(tab==='website')window.GE_BACKROOM_SHOW_PLAYER_PROFILE?.();
     for(const button of tabButtons){const active=button.dataset.tab===topTab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;if(active&&focus)button.focus({preventScroll:true});}
     const secondary=secondaryCategories.includes(tab);
-    moreTools.hidden=!(tab==='website'||secondary);
-    moreTools.open=!moreTools.hidden;
-    moreSummary.textContent='WEBSITE TOOLS';
+    websiteTools.hidden=!(tab==='website'||secondary);
+    moreTools.hidden=!(tab==='website'||secondary||tab==='radio');
+    moreTools.open=false;
     $('brTabWebsite')?.classList.toggle('brParentActive',secondary);
     try{sessionStorage.setItem('GE_BACKROOM_ACTIVE_TAB_V1',tab)}catch(_e){}
     window.GE_BACKROOM_TAB_SELECTED?.(tab);
@@ -2183,10 +2232,108 @@ function aboutPlainLinesFromHtml(raw){
   }
   return lines;
 }
+let geHiddenLegacy=[],geHiddenReady=false,geHiddenDirty=false;
+async function geHiddenLoadLegacy(){
+  if(Array.isArray(cfg?.hiddenText?.entries)||Array.isArray(publisherBase?.hiddenText?.entries)){geHiddenReady=true;return;}
+  try{
+    const response=await fetch('../data/hidden.txt',{cache:'no-store'});
+    if(!response.ok)throw Error('Existing message file unavailable');
+    geHiddenLegacy=window.GE_HIDDEN_TEXT_CONFIG.legacy(await response.text());
+    if(!geHiddenLegacy.length)throw Error('Existing message file is empty');
+    geHiddenReady=true;
+  }catch(error){geHiddenReady=false;$('brHiddenStatus').textContent=String(error.message||error);}
+}
+function geHiddenChanged(){geHiddenDirty=true;$('brHiddenStatus').textContent='UNSAVED HIDDEN TEXT CHANGES';}
+function geHiddenRow(entry){
+  const row=document.createElement('div');row.className='brHiddenRow';
+  const enabled=document.createElement('input');enabled.type='checkbox';enabled.checked=entry.enabled!==false;enabled.setAttribute('aria-label','Enable this message');
+  const input=document.createElement('input');input.type='text';input.maxLength=240;input.value=entry.text||'';input.placeholder='Enter message';input.setAttribute('aria-label','Hidden message text');
+  const remove=document.createElement('button');remove.type='button';remove.textContent='REMOVE';remove.addEventListener('click',()=>{row.remove();geHiddenChanged()});
+  enabled.addEventListener('change',geHiddenChanged);input.addEventListener('input',geHiddenChanged);
+  row.append(enabled,input,remove);$('brHiddenRows').appendChild(row);
+}
+function geHiddenPopulate(){
+  const raw=cfg?.hiddenText??publisherBase?.hiddenText;
+  const h=window.GE_HIDDEN_TEXT_CONFIG.normalize(raw,geHiddenLegacy);
+  for(const [id,value] of Object.entries({brHiddenDesktop:h.desktopCount,brHiddenMobile:h.mobileCount,brHiddenMode:h.revealMode,brHiddenInterval:h.intervalSeconds,brHiddenDuration:h.durationSeconds,brHiddenRadius:h.revealRadius,brHiddenOpacity:h.opacity}))$(id).value=value;
+  $('brHiddenEnabled').checked=h.enabled;$('brHiddenRandom').checked=h.randomOrder;
+  $('brHiddenRows').replaceChildren();h.entries.forEach(geHiddenRow);
+  geHiddenDirty=false;
+  $('brHiddenAdd').disabled=!geHiddenReady;
+  $('brHiddenStatus').textContent=geHiddenReady?h.entries.length+' messages loaded · '+h.entries.filter(e=>e.enabled).length+' enabled.':'NOT LOADED · Existing message file unavailable; saving disabled.';
+}
+function geHiddenCollect(){
+  if(!geHiddenReady)throw Error('Existing messages have not loaded.');
+  const num=(id,min,max)=>{const v=$(id).valueAsNumber;if(!Number.isInteger(v)||v<min||v>max)throw Error($(id).parentElement.textContent.trim()+' must be '+min+'–'+max);return v};
+  const entries=[...$('brHiddenRows').children].map(row=>({text:row.querySelector('input[type=text]').value.trim(),enabled:row.querySelector('input[type=checkbox]').checked})).filter(e=>e.text);
+  return window.GE_HIDDEN_TEXT_CONFIG.normalize({enabled:$('brHiddenEnabled').checked,desktopCount:num('brHiddenDesktop',0,40),mobileCount:num('brHiddenMobile',0,40),revealMode:$('brHiddenMode').value,intervalSeconds:num('brHiddenInterval',5,600),durationSeconds:num('brHiddenDuration',1,60),revealRadius:num('brHiddenRadius',1,30),opacity:num('brHiddenOpacity',10,100),randomOrder:$('brHiddenRandom').checked,entries});
+}
+$('brHiddenAdd').addEventListener('click',()=>{if(!geHiddenReady||$('brHiddenRows').children.length>=200)return;geHiddenRow({text:'',enabled:true});geHiddenChanged();$('brHiddenRows').lastElementChild.querySelector('input[type=text]').focus()});
+for(const id of ['brHiddenEnabled','brHiddenDesktop','brHiddenMobile','brHiddenMode','brHiddenInterval','brHiddenDuration','brHiddenRadius','brHiddenOpacity','brHiddenRandom'])$(id).addEventListener('input',geHiddenChanged);
+const GE_ABOUT_GROUPS=[['intro','INTRODUCTION'],['language','LANGUAGE'],['background','BACKGROUNDS'],['clock','BLUE SUN CLOCK'],['universe','UNIVERSE INSTRUCTIONS'],['offline','OFFLINE'],['games','GAMES'],['contact','SUPPORT & CONTACT']];
+let geAboutDefinitions=[],geAboutFields=new Map(),geAboutGroup='intro',geAboutLoaded=false;
+async function geAboutLoad(){
+  geAboutLoaded=false;
+  try{
+    const response=await fetch('../index.html',{cache:'no-store'});
+    if(!response.ok)throw Error('About source unavailable');
+    const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+    geAboutDefinitions=[...doc.querySelectorAll('#about [data-about-copy]')].map(node=>({
+      key:node.dataset.aboutCopy,label:node.dataset.aboutLabel,kind:node.dataset.aboutKind||'short',text:node.textContent.trim()
+    }));
+    const keys=new Set(geAboutDefinitions.map(x=>x.key));
+    if(keys.size!==geAboutDefinitions.length||!GE_ABOUT_GROUPS.slice(1).every(([group])=>geAboutDefinitions.some(x=>x.key.startsWith(group+'.'))))
+      throw Error('Complete About section definitions not available yet');
+    geAboutLoaded=true;
+  }catch(_e){geAboutDefinitions=[];}
+}
+function geAboutSelect(group){
+  geAboutGroup=group;
+  $('brAboutIntroPanel').hidden=group!=='intro';
+  $('brAboutCopyPanel').hidden=group==='intro';
+  for(const node of $('brAboutCopyPanel').children)node.hidden=node.dataset.group!==group;
+  for(const button of $('brAboutSections').children)button.setAttribute('aria-pressed',String(button.dataset.group===group));
+}
+function geAboutPopulate(){
+  const nav=$('brAboutSections'),host=$('brAboutCopyPanel');
+  const current=publisherBase?.about?.copy??cfg?.about?.copy??{};
+  nav.replaceChildren();host.replaceChildren();geAboutFields=new Map();
+  for(const [group,title] of GE_ABOUT_GROUPS){
+    const button=document.createElement('button');button.type='button';button.textContent=title;button.dataset.group=group;
+    button.disabled=group!=='intro'&&!geAboutLoaded;button.addEventListener('click',()=>geAboutSelect(group));nav.append(button);
+    if(group==='intro'||!geAboutLoaded)continue;
+    const panel=document.createElement('div');panel.className='brAboutCopyGroup';panel.dataset.group=group;
+    for(const field of geAboutDefinitions.filter(x=>x.key.startsWith(group+'.'))){
+      const label=document.createElement('label'),name=document.createElement('span');
+      name.textContent=field.label;label.append(name);
+      const input=document.createElement(field.kind==='long'?'textarea':'input');
+      if(field.kind!=='long')input.type='text';
+      input.maxLength=2000;input.value=typeof current[field.key]==='string'?current[field.key]:field.text;
+      input.addEventListener('input',()=>{mark();$('brAboutCopyStatus').textContent='UNSAVED ABOUT CHANGES';});
+      label.append(input);panel.append(label);geAboutFields.set(field.key,{...field,input});
+    }
+    host.append(panel);
+  }
+  $('brAboutCopyStatus').textContent=geAboutLoaded?'All '+geAboutDefinitions.length+' labels and descriptions loaded, plus the original rich-text introduction.':'Full About source not available. Introduction remains editable; all existing section settings are preserved.';
+  geAboutSelect(geAboutLoaded?geAboutGroup:'intro');
+}
+function geCollectAbout(){
+  const aboutHtml=cleanAboutHtml($('aboutIntro').innerHTML);
+  const old=cfg.about||{},copy={...(publisherBase?.about?.copy??old.copy??{})};
+  for(const [key,field] of geAboutFields){
+    const value=field.input.value.trim();
+    if(field.kind==='short'&&!value)throw Error(field.label+' must not be empty.');
+    if(value===field.text)delete copy[key];else copy[key]=value;
+  }
+  const next={...old,intro:aboutPlainLinesFromHtml(aboutHtml),html:aboutHtml,richTextVersion:2};
+  if(Object.keys(copy).length||old.copy)next.copy=copy;
+  return next;
+}
 function populate(){
+  geHiddenPopulate();geGearDirty=false;geAboutPopulate();
   $('brRadioPlaybackMode').value=cfg.music?.radioPlaybackMode==='album'?'album':'shuffle';
   $('brAlbumUniverseLayout').value=['squares','planets-touch','planets-gap'].includes((cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode))?(cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode):'planets-touch';
-  $('brAlbumUniverseLayoutStatus').textContent='Publish Live to apply to every device.';
+  $('brAlbumUniverseLayoutStatus').textContent='SAVE TO GITHUB to apply to every device.';
   $('brShuffleButtonStyle').value=cfg.albums?.shuffleButtonStyle==='classic'?'classic':'planets';
   $('brShuffleButtonStyleStatus').textContent='Publish to apply globally.';
   cfg.visual=cfg.visual||{};cfg.visual.welcome=Object.assign({x:50,y:50,panelOpacity:78,width:72,height:56,fontScale:100,textAlign:'center'},cfg.visual.welcome||{});cfg.visual.about=Object.assign({x:50,y:50,panelOpacity:96,width:86,height:78,fontScale:100,textAlign:'center'},cfg.visual.about||{});
@@ -2227,7 +2374,7 @@ function populate(){
   field('radioMoonDistanceMobile',moon.distanceMobile??1.1);
   renderAlbums();if(brMasterLoaded)brMasterRender();dirty=false;setStatus('READY');
 }
-$('brAlbumUniverseLayout').addEventListener('change',()=>{mark();$('brAlbumUniverseLayoutStatus').textContent='Unsaved layout. Publish Live to apply globally.'});
+$('brAlbumUniverseLayout').addEventListener('change',()=>{mark();$('brAlbumUniverseLayoutStatus').textContent='Unsaved layout. SAVE TO GITHUB to apply globally.'});
 $('brShuffleButtonStyle').addEventListener('change',()=>{mark();$('brShuffleButtonStyleStatus').textContent='Unsaved design. Publish to apply globally.'});
 $('brRadioPlaybackMode').addEventListener('change',mark);
 function collect(){
@@ -2243,7 +2390,7 @@ function collect(){
     if(!prev.bodyHtml||textOf(prev.bodyHtml)!==body)cfg.welcome.bodyHtml=escapeHtml(body);
     if(!prev.contactHtml||textOf(prev.contactHtml)!==contactText)cfg.welcome.contactHtml=escapeHtml(contactText);
   }
-  {const aboutHtml=cleanAboutHtml($('aboutIntro').innerHTML);cfg.about={intro:aboutPlainLinesFromHtml(aboutHtml),html:aboutHtml,richTextVersion:2};}
+  cfg.about=geCollectAbout();
   cfg.visual=cfg.visual||{};
   // Unrelated Back Room settings must never overwrite published EQ presets.
   if(publisherBase){
@@ -2254,13 +2401,7 @@ function collect(){
   cfg.albums=cfg.albums||{};cfg.albums.layout=$('planetLayout').value;cfg.albums.visible=[];cfg.albums.bios=cfg.albums.bios||{};
   $('albums').querySelectorAll('.album').forEach(box=>{const n=box.dataset.album,k=albumKey(n);if(box.querySelector('.albumVisible').checked)cfg.albums.visible.push(n);cfg.albums.bios[k]={year:box.querySelector('.year').value.trim(),energy:box.querySelector('.energy').value.trim(),bio:box.querySelector('.bio').value.trim()}});
   cfg.easySettings=cfg.easySettings||{};numberIds.forEach(id=>cfg.easySettings[id]=Number($(id).value)||0);
-  const merchBounded=(id,min,max,def)=>Math.max(min,Math.min(max,Number($(id).value)||def));
-  cfg.merchandise={...(cfg.merchandise||{}),size:merchBounded('brMerchSize',25,250,100),
-    speed:merchBounded('brMerchSpeed',25,400,100),rotation:Math.max(0,Math.min(400,Number($('brMerchRotation').value)||0)),
-    direction:$('brMerchDirection').value==='reverse'?'reverse':'normal',quantity:Number($('brMerchQuantity').value),
-    entryDirection:$('brMerchEntryDirection').value,entryTiming:$('brMerchEntryTiming').value,
-    entryMinSeconds:merchBounded('brMerchEntryMin',5,600,45),entryMaxSeconds:merchBounded('brMerchEntryMax',5,600,75)};
-  if(cfg.merchandise.entryMaxSeconds<cfg.merchandise.entryMinSeconds)cfg.merchandise.entryMaxSeconds=cfg.merchandise.entryMinSeconds;
+  // Gear settings are published only by the scoped Gear handler.
   cfg.games={...(cfg.games||{}),
     points:$('gamePoints').checked,pockets:$('gamePockets').checked,planets:$('gamePlanets').checked,
     golf:$('gameGolf').checked,gravity:$('gameGravity').checked,body:$('gameBody').checked,flight:$('gameFlight').checked,
@@ -2310,7 +2451,8 @@ $('radioMoonGlow').addEventListener('input',()=>{$('radioMoonGlowValue').textCon
 // Sections move from <main> into #backroomTabPanels during tab setup.
 // Listen on the actual mounted controls or edits never mark the draft as dirty.
 document.querySelectorAll('#backroomTabPanels input,#backroomTabPanels textarea,#backroomTabPanels select').forEach(e=>{
-  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],#brMasterSection'))return;
+  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],[data-br-tab="hiddentext"],#brMasterSection'))return;
+  if(e.closest('[data-br-tab="gear"]')){e.addEventListener('input',()=>{geGearDirty=true;$('brMerchSaveStatus').textContent='UNSAVED GEAR CHANGES';});return;}
   if(!['backroomTextSize','welcomeOpacity','aboutOpacity'].includes(e.id))e.addEventListener('input',mark);
 });
 $('planetLayout').addEventListener('change',()=>{
@@ -2573,76 +2715,100 @@ function geMerchRemember(saved){
   }catch(_e){}
 }
 let geMerchBusy=false;
+let geGearDirty=false;
 async function geMerchAction(save){
-  const status=$('brMerchSaveStatus'),saveButton=$('brMerchSave'),loadButton=$('brMerchReload');
-  if(geMerchBusy)return;
-  if(!serverAuthenticated||!token()){
-    status.textContent='NOT SAVED · Sign in to Back Room again to publish merchandise.';
-    return;
-  }
-  if(save&&!publisherBase){
-    status.textContent='NOT SAVED · Published baseline unavailable. Reload Back Room first.';
-    return;
-  }
+  const status=$('brMerchSaveStatus'),loadButton=$('brMerchReload');
+  if(geMerchBusy)return {ok:false,error:'Gear save or reload is already running.'};
+  const fail=message=>{status.textContent='NOT SAVED · '+message;return {ok:false,error:message};};
+  if(!serverAuthenticated||!token())return fail('Sign in to Back Room again.');
+  if(save&&!publisherBase)return fail('Published baseline unavailable. Reload Back Room first.');
   let proposed;
-  try{if(save)proposed=geMerchEditorValues()}
-  catch(error){status.textContent='NOT SAVED · '+String(error.message||error);return;}
-  geMerchBusy=true;saveButton.disabled=true;loadButton.disabled=true;
-  status.textContent=save?'SAVING MERCHANDISE THROUGH OWNER PUBLISHER…':'LOADING LIVE MERCHANDISE SETTINGS…';
+  try{if(save)proposed=geMerchEditorValues();}catch(error){return fail(String(error.message||error));}
+  geMerchBusy=true;loadButton.disabled=true;
+  const controls=[...$('brMerchControls').querySelectorAll('input,select')];controls.forEach(e=>e.disabled=true);
+  status.textContent=save?'SAVING GEAR THROUGH OWNER PUBLISHER…':'LOADING SAVED GEAR…';
   let committed='';
   try{
-    if(save){
-      const response=await api('/manage/merchandise',{
-        method:'POST',timeoutMs:25000,
-        body:JSON.stringify({merchandise:proposed,expectedMerchandise:publisherBase.merchandise||{}})
-      });
+    const baseline=publisherBase?.merchandise||{};
+    const unchanged=save&&Object.keys(proposed).every(key=>proposed[key]===baseline[key]);
+    if(save&&!unchanged){
+      const response=await api('/manage/merchandise',{method:'POST',timeoutMs:25000,
+        body:JSON.stringify({merchandise:proposed,expectedMerchandise:baseline})});
       const result=await response.json().catch(()=>({}));
-      if(!response.ok||!result.ok)throw Error(result.error||'Merchandise publishing failed (HTTP '+response.status+').');
+      if(!response.ok||!result.ok)throw Error(result.error||'Gear publisher failed (HTTP '+response.status+').');
       committed=String(result.commit||'');
       if(!committed)throw Error('Publisher did not provide a GitHub commit confirmation.');
     }
     const verifyResponse=await api('/manage/merchandise',{method:'GET',timeoutMs:20000});
     const verified=await verifyResponse.json().catch(()=>({}));
-    if(!verifyResponse.ok||!verified.ok||!verified.merchandise)
-      throw Error('Cannot read merchandise back from published GitHub settings.');
+    if(!verifyResponse.ok||!verified.ok||!verified.merchandise)throw Error('Cannot read Gear back from published GitHub settings.');
     if(save&&Object.keys(proposed).some(key=>verified.merchandise[key]!==proposed[key]))
-      throw Error('The published merchandise values did not match the requested settings.');
+      throw Error('Published Gear differs from your settings. Reload saved Gear before retrying.');
     geMerchReflect(verified.merchandise);
-    geMerchRemember(verified.merchandise);
-    status.textContent=save?
-      'PUBLISHED AND VERIFIED · '+committed.slice(0,10)+
-      ' · SPEED '+verified.merchandise.speed+'% · SIZE '+verified.merchandise.size+
-      '% · ROTATION '+verified.merchandise.rotation+'%. Refresh the public site after Pages deployment.':
-      'LOADED LIVE · SPEED '+(verified.merchandise.speed??100)+
-      '% · SIZE '+(verified.merchandise.size??100)+
-      '% · ROTATION '+(verified.merchandise.rotation??100)+'%.';
+    geMerchRemember(verified.merchandise);geGearDirty=false;
+    status.textContent=save?(unchanged?'GEAR · NO CHANGES · published values verified.':'PUBLISHED AND VERIFIED · '+committed.slice(0,12)+' · Refresh the public site after deployment.'):'LOADED LIVE GEAR SETTINGS.';
+    return {ok:true,unchanged,commit:committed,paths:['merchandise']};
   }catch(error){
-    status.textContent=(committed?'GITHUB COMMIT MADE, BUT VERIFICATION FAILED · ':'NOT SAVED · ')+
-      String(error.message||error);
-  }finally{geMerchBusy=false;saveButton.disabled=false;loadButton.disabled=false;}
+    const message=(committed?'GitHub commit made, but verification failed · ':'')+String(error.message||error);
+    return fail(message);
+  }finally{geMerchBusy=false;loadButton.disabled=false;controls.forEach(e=>e.disabled=false);}
 }
-$('brMerchSave').addEventListener('click',()=>void geMerchAction(true));
-$('brMerchReload').addEventListener('click',()=>void geMerchAction(false));
+window.GE_BACKROOM_SAVE_GEAR=()=>geMerchAction(true);
+$('brMerchReload').addEventListener('click',()=>{if(confirm('Reload published Gear settings and discard unsaved Gear edits?'))void geMerchAction(false);});
+$('brFinanceRefresh').addEventListener('click',async()=>{
+  const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders');
+  if(button.disabled)return;
+  const recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
+  button.disabled=true;status.textContent='Checking private financial service…';ledger.textContent='Checking order records…';recovery.textContent='Checking recovery…';backup.textContent='Checking backup evidence…';orders.replaceChildren();
+  try{
+    const response=await api('/manage/finance',{method:'GET',timeoutMs:20000});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.ok!==true)throw Error(result.error||'Private financial service not verified.');
+    status.textContent=result.ready===true?'Payment service reports ready; verify AQUA receipt and recovery independently.':'NOT READY · '+(result.missing||[]).join(' · ');
+    ledger.textContent='Private order ledger verified · '+result.orderCount+' recorded orders · '+result.eventCount+' journal events · latest 50 orders shown.';
+    recovery.textContent=result.recoveryConfigured===true?'Email verification configured. Cross-device recovery must pass a real email test.':'NOT CONNECTED · Verified email provider or recovery service missing.';
+    const proof=result.backup;
+    backup.textContent=proof?(proof.fresh?'BACKUP AGENT VERIFIED · ':'STALE BACKUP · ')+new Date(proof.completed_at).toLocaleString()+' · '+proof.order_count+' orders · '+proof.event_count+' journal events · SHA-256 '+proof.sha256:'NOT VERIFIED · No independent backup/restore proof received.';
+    for(const order of result.orders||[]){
+      const row=document.createElement('p');
+      row.textContent=order.id+' · '+order.created_at+' · '+order.status+' · $'+(order.total_cents/100).toFixed(2);
+      orders.appendChild(row);
+    }
+  }catch(error){status.textContent='NOT VERIFIED · '+String(error.message||error);ledger.textContent='Financial records unavailable. This is not a zero balance or zero-order confirmation.';recovery.textContent='NOT VERIFIED · Financial service unavailable.';backup.textContent='NOT VERIFIED · Financial service unavailable.';}
+  finally{button.disabled=false;}
+});
 
 // Public website settings are saved only by the authenticated Cloudflare
 // Publisher, which uses an automatically renewable GitHub App installation.
-const GE_GITHUB_PUBLIC_FIELDS=['welcome','about','visual','albums','easySettings','merchandise','games','gateTiming','radioMoon'];
+const GE_GITHUB_PUBLIC_FIELDS=['welcome','about','visual','albums','easySettings','games','gateTiming','radioMoon'];
 function geGithubSame(a,b){return JSON.stringify(a)===JSON.stringify(b)}
 /* Central SAVE action: compare each public field to the owner's loaded
    baseline, patch ONLY edited keys through the signed Cloudflare publisher,
    then verify the exact values by re-reading GitHub. Existing master radio,
    station, playlists, Vault and music routing stay untouched. */
+window.GE_BACKROOM_MORE_TOOLS_DIRTY=()=>!!publisherBase&&$('brMoreTools').open&&$('brAlbumUniverseLayout').value!==(publisherBase.albums?.albumUniverseMode??publisherBase.music?.albumUniverseMode??'planets-touch');
 window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY=()=>!!publisherBase&&($('brRadioPlaybackMode').value!==(publisherBase.music?.radioPlaybackMode||'shuffle')||$('brAlbumUniverseLayout').value!==(publisherBase.albums?.albumUniverseMode??publisherBase.music?.albumUniverseMode??'planets-touch')||$('brShuffleButtonStyle').value!==(publisherBase.albums?.shuffleButtonStyle==='classic'?'classic':'planets'));
-window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(){
+window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
  if(!serverAuthenticated||!token())throw Error('Back Room owner login required. Sign in again.');
  if(!publisherBase)throw Error('The published website baseline did not load. Reopen Back Room before saving.');
- collect();
- const paths=GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
- for(const name of ['startupEnabled','firstTrack','radioPlaybackMode']){
+ if(onlyPath==='hiddenText'){
+   if(!geHiddenReady)throw Error('Existing hidden messages did not load. Nothing saved.');
+   if(!geHiddenDirty)return {ok:true,unchanged:true};
+   cfg.hiddenText=geHiddenCollect();
+ }else if(onlyPath==='about'){
+   cfg.about=geCollectAbout();
+ }else if(onlyPath==='albumLayout'){
+   cfg.albums={...(cfg.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value};
+ }else collect();
+ const albumOnly=onlyPath==='albumLayout'?{...(publisherBase.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value}:null;
+ const paths=onlyPath==='hiddenText'?(!geGithubSame(cfg.hiddenText,publisherBase.hiddenText)?['hiddenText']:[]):onlyPath==='about'?(!geGithubSame(cfg.about,publisherBase.about)?['about']:[]):albumOnly?(!geGithubSame(albumOnly,publisherBase.albums)?['albums']:[]):GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
+ for(const name of onlyPath?[]:['startupEnabled','firstTrack','radioPlaybackMode']){
    if(!geGithubSame(cfg.music?.[name]??null,publisherBase.music?.[name]??null))
      paths.push('music.'+name);
  }
  if(!paths.length){
+   if(onlyPath==='hiddenText'){geHiddenDirty=false;$('brHiddenStatus').textContent='NO CHANGES · HIDDEN TEXT';}
+   if(onlyPath==='about')$('brAboutCopyStatus').textContent='NO ABOUT CHANGES';
    setStatus('GITHUB · ALL WEBSITE SETTINGS ARE ALREADY SAVED.');
    return {ok:true,unchanged:true};
  }
@@ -2655,7 +2821,7 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(){
      changes[path]=clone(cfg.music[path.slice(6)]??null);
      expected[path]=clone(publisherBase.music?.[path.slice(6)]??null);
    }else{
-     changes[path]=clone(cfg[path]??null);
+     changes[path]=clone(path==='albums'&&albumOnly?albumOnly:cfg[path]??null);
      expected[path]=clone(publisherBase[path]??null);
    }
  }
@@ -2683,7 +2849,9 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(){
  try{localStorage.setItem(WORK_KEY,JSON.stringify(cfg))}catch(_e){}
  $('brAlbumUniverseLayoutStatus').textContent='Published and verified · '+result.commit.slice(0,12);
  $('brShuffleButtonStyleStatus').textContent='Published and verified · '+result.commit.slice(0,12);
- dirty=false;setStatus('GITHUB SAVE VERIFIED · '+result.commit.slice(0,12)+
+ if(paths.includes('hiddenText')){geHiddenDirty=false;$('brHiddenStatus').textContent='PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);}
+ if(paths.includes('about'))$('brAboutCopyStatus').textContent='ABOUT PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);
+ if(!onlyPath)dirty=false;setStatus('GITHUB SAVE VERIFIED · '+result.commit.slice(0,12)+
    ' · '+paths.join(', ').toUpperCase()+' · Website Pages deployment follows.');
  return {ok:true,commit:result.commit,paths};
 };
@@ -2998,6 +3166,7 @@ function installUnifiedSiteEdits(){
       if(!intro){intro=d.createElement('div');intro.className='aboutIntro';about.prepend(intro)}
       if(cfg.about?.html)intro.innerHTML=cleanAboutHtml(cfg.about.html);
       else intro.innerHTML=introArrayToHtml(cfg.about?.intro||[]);
+      $('editorFrame').contentWindow.GE_APPLY_ABOUT_COPY?.(cfg.about?.copy);
       watchEditable(intro,'about');
       cleans.push(attachWindowEditor(w,about,av,()=>{dirty=true},{centered:true}));
     }
@@ -5522,7 +5691,7 @@ async function refreshFanPlaylistVault(){
 $('brFanPlaylistsRefresh').addEventListener('click',()=>void refreshFanPlaylistVault());
 function improveBackroomLabels(){
   // Only format setting labels; do not alter their underlying input IDs or values.
-  const keywords=['MINI BODY','AUTOPILOT','MERCHANDISE','METEOR','SOUL','BODY','PLANET','RADIO','MOON','GATE','WELCOME','ABOUT','MUSIC','GAME','FAN','SCORE','PRESET','DEFAULT','MAXIMUM','MINIMUM','CONTACT','TITLE','MESSAGE','ARRANGEMENT','SAVED','TEXT','PLAYER','ACCESS','SHUFFLE'];
+  const keywords=['MINI BODY','AUTOPILOT','GEAR','METEOR','SOUL','BODY','PLANET','RADIO','MOON','GATE','WELCOME','ABOUT','MUSIC','GAME','FAN','SCORE','PRESET','DEFAULT','MAXIMUM','MINIMUM','CONTACT','TITLE','MESSAGE','ARRANGEMENT','SAVED','TEXT','PLAYER','ACCESS','SHUFFLE'];
   document.querySelectorAll('main label > span:not(.brReadableLabel)').forEach(span=>{
     if(span.querySelector('input,select,textarea,button,b,strong,small')||span.closest('.check,.brGameOptionRow,.aboutToolbar'))return;
     const text=span.textContent.trim();if(!text||text.length>90)return;
@@ -5591,8 +5760,10 @@ async function bootBackroom(){
   applyText(savedText||90);
   improveBackroomLabels();
   publisherBase=await repoLive().catch(()=>null);
-  cfg=localDraft()||publisherBase;
+  cfg=localDraft()||(publisherBase?clone(publisherBase):null);
+  if(cfg&&publisherBase){cfg.merchandise=clone(publisherBase.merchandise||{});if(publisherBase.hiddenText)cfg.hiddenText=clone(publisherBase.hiddenText);}
   if(!cfg)throw Error('No cached draft or published public settings are available');
+  await Promise.all([geHiddenLoadLegacy(),geAboutLoad()]);
   populate();
   await Promise.allSettled([loadMusic(),checkServerGithub(),brPublicPlayerLoad()]);
   window.GE_BACKROOM_MASTER_READY=true;
@@ -5610,7 +5781,7 @@ async function bootBackroom(){
     setStatus('LOCAL-ONLY BACK ROOM · No private publisher session. Vault playlists and access codes cannot be saved until reconnected.');
   }
 }
-addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+addEventListener('beforeunload',e=>{if(dirty||geGearDirty||geHiddenDirty){e.preventDefault();e.returnValue=''}});
 // Revalidate an existing owner session automatically; public visitors stay locked.
 // Reuse a valid private Vault session; the embedded GitHub publisher remains locked
 // until its encrypted credential is unlocked with the Back Room passcode.
@@ -5738,7 +5909,7 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
 <script src="./music-router.js?v=20261128-radio55-nav"></script>
 <script src="./music-section-nav.js?v=20261128-radio55-nav"></script>
-<script src="./save-center.js?v=20261129-radio-mode"></script>
+<script src="./save-center.js?v=20261130-gear-finance-hidden"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

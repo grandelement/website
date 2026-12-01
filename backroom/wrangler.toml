@@ -40,3 +40,9 @@ GITHUB_BRANCH = "main"
 #
 # Until this binding is configured, the Back Room upload endpoint returns
 # an explicit 503 error and does NOT pretend any audio was uploaded.
+
+# FINANCE: provision the payment Worker and its D1 database first.
+# Set a separate matching FINANCE_ADMIN_TOKEN secret on both Workers.
+# [[services]]
+# binding = "GE_FINANCE"
+# service = "ge-support-payments"

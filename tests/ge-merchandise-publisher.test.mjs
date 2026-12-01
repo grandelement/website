@@ -74,7 +74,11 @@ try {
   assert.equal(response.status,401,'Owner access always required for publishing');
   assert.equal(putCount,1,'Only one valid authenticated request made a GitHub commit');
 
-  assert.ok(backroom.includes('id="brMerchSave"'));
+  assert.ok(backroom.includes('data-tab="gear"'));
+  assert.ok(backroom.includes('data-br-tab="gear" id="brMerchControls"'));
+  assert.ok(backroom.includes('window.GE_BACKROOM_SAVE_GEAR=()=>geMerchAction(true)'));
+  assert.ok(backroom.includes('cfg=localDraft()||(publisherBase?clone(publisherBase):null)'));
+  assert.ok(backroom.includes('data-open-br="finance">AQUA'));
   assert.ok(backroom.includes('id="brMerchReload"'));
   assert.ok(backroom.includes("api('/manage/merchandise'"));
   assert.match(homepage,/font-size:13px!important;line-height:1\.1!important;/);

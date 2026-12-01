@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
 const read=path=>fs.readFileSync(path,'utf8');
 const htmlFiles=['index.html','backroom/index.html','radio/index.html','radio/ge-dj.html'];
 const scripts=[
-  'ge-vault-client.js','ge-dream.js','ge-device-view.js','ge-accessibility.js',
+  'ge-vault-client.js','ge-dream.js','ge-device-view.js','ge-accessibility.js','modules/hidden-text-config.js',
   'radio/website-live.js','radio/ge-home-gate-stop.js',
   'radio/ge-imac-studio.js','radio/ge-vault-drilldown.js','sw.js','radio/sw.js'
 ];

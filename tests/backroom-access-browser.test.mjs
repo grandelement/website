@@ -115,7 +115,7 @@ try{
    throw Error('Access Codes did not initialize on a real mobile browser: '+
      JSON.stringify(debug)+' PAGE ERRORS '+JSON.stringify(errors.slice(-7)));
  }
- // Real browser regression for the four prominent jobs and the collapsed tools.
+ // Real browser regression for all six owner departments and the single SAVE.
  const initialNavigation=await page.evaluate(()=>({
    main:[...document.querySelectorAll('#backroomTabs button[data-tab]:not([hidden])')].map(b=>b.textContent.trim()),
    controls:[...document.querySelectorAll('#backroomTabs > button:not([hidden])')].map(b=>b.textContent.trim()),
@@ -123,10 +123,10 @@ try{
    moreClosed:!document.getElementById('brMoreTools')?.open,
    fansVisible:getComputedStyle(document.getElementById('brTabFans')).display!=='none'
  }));
- assert.deepEqual(initialNavigation.main,['RADIO','ACCESS CODES','FANS'],
+ assert.deepEqual(initialNavigation.main,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS'],
    'Radio contains the consolidated Music editor; Access Codes and Fans are separate');
- assert.deepEqual(initialNavigation.controls,['RADIO','ACCESS CODES','FANS','SAVE'],
-   'SAVE must be in the fourth navigation position, beside FANS');
+ assert.deepEqual(initialNavigation.controls,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS','SAVE TO VAULT'],
+   'One contextual SAVE must follow all six departments');
  assert.equal(initialNavigation.saveVisible,true);
  assert.equal(initialNavigation.moreClosed,true,'Secondary controls stay collapsed by default');
  assert.equal(initialNavigation.fansVisible,true,'Fans must be a direct main navigation button');
@@ -135,6 +135,28 @@ try{
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,
    'ACCESS CODES must return to codes even after visiting FANS');
+ // Verify the actual full application on a phone, tablet and desktop.
+ for(const width of [390,768,1280]){
+   await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:2});
+   await page.click('#brTabGear');
+   assert.equal(await page.$eval('#brPanel-gear',el=>el.hidden),false);
+   assert.equal(await page.$eval('#brMerchControls',el=>!!el.getBoundingClientRect().height),true);
+   assert.equal(await page.$eval('#brTabGear',el=>el.getAttribute('aria-selected')),'true');
+   await page.click('#brPanel-gear [data-open-br="finance"]');
+   assert.equal(await page.$eval('#brPanel-finance',el=>el.hidden),false);
+   assert.equal(await page.$eval('#brFinanceRefresh',el=>el.disabled),false);
+   await page.click('#brTabWebsite');
+   assert.equal(await page.$eval('#brWebsiteTools',el=>el.hidden),false);
+   await page.click('#brTabAbout');
+   assert.equal(await page.$eval('#brPanel-about',el=>el.hidden),false);
+   assert.equal(await page.$eval('#brAboutSections',el=>el.children.length),8);
+   await page.click('#brTabHiddentext');
+   assert.equal(await page.$eval('#brPanel-hiddentext',el=>el.hidden),false);
+   await page.click('#brTabAccess');
+   assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false);
+ }
+ await page.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+ await page.click('#brTabWebsite');
  await page.evaluate(()=>{
    window.__geMoreClicks=[];
    document.addEventListener('click',e=>{
@@ -152,6 +174,7 @@ try{
  });
  if(!moreDiag.open)console.error('MORE TOOLS CLICK DIAGNOSTIC',JSON.stringify(moreDiag));
  assert.equal(moreDiag.open,true,'MORE TOOLS expands');
+ assert.equal(await page.$eval('#brAlbumUniverseSettings',el=>el.closest('#brMoreTools')?.id),'brMoreTools','Album View belongs to More Tools');
  await page.click('#brTabWelcome');
  assert.equal(await page.$eval('#brPanel-welcome',el=>el.hidden),false,'WELCOME opens website settings');
  assert.equal(await page.$eval('#brMoreTools',el=>el.open),false,'More Tools collapses after selection');
@@ -170,7 +193,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('GITHUB VERIFIED'),{timeout:10000});
  assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),1);
  await page.click('#brTabAccess');
- console.log('PASS: RADIO ACCESS FANS SAVE, collapsed More Tools and one GitHub website action');
+ console.log('PASS: six departments, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
  await page.click('#brTabFans');
  const readsBefore={...sourceReads};
  await page.click('#brVaultReconnect');

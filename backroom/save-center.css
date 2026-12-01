@@ -1,9 +1,9 @@
 /* Single Back Room navigation source.
    Forty-eight superseded nav rules were removed from historical inline styles.
-   The only persistent choices are RADIO, ACCESS CODES, FANS and SAVE. */
+   Persistent departments: WEBSITE, RADIO, GEAR, FINANCE, ACCESS CODES, FANS and SAVE. */
 #backroomMain #backroomTabs{
   position:static!important;top:auto!important;z-index:auto!important;
-  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;
   grid-auto-flow:row!important;align-items:stretch!important;
   gap:8px!important;width:100%!important;min-width:0!important;
   box-sizing:border-box!important;margin:0 -14px 10px!important;
@@ -41,6 +41,10 @@
   outline:3px solid #fff!important;outline-offset:2px!important
 }
 #backroomMain #brLegacyTabMount[hidden]{display:none!important}
+@media(min-width:601px) and (max-width:1000px){
+  #backroomMain #backroomTabs{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #backroomMain #backroomTabs > #brTopSave{grid-column:1/-1!important}
+}
 @media(max-width:600px){
   #backroomMain #backroomTabs{
     grid-template-columns:repeat(2,minmax(0,1fr))!important;
@@ -66,7 +70,6 @@
    handlers remain in DOM for safe context-specific dispatch and regression. */
 #backroomMain #save,
 #backroomMain #publishLive,
-#backroomMain #brMerchSave,
 #backroomMain #brRouteSave,
 #backroomMain #brPlaylistSave,
 #backroomMain #brMasterSave,
@@ -78,3 +81,10 @@
 #backroomMain #brAccessSave{
   display:none!important
 }
+
+#backroomMain #brWebsiteTools[hidden]{display:none!important}
+#backroomMain #brWebsiteTools{margin:8px 0 14px;min-width:0}
+#backroomMain #brMoreTools #brAlbumUniverseSettings{padding:10px 12px!important}
+#backroomMain .brHiddenRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0}
+#backroomMain .brHiddenRow input[type=text]{min-width:0;width:100%;box-sizing:border-box}
+#backroomMain .brHiddenRow button{min-height:44px}

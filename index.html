@@ -212,7 +212,7 @@ Preserve together:
   /* Hidden text (above FX, below objects) */
   .layer-hiddentext{ position:fixed; inset:0; pointer-events:none; z-index:4; }
   .phrase{ position:absolute; color:#cfe9ff; font-weight:700; text-shadow:0 2px 8px rgba(0,0,0,.9); opacity:0; transition:opacity .5s ease; pointer-events:auto; }
-  .phrase.show{ opacity:1; }
+  .phrase.show{ opacity:var(--ge-phrase-opacity,1); }
   .phrase.pinned{ color:#fff; text-decoration:underline; }
 
   /* Sun + Moon */
@@ -1773,6 +1773,7 @@ body.nine-planet-active.nine-six-pocket #blueSunPoolPocket{display:none!importan
 
 </style>
 
+<script src="./modules/hidden-text-config.js?v=20261130"></script>
 <script id="ge-site-config-loader">
 (()=>{
   const params=new URLSearchParams(location.search);
@@ -4143,13 +4144,13 @@ body.ge-home-radio-ready #mini #geHomeRadioLink{
 
   <!-- Same original store photos; only visible product silhouette passes through space. -->
   <div id="geMerchFlybys">
-    <a class="geMerchFlyby geMerchFlyby--shirt" href="./support/?section=merch" aria-label="View Grand Element white T-shirt in Merchandise" data-merch-product="tee-white" title="GE WHITE T-SHIRT">
+    <a class="geMerchFlyby geMerchFlyby--shirt" href="./support/?section=merch" aria-label="View Grand Element white T-shirt in GE Gear" data-merch-product="tee-white" title="GE WHITE T-SHIRT">
       <svg class="geMerchArt" viewBox="0 0 675 718" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <defs><clipPath id="geMerchShirtSilhouette" clipPathUnits="userSpaceOnUse"><path d="M109,71 L96,85 L70,122 L0,238 L3,243 L5,242 L79,297 L101,320 L107,317 L112,322 L112,398 L98,714 L102,716 L441,711 L569,715 L570,675 L551,313 L554,311 L566,320 L576,315 L627,273 L632,265 L667,240 L670,241 L674,237 L672,220 L630,166 L627,169 L623,165 L593,115 L557,66 L529,50 L423,4 L410,2 L375,13 L333,16 L301,12 L289,13 L252,1 L156,43 Z"/></clipPath></defs>
         <image href="./support/assets/white-tee.png" x="0" y="-239" width="1254" height="1254" clip-path="url(#geMerchShirtSilhouette)"/>
       </svg>
     </a>
-    <a class="geMerchFlyby geMerchFlyby--hat" href="./support/?section=merch" aria-label="View Grand Element blue trucker hat in Merchandise" data-merch-product="hat-blue" title="GE TRUCKER HAT">
+    <a class="geMerchFlyby geMerchFlyby--hat" href="./support/?section=merch" aria-label="View Grand Element blue trucker hat in GE Gear" data-merch-product="hat-blue" title="GE TRUCKER HAT">
       <svg class="geMerchArt" viewBox="0 0 665 506" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
         <defs><clipPath id="geMerchHatSilhouette" clipPathUnits="userSpaceOnUse"><path d="M626,134 L605,107 L585,87 L556,66 L498,39 L470,30 L429,23 L427,11 L412,2 L388,2 L377,9 L375,18 L308,26 L276,34 L239,48 L206,67 L176,95 L159,119 L148,142 L137,175 L116,294 L116,308 L119,313 L27,394 L2,419 L1,427 L5,432 L20,433 L31,441 L80,441 L213,473 L281,500 L303,504 L323,504 L375,492 L418,469 L473,423 L507,389 L510,379 L557,380 L568,376 L619,373 L624,368 L646,366 L652,369 L661,359 L663,352 L661,264 L652,208 L642,174 Z"/></clipPath></defs>
         <image href="./support/assets/hat-blue.png" x="-565" y="-354" width="1254" height="1254" clip-path="url(#geMerchHatSilhouette)"/>
@@ -4396,55 +4397,55 @@ body.ge-home-radio-ready #mini #geHomeRadioLink{
 
      
       <div class="aboutSection" id="aboutLanguageSection">
-        <h3 id="geLanguageOptionLabel">LANGUAGE</h3>
-        <label for="geLanguagePreference" class="small">Choose the language for this website and Grand Element Radio.</label>
+        <h3 id="geLanguageOptionLabel" data-about-copy="language.heading" data-about-label="Language heading">LANGUAGE</h3>
+        <label for="geLanguagePreference" class="small" data-about-copy="language.description" data-about-label="Language description" data-about-kind="long">Choose the language for this website and Grand Element Radio.</label>
         <select id="geLanguagePreference" aria-label="Preferred interface language" style="display:block;width:min(340px,100%);min-height:44px;margin:8px auto;background:#061a30;color:#f2faff;border:1px solid #6dc7ef;border-radius:9px;padding:8px 12px;font:600 16px system-ui"></select>
-        <p class="small">Saved in this browser. A new international visitor can choose once when first arriving.</p>
+        <p class="small" data-about-copy="language.note" data-about-label="Language instructions" data-about-kind="long">Saved in this browser. A new international visitor can choose once when first arriving.</p>
       </div>
       <div class="aboutSection" id="aboutBackgroundSection">
         <div class="toggleRow">
-          <button class="pill" id="aboutBgToggle" type="button" aria-expanded="true" aria-controls="aboutBgControls"><b>BACKGROUND CONTROLS</b></button>
+          <button class="pill" id="aboutBgToggle" type="button" aria-expanded="true" aria-controls="aboutBgControls"><b data-about-copy="background.heading" data-about-label="Background heading">BACKGROUND CONTROLS</b></button>
         </div>
         <div class="details" id="aboutBgControls" style="display:block;text-align:center">
-          <div class="small" style="margin-bottom:7px">Choose the universe background. OFF removes the background image.</div>
+          <div class="small" style="margin-bottom:7px" data-about-copy="background.description" data-about-label="Background instructions" data-about-kind="long">Choose the universe background. OFF removes the background image.</div>
           <div id="aboutBgButtons" role="group" aria-label="Website background">
-            <button class="gameButton" id="aboutBgPrev" type="button" aria-label="Previous universe background">◀ PREVIOUS</button>
-            <button class="gameButton" id="aboutBgNext" type="button" aria-label="Next universe background">NEXT ▶</button>
-            <button class="gameButton" id="aboutBgOff" type="button">OFF</button>
+            <button class="gameButton" id="aboutBgPrev" type="button" aria-label="Previous universe background" data-about-copy="background.previous" data-about-label="Previous button">◀ PREVIOUS</button>
+            <button class="gameButton" id="aboutBgNext" type="button" aria-label="Next universe background" data-about-copy="background.next" data-about-label="Next button">NEXT ▶</button>
+            <button class="gameButton" id="aboutBgOff" type="button" data-about-copy="background.off" data-about-label="Off button">OFF</button>
           </div>
           <div id="aboutBgStatus" class="small" role="status" aria-live="polite" style="margin:7px 0 10px">BACKGROUND 1 OF 16</div>
           <div id="geSunClockSection">
-            <div class="toggleRow"><div class="pill"><b>BLUE SUN CLOCK · TIME ZONE</b></div></div>
+            <div class="toggleRow"><div class="pill"><b data-about-copy="clock.heading" data-about-label="Clock heading">BLUE SUN CLOCK · TIME ZONE</b></div></div>
             <div style="text-align:center">
           <select id="geSunClockTimezone" aria-label="Blue Sun clock time zone" style="width:min(100%,340px);background:#06182b;color:white;border:1px solid #64b4e8;border-radius:9px;padding:8px">
-            <option value="auto">AUTOMATIC · DEVICE TIME ZONE</option>
-            <option value="local">DEVICE TIME ZONE · NO IP LOOKUP</option>
-            <option value="America/New_York">NEW YORK · EASTERN</option>
-            <option value="America/Chicago">CHICAGO · CENTRAL</option>
-            <option value="America/Denver">DENVER · MOUNTAIN</option>
-            <option value="America/Phoenix">PHOENIX · ARIZONA</option>
-            <option value="America/Los_Angeles">LOS ANGELES · PACIFIC</option>
-            <option value="America/Anchorage">ANCHORAGE · ALASKA</option>
-            <option value="Pacific/Honolulu">HONOLULU · HAWAII</option>
-            <option value="UTC">UTC</option>
-            <option value="Europe/London">LONDON</option>
-            <option value="Europe/Paris">PARIS</option>
-            <option value="Asia/Tokyo">TOKYO</option>
-            <option value="Australia/Sydney">SYDNEY</option>
+            <option value="auto" data-about-copy="clock.automatic" data-about-label="Automatic option">AUTOMATIC · DEVICE TIME ZONE</option>
+            <option value="local" data-about-copy="clock.local" data-about-label="Device time zone option">DEVICE TIME ZONE · NO IP LOOKUP</option>
+            <option value="America/New_York" data-about-copy="clock.newyork" data-about-label="New York option">NEW YORK · EASTERN</option>
+            <option value="America/Chicago" data-about-copy="clock.chicago" data-about-label="Chicago option">CHICAGO · CENTRAL</option>
+            <option value="America/Denver" data-about-copy="clock.denver" data-about-label="Denver option">DENVER · MOUNTAIN</option>
+            <option value="America/Phoenix" data-about-copy="clock.phoenix" data-about-label="Phoenix option">PHOENIX · ARIZONA</option>
+            <option value="America/Los_Angeles" data-about-copy="clock.losangeles" data-about-label="Los Angeles option">LOS ANGELES · PACIFIC</option>
+            <option value="America/Anchorage" data-about-copy="clock.anchorage" data-about-label="Anchorage option">ANCHORAGE · ALASKA</option>
+            <option value="Pacific/Honolulu" data-about-copy="clock.honolulu" data-about-label="Honolulu option">HONOLULU · HAWAII</option>
+            <option value="UTC" data-about-copy="clock.utc" data-about-label="UTC option">UTC</option>
+            <option value="Europe/London" data-about-copy="clock.london" data-about-label="London option">LONDON</option>
+            <option value="Europe/Paris" data-about-copy="clock.paris" data-about-label="Paris option">PARIS</option>
+            <option value="Asia/Tokyo" data-about-copy="clock.tokyo" data-about-label="Tokyo option">TOKYO</option>
+            <option value="Australia/Sydney" data-about-copy="clock.sydney" data-about-label="Sydney option">SYDNEY</option>
           </select>
           <div id="geSunClockReadout" style="font-size:11px;opacity:.8;margin-top:6px" aria-live="off"></div>
             </div>
           </div>
           <div style="margin-top:10px">
-            <button class="gameButton" id="aboutBgHelpToggle" type="button" aria-expanded="false" aria-controls="bgHelp">HOW THE UNIVERSE WORKS ▾</button>
+            <button class="gameButton" id="aboutBgHelpToggle" type="button" aria-expanded="false" aria-controls="bgHelp"><span data-about-copy="universe.heading" data-about-label="Universe help button">HOW THE UNIVERSE WORKS</span> <span id="aboutBgHelpArrow" aria-hidden="true">▾</span></button>
             <div id="bgHelp" style="display:none;text-align:left;margin-top:10px">
-              <div style="margin-bottom:8px"><b>STORY / UNIVERSE VIEWING:</b> Normal mode is the free-form Grand Element universe. Change the dimensional background, move through the scene, interact with the Sun, planets, Bodies, souls/comets, hidden text and music without having to play the arcade game.</div>
+              <div style="margin-bottom:8px"><b data-about-copy="universe.storyTitle" data-about-label="Story heading">STORY / UNIVERSE VIEWING:</b> <span data-about-copy="universe.story" data-about-label="Story description" data-about-kind="long">Normal mode is the free-form Grand Element universe. Change the dimensional background, move through the scene, interact with the Sun, planets, Bodies, souls/comets, hidden text and music without having to play the arcade game.</span></div>
           <ul>
-            <li><b>Blue Sun</b>: "Click" Teleport to another dimension. Move wherever you want.</li>
-            <li><b>Album Planets</b>: Tap once to enlarge the planet and open its album information. Drag/throw for free-space planet physics.</li>
-            <li><b>GE Soul particles (Comets)</b>: Continuous random flow. Click and throw. Similar apparent sizes can enter quantum reactions; rare souls have larger interaction fields.</li>
-            <li><b>GE Bodies</b>: The large center target is touch-friendly: one tap stops/starts the Body, two taps broadcast expanding radio-frequency waves and call responsive souls toward the Body, and three taps trigger the quantum reaction. The first captured soul can settle in the Body center while additional souls orbit outside. Press and hold the small ray control at the rear of the ship to keep the ray on, then sweep your finger through 360°; the ship center remains reserved for one tap, two tap broadcast and three tap quantum control, while the surrounding field steers.</li>
-            <li><b>Hidden text</b>: Appears near cursor, and randomly on its own; click to pin/unpin.</li>
+            <li><b data-about-copy="universe.sunTitle" data-about-label="Blue Sun heading">Blue Sun</b>: <span data-about-copy="universe.sun" data-about-label="Blue Sun instructions" data-about-kind="long">"Click" Teleport to another dimension. Move wherever you want.</span></li>
+            <li><b data-about-copy="universe.planetsTitle" data-about-label="Album Planets heading">Album Planets</b>: <span data-about-copy="universe.planets" data-about-label="Album Planets instructions" data-about-kind="long">Tap once to enlarge the planet and open its album information. Drag/throw for free-space planet physics.</span></li>
+            <li><b data-about-copy="universe.soulsTitle" data-about-label="GE Souls heading">GE Soul particles (Comets)</b>: <span data-about-copy="universe.souls" data-about-label="GE Souls instructions" data-about-kind="long">Continuous random flow. Click and throw. Similar apparent sizes can enter quantum reactions; rare souls have larger interaction fields.</span></li>
+            <li><b data-about-copy="universe.bodiesTitle" data-about-label="GE Bodies heading">GE Bodies</b>: <span data-about-copy="universe.bodies" data-about-label="GE Bodies instructions" data-about-kind="long">The large center target is touch-friendly: one tap stops/starts the Body, two taps broadcast expanding radio-frequency waves and call responsive souls toward the Body, and three taps trigger the quantum reaction. The first captured soul can settle in the Body center while additional souls orbit outside. Press and hold the small ray control at the rear of the ship to keep the ray on, then sweep your finger through 360°; the ship center remains reserved for one tap, two tap broadcast and three tap quantum control, while the surrounding field steers.</span></li>
+            <li><b data-about-copy="universe.hiddenTitle" data-about-label="Hidden text heading">Hidden text</b>: <span data-about-copy="universe.hidden" data-about-label="Hidden text instructions" data-about-kind="long">Appears near cursor, and randomly on its own; click to pin/unpin.</span></li>
           </ul>
             </div>
           </div>
@@ -4453,22 +4454,22 @@ body.ge-home-radio-ready #mini #geHomeRadioLink{
 
 
       <div class="aboutSection">
-        <div class="toggleRow"><div class="pill"><b>OFFLINE</b></div></div>
+        <div class="toggleRow"><div class="pill"><b data-about-copy="offline.heading" data-about-label="Offline heading">OFFLINE</b></div></div>
         <div class="details" style="display:block;text-align:center">
           <div class="small" id="offlineAboutStatus" role="status" aria-live="polite" style="margin-bottom:8px" hidden></div>
-          <button class="gameButton" id="aboutOfflineBtn" type="button" style="font-weight:950">MAKE AVAILABLE OFFLINE</button>
+          <button class="gameButton" id="aboutOfflineBtn" type="button" style="font-weight:950" data-about-copy="offline.button" data-about-label="Offline button">MAKE AVAILABLE OFFLINE</button>
         </div>
       </div>
 
       <div class="aboutSection" id="aboutGameAccess">
         <div class="details" style="display:block;text-align:center">
-          <button class="gameButton" id="aboutPlayGameBtn" type="button" style="font-weight:950">PLAY GAME</button>
+          <button class="gameButton" id="aboutPlayGameBtn" type="button" style="font-weight:950" data-about-copy="games.button" data-about-label="Play Game button">PLAY GAME</button>
         </div>
       </div>
 
       <br>
-      <a href="./support/" style="display:inline-block;margin:8px 8px 12px;padding:10px 20px;border:1px solid #6abff5;border-radius:12px;color:#dff3ff;font-weight:900;letter-spacing:.1em;text-decoration:none;">SUPPORT · MUSIC · MERCH · BOOK GE</a><br><a href="mailto:info@grandelement.com" style="color:#dff3ff; font-weight:800; text-decoration:none;">✉ Contact</a>
-      <button class="overlayBottomClose" id="aboutCloseBottom" type="button">CLOSE</button>
+      <a href="./support/" style="display:inline-block;margin:8px 8px 12px;padding:10px 20px;border:1px solid #6abff5;border-radius:12px;color:#dff3ff;font-weight:900;letter-spacing:.1em;text-decoration:none;" data-about-copy="contact.support" data-about-label="Support / Music / Gear link text">SUPPORT · MUSIC · GEAR · BOOK GE</a><br><a href="mailto:info@grandelement.com" style="color:#dff3ff; font-weight:800; text-decoration:none;" data-about-copy="contact.email" data-about-label="Contact link text">✉ Contact</a>
+      <button class="overlayBottomClose" id="aboutCloseBottom" type="button" data-about-copy="contact.close" data-about-label="Close button">CLOSE</button>
     </div>
   </div>
 
@@ -5461,6 +5462,16 @@ addEventListener('orientationchange',()=>{
   }else if(intro&&Array.isArray(cfg.about?.intro)&&cfg.about.intro.length){
     intro.innerHTML='';cfg.about.intro.forEach(line=>{const row=document.createElement('div');row.textContent=line;intro.appendChild(row)});
   }
+  // Static About copy is authored by the existing markup; controls, hrefs,
+  // option values, aria relationships and runtime status remain untouched.
+  window.GE_APPLY_ABOUT_COPY=(copy)=>{
+    const values=copy&&typeof copy==='object'?copy:{};
+    document.querySelectorAll('#about [data-about-copy]').forEach(node=>{
+      const key=node.dataset.aboutCopy;
+      if(typeof values[key]==='string'&&values[key].length<=2000)node.textContent=values[key];
+    });
+  };
+  window.GE_APPLY_ABOUT_COPY(cfg.about?.copy);
   const welcomeVisual=cfg.visual?.welcome||{};
   const welcomePositionCard=document.getElementById('geWelcomeCard');
   if(welcomePositionCard){
@@ -5562,7 +5573,7 @@ document.getElementById('aboutClose').addEventListener('click', ()=> document.ge
   helpBtn?.addEventListener('click',()=>{
     const open=helpBtn.getAttribute('aria-expanded')!=='true';
     helpBtn.setAttribute('aria-expanded',String(open));
-    helpBtn.textContent=open?'HOW THE UNIVERSE WORKS ▴':'HOW THE UNIVERSE WORKS ▾';
+    const arrow=document.getElementById('aboutBgHelpArrow');if(arrow)arrow.textContent=open?'▴':'▾';
     if(help)help.style.display=open?'block':'none';
   });
 })();
@@ -6511,7 +6522,7 @@ fetchAllMp3s().then(async list=>{
 (function(){
   const layer = document.getElementById('phrases');
   const URL_TXT = 'data/hidden.txt';
-  let PHRASES=[];
+  let PHRASES=[],settings=window.GE_HIDDEN_TEXT_CONFIG.normalize(window.GE_SITE_CONFIG?.hiddenText),timedReveal=new Map(),timer=0,timedIndex=0;
   const DEFAULTS = [
     'everything is energy',
     'BE FREE',
@@ -6529,48 +6540,57 @@ fetchAllMp3s().then(async list=>{
     'Set your soul FREE!!'
   ];
 
-  function useDefault(){
-    PHRASES = DEFAULTS.slice();
-    scatter();
+  function revealTimed(){
+    if(document.hidden||document.body.classList.contains('game-mode-active'))return;
+    const nodes=[...layer.children].filter(e=>!e.classList.contains('pinned')&&!timedReveal.has(e));
+    if(!nodes.length)return;
+    const el=nodes[settings.randomOrder?Math.floor(Math.random()*nodes.length):timedIndex++%nodes.length];
+    el.classList.add('show');
+    timedReveal.set(el,setTimeout(()=>{
+      timedReveal.delete(el);
+      if(!el.classList.contains('pinned'))el.classList.remove('show');
+      if(settings.revealMode!=='timed')updatePhraseReveal();
+    },settings.durationSeconds*1000));
   }
-
-  fetch(URL_TXT)
-    .then(r=>r.ok ? r.text() : '')
-    .then(t=>{
-      t = t || '';
-      PHRASES = t.split(/[,\r?\n]/).map(s=>s.trim()).filter(Boolean);
-      if(!PHRASES.length){
-        useDefault();
-      }else{
-        scatter();
-      }
-    })
-    .catch(useDefault);
+  function useEntries(entries){
+    settings=window.GE_HIDDEN_TEXT_CONFIG.normalize(window.GE_SITE_CONFIG?.hiddenText,entries);
+    PHRASES=settings.enabled?settings.entries.filter(e=>e.enabled).map(e=>e.text):[];
+    scatter();
+    clearInterval(timer);
+    if(settings.enabled&&settings.revealMode!=='cursor'&&PHRASES.length)timer=setInterval(revealTimed,settings.intervalSeconds*1000);
+  }
+  if(Array.isArray(window.GE_SITE_CONFIG?.hiddenText?.entries))queueMicrotask(()=>useEntries([]));
+  else fetch(URL_TXT).then(r=>r.ok?r.text():'').then(t=>{
+    const entries=window.GE_HIDDEN_TEXT_CONFIG.legacy(t);
+    useEntries(entries.length?entries:DEFAULTS.map(text=>({text,enabled:true})));
+  }).catch(()=>useEntries(DEFAULTS.map(text=>({text,enabled:true}))));
 
   function scatter(){
-    layer.innerHTML = '';
+    for(const timeout of timedReveal.values())clearTimeout(timeout);
+    timedReveal.clear();layer.innerHTML = '';
     const pool=PHRASES.slice();
-    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+    if(settings.randomOrder)for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
     // Small screens intentionally stay sparse: no more than three discoveries at once.
-    const n = innerWidth<700 ? Math.min(3,pool.length) : Math.min(12,Math.max(5,Math.ceil(pool.length*.5)));
+    const n=Math.min(pool.length,innerWidth<700?settings.mobileCount:settings.desktopCount);
     const placed = [];
     const minDist = Math.min(innerWidth, innerHeight) * (innerWidth<700?0.24:0.16);
 
     for (let i = 0; i < n; i++) {
       const el = document.createElement('div');
       el.className = 'phrase';
-      el.textContent = pool[i % pool.length];
+      el.textContent = pool[i];
+      el.style.setProperty('--ge-phrase-opacity',String(settings.opacity/100));
 
       let x, y, attempts = 0;
       do {
-        x = 10 + Math.random() * (innerWidth  - 260);
-        y = 10 + Math.random() * (innerHeight - 160);
+        x = 10 + Math.random() * Math.max(0,innerWidth - 260);
+        y = 10 + Math.random() * Math.max(0,innerHeight - 160);
         attempts++;
       } while (attempts < 50 && placed.some(p => Math.hypot(x - p.x, y - p.y) < minDist));
 
       el.style.left = x + 'px';
       el.style.top  = y + 'px';
-      el.onclick = () => el.classList.toggle('pinned');
+      el.onclick = () => {const pinned=el.classList.toggle('pinned');if(pinned)el.classList.add('show');else if(!timedReveal.has(el)){el.classList.remove('show');if(settings.revealMode!=='timed')updatePhraseReveal();}};
 
       layer.appendChild(el);
       placed.push({ x, y });
@@ -6581,9 +6601,10 @@ fetchAllMp3s().then(async list=>{
   function updatePhraseReveal(){
     phraseRAF=0;
     if(document.body.classList.contains('game-mode-active')) return;
-    const r=Math.min(innerWidth,innerHeight)*0.03;
+    if(settings.revealMode==='timed')return;
+    const r=Math.min(innerWidth,innerHeight)*settings.revealRadius/100;
     [...layer.children].forEach(el=>{
-      if(el.classList.contains('pinned')){ el.classList.add('show'); return; }
+      if(el.classList.contains('pinned')||timedReveal.has(el)){ el.classList.add('show'); return; }
       const rect=el.getBoundingClientRect(), cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
       const d=Math.hypot(px-cx,py-cy);
       el.classList.toggle('show',d<r);
@@ -6597,6 +6618,7 @@ fetchAllMp3s().then(async list=>{
   function preservePhraseLayout(){
     const nw=Math.max(1,innerWidth),nh=Math.max(1,innerHeight);
     const ow=Math.max(1,phraseViewport.w||nw),oh=Math.max(1,phraseViewport.h||nh);
+    if((ow<700)!==(nw<700)){phraseViewport={w:nw,h:nh};scatter();return;}
     const rotate=(ow>oh)!==(nw>nh);
     const dx=rotate?(nw-ow)/2:0,dy=rotate?(nh-oh)/2:0;
     [...layer.children].forEach(el=>{
@@ -6615,7 +6637,7 @@ fetchAllMp3s().then(async list=>{
   fx.addEventListener('dblclick', ()=>{
     const nodes=[...layer.children];
     nodes.forEach(el=>el.classList.add('show'));
-    setTimeout(()=>nodes.forEach(el=>{ if(!el.classList.contains('pinned')) el.classList.remove('show'); }), 4000);
+    setTimeout(()=>nodes.forEach(el=>{ if(!el.classList.contains('pinned')&&!timedReveal.has(el)) el.classList.remove('show'); }), settings.durationSeconds*1000);
   });
 })();
 

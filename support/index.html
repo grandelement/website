@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050d1b">
-<meta name="description" content="Support Grand Element. Explore music, merchandise and future live experiences.">
+<meta name="description" content="Support Grand Element. Explore music, Gear and future live experiences.">
 <title>SUPPORT · GRAND ELEMENT</title>
 <style>
 :root{color-scheme:dark;--bg:#050b17;--panel:#0b1729;--panel2:#102139;--line:#245174;--text:#e9f5ff;--muted:#9db8ce;--blue:#53c7ff;--bright:#a1e6ff;--gold:#d3b57b}
@@ -164,7 +164,7 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <nav aria-label="Main">
 <a class="navbtn textNav" href="../">HOME</a>
 <button class="navbtn textNav" type="button" data-section="music">MUSIC</button>
-<button class="navbtn textNav" type="button" data-section="merch">MERCH</button>
+<button class="navbtn textNav" type="button" data-section="merch">GEAR</button>
 <button class="navbtn textNav" type="button" data-section="booking">BOOKING</button>
 <a class="navbtn navHome" href="../">HOME</a>
 <button class="navbtn" id="openCart" type="button" aria-label="Open shopping cart">CART <span id="cartCount">0</span></button>
@@ -175,11 +175,12 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <div class="eyebrow">Music for your soul · Experiments in energy</div>
 <h1 class="shineHeading">SUPPORT GRAND ELEMENT</h1>
 <p class="heroSimple">Albums · T-Shirts · Hats · Stickers · Radio · Booking</p>
+<button class="outline" type="button" id="openMyPurchases">MY PURCHASES</button>
 <div class="status" role="status"><strong>Store preview.</strong> Products and cart can be explored now. Payments, downloads, shipping, and booking availability are not activated; no money can be collected here yet.</div>
 </section>
 <div class="sectionNav" role="tablist" aria-label="Support categories">
 <button type="button" role="tab" data-section="music" aria-selected="true">ALBUMS</button>
-<button type="button" role="tab" data-section="merch" aria-selected="false">MERCH</button>
+<button type="button" role="tab" data-section="merch" aria-selected="false">GEAR</button>
 <button type="button" role="tab" data-section="radio" aria-selected="false">RADIO</button>
 <button type="button" role="tab" data-section="booking" aria-selected="false">BOOKING</button>
 </div>
@@ -215,7 +216,7 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <div class="product highlight" style="max-width:420px"><div class="details"><div class="eyebrow">Monthly Radio Membership</div><h3 class="name">Grand Element Radio</h3><p class="muted">Grand Element Radio membership, $6 per month. Recurring billing and member access require verified checkout; cancellation and renewal controls will be available before subscriptions launch.</p><div class="price">$6.00 / month</div><div class="actions"><button class="primary" id="addRadio" type="button">Add Radio to Cart</button><a class="outline" href="../radio/" style="text-align:center;text-decoration:none">Listen / Explore</a></div></div></div>
 </section>
 <section id="section-merch" class="ge-merch-layout-two" role="tabpanel" hidden>
-<div class="sectionIntro"><div><h2>GE MERCHANDISE</h2><p>Choose a product, size and quantity.</p></div><div class="geMerchLayoutControls"><button class="outline" id="merchLayoutToggle" type="button" aria-pressed="true" title="Compare the original merchandise layout">LAYOUT 1</button><button class="outline sectionClose" type="button" data-close-section>CLOSE ×</button></div></div>
+<div class="sectionIntro"><div><h2>GE GEAR</h2><p>Choose a product, size and quantity.</p></div><div class="geMerchLayoutControls"><button class="outline" id="merchLayoutToggle" type="button" aria-pressed="true" title="Compare the original Gear layout">LAYOUT 1</button><button class="outline sectionClose" type="button" data-close-section>CLOSE ×</button></div></div>
 <div class="note">Concept mockups based on your uploaded photos and artwork. Shirts and hats are planned at $33 each, subject to confirmed manufacturing costs. Sticker pricing, printers, and fulfillment are not yet finalized.</div>
 <div class="gallery" id="merchGallery"></div>
 </section>
@@ -249,7 +250,8 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <div id="checkoutLayer" role="dialog" aria-modal="true" aria-label="Checkout" aria-hidden="true"><div class="checkout">
 <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h2>CHECKOUT</h2><button class="outline" type="button" id="closeCheckout">Close ×</button></div>
 <p class="note"><strong>Preview only.</strong> LOVE can remove the payment step after GE Vault verification. Live payments and private deliveries are not connected. Do not send funds to any demo payment address.</p>
-<label for="checkoutEmail">Email for receipts and download access (future checkout)</label><input id="checkoutEmail" type="email" placeholder="name@example.com" autocomplete="email">
+<label for="checkoutEmail">Verified email for receipts and purchase recovery</label><input id="checkoutEmail" type="email" placeholder="name@example.com" autocomplete="email">
+<button id="verifyCheckoutEmail" class="outline" type="button">VERIFY EMAIL / MY PURCHASES</button>
 <div class="payopt" style="margin-top:12px">
 <strong>DIGITAL DELIVERY · CHOOSE YOUR FORMAT</strong>
 <p class="muted">Pick one download format for your purchased music. The same purchased songs stay in your GE Player library independently of the download choice.</p>
@@ -297,6 +299,20 @@ body,.product,.details,.trackrow,.albumRows,.sectionIntro,.muted,.note{word-brea
 <button id="checkoutMyMusic" class="outline" type="button">ENTER CODE · MY MUSIC</button>
 </div>
 </div></div>
+<dialog id="gePurchasesDialog" aria-labelledby="gePurchasesTitle" style="width:min(94vw,640px);max-height:85dvh;overflow:auto;background:#08192b;color:#f2faff;border:1px solid #6dc7ef;border-radius:12px;padding:18px">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="gePurchasesTitle">MY PURCHASES</h2><button class="outline" id="closeMyPurchases" type="button">CLOSE</button></div>
+<p>Verify the same email used when ordering. Your purchase records are stored privately on the server, not just on this device.</p>
+<div id="gePurchasesAuth">
+<label for="gePurchaseEmail">Receipt email</label><input id="gePurchaseEmail" type="email" autocomplete="email" maxlength="254">
+<button class="primary" id="gePurchaseSend" type="button">EMAIL VERIFICATION CODE</button>
+<label for="gePurchaseCode">One-time code from email</label><input id="gePurchaseCode" type="password" autocomplete="one-time-code" spellcheck="false" maxlength="64">
+<button class="primary" id="gePurchaseVerify" type="button">VERIFY AND VIEW PURCHASES</button>
+</div>
+<p id="gePurchaseStatus" role="status" aria-live="polite"></p>
+<div id="gePurchaseHistory" aria-label="Purchase history"></div>
+<button class="outline" id="gePurchaseMore" type="button" hidden>MORE PURCHASES</button>
+<button class="outline" id="gePurchaseLogout" type="button" hidden>SIGN OUT</button>
+</dialog>
 <script>
 "use strict";
 (function(){
@@ -517,7 +533,7 @@ function applyFreePassStatus(){
  get('geFreePassReturn').hidden=!active;
  if(active){
   const subtotal=state.cart.reduce((n,x)=>n+Number(x.qty||0)*Number(x.price||0),0);
-  geFreePassStatus.textContent='LOVE ACCEPTED BY GE VAULT · '+money(subtotal)+' cart subtotal waived → $0.00 to pay. Music and Radio are unlocked for this signed session. Merchandise, bookings and private downloads are NOT fulfilled by this preview.';
+  geFreePassStatus.textContent='LOVE ACCEPTED BY GE VAULT · '+money(subtotal)+' cart subtotal waived → $0.00 to pay. Music and Radio are unlocked for this signed session. Gear, bookings and private downloads are NOT fulfilled by this preview.';
   get('payCrypto').disabled=true;
  }else if(geFreePassSession)geFreePassSession=null;
 }
@@ -575,6 +591,80 @@ get("openCart").addEventListener("click",openCart);get("closeCart").addEventList
 get("showCheckout").addEventListener("click",()=>{closeCart();get("checkoutLayer").classList.add("open");get("checkoutLayer").setAttribute("aria-hidden","false");get("closeCheckout").focus();if(geFreePassSession?.until>Date.now())applyFreePassStatus();else checkCryptoReady()});
 
 let activeCryptoBase=null;
+let gePurchaseSession=null,gePurchaseBase=null,gePurchaseCursor=null,gePurchaseBusy=false;
+function gePurchaseSignedIn(){return !!gePurchaseSession&&gePurchaseSession.expiresAt>Date.now();}
+async function gePurchaseService(){
+ const c=await fetch("./checkout-config.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Checkout configuration unavailable.");return r.json()});
+ if(!c?.bitcoin?.api_base_url)throw Error("Private purchase recovery service is not connected yet.");
+ const u=new URL(c.bitcoin.api_base_url);if(u.protocol!=="https:"||u.username||u.password)throw Error("Secure purchase recovery requires HTTPS.");
+ const health=await fetch(u.origin+"/health",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Purchase recovery unavailable.");return r.json()});
+ if(health.recoveryReady!==true)throw Error("Private email verification is not configured.");
+ if(gePurchaseSession&&gePurchaseBase&&gePurchaseBase!==u.origin){gePurchaseSession=null;gePurchaseAuthUI();throw Error('Payment service changed. Verify your email again.');}
+ gePurchaseBase=u.origin;return gePurchaseBase;
+}
+async function gePurchaseRequest(path,options={}){
+ const base=await gePurchaseService();
+ const headers={"Content-Type":"application/json"};
+ if(gePurchaseSignedIn())headers.Authorization="Bearer "+gePurchaseSession.session;
+ const response=await fetch(base+path,{...options,headers,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok!==true)throw Error(data.error||"Purchase recovery request failed.");
+ return data;
+}
+function gePurchaseAuthUI(){
+ const active=gePurchaseSignedIn();
+ get("gePurchasesAuth").hidden=active;get("gePurchaseLogout").hidden=!active;
+ if(!active){gePurchaseSession=null;gePurchaseCursor=null;get("gePurchaseMore").hidden=true;get("gePurchaseHistory").replaceChildren();}
+}
+async function gePurchaseList(append=false){
+ if(!gePurchaseSignedIn())throw Error("Verify your email again.");
+ const path="/customer/purchases"+(append&&gePurchaseCursor?"?before="+encodeURIComponent(gePurchaseCursor):"");
+ const activeToken=gePurchaseSession.session;
+ const data=await gePurchaseRequest(path);
+ if(gePurchaseSession?.session!==activeToken||!get('gePurchasesDialog').open)return;
+ if(!append)get("gePurchaseHistory").replaceChildren();
+ for(const order of data.orders||[]){
+   const article=document.createElement("article"),heading=document.createElement("h3"),details=document.createElement("p"),items=document.createElement("ul");
+   heading.textContent="Order "+order.id;
+   details.textContent=new Date(order.created_at).toLocaleString()+" · "+String(order.status).replaceAll("_"," ")+" · "+new Intl.NumberFormat(undefined,{style:"currency",currency:order.currency}).format(order.total_cents/100);
+   for(const item of order.items||[]){const li=document.createElement("li");li.textContent=item.name+" × "+item.qty;items.append(li);}
+   article.append(heading,details,items);get("gePurchaseHistory").append(article);
+ }
+ gePurchaseCursor=data.nextCursor||null;get("gePurchaseMore").hidden=!gePurchaseCursor;
+ get("gePurchaseStatus").textContent=(data.orders||[]).length?"Purchase records recovered. Delivery and access depend on verified fulfillment.":"No orders found for this verified email.";
+}
+async function gePurchaseAction(button,action){
+ if(gePurchaseBusy||button.disabled)return;gePurchaseBusy=true;
+ const buttons=['gePurchaseSend','gePurchaseVerify','gePurchaseMore','gePurchaseLogout'].map(get);
+ buttons.forEach(b=>b.disabled=true);
+ try{await action()}catch(error){get("gePurchaseStatus").textContent=String(error.message||error)}
+ finally{gePurchaseBusy=false;buttons.forEach(b=>b.disabled=false)}
+}
+function geOpenPurchases(fromCheckout=false){
+ const dialog=get("gePurchasesDialog");if(!dialog.open)dialog.showModal();
+ if(fromCheckout)get("gePurchaseEmail").value=get("checkoutEmail").value;
+ get("gePurchaseCode").value="";gePurchaseAuthUI();
+ get("gePurchaseStatus").textContent="Checking recovery connection…";
+ void gePurchaseAction(get("gePurchaseSend"),async()=>{await gePurchaseService();if(gePurchaseSignedIn())await gePurchaseList();else get("gePurchaseStatus").textContent="Enter your receipt email to receive a verification code.";});
+}
+get("openMyPurchases").addEventListener("click",()=>geOpenPurchases(false));
+get("verifyCheckoutEmail").addEventListener("click",()=>geOpenPurchases(true));
+get("closeMyPurchases").addEventListener("click",()=>get("gePurchasesDialog").close());
+get("gePurchasesDialog").addEventListener("close",()=>{get("gePurchaseCode").value="";get("gePurchaseHistory").replaceChildren();get("gePurchaseStatus").textContent="";});
+get("gePurchaseSend").addEventListener("click",()=>void gePurchaseAction(get("gePurchaseSend"),async()=>{
+ const data=await gePurchaseRequest("/customer/recover/start",{method:"POST",body:JSON.stringify({email:get("gePurchaseEmail").value})});
+ get("gePurchaseStatus").textContent=data.message;get("gePurchaseCode").focus();
+}));
+get("gePurchaseVerify").addEventListener("click",()=>void gePurchaseAction(get("gePurchaseVerify"),async()=>{
+ const data=await gePurchaseRequest("/customer/recover/verify",{method:"POST",body:JSON.stringify({email:get("gePurchaseEmail").value,code:get("gePurchaseCode").value})});
+ gePurchaseSession={session:data.session,email:data.email,expiresAt:data.expiresAt};
+ get("gePurchaseCode").value="";get("checkoutEmail").value=data.email;gePurchaseAuthUI();await gePurchaseList();
+}));
+get("gePurchaseMore").addEventListener("click",()=>void gePurchaseAction(get("gePurchaseMore"),()=>gePurchaseList(true)));
+get("gePurchaseLogout").addEventListener("click",()=>void gePurchaseAction(get("gePurchaseLogout"),async()=>{
+ try{await gePurchaseRequest("/customer/logout",{method:"POST"})}finally{gePurchaseSession=null;gePurchaseAuthUI();get("gePurchaseStatus").textContent="Signed out on this device."}
+}));
+if(location.hash==="#my-purchases")queueMicrotask(()=>geOpenPurchases(false));
 async function checkCryptoReady(){
   const status=get("cryptoCheckoutStatus"),btn=get("payCrypto");
   activeCryptoBase=null;btn.disabled=true;
@@ -597,18 +687,30 @@ get("payCrypto").addEventListener("click",async()=>{
   const btn=get("payCrypto"),status=get("cryptoCheckoutStatus");
   if(geFreePassSession?.until>Date.now()){status.textContent='LOVE already waived the checkout payment. Use OPEN MY UNLOCKED MUSIC.';return}
   if(!activeCryptoBase)return;
-  const email=get("checkoutEmail").value.trim();
+  const email=get("checkoutEmail").value.trim().toLowerCase();
+  if(!gePurchaseSignedIn()||gePurchaseSession.email!==email){status.textContent="Verify your receipt email before paying.";geOpenPurchases(true);return;}
   if(!/^\S+@\S+\.\S+$/.test(email)){get("checkoutEmail").focus();status.textContent="Enter a valid email for your receipt.";return}
   if(state.cart.some(x=>["tee-white","tee-black","hat-blue","hat-black","sticker-sun","sticker-ge"].includes(x.id))){
-    status.textContent="Merchandise shipping and production are not yet ready. Check out music or radio separately.";
+    status.textContent="Gear shipping and production are not yet ready. Check out music or radio separately.";
     return;
   }
   btn.disabled=true;status.textContent="Creating a secure invoice…";
   try{
-    const requestBody={email,items:state.cart.map(x=>({id:x.id,qty:x.qty,fit:x.fit||"",size:x.size||""}))};
-    const res=await fetch(activeCryptoBase+"/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(requestBody)});
+    const items=state.cart.map(x=>({id:x.id,qty:x.qty,fit:x.fit||"",size:x.size||""}));
+    const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify({email,items})));
+    const fingerprint=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+    const key="ge_support_pending_order";
+    let attempt;
+    try{attempt=JSON.parse(sessionStorage.getItem(key)||"null")}catch(_e){}
+    if(!attempt||attempt.fingerprint!==fingerprint){
+      const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+      attempt={requestId:crypto.randomUUID(),accessToken:token,fingerprint};
+      sessionStorage.setItem(key,JSON.stringify(attempt));
+    }
+    const requestBody={email,items,requestId:attempt.requestId,accessToken:attempt.accessToken};
+    const res=await fetch(activeCryptoBase+"/checkout",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+gePurchaseSession.session},body:JSON.stringify(requestBody),cache:"no-store",referrerPolicy:"no-referrer"});
     const data=await res.json().catch(()=>({}));
-    if(!res.ok)throw Error(data.error||"Secure invoice could not be created.");
+    if(!res.ok)throw Error((data.error||"Secure invoice could not be created.")+(data.orderId?" Order: "+data.orderId:""));
     const url=new URL(data.checkoutUrl);
     if(url.protocol!=="https:")throw Error("Invalid checkout address");
     try{sessionStorage.setItem("ge_support_last_order",JSON.stringify({orderId:data.orderId,token:data.accessToken}))}catch(_e){}
@@ -764,7 +866,7 @@ const btn=el("button","primary full","Add to Cart");btn.type="button";btn.addEve
     selected=n;
     merch.classList.toggle("ge-merch-layout-two",selected===2);
     button.textContent=selected===2?"LAYOUT 1":"LAYOUT 2";
-    button.setAttribute("aria-label",selected===2?"Switch merchandise to original Layout 1":"Switch merchandise to picture-led Layout 2");
+    button.setAttribute("aria-label",selected===2?"Switch Gear to original Layout 1":"Switch Gear to picture-led Layout 2");
     button.setAttribute("aria-pressed",String(selected===2));
     try{sessionStorage.setItem("ge_merch_layout_v2",String(selected))}catch(_e){}
   }
@@ -830,7 +932,7 @@ if(previewMode){
   // Arriving from the RADIO Play button opens this exact preview section.
   setTimeout(()=>get('gePreviewMeter').scrollIntoView({block:'start',behavior:'smooth'}),150);
 }
-}).catch(err=>{get("musicGallery").append(el("p","note","Unable to load the music catalog. "+err.message));get("merchGallery").append(el("p","note","Unable to load merchandise. Refresh the page."))});
+}).catch(err=>{get("musicGallery").append(el("p","note","Unable to load the music catalog. "+err.message));get("merchGallery").append(el("p","note","Unable to load Gear. Refresh the page."))});
 })();
 </script>
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>

@@ -79,16 +79,31 @@
  };
  const selectedSave=()=>{
    const current=tab();
-   if(current==='website')
+   if(current==='gear'){
+     if(busy)return;
+     if(typeof window.GE_BACKROOM_SAVE_GEAR!=='function'){show('GEAR publisher unavailable. Nothing saved.','error');return;}
+     busy=true;button.disabled=true;show('SAVING GEAR…');
+     Promise.resolve().then(()=>window.GE_BACKROOM_SAVE_GEAR()).then(result=>{
+       if(result?.unchanged)show('GEAR · NO CHANGES · published values verified.');
+       else if(result?.ok&&result.commit){
+         show('GITHUB VERIFIED · GEAR · '+result.commit.slice(0,12),'success');
+         const github=$('brGithubConnection');if(github){github.textContent='GITHUB · WRITE VERIFIED · COMMIT '+result.commit.slice(0,12);github.style.color='#9cf4cc';}
+       }else show('NOT SAVED · '+(result?.error||'No verified Gear commit.'),'error');
+     }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error')).finally(()=>{busy=false;button.disabled=false;});
+     return;
+   }
+   if(current==='finance'){show('FINANCE records are recorded by the private payment service, not GitHub.');return;}
+   const albumLayout=window.GE_BACKROOM_MORE_TOOLS_DIRTY?.()===true;
+   if(current==='website'&&!albumLayout)
      return trigger('brPublicPlayerSave','PUBLIC PLAYER PROFILE','GITHUB','brPublicPlayerStatus');
-   if(['welcome','about','universe','games','moon','gate'].includes(current)||(current==='radio'&&!window.GE_BACKROOM_ROUTER_DIRTY?.()&&window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY?.())){
+   if(albumLayout||['welcome','about','universe','hiddentext','games','moon','gate'].includes(current)||(current==='radio'&&!window.GE_BACKROOM_ROUTER_DIRTY?.()&&window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY?.())){
      if(typeof window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS!=='function'){
        show('Website GitHub publisher did not initialize. Nothing saved.','error');return;
      }
      if(busy)return;
      busy=true;button.disabled=true;
      show('CHECKING WEBSITE CHANGES BEFORE GITHUB SAVE…');
-     Promise.resolve(window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS()).then(result=>{
+     Promise.resolve().then(()=>window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS(albumLayout?'albumLayout':current==='hiddentext'?'hiddenText':current==='about'?'about':undefined)).then(result=>{
        if(result?.cancelled)show('SAVE CANCELLED · No settings changed.');
        else if(result?.unchanged)show('NO WEBSITE CHANGES · No GitHub write was needed or attempted.','info');
        else if(result?.ok){
