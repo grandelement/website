@@ -47,4 +47,7 @@ assert.match(html,/id="brFinanceCopyDebug" disabled/);
 assert.match(html,/id="brFinanceDebug" rows="12" readonly/);
 assert.match(html,/GE_FINANCE_DEBUG_STATES.has\(value\)/);
 assert.equal((html.match(/\$\('brFinanceRefresh'\)\.addEventListener\('click'/g)||[]).length,1);
+assert.equal((html.match(/\$\('brVaultReconnect'\)\.addEventListener\('click'/g)||[]).length,1);
+assert.match(html,/COPY MASTER DEBUG REPORT/);
+assert.match(html,/GE MASTER VAULT DEBUG V1/);
 console.log('PASS: owner-only finance diagnostics, independent binding and secret states, rejected bridge credential, read-only schema probes, disabled payment gate, redaction and single control handler.');

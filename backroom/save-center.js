@@ -12,10 +12,11 @@
  const tab=()=>document.querySelector('#backroomMain button[data-tab][aria-selected="true"]')?.dataset.tab||'radio';
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
-   const label=privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
+   const readonly=['finance','vault'].includes(tab());
+   const label=readonly?'READ ONLY':privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
    button.textContent=label;
    button.setAttribute('aria-label',label+' for the selected Back Room section');
-   button.title=privateTab?'Save this selected private record to the GE Vault':
+   button.title=readonly?'No website settings to save on this screen':privateTab?'Save this selected private record to the GE Vault':
      'Publish this section’s changes to GitHub';
  };
  const root=$('backroomMain');
@@ -92,7 +93,7 @@
      }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error')).finally(()=>{busy=false;button.disabled=false;});
      return;
    }
-   if(current==='finance'){show('FINANCE records are recorded by the private payment service, not GitHub.');return;}
+   if(current==='finance'||current==='vault'){show('READ ONLY · Financial records and connection checks do not publish website settings.');return;}
    const albumLayout=window.GE_BACKROOM_MORE_TOOLS_DIRTY?.()===true;
    if(current==='website'&&!albumLayout)
      return trigger('brPublicPlayerSave','PUBLIC PLAYER PROFILE','GITHUB','brPublicPlayerStatus');
@@ -139,6 +140,7 @@
        'ACCESS CODE','PRIVATE VAULT','brAccessStatus');
    }
    if(current==='fans'){
+     if($('brFansRoot')&&$('brFansRoot').dataset.activeSubpage!=='profiles'){show('Open FAN PROFILES to save an individual fan record.');return;}
      const profile=$('brFanActiveProfile');
      const panel=$('brCodeFansPanel');
      if(!panel?.open){panel?.setAttribute('open','');show('OPEN FANS, load a profile or enter a new fan name, then press SAVE.','error');return;}

@@ -21,15 +21,15 @@ const initialize='const $=id=>document.getElementById(id);\n'+back.slice(start,s
 const legacyCss=[...back.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n');
 assert.equal((legacyCss.match(/#backroomMain\s+\.backroomTabs\s*\{/g)||[]).length,0,
   'Historical navigation grid patches must be consolidated.');
-const tabs=['radio','access','fans','website','welcome','about','universe','hiddentext','gear','finance','games','moon','gate','scores'];
+const tabs=['radio','access','fans','website','welcome','about','universe','hiddentext','gear','finance','vault','games','moon','gate','scores'];
 const children=tabs.map(tab=>{
  const contents=tab==='radio'
    ?'<button id="brRouteSave">SAVE ROUTING</button><p id="brRouteStatus"></p>'+
     '<button id="brPlaylistSave">SAVE PLAYLIST</button><p id="brPlaylistStatus"></p><section id="brAlbumUniverseSettings">ALBUM VIEW</section>'
    :tab==='website'
     ?'<button id="brPublicPlayerSave">SAVE PROFILE</button><p id="brPublicPlayerStatus"></p>'
-   :tab==='gear'
-   ?'<button data-open-br="finance">AQUA</button>'
+   :tab==='finance'
+   ?'<nav data-subnav><button data-subpage="aqua" aria-selected="true">AQUA</button><button data-subpage="orders">ORDERS</button></nav><div data-subpanel="aqua">Wallet</div><div data-subpanel="orders" hidden>Orders</div>'
    :tab==='access'
    ?'<div id="brAccessEditor"></div><button id="brAccessSavePrimary">SAVE NEW</button>'+
      '<button id="brAccessSave" hidden>SAVE EDIT</button><p id="brAccessStatus"></p>'
@@ -76,8 +76,8 @@ try{
    fansRect:document.getElementById('brTabFans')?.getBoundingClientRect().toJSON(),
    saveRect:document.getElementById('brTopSave')?.getBoundingClientRect().toJSON()
  }));
- assert.deepEqual(navState.ids,['brTabWebsite','brTabRadio','brTabGear','brTabFinance','brTabAccess','brTabFans','brTopSave'],
-   'The seven main controls preserve Website first and SAVE after FANS.');
+ assert.deepEqual(navState.ids,['brTabWebsite','brTabRadio','brTabGear','brTabFinance','brTabAccess','brTabFans','brTabVault','brTopSave'],
+   'The eight main controls preserve Website first and a single contextual SAVE.');
  assert.equal(navState.legacyHidden,true);
  assert.equal(navState.text,'SAVE TO GITHUB');
  assert.equal(navState.fansRect.y,navState.saveRect.y);
@@ -90,7 +90,7 @@ try{
      saveY:sr.y,fansY:fr.y,saveX:sr.x,fansX:fr.x,height:sr.height};
  });
  assert.equal(mobile.hit,'brTopSave','SAVE must not be covered by an old CSS overlay');
- assert.ok(mobile.saveY>mobile.fansY&&mobile.height>=54,'SAVE occupies the full row after FANS on a phone.');
+ assert.ok(mobile.saveY>mobile.fansY&&mobile.height>=54,'SAVE stays visible after FANS and VAULT on a phone.');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.radio),1);
  await page.click('#brTabAccess');
@@ -105,8 +105,13 @@ try{
  await page.click('#brTopSave');
  await page.waitForFunction(()=>window.__calls.gear===1&&!document.getElementById('brTopSave').disabled);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED · GEAR/);
- await page.click('#brPanel-gear [data-open-br="finance"]');
+ await page.click('#brTabFinance');
  assert.equal(await page.$eval('#brPanel-finance',e=>e.hidden),false);
+ await page.click('#brPanel-finance [data-subpage="orders"]');
+ assert.equal(await page.$eval('#brPanel-finance [data-subpanel="orders"]',e=>e.hidden),false);
+ assert.equal(await page.$eval('#brPanel-finance [data-subpanel="aqua"]',e=>e.hidden),true);
+ await page.click('#brTabVault');
+ assert.equal(await page.$eval('#brPanel-vault',e=>e.hidden),false);
  await page.click('#brTabWebsite');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.profile),1);
@@ -127,5 +132,5 @@ try{
  await page.click('#brTopSave');
  await page.waitForFunction(()=>window.__calls.github===1);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED/);
- console.log('PASS: actual Back Room init places SAVE right of FANS on desktop and mobile; seven main controls; scoped Gear and hidden text save, AQUA navigation, More Tools and existing dispatch correct.');
+ console.log('PASS: actual Back Room init places SAVE right of FANS on desktop and mobile; eight main controls; scoped Gear and hidden text save, exclusive Finance views and Vault navigation, More Tools and existing dispatch correct.');
 }finally{await browser.close()}

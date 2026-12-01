@@ -18,7 +18,7 @@ for(const [i,s]of inlineScripts.entries()){
   if(/src=|application\/json/.test(s[1]))continue;
   new Script(s[2],{filename:'backroom-inline-'+i+'.js'});
 }
-const tabs=['website','welcome','about','universe','hiddentext','gear','finance','games','radio','playlists','access','fans','moon','gate','scores','presets'];
+const tabs=['website','welcome','about','universe','hiddentext','gear','finance','vault','games','radio','playlists','access','fans','moon','gate','scores','presets'];
 const dj=read('radio/ge-dj.html');
 const radio=read('radio/index.html');
 const sw=read('radio/sw.js');
@@ -28,8 +28,8 @@ for(const tab of tabs){
 }
 assert.ok(back.includes('data-tab="playlists"'),'Original DJ playlists need a dedicated tab next to RADIO');
 assert.ok(back.includes('data-tab="moon"'),'Radio Moon must have its own tab');
-assert.ok(back.includes("const primaryTabs=['website','radio','gear','finance','access','fans']"),
- 'The six approved owner departments must be the main bar');
+assert.ok(back.includes("const primaryTabs=['website','radio','gear','finance','access','fans','vault']"),
+ 'The seven approved owner departments must be the main bar');
 assert.ok(back.includes("moreTools.id='brMoreTools'") &&
  back.includes("moreTools.insertAdjacentElement('afterend',accessSubnav)"),
  'Secondary tools must have one collapsible drawer before the content');
@@ -40,7 +40,7 @@ assert.ok(!back.includes('proxy.dataset.websiteAction=actionId'),
 assert.ok(!back.includes("indicator.textContent='PLAYLISTS · GITHUB CONNECTED'"),
  'GitHub playlist reads must not overwrite Vault connection status');
 const navCSS=read('backroom/save-center.css');
-assert.match(navCSS,/grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/,'Seven desktop controls');
+assert.match(navCSS,/grid-template-columns:repeat\(8,minmax\(0,1fr\)\)/,'Eight desktop controls');
 assert.match(navCSS,/@media\(min-width:601px\) and \(max-width:1000px\)/,'Tablet layout');
 assert.match(navCSS,/@media\(max-width:600px\)/,'Phone layout');
 assert.match(navCSS,/button\[data-tab\]:is\(\[aria-selected="true"\],\.brParentActive\)/,'Active section highlights');
@@ -48,8 +48,8 @@ assert.ok(!back.includes('Swipe the tabs sideways'),'No sideways-scrolling direc
 assert.ok(!back.includes('Make changes here. SAVE keeps your working copy'),'Redundant intro must be removed');
 assert.ok(!back.includes('<summary>SETTINGS</summary>'),'Settings must not consume its own text row');
 assert.match(back,/aria-label="Back Room settings" title="Back Room settings"/);
-const directSections=back.match(/if\((category==='gear'[^\n]+)\)\s*\{\s*heading\.remove\(\)/)?.[1]||'';
-for(const section of ['gear','finance','hiddentext','website','gate','welcome','about','access','fans','radio','playlists','moon','music'])assert.ok(directSections.includes("category==='"+section+"'"),'Direct controls: '+section);
+const directSections=back.match(/if\((category==='gear'[^\n]+)\)\s*\{\s*section\.querySelector/)?.[1]||'';
+for(const section of ['gear','finance','vault','hiddentext','website','gate','welcome','about','access','fans','radio','playlists','moon','music'])assert.ok(directSections.includes("category==='"+section+"'"),'Direct controls: '+section);
 assert.ok(back.includes("category==='access'||category==='fans'||category==='radio'||category==='playlists'"),'Access Codes, Fans and Radio open directly without an extra accordion click');
 assert.ok(back.includes('const setStatus=t=>'),'Save and Publish feedback must remain wired');
 assert.ok(back.includes("if(initial==='home'||initial==='content')initial='welcome'"),'Old saved HOME and CONTENT tabs must migrate to WELCOME');
@@ -201,7 +201,7 @@ assert.ok(unlisted.every(p=>!published.some(q=>q.id===p.id)),
  'Unlisted owner mixes are not in the anonymous public playlist set');
 console.log('PASS: authenticated Back Room, canonical GitHub music master, Vault code validation, fan/code link, iPhone cache and code-based Music views');
 assert.ok(back.includes('id="brTabFans"')&&back.includes('data-br-tab="fans"')&&
-  back.includes("const primaryTabs=['website','radio','gear','finance','access','fans']"),
+  back.includes("const primaryTabs=['website','radio','gear','finance','access','fans','vault']"),
   'FANS must be a separate top navigation tab alongside ACCESS CODES');
 assert.ok(back.includes("$('brFansHome').appendChild(fanPanel)")&&
   back.includes("if(tab==='fans')"),
