@@ -930,6 +930,35 @@ async function handleMusicUpload(request,env,url,cors){
     warning:saved.status===200&&saved.data?.ok===true?"":"Private audio saved; Vault catalog receipt is still pending. Do not re-upload.",
     asset_id:receipt.id},saved.status===200&&saved.data?.ok===true?200:202,cors);
 }
+// Finance diagnostics use the existing private bridge, with a strict
+// allowlist. No raw upstream body, error, URL, token or customer record is exported.
+const FINANCE_DIAGNOSTIC_KEYS=["database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate"];
+const FINANCE_DIAGNOSTIC_STATES=new Set(["pass","missing","disabled","unverified","failed","not_checked","stale"]);
+async function financeBridgeDiagnostic(env){
+ const checks={
+  publisher_finance_binding:env.GE_FINANCE?.fetch?'pass':'missing',
+  publisher_finance_secret:env.FINANCE_ADMIN_TOKEN?'pass':'missing',
+  payment_worker_reachable:'not_checked',
+  payment_worker_auth:'not_checked',
+  payment_worker_diagnostic:'not_checked'
+ };
+ let upstreamHttp=null;
+ if(checks.publisher_finance_binding==='pass'&&checks.publisher_finance_secret==='pass'){
+  try{
+   const response=await env.GE_FINANCE.fetch('https://ge-finance.internal/internal/finance?diagnostic=1',{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});
+   upstreamHttp=response.status;checks.payment_worker_reachable='pass';
+   checks.payment_worker_auth=response.status===401||response.status===403?'failed':response.ok?'pass':'unverified';
+   const data=await response.json().catch(()=>null);
+   if(response.ok&&data?.diagnosticVersion===1&&data?.checks){
+    checks.payment_worker_diagnostic='pass';
+    for(const key of FINANCE_DIAGNOSTIC_KEYS){const value=data.checks[key];checks[key]=FINANCE_DIAGNOSTIC_STATES.has(value)?value:'not_checked';}
+   }else checks.payment_worker_diagnostic='failed';
+  }catch(_e){checks.payment_worker_reachable='failed';}
+ }
+ for(const key of FINANCE_DIAGNOSTIC_KEYS)if(!Object.hasOwn(checks,key))checks[key]='not_checked';
+ return {ok:true,diagnosticVersion:1,upstreamHttp,checks};
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -1293,6 +1322,7 @@ export default {
 
     if(url.pathname==='/manage/finance'&&request.method==='GET'){
       if(!(await verifySession(env,bearer(request))))return json({ok:false,error:'Back Room owner sign-in required.'},401,cors);
+      if(url.searchParams.get('diagnostic')==='1')return json(await financeBridgeDiagnostic(env),200,cors);
       if(!env.GE_FINANCE||!env.FINANCE_ADMIN_TOKEN)return json({ok:false,error:'Private financial service binding or credential is not configured. No records have been read.'},503,cors);
       try{
         const response=await env.GE_FINANCE.fetch('https://ge-finance.internal/internal/finance',{headers:{Authorization:'Bearer '+env.FINANCE_ADMIN_TOKEN}});

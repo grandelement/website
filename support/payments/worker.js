@@ -242,9 +242,54 @@ async function backupProof(req,env){
  await env.DB.prepare("INSERT OR IGNORE INTO financial_backup_runs (archive_id,completed_at,sha256,order_count,event_count) VALUES (?,?,?,?,?)").bind(b.archiveId,b.completedAt,b.sha256,b.orderCount,b.eventCount).run();
  return reply({ok:true},200);
 }
+// Owner-only, read-only diagnostics. Return fixed status enums, never values.
+async function financeDiagnostics(env){
+ const checks={database_binding:env.DB?.prepare?'pass':'missing'};
+ const present=(key)=>env[key]?'pass':'missing';
+ const flag=(key,off='disabled')=>env[key]==='true'?'pass':off;
+ Object.assign(checks,{
+  backup_agent_secret:present('FINANCE_BACKUP_TOKEN'),
+  recovery_enabled:flag('RECOVERY_ENABLED'),email_api_key:present('RESEND_API_KEY'),
+  email_sender:present('RECOVERY_FROM'),recovery_rate_secret:present('RECOVERY_RATE_SECRET'),
+  btcpay_url:present('BTCPAY_URL'),btcpay_store:present('BTCPAY_STORE_ID'),
+  btcpay_api_key:present('BTCPAY_API_KEY'),btcpay_webhook_secret:present('BTCPAY_WEBHOOK_SECRET'),
+  aqua_receiving_verified:flag('AQUA_RECEIVING_VERIFIED','unverified'),
+  financial_records_audited:flag('FINANCIAL_RECORDS_AUDITED','unverified'),
+  delivery_audited:flag('DELIVERY_AUDITED','unverified'),
+  digital_delivery_ready:flag('DIGITAL_DELIVERY_READY','unverified'),
+  radio_access_ready:flag('RADIO_ACCESS_READY','unverified'),
+  gear_fulfillment_ready:flag('MERCH_CHECKOUT_READY','unverified'),
+  cover_license_verified:flag('COVER_LICENSE_VERIFIED','unverified'),
+  payments_enabled:flag('PAYMENTS_ENABLED')
+ });
+ const probes={
+  database_read:'SELECT 1 AS ok',
+  orders_schema:'SELECT id,created_at,status,total_cents,email,items_json,access_hash,invoice_id,checkout_url,fulfilled_at FROM orders LIMIT 0',
+  journal_schema:'SELECT event_id,order_id,event_type,invoice_id,observed_at,data_json FROM financial_events LIMIT 0',
+  recovery_schema:'SELECT r.code_hash,s.session_hash,b.rate_key FROM customer_recovery r,customer_sessions s,recovery_rate b LIMIT 0',
+  backup_schema:'SELECT completed_at,archive_id,sha256,order_count,event_count FROM financial_backup_runs LIMIT 0'
+ };
+ for(const name of Object.keys(probes))checks[name]='not_checked';
+ checks.journal_guards='not_checked';checks.backup_proof='not_checked';
+ if(checks.database_binding==='pass'){
+  await Promise.all(Object.entries(probes).map(async([name,sql])=>{
+   try{await env.DB.prepare(sql).all();checks[name]='pass';}
+   catch(_e){checks[name]='failed';}
+  }));
+  if(checks.journal_schema==='pass'){
+   try{const row=await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='trigger' AND name IN ('financial_events_no_update','financial_events_no_delete')").first();checks.journal_guards=Number(row?.n)===2?'pass':'missing';}catch(_e){checks.journal_guards='failed';}
+  }
+  if(checks.backup_schema==='pass'){
+   try{const row=await env.DB.prepare('SELECT completed_at FROM financial_backup_runs ORDER BY completed_at DESC LIMIT 1').first();checks.backup_proof=!row?'missing':backupFresh(row)?'pass':'stale';}catch(_e){checks.backup_proof='failed';}
+  }
+ }
+ checks.payment_gate=enabled(env)&&!!env.FINANCE_BACKUP_TOKEN&&checks.backup_proof==='pass'?'pass':'disabled';
+ return checks;
+}
 async function financeRead(req,env){
  const auth=req.headers.get("Authorization")||"";
  if(!env.FINANCE_ADMIN_TOKEN||!signatureEqual(auth,"Bearer "+env.FINANCE_ADMIN_TOKEN))return reply({ok:false,error:"Owner financial authorization required."},401);
+ if(new URL(req.url).searchParams.get("diagnostic")==="1")return reply({ok:true,diagnosticVersion:1,checks:await financeDiagnostics(env)});
  if(!env.DB)return reply({ok:false,error:"Private orders database not bound."},503);
  try{
   const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM orders").first();

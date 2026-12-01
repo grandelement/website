@@ -915,6 +915,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <h3>AQUA · PAYMENT CONNECTION</h3>
   <p>One private financial ledger for Gear, music, radio and distribution. AQUA receives funds; it is not the accounting ledger. Never enter seed phrases or private keys in Back Room.</p>
   <button type="button" id="brFinanceRefresh">CHECK AQUA &amp; FINANCIAL VAULT</button>
+  <button type="button" id="brFinanceCopyDebug" disabled>COPY DEBUG REPORT</button>
+  <p id="brFinanceDebugStatus" role="status" aria-live="polite">Run the check to generate a safe, shareable diagnostic report.</p>
+  <label for="brFinanceDebug">FINANCE DEBUG REPORT (READ ONLY)</label>
+  <textarea id="brFinanceDebug" rows="12" readonly spellcheck="false" aria-label="Shareable Finance debug report"></textarea>
+  <p class="sub">Reports connection states and HTTP codes only. No passwords, keys, customer records, financial amounts or wallet addresses. Configuration flags are not proof of actual wallet receipt or email delivery.</p>
   <p id="brFinanceStatus" role="status" aria-live="polite">Not checked. Payment acceptance remains locked until provisioning and verification are complete.</p>
   <h3>TRANSACTIONS</h3>
   <p id="brFinanceLedgerStatus">Private orders have not been verified.</p>
@@ -2755,9 +2760,51 @@ async function geMerchAction(save){
 }
 window.GE_BACKROOM_SAVE_GEAR=()=>geMerchAction(true);
 $('brMerchReload').addEventListener('click',()=>{if(confirm('Reload published Gear settings and discard unsaved Gear edits?'))void geMerchAction(false);});
+// Safe shareable report. Only known names and enumerated statuses are copied.
+const GE_FINANCE_DEBUG_KEYS=["publisher_finance_binding","publisher_finance_secret","payment_worker_reachable","payment_worker_auth","payment_worker_diagnostic","database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate"];
+const GE_FINANCE_DEBUG_STATES=new Set(["pass","missing","disabled","unverified","failed","not_checked","stale"]);
+async function geFinanceDebug(){
+ const lines=['GE FINANCE DEBUG V1','UTC: '+new Date().toISOString(),
+  'UI build: finance-debug-v1','Screen: '+innerWidth+' x '+innerHeight,
+  'Browser online: '+(navigator.onLine?'yes':'no'),'Owner session present: '+(serverAuthenticated&&token()?'yes':'no')];
+ const probe=async(name,call,parse)=>{
+  const began=performance.now();
+  try{const res=await call();lines.push(name+' HTTP: '+res.status+' ('+Math.round(performance.now()-began)+' ms)');await parse(res);}
+  catch(error){lines.push(name+': '+(error?.name==='AbortError'?'TIMEOUT':'REQUEST_FAILED'));}
+ };
+ const probes=[
+  probe('Publisher health',()=>api('/health',{method:'GET',timeoutMs:10000}),async res=>{
+   const d=await res.json();for(const key of ['configured','vault_service_bound','vault_reachable','vault_access_codes_ready'])lines.push(key+': '+(d[key]===true?'pass':d[key]===false?'failed':'not_checked'));
+  }),
+  probe('Private finance diagnostic',()=>api('/manage/finance?diagnostic=1',{method:'GET',timeoutMs:20000}),async res=>{
+   const d=await res.json();
+   if(d.diagnosticVersion!==1){lines.push('Publisher diagnostic version: unavailable');return;}
+   lines.push('Payment worker HTTP: '+(Number.isInteger(d.upstreamHttp)?d.upstreamHttp:'not_checked'));
+   for(const key of GE_FINANCE_DEBUG_KEYS){const value=d.checks?.[key];lines.push(key+': '+(GE_FINANCE_DEBUG_STATES.has(value)?value:'not_checked'));}
+  }),
+  probe('Public checkout configuration',()=>fetch('../support/checkout-config.json',{cache:'no-store',signal:AbortSignal.timeout(10000)}),async res=>{
+   const d=await res.json();
+   lines.push('Public live payments flag: '+(d.live_payments_enabled===true?'enabled':'disabled'));
+   lines.push('Public payment API URL configured: '+(d.bitcoin?.api_base_url?'yes':'no'));
+   lines.push('Public wallet receiving flag: '+(d.bitcoin?.receiving_address_verified===true?'verified_flag':'unverified'));
+   lines.push('Public Lightning configured flag: '+(d.lightning?.configured===true?'yes':'no'));
+  })
+ ];
+ await Promise.allSettled(probes);
+ return lines.join('\n');
+}
+$('brFinanceCopyDebug').addEventListener('click',async()=>{
+ const field=$('brFinanceDebug'),status=$('brFinanceDebugStatus');
+ if(!field.value)return;
+ try{await navigator.clipboard.writeText(field.value);status.textContent='COPIED · Paste the report into ChatGPT.';}
+ catch(_e){field.focus();field.select();field.setSelectionRange(0,field.value.length);try{if(document.execCommand('copy')){status.textContent='COPIED · Paste the report into ChatGPT.';return;}}catch(_copy){}status.textContent='Report selected. Use your device’s Copy command.';}
+});
 $('brFinanceRefresh').addEventListener('click',async()=>{
   const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders');
   if(button.disabled)return;
+  const report=$('brFinanceDebug'),copy=$('brFinanceCopyDebug'),debugStatus=$('brFinanceDebugStatus');
+  copy.disabled=true;report.value='';debugStatus.textContent='Running safe diagnostics…';
+  const debug=geFinanceDebug().then(value=>{report.value=value;copy.disabled=false;debugStatus.textContent='REPORT READY · Copy and paste into ChatGPT.';}).catch(()=>{debugStatus.textContent='Diagnostic report unavailable. Run the check again.';});
   const recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
   button.disabled=true;status.textContent='Checking private financial service…';ledger.textContent='Checking order records…';recovery.textContent='Checking recovery…';backup.textContent='Checking backup evidence…';orders.replaceChildren();
   try{
@@ -2775,7 +2822,7 @@ $('brFinanceRefresh').addEventListener('click',async()=>{
       orders.appendChild(row);
     }
   }catch(error){status.textContent='NOT VERIFIED · '+String(error.message||error);ledger.textContent='Financial records unavailable. This is not a zero balance or zero-order confirmation.';recovery.textContent='NOT VERIFIED · Financial service unavailable.';backup.textContent='NOT VERIFIED · Financial service unavailable.';}
-  finally{button.disabled=false;}
+  finally{await debug;button.disabled=false;}
 });
 
 // Public website settings are saved only by the authenticated Cloudflare
