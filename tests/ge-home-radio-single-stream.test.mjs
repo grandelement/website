@@ -13,6 +13,8 @@ assert.doesNotMatch(radio,/fetch\s*\(\s*STREAM/,'Homepage must not open a second
 assert.doesNotMatch(radio,/probeSignal/,'Do not reconnect using independent fetch-based probes');
 assert.doesNotMatch(moonSource,/createElement\s*\(\s*['"]audio/,'Moon must never open a separate BLITZ stream');
 assert.doesNotMatch(moonSource,/createMediaElementSource|new AudioContext|new AudioCtx/,'Audio graph must not hijack native uncorsed Icecast playback');
+assert.match(moonSource,/eq\/spectrum\.json/,'Real reactive Moon must use existing BLITZ FFT telemetry');
+assert.doesNotMatch(moonSource,/fetch\s*\(\s*['\"]https:\/\/radio\.grandelement\.blitz\.cloud\/stream\.mp3/,'Moon must never fetch another audio stream');
 assert.match(radio,/if\(allowed\(\)\)start\(\)/,'Preserve arrival connection attempt');
 assert.match(radio,/return STREAM;/,'Preserve original BLITZ MP3 source');
 
