@@ -123,15 +123,19 @@ try{
    moreClosed:!document.getElementById('brMoreTools')?.open,
    fansVisible:getComputedStyle(document.getElementById('brTabFans')).display!=='none'
  }));
- assert.deepEqual(initialNavigation.main,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS'],
+ assert.deepEqual(initialNavigation.main,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS','VAULT'],
    'Radio contains the consolidated Music editor; Access Codes and Fans are separate');
- assert.deepEqual(initialNavigation.controls,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS','SAVE TO VAULT'],
+ assert.deepEqual(initialNavigation.controls,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS','VAULT','SAVE TO VAULT'],
    'One contextual SAVE must follow all six departments');
  assert.equal(initialNavigation.saveVisible,true);
  assert.equal(initialNavigation.moreClosed,true,'Secondary controls stay collapsed by default');
  assert.equal(initialNavigation.fansVisible,true,'Fans must be a direct main navigation button');
  await page.click('#brTabFans');
  assert.equal(await page.$eval('#brPanel-fans',el=>el.hidden),false,'FANS opens its own screen');
+ await page.click('#brFansRoot-tab-analytics');
+ assert.equal(await page.$eval('#brGeoPanel',el=>el.hidden),false);
+ assert.equal(await page.$eval('#brFansHome',el=>el.hidden),true);
+ await page.click('#brFansRoot-tab-profiles');
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,
    'ACCESS CODES must return to codes even after visiting FANS');
@@ -142,9 +146,14 @@ try{
    assert.equal(await page.$eval('#brPanel-gear',el=>el.hidden),false);
    assert.equal(await page.$eval('#brMerchControls',el=>!!el.getBoundingClientRect().height),true);
    assert.equal(await page.$eval('#brTabGear',el=>el.getAttribute('aria-selected')),'true');
-   await page.click('#brPanel-gear [data-open-br="finance"]');
+   await page.click('#brTabFinance');
    assert.equal(await page.$eval('#brPanel-finance',el=>el.hidden),false);
-   assert.equal(await page.$eval('#brFinanceRefresh',el=>el.disabled),false);
+   await page.click('#brFinance [data-subpage="orders"]');
+   assert.equal(await page.$eval('#brFinance [data-subpanel="aqua"]',el=>el.hidden),true);
+   assert.equal(await page.$eval('#brFinance [data-subpanel="orders"]',el=>el.hidden),false);
+   await page.click('#brFinance [data-subpage="irs"]');
+   assert.equal(await page.$eval('#brTaxDeadlines',el=>el.children.length),5);
+   assert.equal(await page.$eval('#brFinance [data-subpanel="orders"]',el=>el.hidden),true);
    await page.click('#brTabWebsite');
    assert.equal(await page.$eval('#brWebsiteTools',el=>el.hidden),false);
    await page.click('#brTabAbout');
@@ -193,19 +202,20 @@ try{
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('GITHUB VERIFIED'),{timeout:10000});
  assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),1);
  await page.click('#brTabAccess');
- console.log('PASS: six departments, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
- await page.click('#brTabFans');
+ console.log('PASS: seven departments, phone/tablet/desktop navigation, Finance subpages, Website sections, Album View and one GitHub website action');
  const readsBefore={...sourceReads};
- await page.click('#brVaultReconnect');
- await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:15000});
+ await page.click('#brTabVault');
+ await page.waitForFunction(()=>document.getElementById('brVaultReconnect')?.disabled===false,{timeout:35000});
+ if(!(sourceReads.codes>readsBefore.codes&&sourceReads.playlists>readsBefore.playlists))await page.click('#brVaultReconnect');
+ await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:35000});
  await page.waitForFunction(()=>document.getElementById('brVaultReconnect')?.disabled===false,{timeout:15000});
  if(!(sourceReads.codes>readsBefore.codes&&sourceReads.playlists>readsBefore.playlists))
    console.error('VAULT RELOAD DIAGNOSTIC',JSON.stringify({before:readsBefore,after:sourceReads,
      state:await page.$eval('#brVaultConnection',el=>el.textContent),
      message:await page.$eval('#brVaultReconnectStatus',el=>el.textContent)}));
- assert.ok(sourceReads.codes>readsBefore.codes,'Vault verification must actually reload private access codes');
- assert.ok(sourceReads.playlists>readsBefore.playlists,'Vault verification must actually reload GitHub playlist list');
- console.log('PASS: Vault verification reloads both actual managers and checks fan geography');
+ assert.ok(sourceReads.codes>readsBefore.codes,'Vault verification must actually read private access codes');
+ assert.ok(sourceReads.playlists>readsBefore.playlists,'Vault verification must actually read GitHub playlist list');
+ console.log('PASS: Vault verification reads both actual stores and checks fan geography');
  await page.click('#brTabAccess');
  const before=await page.evaluate(()=>({
     vault:document.getElementById('brVaultConnection').textContent,

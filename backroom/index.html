@@ -80,15 +80,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{font-size:calc(12px * var(--scale));padding:8px}
   .check{padding:8px}
 }
-.backroomTabs button:focus-visible,.backroomGroupToggle:focus-visible{outline:2px solid #9aeaff;outline-offset:2px}
+.backroomTabs button:focus-visible{outline:2px solid #9aeaff;outline-offset:2px}
 .backroomTabHelp{margin:5px 0 10px;color:var(--muted);font-size:calc(10px * var(--scale))}
 .backroomTabPanel[hidden]{display:none!important}
 .backroomTabPanel>section{margin:8px 0}
-.backroomGroupToggle{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;background:none;border:0;padding:0;min-height:33px;color:var(--text);font-size:inherit;letter-spacing:.015em;border-radius:5px}
-.backroomGroupToggle:after{content:'+';font-weight:900;font-size:20px;color:#9fddfa;padding:0 4px}
-.backroomGroupToggle[aria-expanded="true"]:after{content:'−'}
-.backroomGroupContents[hidden]{display:none!important}
-.backroomGroupContents>p{margin:0 0 13px;color:var(--muted);font-size:calc(13px * var(--scale))}
 .backroomGamesGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .backroomGamesGrid .check{margin:0;cursor:pointer;min-width:0}
 .backroomGamesGrid .check span{margin:0;display:grid;gap:3px;min-width:0}
@@ -96,7 +91,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 .backroomGamesGrid .check small{color:var(--muted);font-size:calc(9px * var(--scale));font-weight:600}
 @media(max-width:700px){
  .backroomTabHelp{font-size:calc(9px * var(--scale))}
- .backroomGroupContents>p{font-size:calc(10px * var(--scale))}
  .backroomGamesGrid{grid-template-columns:1fr;gap:7px}
  .backroomGamesGrid .check{padding:9px 10px}
 }
@@ -169,10 +163,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   min-width:0;
   /* Deliberately retain existing mobile/desktop dimensions and padding. */
 }
-#backroomMain .backroomGroupToggle{
-  font-size:clamp(17px,calc(19px * var(--scale)),23px);
-  line-height:1.2;
-}
 #backroomMain .actions button,
 #backroomMain .backroomActionRow button,
 #backroomMain .backroomQuickLinks button,
@@ -220,9 +210,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   font-size:clamp(12px,calc(13px * var(--scale)),17px);
 }
 #backroomMain section>p,
-#backroomMain .backroomGroupContents>p{
-  font-size:clamp(13px,calc(14px * var(--scale)),18px);
-}
 #backroomMain :is(input[type=text],input[type=email],input[type=number],input[type=password],input[type=search],select,textarea){
   font-size:clamp(15px,calc(16px * var(--scale)),20px);
 }
@@ -718,7 +705,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <link rel="stylesheet" href="./music-router.css?v=20261123-album-order-playlist-save-v1">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261128-radio55-nav">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
-<link rel="stylesheet" href="./save-center.css?v=20261130-gear-finance-hidden">
+<link rel="stylesheet" href="./save-center.css?v=20261201-vault-finance-tabs">
 </head>
 <body>
 <div id="lockScreen">
@@ -754,10 +741,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <button class="publish" id="publishLive" type="button">PUBLISH GITHUB</button>
   </div>
   <div id="status" class="status" role="status" aria-live="polite" hidden>Loading…</div>
-  <button id="brVaultConnection" class="brVaultConnection" type="button" aria-live="polite" data-state="checking" title="Check GE Vault access codes and GitHub playlists">VAULT · RECONNECT</button>
   <div id="brCentralSaveStatus" role="status" aria-live="polite" hidden></div>
-  <div id="brGithubConnection" role="status" aria-live="polite" style="font-size:12px;text-align:center;padding:5px;color:#b6dbf1">GITHUB · CHECKING AFTER SIGN-IN</div>
-  <div id="brVaultCounts" role="status" aria-live="polite" style="font-size:11px;text-align:center;margin:3px 0 0;color:#addbea" hidden></div>
 </header>
 
 <nav id="backroomTabs" class="backroomTabs" role="tablist" aria-label="Back Room sections">
@@ -775,6 +759,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brTabMoon" type="button" role="tab" data-tab="moon" aria-selected="false">MOON</button>
   <button id="brTabGate" type="button" role="tab" data-tab="gate" aria-selected="false">GATE</button>
   <button id="brTabFans" type="button" role="tab" data-tab="fans" aria-selected="false">FANS</button>
+  <button id="brTabVault" type="button" role="tab" data-tab="vault" aria-selected="false">VAULT</button>
   <button id="brTopSave" type="button" aria-label="Save current public settings to GitHub" aria-controls="brCentralSaveStatus" title="Save changes to GitHub; private fan and access settings use the Vault">SAVE TO GITHUB</button>
   <button id="brTabScores" type="button" role="tab" data-tab="scores" aria-selected="false">SCORES</button>
   <button id="brTabPresets" type="button" role="tab" data-tab="presets" aria-selected="false" hidden aria-hidden="true" tabindex="-1" style="display:none!important">PRESETS</button>
@@ -890,7 +875,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <section data-br-tab="gear" id="brMerchControls">
   <h2>GEAR</h2>
   <p>Control the shirt and hat floating through space. Press SAVE TO GITHUB to publish Gear settings.</p>
-  <div class="grid"><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">OPEN GE GEAR STOREFRONT</a><button type="button" data-open-br="finance">AQUA</button></div>
+  <div class="grid"><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">OPEN GE GEAR STOREFRONT</a></div>
   <div class="grid">
     <label><span>GEAR size (%)</span><input id="brMerchSize" type="number" min="25" max="250" step="5" value="100"></label>
     <label><span>GEAR speed (%)</span><input id="brMerchSpeed" type="number" min="25" max="400" step="5" value="100"></label>
@@ -912,17 +897,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </section>
 
 <section data-br-tab="finance" id="brFinance">
-  <h2>FINANCE</h2>
-  <h3>AQUA ACCOUNT</h3>
-  <div class="grid">
-    <div><label>WALLET BALANCE</label><strong id="brFinanceWalletBalance">UNAVAILABLE</strong></div>
-    <div><label>PAYMENTS</label><strong id="brFinancePaymentState">NOT VERIFIED</strong></div>
-  </div>
-  <p id="brFinanceWalletStatus" class="sub">Read-only AQUA balance connection not configured.</p>
-  <button type="button" id="brFinanceRefresh">REFRESH ACCOUNT &amp; ORDERS</button>
-  <p id="brFinanceStatus" role="status" aria-live="polite">Not checked.</p>
-  <h3>ORDERS</h3>
-  <div id="brFinancePeriods" class="grid3" role="group" aria-label="Order date range">
+<h2>FINANCE</h2>
+<nav class="brSectionTabs" data-subnav role="tablist" aria-label="Finance views"><button type="button" data-subpage="aqua" role="tab" aria-selected="true">AQUA</button><button type="button" data-subpage="orders" role="tab" aria-selected="false">ORDERS</button><button type="button" data-subpage="sales" role="tab" aria-selected="false">PRODUCT SALES</button><button type="button" data-subpage="accounting" role="tab" aria-selected="false">ACCOUNTING</button><button type="button" data-subpage="irs" role="tab" aria-selected="false">IRS</button><button type="button" data-subpage="ascap" role="tab" aria-selected="false">ASCAP</button></nav>
+<button type="button" id="brFinanceRefresh">REFRESH FINANCE</button>
+<p id="brFinanceStatus" role="status" aria-live="polite">Not checked.</p>
+<div data-subshared="orders sales" hidden>  <div id="brFinancePeriods" class="grid3" role="group" aria-label="Order date range">
     <button type="button" data-days="1" aria-pressed="false">TODAY</button>
     <button type="button" data-days="3" aria-pressed="false">3 DAYS</button>
     <button type="button" data-days="7" aria-pressed="false">7 DAYS</button>
@@ -939,10 +918,28 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <button id="brFinanceClearProduct" type="button" hidden>CLEAR PRODUCT FILTER</button>
   </div>
   <p id="brFinanceProductFilter" class="sub" hidden></p>
+</div>
+<div data-subpanel="aqua" role="tabpanel">
+  <h3>AQUA ACCOUNT</h3>
+  <div class="grid">
+    <div><label>WALLET BALANCE</label><strong id="brFinanceWalletBalance">UNAVAILABLE</strong></div>
+    <div><label>PAYMENTS</label><strong id="brFinancePaymentState">NOT VERIFIED</strong></div>
+  </div>
+  <p id="brFinanceWalletStatus" class="sub">Read-only AQUA balance connection not configured.</p>
+
+</div>
+<div data-subpanel="orders" role="tabpanel" hidden>
   <div class="grid">
     <div><label>ORDERS IN RANGE</label><strong id="brFinanceCount">—</strong></div>
     <div><label>SETTLED ORDER VALUE · USD</label><strong id="brFinanceSettled">—</strong></div>
   </div>
+  <p id="brFinanceLedgerStatus" role="status">Not loaded.</p>
+  <div id="brFinanceOrders"></div>
+  <button id="brFinanceMore" type="button" hidden>LOAD MORE ORDERS</button>
+  <div class="grid"><a href="../support/#my-purchases" target="_blank" rel="noopener noreferrer">MY PURCHASES</a><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">GEAR STORE</a></div>
+
+</div>
+<div data-subpanel="sales" role="tabpanel" hidden>
   <div class="grid">
     <div><label>UNIQUE PAYING CUSTOMERS</label><strong id="brFinanceBuyers">—</strong></div>
     <div><label>PAID ORDERS</label><strong id="brFinancePaidOrders">—</strong></div>
@@ -953,20 +950,57 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <label>Sort products<select id="brFinanceProductSort"><option value="buyers">MOST BUYERS</option><option value="units">MOST UNITS SOLD</option><option value="value">HIGHEST ITEM SALES</option><option value="name">PRODUCT NAME</option></select></label>
   <p id="brFinanceProductStatus" class="sub">Not loaded.</p>
   <div id="brFinanceProducts"></div>
-  <p id="brFinanceLedgerStatus" role="status">Not loaded.</p>
-  <div id="brFinanceOrders"></div>
-  <button id="brFinanceMore" type="button" hidden>LOAD MORE ORDERS</button>
-  <h3>CONNECTIONS</h3>
-  <p id="brFinanceRecoveryStatus" role="status">Customer recovery: not verified.</p>
+
+</div>
+<div data-subpanel="accounting" role="tabpanel" hidden>
+<h3>ACCOUNTING RECORDS</h3><p id="brFinanceAccountingStatus">Private financial ledger not yet verified.</p><p class="sub">Orders and payment events are financial source records. Expense, royalty, tax, inventory and wallet reconciliation journals are not yet connected. Sales totals are not profit or tax due.</p>
+</div>
+<div data-subpanel="irs" role="tabpanel" hidden>
+<h3>2026 FEDERAL TAX WORKSPACE</h3>
+<p class="sub">Conditional calendar-year deadlines. Confirm the taxpayer, grantor or non-grantor classification, filing year, and obligations before filing. No form has been completed or filed.</p>
+<div id="brTaxDeadlines" aria-label="Tax filing countdowns"></div>
+<button type="button" id="brTaxCalendar">DOWNLOAD CONDITIONAL DEADLINES (.ICS)</button>
+<h3>FORMS &amp; PREPARATION</h3>
+<div id="brTaxForms"></div>
+<p class="sub">Preparation requires actual receipts, expenses, inventory, royalty and contractor payouts, digital-asset values at receipt and disposition, and verified trust tax treatment. No taxpayer IDs or completed tax returns belong in public GitHub.</p>
+</div>
+<div data-subpanel="ascap" role="tabpanel" hidden>
+<h3>ASCAP · WORK REGISTRATION &amp; ROYALTIES</h3>
+<p class="sub">Prepare a work registration review sheet from the existing Master Music manifest. Recordings are not necessarily distinct compositions; verify titles, co-writers, publishers, IPI numbers and shares before registering. No registration or royalty claim is submitted automatically.</p>
+<div class="grid"><a href="https://members.ascap.com/" target="_blank" rel="noopener noreferrer">ASCAP MEMBER ACCESS</a><button type="button" id="brAscapCatalogExport">DOWNLOAD WORK REGISTRATION WORKSHEET (.CSV)</button><button type="button" id="brAscapRoyaltiesExport">DOWNLOAD ROYALTY RECONCILIATION WORKSHEET (.CSV)</button></div>
+<p id="brAscapStatus" role="status" aria-live="polite">ASCAP account and statement connection not verified.</p>
+<p class="sub">Download official royalty statements from Member Access. Reconcile actual payments against the Finance ledger. Local worksheets are preparation tools, not official ASCAP filing formats; they do not prove earnings. Keep tax forms, completed statements and ownership records in private storage, never public GitHub. Private royalty storage and reconciliation are not yet connected.</p>
+</div>
+</section>
+<section data-br-tab="vault" id="brVault">
+<h2>VAULT</h2>
+<nav class="brSectionTabs" data-subnav role="tablist" aria-label="Vault views"><button type="button" data-subpage="health" role="tab" aria-selected="true">ACTIVE STATUS</button><button type="button" data-subpage="debug" role="tab" aria-selected="false">DEBUG</button><button type="button" data-subpage="repair" role="tab" aria-selected="false">REPAIR</button><button type="button" data-subpage="backup" role="tab" aria-selected="false">BACKUPS</button></nav>
+<button type="button" id="brVaultReconnect">CHECK ALL CONNECTIONS</button>
+<div id="brVaultReconnectStatus" role="status" aria-live="polite">Not checked.</div>
+<div data-subpanel="health" role="tabpanel">
+<div class="grid"><label>SERVICE GROUP<select id="brVaultHealthFilter"><option value="all">ALL SERVICES</option><option value="core">WEBSITE / GITHUB</option><option value="records">VAULT / FANS / ACCESS</option><option value="audio">MUSIC / RADIO</option><option value="finance">FINANCE / AQUA</option><option value="backup">BACKUPS</option></select></label><label class="check"><input type="checkbox" id="brVaultIssuesOnly">SHOW UNRESOLVED ONLY</label></div>
+<div id="brVaultHealthRows" aria-label="Verified service connections"></div>  <p id="brFinanceRecoveryStatus" role="status">Customer recovery: not verified.</p>
   <p id="brFinanceBackupStatus" role="status">Backups: not verified.</p>
-  <details id="brFinanceDiagnostics">
-    <summary>DEBUG · WHY NOT CONNECTED?</summary>
-    <p id="brFinanceDebugStatus" role="status" aria-live="polite">Refresh account to run diagnostics.</p>
-    <button type="button" id="brFinanceCopyDebug" disabled>COPY DEBUG REPORT</button>
+
+</div>
+<div data-subpanel="debug" role="tabpanel" hidden>
+    <p id="brFinanceDebugStatus" role="status" aria-live="polite">Check all connections to generate the report.</p>
+    <button type="button" id="brFinanceCopyDebug" disabled>COPY MASTER DEBUG REPORT</button>
     <label for="brFinanceDebug">SAFE DEBUG REPORT</label>
-    <textarea id="brFinanceDebug" rows="12" readonly spellcheck="false" aria-label="Shareable Finance debug report"></textarea>
-  </details>
-  <div class="grid"><a href="../support/#my-purchases" target="_blank" rel="noopener noreferrer">MY PURCHASES</a><a href="../support/?section=merch" target="_blank" rel="noopener noreferrer">GEAR STORE</a></div>
+    <textarea id="brFinanceDebug" rows="12" readonly spellcheck="false" aria-label="Shareable master Vault debug report"></textarea>
+
+</div>
+<div data-subpanel="repair" role="tabpanel" hidden>
+  <button id="brVaultConnection" class="brVaultConnection" type="button" aria-live="polite" data-state="checking" title="Check GE Vault access codes and GitHub playlists">VAULT · RECONNECT</button>
+  <div id="brGithubConnection" role="status" aria-live="polite" style="font-size:12px;text-align:center;padding:5px;color:#b6dbf1">GITHUB · CHECKING AFTER SIGN-IN</div>
+  <div id="brVaultCounts" role="status" aria-live="polite" style="font-size:11px;text-align:center;margin:3px 0 0;color:#addbea" hidden></div>
+  
+  <div id="brAccessAudit" class="backroomInlineStatus" role="status">LIVE SOURCE AUDIT NOT RUN YET.</div>
+<button type="button" id="brVaultGithubVerify">VERIFY GITHUB WRITE</button><p class="sub">Reload existing records or verify the GitHub App. Missing bindings, credentials, or schemas must be repaired in the owning service. Nothing here automatically creates, deletes, or resets records.</p>
+</div>
+<div data-subpanel="backup" role="tabpanel" hidden>
+<h3>FINANCIAL BACKUPS &amp; RECOVERY</h3><p id="brVaultBackupDetail">No verified backup proof received.</p><p class="sub">The financial backup agent requires an independently stored encrypted archive and a verified restore. Other Vault data, music masters, tax documents, and provider records require their own backup verification.</p>
+</div>
 </section>
 <section data-br-tab="hiddentext" id="brHiddenText">
   <h2>HIDDEN TEXT</h2>
@@ -1225,9 +1259,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </div>
 </section>
 
-<section data-br-tab="fans" aria-label="Fans and recent visitor activity">
+<section data-br-tab="fans" id="brFansRoot" aria-label="Fans and recent visitor activity">
   <h2>FANS</h2>
-  <section id="brGeoPanel" style="padding:12px;margin:8px 0 14px;border:1px solid #3b7e9d;border-radius:12px;background:#071b2c">
+  <nav class="brSectionTabs" data-subnav role="tablist" aria-label="Fan views"><button type="button" data-subpage="profiles" role="tab" aria-selected="true">FAN PROFILES</button><button type="button" data-subpage="analytics" role="tab" aria-selected="false">ANALYTICS</button><button type="button" data-subpage="playlists" role="tab" aria-selected="false">FAN PLAYLISTS</button></nav>
+  <section id="brGeoPanel" data-subpanel="analytics" hidden style="padding:12px;margin:8px 0 14px;border:1px solid #3b7e9d;border-radius:12px;background:#071b2c">
     <h3>FAN BASE VAULT · STATES &amp; REGIONS</h3>
     <p style="font-size:12px;color:#c3e0ee">Live D1 records · anonymous visitors · approximate IP-derived locations · not concurrent listeners</p>
     <div class="brGeoFilters">
@@ -1243,15 +1278,13 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <button type="button" data-ge-geo-period="7d">7 DAYS</button>
       <button type="button" id="brGeoRefresh" class="primary">REFRESH VAULT</button>
     </div>
-    <button type="button" id="brVaultReconnect" style="width:100%;min-height:54px;background:#125b75;border:2px solid #70dcf4;color:white;font-weight:900;margin:8px 0">CHECK VAULT CONNECTIONS</button>
-    <div id="brVaultReconnectStatus" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px">Not checked yet.</div>
     <p id="brGeoStatus" role="status">Sign in, then tap REFRESH VAULT.</p>
     <div id="brGeoTotals" class="brGeoTotals"></div>
     <div id="brGeoStates" class="brGeoStates"></div>
     <p class="brGeoDataFootnote">Statistics cover recorded Grand Element pages, songs and visitor arrival sources. They do not show other websites a visitor subsequently browses.</p>
   </section>
-  <div id="brFansHome"></div>
-  <section id="brFanPlaylistVault" style="margin-top:14px;padding:12px;border:1px solid #385e7e;border-radius:12px;background:#071d2e">
+  <div id="brFansHome" data-subpanel="profiles"></div>
+  <section id="brFanPlaylistVault" data-subpanel="playlists" hidden style="margin-top:14px;padding:12px;border:1px solid #385e7e;border-radius:12px;background:#071d2e">
     <h3>FAN PLAYLISTS · GE VAULT</h3>
     <button type="button" id="brFanPlaylistsRefresh">REFRESH SAVED FAN PLAYLISTS</button>
     <p id="brFanPlaylistsStatus" role="status">Sign in to Back Room to load fan playlists.</p>
@@ -1276,8 +1309,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <div class="brAccessPositionRow"><span id="brAccessPosition" class="sub">0 CODES</span><button type="button" id="brAccessShowAll" hidden>SHOW ALL SAVED CODES</button></div>
   </div>
   <div class="backroomInlineStatus" id="brAccessStatus" role="status">CONNECTING TO PRIVATE VAULT…</div>
-  <div class="brAccessToolbar"><button type="button" class="primary" id="brAccessReconnect">RECONNECT AND VERIFY VAULT + PLAYLISTS</button></div>
-  <div id="brAccessAudit" class="backroomInlineStatus" role="status">LIVE SOURCE AUDIT NOT RUN YET.</div>
   <div id="brAccessSaved" class="backroomCodeList" aria-label="Every saved Vault code with direct Edit actions"></div>
 
   <p class="brAccessNotice" id="brAccessLegacyNotice">Every access code, including LOVE, uses the same permissions, expiration, and saved Vault record. Changes take effect only after SAVE CHANGES and Vault verification.</p>
@@ -1500,10 +1531,10 @@ window.GE_BACKROOM_SHOW_MUSIC=function(){
 };
 function installBackroomTabs(){
   const nav=$('backroomTabs'),tabButtons=[...nav.querySelectorAll('button[data-tab]:not([hidden])')];
-  const categories=['website','welcome','about','universe','hiddentext','gear','finance','games','music','radio','moon','gate','access','fans','scores','presets'],panelCategories=[...categories,'playlists'],panels=new Map();
+  const categories=['website','welcome','about','universe','hiddentext','gear','finance','vault','games','music','radio','moon','gate','access','fans','scores','presets'],panelCategories=[...categories,'playlists'],panels=new Map();
   const sections=[...document.querySelectorAll('#backroomMain > section[data-br-tab]')];
   // The four owner jobs are always visible. Less-used pages live in one drawer.
-  const primaryTabs=['website','radio','gear','finance','access','fans'];
+  const primaryTabs=['website','radio','gear','finance','access','fans','vault'];
   const secondaryGroups=[
     {label:'WEBSITE',tabs:['welcome','about','universe','hiddentext']},
     {label:'OTHER SETTINGS',tabs:['games','moon','gate','scores']}
@@ -1514,7 +1545,7 @@ function installBackroomTabs(){
   const moreSummary=document.createElement('summary');
   moreSummary.textContent='MORE TOOLS';
   moreTools.appendChild(moreSummary);
-  nav.setAttribute('aria-label','Main controls: Website, Radio, Gear, Finance, Access Codes, Fans, Save');
+  nav.setAttribute('aria-label','Main controls: Website, Radio, Gear, Finance, Access Codes, Fans, Vault, Save');
   // Place only three primary editors plus the single SAVE control in the
   // visible bar. Previously SAVE was stranded BEFORE the moved tab buttons.
   // Move hidden legacy tabs out of the grid without deleting their handlers.
@@ -1561,25 +1592,61 @@ function installBackroomTabs(){
     panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','brTab'+category[0].toUpperCase()+category.slice(1));
     panelHost.appendChild(panel);panels.set(category,panel);
   }
-  for(const [i,section] of sections.entries()){
+  // One subpage controller. Existing editors are moved, never cloned.
+  function bindSectionTabs(root){
+    const bar=root.querySelector(':scope > [data-subnav]');
+    if(!bar)return;
+    const buttons=[...bar.querySelectorAll('button[data-subpage]')];
+    const pages=[...root.querySelectorAll(':scope > [data-subpanel]')];
+    if(!buttons.length||!pages.length)return;
+    const prefix=root.id||('brSub-'+root.dataset.brTab);
+    function select(id,focus=false){
+      if(!buttons.some(button=>button.dataset.subpage===id))return;
+      root.dataset.activeSubpage=id;
+      for(const button of buttons){
+        const selected=button.dataset.subpage===id;
+        button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
+        if(selected&&focus)button.focus({preventScroll:true});
+      }
+      for(const page of pages)page.hidden=page.dataset.subpanel!==id;
+      for(const node of root.querySelectorAll(':scope > [data-subshared]'))
+        node.hidden=!node.dataset.subshared.split(/\s+/).includes(id);
+    }
+    for(const button of buttons){
+      const id=button.dataset.subpage;button.id=prefix+'-tab-'+id;
+      button.setAttribute('aria-controls',prefix+'-page-'+id);
+      button.addEventListener('click',()=>select(id));
+      button.addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
+        event.preventDefault();const n=buttons.indexOf(button),d=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
+        const i=event.key==='Home'?0:event.key==='End'?buttons.length-1:(n+d+buttons.length)%buttons.length;
+        select(buttons[i].dataset.subpage,true);
+      });
+    }
+    for(const page of pages){page.id||=(prefix+'-page-'+page.dataset.subpanel);page.setAttribute('role','tabpanel');page.setAttribute('aria-labelledby',prefix+'-tab-'+page.dataset.subpanel);
+      const button=buttons.find(btn=>btn.dataset.subpage===page.dataset.subpanel);button?.setAttribute('aria-controls',page.id);}
+    select(buttons.find(button=>button.getAttribute('aria-selected')==='true')?.dataset.subpage||buttons[0].dataset.subpage);
+  }
+  for(const section of sections){
     const category=section.dataset.brTab,panel=panels.get(category);if(!panel)continue;
     panel.appendChild(section);
-    const heading=section.querySelector(':scope > h2');if(!heading)continue;
-    // The GATE tab contains a single settings section: no duplicate section
-    // heading or '+' gate to click through. Display its fields immediately.
-    if(category==='gear'||category==='finance'||category==='hiddentext'||category==='website'||category==='gate'||category==='welcome'||category==='about'||category==='access'||category==='fans'||category==='radio'||category==='playlists'||category==='moon'||category==='music'){
-      heading.remove();
-      section.classList.add('brDirectSection');
-      continue;
+    if(category==='gear'||category==='finance'||category==='vault'||category==='hiddentext'||category==='website'||category==='gate'||category==='welcome'||category==='about'||category==='access'||category==='fans'||category==='radio'||category==='playlists'||category==='moon'||category==='music'){
+      section.querySelector(':scope > h2')?.remove();section.classList.add('brDirectSection');
     }
-    const label=heading.textContent.trim();heading.textContent='';
-    const trigger=document.createElement('button');trigger.className='backroomGroupToggle';trigger.type='button';
-    trigger.textContent=label;trigger.setAttribute('aria-expanded','false');
-    const contents=document.createElement('div');contents.className='backroomGroupContents';contents.id='brGroupContents-'+i;
-    trigger.setAttribute('aria-controls',contents.id);heading.appendChild(trigger);
-    while(heading.nextSibling)contents.appendChild(heading.nextSibling);
-    section.appendChild(contents);contents.hidden=true;
-    trigger.addEventListener('click',()=>{contents.hidden=!contents.hidden;trigger.setAttribute('aria-expanded',String(!contents.hidden));});
+    bindSectionTabs(section);
+  }
+  // Replace multi-section Universe and Games accordions with mutually
+  // exclusive subpages. Preserve all original input IDs and save handlers.
+  for(const name of ['universe','games']){
+    const root=panels.get(name),children=[...root.querySelectorAll(':scope > section')];
+    if(children.length<2)continue;
+    const bar=document.createElement('nav');bar.className='brSectionTabs';bar.dataset.subnav='';bar.setAttribute('role','tablist');bar.setAttribute('aria-label',name+' views');
+    children.forEach((section,i)=>{
+      const key='section-'+i,heading=section.querySelector(':scope > h2'),button=document.createElement('button');
+      button.type='button';button.dataset.subpage=key;button.setAttribute('role','tab');button.textContent=heading?.textContent.trim()||'SETTINGS '+(i+1);
+      heading?.remove();section.dataset.subpanel=key;section.classList.add('brDirectSection');bar.append(button);
+    });
+    root.prepend(bar);bindSectionTabs(root);
   }
   // WEBSITE action buttons are contextual tools, not a permanent header bar.
   // Preserve the original three element IDs and onclick handlers in WELCOME.
@@ -1597,7 +1664,7 @@ function installBackroomTabs(){
     for(const tab of ['about','universe','games']){
       const note=document.createElement('p');
       note.className='brWebsiteSaveHint';
-      note.textContent='TO PUBLISH CHANGES: press SAVE TO GITHUB beside FANS. No separate draft or publish screen is needed.';
+      note.textContent='TO PUBLISH CHANGES: press SAVE TO GITHUB. No separate draft or publish screen is needed.';
       panels.get(tab)?.prepend(note);
     }
     const exportButton=$('exportGithubConfig');
@@ -1659,6 +1726,7 @@ function installBackroomTabs(){
       item.setAttribute('aria-pressed',String(item.dataset.accessView===tab));
     }
     if(tab==='finance')window.GE_BACKROOM_FINANCE_OPEN?.();
+    if(tab==='vault')window.GE_BACKROOM_VAULT_OPEN?.();
     if(tab==='scores')window.GE_BACKROOM_SHOW_SCORES?.();
     if(tab==='music')window.GE_BACKROOM_SHOW_MUSIC?.();
     if(tab==='radio'){window.GE_BACKROOM_MASTER_LOAD?.();window.GE_BACKROOM_RADIO_STATUS_CHECK?.();}
@@ -1683,13 +1751,6 @@ function installBackroomTabs(){
       const idx=e.key==='Home'?0:e.key==='End'?choices.length-1:(at+delta+choices.length)%choices.length;
       activate(choices[idx],true);
     });
-  }
-  // Show one useful section when first entering each category.
-  for(const [name,panel] of panels){
-    const sections=[...panel.querySelectorAll(':scope > section')];
-    const first=name==='universe'?sections.find(s=>s.querySelector('h2')?.textContent.includes('UNIVERSE ACTIVITY')):sections[0];
-    const toggle=first?.querySelector('.backroomGroupToggle');
-    if(name!=='access'&&name!=='games')toggle?.click();
   }
   let initial='radio';try{initial=sessionStorage.getItem('GE_BACKROOM_ACTIVE_TAB_V1')||'radio'}catch(_e){}
   if(initial==='home'||initial==='content')initial='welcome';
@@ -2491,7 +2552,7 @@ $('radioMoonGlow').addEventListener('input',()=>{$('radioMoonGlowValue').textCon
 // Sections move from <main> into #backroomTabPanels during tab setup.
 // Listen on the actual mounted controls or edits never mark the draft as dirty.
 document.querySelectorAll('#backroomTabPanels input,#backroomTabPanels textarea,#backroomTabPanels select').forEach(e=>{
-  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],[data-br-tab="hiddentext"],[data-br-tab="finance"],#brMasterSection'))return;
+  if(e.closest('[data-br-tab="access"],[data-br-tab="playlists"],[data-br-tab="hiddentext"],[data-br-tab="finance"],[data-br-tab="vault"],#brMasterSection'))return;
   if(e.closest('[data-br-tab="gear"]')){e.addEventListener('input',()=>{geGearDirty=true;$('brMerchSaveStatus').textContent='UNSAVED GEAR CHANGES';});return;}
   if(!['backroomTextSize','welcomeOpacity','aboutOpacity'].includes(e.id))e.addEventListener('input',mark);
 });
@@ -2566,6 +2627,13 @@ function brMasterRender(){
  if(!host.childElementCount)host.textContent='NO MATCHING SONGS';
  brMasterCount();
 }
+async function brReadMasterMusicInventory(){
+ const response=await fetch('../radio/manifest.json?master='+Date.now(),{cache:'no-store'});
+ if(!response.ok)throw Error('Music manifest unavailable · HTTP '+response.status);
+ const manifest=await response.json();
+ if(!Array.isArray(manifest.files))throw Error('Music manifest contains no file list');
+ return [...new Set(manifest.files.filter(path=>typeof path==='string'&&brMasterRoot.test(path)&&!path.includes('..')))].sort();
+}
 async function brMasterLoadPublished(force=false){
  if(brMasterBusy)return;
  if(brMasterDirty&&!force&&!confirm('Discard unsaved Master changes and load the published song list?'))return;
@@ -2574,17 +2642,10 @@ async function brMasterLoadPublished(force=false){
  try{
   // The manifest inventories audio files. Removal from Radio/Shuffle approval
   // never deletes the original files or rewrites this physical inventory.
-  const [response,live]=await Promise.all([
-   fetch('../radio/manifest.json?master='+Date.now(),{cache:'no-store'}),repoLive()
-  ]);
-  if(!response.ok)throw Error('Music manifest unavailable · HTTP '+response.status);
-  const manifest=await response.json();
-  if(!Array.isArray(manifest.files))throw Error('Music manifest contains no file list');
-  const available=manifest.files.filter(path=>typeof path==='string'&&brMasterRoot.test(path)&&
-    !path.includes('..'));
-  const approvals=live?.music?.radioMasterSongPaths;
+  const [available,live]=await Promise.all([brReadMasterMusicInventory(),repoLive()]);
+   const approvals=live?.music?.radioMasterSongPaths;
   if(!Array.isArray(approvals))throw Error('Published Master list is unavailable');
-  brMasterCatalog=[...new Set(available)].sort();
+  brMasterCatalog=available;
   brMasterLoaded=true;cfg.music=cfg.music||{};
   cfg.music.radioMasterSongPaths=[...new Set(approvals)].sort();
   brMasterSavedSignature=brMasterSignature(approvals);
@@ -2799,36 +2860,129 @@ $('brMerchReload').addEventListener('click',()=>{if(confirm('Reload published Ge
 const GE_FINANCE_DEBUG_KEYS=["publisher_finance_binding","publisher_finance_secret","payment_worker_reachable","payment_worker_auth","payment_worker_diagnostic","database_binding","database_read","orders_schema","journal_schema","journal_guards","recovery_schema","backup_schema","backup_agent_secret","backup_proof","recovery_enabled","email_api_key","email_sender","recovery_rate_secret","btcpay_url","btcpay_store","btcpay_api_key","btcpay_webhook_secret","aqua_receiving_verified","financial_records_audited","delivery_audited","digital_delivery_ready","radio_access_ready","gear_fulfillment_ready","cover_license_verified","payments_enabled","payment_gate","customer_details_schema","aqua_balance_read"];
 const GE_FINANCE_DEBUG_REMEDIES={"publisher_finance_binding":"Add the GE_FINANCE service binding in backroom/wrangler.toml after deploying ge-support-payments.","publisher_finance_secret":"Set the same FINANCE_ADMIN_TOKEN secret on the publisher and payment Workers.","payment_worker_reachable":"Deploy the payment Worker and verify the service binding target.","payment_worker_auth":"The two FINANCE_ADMIN_TOKEN secrets do not match or the payment Worker rejected authorization.","payment_worker_diagnostic":"Deploy the current payment Worker diagnostic version.","database_binding":"Provision ge-support-orders D1 and bind it as DB in support/payments/wrangler.toml.","database_read":"Check the D1 binding and database availability.","orders_schema":"Apply support/payments/schema.sql to the private D1 database.","journal_schema":"Apply the financial_events schema migration.","journal_guards":"Apply both financial_events append-only triggers.","customer_details_schema":"Apply the order_customer_details schema migration.","recovery_schema":"Apply the customer recovery/session/rate-limit tables.","backup_schema":"Apply the financial_backup_runs schema.","backup_agent_secret":"Configure FINANCE_BACKUP_TOKEN on the payment Worker and independent backup host.","backup_proof":"Install and run backup_finance.py; verify independent archive readback and restore within 36 hours.","recovery_enabled":"Enable RECOVERY_ENABLED only after verifying real receipt-email delivery.","email_api_key":"Configure the RESEND_API_KEY secret.","email_sender":"Configure RECOVERY_FROM and verify the sending domain.","recovery_rate_secret":"Configure a separate RECOVERY_RATE_SECRET.","btcpay_url":"Configure the production HTTPS BTCPay server URL.","btcpay_store":"Configure the merchant BTCPay store ID.","btcpay_api_key":"Configure the scoped BTCPAY_API_KEY secret.","btcpay_webhook_secret":"Configure the BTCPAY_WEBHOOK_SECRET and verify callbacks.","aqua_balance_read":"No verified read-only AQUA balance source has been integrated. Do not use order totals as wallet balance.","aqua_receiving_verified":"Verify the real merchant receiving wallet and payment receipt.","financial_records_audited":"Complete financial reconciliation, recovery and backup audit.","delivery_audited":"Verify actual purchased-item fulfillment.","digital_delivery_ready":"Connect private music delivery and entitlements.","radio_access_ready":"Link verified purchases to the existing access-code system.","gear_fulfillment_ready":"Configure shipping, taxes and supplier fulfillment.","cover_license_verified":"Verify cover licensing before selling restricted recordings.","payments_enabled":"Leave disabled until all launch gates pass.","payment_gate":"Review the unmet prerequisites. Do not activate payments to bypass them."};
 const GE_FINANCE_DEBUG_STATES=new Set(["pass","missing","disabled","unverified","failed","not_checked","stale"]);
-async function geFinanceDebug(){
- const lines=['GE FINANCE DEBUG V1','UTC: '+new Date().toISOString(),
-  'UI build: finance-orders-v2','Screen: '+innerWidth+' x '+innerHeight,
-  'Browser online: '+(navigator.onLine?'yes':'no'),'Owner session present: '+(serverAuthenticated&&token()?'yes':'no')];
- const probe=async(name,call,parse)=>{
-  const began=performance.now();
-  try{const res=await call();lines.push(name+' HTTP: '+res.status+' ('+Math.round(performance.now()-began)+' ms)');await parse(res);}
-  catch(error){lines.push(name+': '+(error?.name==='AbortError'?'TIMEOUT':'REQUEST_FAILED'));}
+// Read-only master diagnostics. Reports only fixed labels, states, counts,
+// elapsed time and HTTP status; never dumps API bodies or record contents.
+let geVaultBusy=false,geVaultCheckedAt=0;
+async function geVaultDebug(){
+ const rows=[],lines=['GE MASTER VAULT DEBUG V1','UTC: '+new Date().toISOString(),
+ 'UI build: vault-finance-tabs-v1','Screen: '+innerWidth+' x '+innerHeight,
+ 'Browser online: '+(navigator.onLine?'yes':'no'),'Owner session present: '+(serverAuthenticated&&token()?'yes':'no')];
+ const add=(name,state,detail='',action='')=>{rows.push({name,state,detail,action});};
+ const check=(name,value,detail='',action='')=>add(name,value===true?'pass':value===false?'failed':'not_checked',detail,action);
+ const count=(arr)=>Array.isArray(arr)?arr.length:null;
+ const probe=async(name,call,parse,action)=>{
+   const began=performance.now();
+   try{
+     const response=await call(),elapsed=Math.round(performance.now()-began),detail='HTTP '+response.status+' · '+elapsed+' ms';
+     lines.push(name+' '+detail);
+     if(!response.ok){add(name,'failed',detail,action);return;}
+     await parse(response,detail);
+   }catch(error){add(name,'failed',error?.name==='AbortError'||error?.name==='TimeoutError'?'TIMEOUT':'REQUEST FAILED',action);}
  };
- const probes=[
-  probe('Publisher health',()=>api('/health',{method:'GET',timeoutMs:10000}),async res=>{
-   const d=await res.json();for(const key of ['configured','vault_service_bound','vault_reachable','vault_access_codes_ready'])lines.push(key+': '+(d[key]===true?'pass':d[key]===false?'failed':'not_checked'));
-  }),
-  probe('Private finance diagnostic',()=>api('/manage/finance?diagnostic=1',{method:'GET',timeoutMs:20000}),async res=>{
-   const d=await res.json();
-   if(d.diagnosticVersion!==1){lines.push('Publisher diagnostic version: unavailable — deploy current Publisher Worker or sign in again.');return;}
+ const owner=path=>api(path,{method:'GET',timeoutMs:15000});
+ const publicRead=path=>fetch(path,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+ await Promise.allSettled([
+  probe('Publisher health',()=>owner('/health'),async(r,detail)=>{
+   const d=await r.json();check('Publisher configured',d.configured,detail,'Check Publisher deployment and owner credentials.');
+  },'Check the Publisher Worker and browser connection.'),
+  probe('Private Vault',()=>owner('/manage/vault-reconnect'),async(r,detail)=>{
+   const d=await r.json(),c=d.checks||{};
+   for(const [label,key,fix] of [
+    ['Private service binding','service_binding','Configure GE_VAULT service binding.'],
+    ['Vault D1 storage','vault_ready','Verify the Vault Worker and D1 binding.'],
+    ['Scoped Vault credential','scoped_bridge_configured','Verify the existing scoped Vault credential.'],
+    ['Access code tables','access_tables_ready','Check the existing Vault schema.'],
+    ['Access codes read','access_codes_readable','Check private access-code bridge permissions.'],
+    ['Fan analytics read','fan_analytics_readable','Verify the fan geography bridge and D1 tables.'],
+    ['Fan playlists read','fan_playlists_readable','Verify the private fan-playlists bridge.']
+   ]){const upstreamKey={vault_ready:'vault_http',access_codes_readable:'access_codes_http',fan_analytics_readable:'fan_analytics_http',fan_playlists_readable:'fan_playlists_http'}[key];check(label,c[key],detail+(Number.isInteger(c[upstreamKey])?' · Vault upstream HTTP '+c[upstreamKey]:''),fix);}
+   $('brVaultReconnectStatus').textContent=d.ok===true?'PRIVATE VAULT · CONNECTED AND VERIFIED':'PRIVATE VAULT · CONNECTION NEEDS REPAIR';
+  },'Verify the private Vault binding, scoped credential and D1 storage.'),
+  probe('Saved access codes',()=>owner('/manage/access-codes'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.items);check('Saved access code records',d.ok===true&&n!==null,detail+(n===null?'':' · '+n+' records'),'Check the existing Access Codes store; do not recreate records.');
+  },'Check private Access Codes authorization.'),
+  probe('Saved fan profiles',()=>owner('/manage/fan-access'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.fans);check('Fan profile directory',d.ok===true&&n!==null,detail+(n===null?'':' · '+n+' profiles'),'Check fan directory storage and scoped bridge.');
+  },'Check the fan profile endpoint.'),
+  probe('Saved fan playlists',()=>owner('/manage/fan-playlists'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.items);check('Fan playlist records',d.ok===true&&n!==null,detail+(n===null?'':' · '+n+' playlists'),'Check the private fan playlist store.');
+  },'Check the fan playlists bridge.'),
+  probe('Fan analytics',()=>owner('/manage/fan-geography?period=24h&country=ALL'),async(r,detail)=>{
+   const d=await r.json();const n=d.totals?.visitors;check('24-hour fan analytics',d.ok===true&&Number.isSafeInteger(n),detail+(Number.isSafeInteger(n)?' · '+n+' recorded visitors':''),'Check fan analytics collection and queries.');
+  },'Check the analytics bridge.'),
+  probe('GitHub App',()=>owner('/manage/github-health'),async(r,detail)=>{
+   const d=await r.json();check('GitHub App read',d.app_read_verified,detail,'Verify the GitHub App installation and scoped repository permission.');
+  },'Check GitHub App authorization.'),
+  probe('GitHub playlists',()=>owner('/manage/github-playlists'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.items);check('GitHub playlist records',d.ok===true&&n!==null,detail+(n===null?'':' · '+n+' playlists'),'Check GitHub playlist storage independently of GE Vault.');
+  },'Check the GitHub playlist endpoint.'),
+  probe('Published settings',()=>owner('/manage/public-settings'),async(r,detail)=>{
+   const d=await r.json();check('Published website configuration',d.ok===true&&!!d.settings,detail,'Check GitHub public settings readback.');
+  },'Check the Publisher public-settings route.'),
+  probe('Audio uploads',()=>owner('/manage/music/uploads'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.items);check('Private audio storage',d.ok===true&&n!==null,detail+(n===null?'':' · '+n+' objects returned'),'Check private GE_AUDIO_UPLOADS R2 binding.');
+  },'Verify the private audio storage binding.'),
+  probe('Music catalog',()=>publicRead('../radio/manifest.json'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.files);check('Music manifest',n!==null,detail+(n===null?'':' · '+n+' files'),'Check published manifest; audio streaming is a separate test.');
+  },'Check the published music catalog.'),
+  probe('Radio 2 program',()=>publicRead('https://ge-radio-sync.grandelement.workers.dev/v1/program'),async(r,detail)=>{
+   const d=await r.json(),n=count(d.program?.tracks);check('Radio 2 published program',d.ok===true&&d.program?.format==='ge-radio-clock-v1'&&n>0,detail+(n===null?'':' · '+n+' scheduled tracks'),'Check published backup program; not proof of live audio.');
+  },'Check Cloudflare Radio 2 program.'),
+  probe('Game scores',()=>publicRead('https://vault.grandelement.com/v1/public/game-scores?limit=1'),async(r,detail)=>{
+   const d=await r.json();check('Game scoreboard API',Array.isArray(d.items),detail,'Check the Vault scoreboard route; all game types require separate checks.');
+  },'Verify the scoreboard Worker.'),
+  ...[['Website','../'],['Radio page','../radio/'],['Gear store','../support/?section=merch'],['Hidden text source','../data/hidden.txt']].map(([label,path])=>probe(label,()=>publicRead(path),async(r,detail)=>add(label,'pass',detail),'Check the published path and deployment.')),
+  probe('Finance service',()=>owner('/manage/finance?diagnostic=1'),async(r,detail)=>{
+   const d=await r.json();
+   if(d.diagnosticVersion!==1){add('Finance diagnostic','unverified',detail,'Deploy the current Publisher and payment Worker.');return;}
    lines.push('Payment worker HTTP: '+(Number.isInteger(d.upstreamHttp)?d.upstreamHttp:'not_checked'));
-   for(const key of GE_FINANCE_DEBUG_KEYS){const value=d.checks?.[key];const state=GE_FINANCE_DEBUG_STATES.has(value)?value:'not_checked';lines.push(key+': '+state);if(!['pass','not_checked'].includes(state)&&GE_FINANCE_DEBUG_REMEDIES[key])lines.push('  ACTION: '+GE_FINANCE_DEBUG_REMEDIES[key]);}
-  }),
-  probe('Public checkout configuration',()=>fetch('../support/checkout-config.json',{cache:'no-store',signal:AbortSignal.timeout(10000)}),async res=>{
-   const d=await res.json();
-   lines.push('Public live payments flag: '+(d.live_payments_enabled===true?'enabled':'disabled'));
-   lines.push('Public payment API URL configured: '+(d.bitcoin?.api_base_url?'yes':'no — set bitcoin.api_base_url in support/checkout-config.json after deploying the payment Worker'));
-   lines.push('Public wallet receiving flag: '+(d.bitcoin?.receiving_address_verified===true?'verified_flag':'unverified'));
-   lines.push('Public Lightning configured flag: '+(d.lightning?.configured===true?'yes':'no'));
-  })
- ];
- await Promise.allSettled(probes);
- return lines.join('\n');
+   for(const key of GE_FINANCE_DEBUG_KEYS){const value=d.checks?.[key];const raw=GE_FINANCE_DEBUG_STATES.has(value)?value:'not_checked';const flag=/^(?:email_|btcpay_|recovery_enabled$|recovery_rate_secret$|payments_enabled$|payment_gate$|aqua_receiving_verified$|.*_audited$|.*_ready$|cover_license_verified$|backup_agent_secret$|publisher_finance_secret$)/.test(key);const state=flag&&raw==='pass'?'configured':raw;add('Finance · '+key.replaceAll('_',' '),state,detail+(flag?' · Configuration flag, not proof of actual transaction or delivery':''),['pass','configured','not_checked'].includes(state)?'':GE_FINANCE_DEBUG_REMEDIES[key]||'');}
+   const state=k=>GE_FINANCE_DEBUG_STATES.has(d.checks?.[k])?d.checks[k]:'not_checked';
+   $('brFinanceRecoveryStatus').textContent='Customer recovery configuration: '+state('recovery_enabled')+'; real email delivery requires testing.';
+   $('brFinanceBackupStatus').textContent='Financial backup proof: '+state('backup_proof');
+   $('brVaultBackupDetail').textContent=$('brFinanceBackupStatus').textContent;
+  },'Check Finance service binding, credentials, D1 and payment Worker deployment.'),
+  probe('Financial ledger',()=>owner('/manage/finance'),async(r,detail)=>{const d=await r.json();const ok=d.ok===true&&Number.isSafeInteger(d.orderCount)&&Number.isSafeInteger(d.eventCount);check('Financial orders and journal',ok,detail+(ok?' · '+d.orderCount+' orders · '+d.eventCount+' journal events':''),'Verify private financial ledger and migrations.');if(d.backup&&Number.isSafeInteger(d.backup.completed_at)){$('brVaultBackupDetail').textContent='Last reported financial archive restore: '+new Date(d.backup.completed_at).toLocaleString()+' · '+(d.backup.fresh===true?'fresh proof':'stale proof');}},'Check the private financial database connection.'),
+  probe('Checkout configuration',()=>publicRead('../support/checkout-config.json'),async(r,detail)=>{
+   const d=await r.json();add('Public payment API configuration',d.bitcoin?.api_base_url?'unverified':'missing',detail,d.bitcoin?.api_base_url?'Endpoint configured; live verification required.':'Configure the deployed payment Worker URL.');
+   add('Public payment acceptance',d.live_payments_enabled===true?'unverified':'disabled',detail,'Keep payment acceptance disabled until all launch gates pass.');
+  },'Check published checkout configuration.'),
+  (async()=>{try{const d=await Promise.race([geDJApi('/control/status'),new Promise((_,reject)=>setTimeout(()=>reject(Error('timeout')),12000))]);check('Radio 1 BLITZ DJ control',!!d&&d.ok!==false&&('custom_mix_enabled' in d||'playing' in d||'is_playing' in d),'Authenticated status read','Verify DJ proxy authorization; this does not verify audible streaming.');}catch{add('Radio 1 BLITZ DJ control','failed','Status unavailable','Check DJ proxy and existing owner authentication.');}})()
+ ]);
+ const githubText=$('brGithubConnection').textContent;
+ add('GitHub write/readback',/PRIOR REAL WRITE VERIFIED|REAL WRITE AND READBACK VERIFIED|GITHUB · WRITE VERIFIED/.test(githubText)?'pass':'unverified','Existing publisher write evidence','Run VERIFY GITHUB WRITE in REPAIR.');
+ add('Live audio and station failover','not_checked','','Test actual listening and automatic failover.');
+ add('Digital music entitlement delivery','not_checked','','Verify purchased-item delivery and cross-device access.');
+ add('Non-financial Vault backup / restore','not_checked','','Verify separate backups for fan, access, scores, playlists, music masters and trust records.');
+ rows.sort((a,b)=>a.name.localeCompare(b.name));
+ for(const row of rows){lines.push(row.name+': '+row.state.toUpperCase()+(row.detail?' · '+row.detail:''));if(row.action&&row.state!=='pass')lines.push('  ACTION: '+row.action);}
+ return {rows,report:lines.join('\n')};
 }
+function geVaultGroup(name){if(/backup|archive|restore/i.test(name))return 'backup';if(/finance|payment|checkout|AQUA|entitlement/i.test(name))return 'finance';if(/music|audio|radio|BLITZ/i.test(name))return 'audio';if(/fan|access code|scoped Vault|Vault D1|Private Vault|Private service|game scoreboard/i.test(name))return 'records';return 'core';}
+function geVaultFilter(){const group=$('brVaultHealthFilter').value,issues=$('brVaultIssuesOnly').checked;for(const row of $('brVaultHealthRows').children)row.hidden=(group!=='all'&&row.dataset.group!==group)||(issues&&['pass','configured'].includes(row.dataset.state));}
+$('brVaultHealthFilter').addEventListener('change',geVaultFilter);$('brVaultIssuesOnly').addEventListener('change',geVaultFilter);
+async function geVaultRun(){
+ if(geVaultBusy)return;if(!serverAuthenticated){$('brVaultReconnectStatus').textContent='OWNER SIGN-IN REQUIRED';return;}
+ geVaultBusy=true;
+ const button=$('brVaultReconnect'),copy=$('brFinanceCopyDebug'),host=$('brVaultHealthRows'),field=$('brFinanceDebug'),status=$('brFinanceDebugStatus');
+ button.disabled=true;copy.disabled=true;host.replaceChildren();field.value='';status.textContent='Running master diagnostics…';$('brVaultReconnectStatus').textContent='CHECKING ALL CONNECTIONS…';
+ try{
+  const result=await geVaultDebug();
+  for(const row of result.rows){
+   const el=document.createElement('div');el.className='brVaultHealthRow';el.dataset.state=row.state;el.dataset.group=geVaultGroup(row.name);
+   const title=document.createElement('strong'),state=document.createElement('span'),detail=document.createElement('small');
+   title.textContent=row.name;state.textContent=row.state.replaceAll('_',' ').toUpperCase();detail.textContent=[row.detail,['pass','configured'].includes(row.state)?'':row.action].filter(Boolean).join(' · ');el.append(title,state,detail);host.append(el);
+  }
+  geVaultFilter();field.value=result.report;copy.disabled=false;geVaultCheckedAt=Date.now();
+  const passed=result.rows.filter(x=>x.state==='pass').length;
+  status.textContent='REPORT READY · '+passed+'/'+result.rows.length+' verified checks · '+new Date().toLocaleString();
+  const summary=$('brVaultReconnectStatus');if(summary.textContent==='CHECKING ALL CONNECTIONS…')summary.textContent='PRIVATE VAULT · NOT VERIFIED';summary.textContent+=' · '+passed+'/'+result.rows.length+' checks verified.';
+ }catch(_e){$('brVaultReconnectStatus').textContent='MASTER CHECK FAILED';status.textContent='No complete report. Run again.';}
+ finally{geVaultBusy=false;button.disabled=false;}
+}
+$('brVaultReconnect').addEventListener('click',()=>void geVaultRun());
+$('brVaultGithubVerify').addEventListener('click',async()=>{const button=$('brVaultGithubVerify');button.disabled=true;try{await checkServerGithub();}finally{button.disabled=false;}});
+window.GE_BACKROOM_VAULT_OPEN=()=>{if(serverAuthenticated&&!geVaultBusy&&Date.now()-geVaultCheckedAt>60000)void geVaultRun();};
 $('brFinanceCopyDebug').addEventListener('click',async()=>{
  const field=$('brFinanceDebug'),status=$('brFinanceDebugStatus');
  if(!field.value)return;
@@ -2863,7 +3017,7 @@ function geFinanceRenderProducts(){
   const button=document.createElement('button'),title=document.createElement('strong'),meta=document.createElement('small');
   button.type='button';title.textContent=product.name;
   meta.textContent=product.buyers+' paying customers · '+product.units+' units · '+product.paidOrders+' paid orders · '+(product.salesCents===null?'Sales value unavailable':geFinanceUsd(product.salesCents));
-  button.append(title,meta);button.addEventListener('click',()=>{if(geFinanceBusy)return;geFinanceProductSelection(product.id,product.name);void geFinanceLoad();});host.append(button);
+  button.append(title,meta);button.addEventListener('click',()=>{if(geFinanceBusy)return;geFinanceProductSelection(product.id,product.name);document.querySelector('#brFinance [data-subpage="orders"]')?.click();void geFinanceLoad();});host.append(button);
  }
 }
 function geFinanceRenderOrder(order){
@@ -2882,17 +3036,12 @@ function geFinanceRenderOrder(order){
  for(const item of order.items||[]){const li=document.createElement('li');li.textContent=String(item.name||item.id||'Item')+' × '+item.qty+(Number.isSafeInteger(item.totalCents)&&order.currency==='USD'?' · '+geFinanceUsd(item.totalCents):'')+(item.fit?' · '+item.fit:'')+(item.size?' · '+item.size:'');items.append(li);}
  row.append(title,meta,id,items);group.append(row);
 }
-async function geFinanceLoad(append=false,diagnose=false){
+async function geFinanceLoad(append=false){
  if(geFinanceBusy)return;geFinanceBusy=true;
  const button=$('brFinanceRefresh'),status=$('brFinanceStatus'),ledger=$('brFinanceLedgerStatus'),orders=$('brFinanceOrders'),more=$('brFinanceMore');
  const controls=[button,$('brFinanceSearchGo'),$('brFinanceSearch'),$('brFinanceOrderFilter'),$('brFinanceCategory'),$('brFinanceProductSort'),$('brFinanceClearProduct'),more,...$('brFinancePeriods').querySelectorAll('button')];controls.forEach(e=>e.disabled=true);
- const report=$('brFinanceDebug'),copy=$('brFinanceCopyDebug'),debugStatus=$('brFinanceDebugStatus'),recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
+ const recovery=$('brFinanceRecoveryStatus'),backup=$('brFinanceBackupStatus');
  if(!append){geFinanceQuery=geFinanceFilters();geFinanceCursor=null;geFinanceGroups=new Map();orders.replaceChildren();geFinanceClearMetrics();more.hidden=true;}
- let debug=Promise.resolve();
- if(diagnose||!geFinanceLoaded){
-  copy.disabled=true;report.value='';debugStatus.textContent='Running diagnostics…';
-  debug=geFinanceDebug().then(value=>{report.value=value;copy.disabled=false;debugStatus.textContent='REPORT READY · Copy and paste into ChatGPT.';}).catch(()=>{debugStatus.textContent='Diagnostic unavailable. Refresh again.';});
- }
  ledger.textContent='Loading private orders…';
  try{
   const q=new URLSearchParams(geFinanceQuery);
@@ -2905,7 +3054,8 @@ async function geFinanceLoad(append=false,diagnose=false){
   $('brFinanceWalletBalance').textContent='UNAVAILABLE';
   $('brFinanceWalletStatus').textContent='Read-only AQUA balance source not connected. Settled sales are not wallet balance.';
   $('brFinancePaymentState').textContent=result.ready===true?'CONFIGURED':'DISABLED';
-  status.textContent=result.ready===true?'Payment gate configured.':'NOT READY · '+(result.missing||[]).join(' · ');
+  status.textContent=result.ready===true?'Payment gate configured.':'NOT READY · Check VAULT → ACTIVE STATUS.';
+  $('brFinanceAccountingStatus').textContent='Private ledger readable · '+result.orderCount+' recorded orders · '+result.eventCount+' journal events. Reconciliation and tax accounting remain separate.';
   $('brFinanceCount').textContent=String(result.matchCount);
   $('brFinanceSettled').textContent=geFinanceUsd(result.settledCents);
   $('brFinanceBuyers').textContent=String(result.productTotals.buyers);
@@ -2915,7 +3065,7 @@ async function geFinanceLoad(append=false,diagnose=false){
   geFinanceProducts=result.products||[];geFinanceRenderProducts();
   recovery.textContent='Customer recovery: '+(result.recoveryConfigured===true?'configured; real delivery test required':'not connected');
   const proof=result.backup;
-  backup.textContent='Backups: '+(proof?(proof.fresh?'verified ':'stale ')+new Date(proof.completed_at).toLocaleString():'not verified');
+  backup.textContent='Backups: '+(proof?(proof.fresh?'verified ':'stale ')+new Date(proof.completed_at).toLocaleString():'not verified');$('brVaultBackupDetail').textContent=backup.textContent;
   for(const order of result.orders||[])geFinanceRenderOrder(order);
   geFinanceCursor=result.nextCursor||null;more.hidden=!geFinanceCursor;
   ledger.textContent=orders.children.length?'Grouped by receipt email · '+result.matchCount+' matching orders · dates use this device’s time zone. Item totals exclude other items in mixed orders; order totals include the entire order.':'No matching orders.';
@@ -2923,10 +3073,10 @@ async function geFinanceLoad(append=false,diagnose=false){
   if(!append){$('brFinanceWalletBalance').textContent='UNAVAILABLE';$('brFinancePaymentState').textContent='NOT VERIFIED';geFinanceClearMetrics();}
   status.textContent='NOT VERIFIED · '+String(error.message||error);
   ledger.textContent='Order records unavailable. No zero balance or zero-order confirmation.';
-  recovery.textContent='Customer recovery: not verified';backup.textContent='Backups: not verified';
- }finally{await debug;geFinanceBusy=false;controls.forEach(e=>e.disabled=false);}
+  recovery.textContent='Customer recovery: not verified';backup.textContent='Backups: not verified';$('brVaultBackupDetail').textContent='Backup evidence unavailable.';$('brFinanceAccountingStatus').textContent='Private ledger not verified.';
+ }finally{geFinanceBusy=false;controls.forEach(e=>e.disabled=false);}
 }
-$('brFinanceRefresh').addEventListener('click',async()=>{await geFinanceLoad(false,true);});
+$('brFinanceRefresh').addEventListener('click',async()=>{await geFinanceLoad(false);});
 $('brFinanceSearchGo').addEventListener('click',()=>void geFinanceLoad());
 $('brFinanceSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void geFinanceLoad();}});
 $('brFinanceOrderFilter').addEventListener('change',()=>void geFinanceLoad());
@@ -2940,7 +3090,83 @@ $('brFinancePeriods').addEventListener('click',e=>{
  void geFinanceLoad();
 });
 $('brFinanceMore').addEventListener('click',()=>{if(geFinanceCursor)void geFinanceLoad(true);});
-window.GE_BACKROOM_FINANCE_OPEN=()=>{if(!geFinanceLoaded&&!geFinanceBusy&&serverAuthenticated)void geFinanceLoad(false,true);};
+window.GE_BACKROOM_FINANCE_OPEN=()=>{if(!geFinanceLoaded&&!geFinanceBusy&&serverAuthenticated)void geFinanceLoad(false);};
+
+// Conditional 2026 calendar-year federal filing dates. Never infer tax
+// classification from the existence of an EIN or a trust name.
+const geTaxDeadlines=[
+ ['2027-01-15','2026 Q4 estimated income tax','1040-ES or 1041-ES if required','https://www.irs.gov/publications/p559'],
+ ['2027-02-01','1099-NEC filing / applicable payee statements','If reportable contractor payments were made','https://www.irs.gov/instructions/i1099mec'],
+ ['2027-03-01','1099-MISC paper filing','If applicable, including reportable royalties','https://www.irs.gov/instructions/i1099mec'],
+ ['2027-03-31','1099-MISC electronic filing','If applicable','https://www.irs.gov/instructions/i1099mec'],
+ ['2027-04-15','Calendar-year income return / payment','1041 or applicable owner return; verify classification and any special deadlines','https://www.irs.gov/instructions/i1041']
+];
+const geTaxForms=[
+ ['W-9','Collect or provide correct taxpayer identification as required.','https://www.irs.gov/forms-pubs/about-form-w-9'],
+ ['1041 / Schedule K-1','Trust return and beneficiary reporting if applicable. Grantor trusts have different rules.','https://www.irs.gov/forms-pubs/about-form-1041'],
+ ['1040 / Schedules C, E and SE','Owner reporting as applicable to tax classification and income type.','https://www.irs.gov/publications/p334'],
+ ['1041-ES / 1040-ES','Estimated payments if required.','https://www.irs.gov/businesses/small-businesses-self-employed/estimated-taxes'],
+ ['1099-NEC / 1099-MISC','Report qualifying payments to others, including contractors or royalties.','https://www.irs.gov/instructions/i1099mec'],
+ ['8949 / Schedule D / digital assets','Record taxable dispositions and applicable gain or loss; business crypto receipts require USD valuation.','https://www.irs.gov/filing/digital-assets'],
+ ['7004 / 4868','Extensions if applicable; extension to file is not extension to pay.','https://www.irs.gov/forms-pubs/extension-of-time-to-file-your-tax-return']
+];
+function geTaxRender(){
+ const host=$('brTaxDeadlines'),now=new Date(),today=Date.UTC(now.getFullYear(),now.getMonth(),now.getDate());host.replaceChildren();
+ for(const [date,name,condition,url] of geTaxDeadlines){
+  const n=Math.round((Date.parse(date+'T00:00:00Z')-today)/86400000),el=document.createElement('div'),title=document.createElement('strong'),note=document.createElement('p'),link=document.createElement('a');
+  el.className='brTaxItem';title.textContent=date+' · '+(n>0?n+' days remaining':n===0?'TODAY':'Past due date · review applicability');note.textContent=name+' · '+condition;link.textContent='IRS INSTRUCTIONS';link.href=url;link.target='_blank';link.rel='noopener noreferrer';el.append(title,note,link);host.append(el);
+ }
+}
+for(const [name,condition,url] of geTaxForms){
+ const el=document.createElement('div'),link=document.createElement('a'),note=document.createElement('p');el.className='brTaxItem';link.textContent=name;link.href=url;link.target='_blank';link.rel='noopener noreferrer';note.textContent=condition;el.append(link,note);$('brTaxForms').append(el);
+}
+geTaxRender();document.addEventListener('visibilitychange',()=>{if(!document.hidden)geTaxRender();});
+$('brFinance').querySelector('[data-subpage="irs"]').addEventListener('click',geTaxRender);
+$('brTaxCalendar').addEventListener('click',()=>{
+ const esc=value=>value.replace(/\\/g,'\\\\').replace(/,/g,'\\,').replace(/;/g,'\\;').replace(/\n/g,'\\n');
+ const stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,'');
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GE Studios//Conditional IRS Dates//EN','CALSCALE:GREGORIAN'];
+ for(const [i,[date,name,condition,url]] of geTaxDeadlines.entries()){
+  lines.push('BEGIN:VEVENT','UID:ge-tax-2026-'+i+'@grandelement.com','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replaceAll('-',''),'SUMMARY:'+esc('Conditional IRS review: '+name),'DESCRIPTION:'+esc(condition+'; verify applicability. '+url),'BEGIN:VALARM','TRIGGER:-P30D','ACTION:DISPLAY','DESCRIPTION:Review conditional filing requirement','END:VALARM','BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:Review conditional filing requirement','END:VALARM','END:VEVENT');
+ }
+ lines.push('END:VCALENDAR');const href=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar'})),a=document.createElement('a');a.href=href;a.download='GE-2026-conditional-IRS-deadlines.ics';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+});
+
+
+function geAscapDownload(name,rows){
+ const cell=value=>{let str=String(value??'');if(/^[\s]*[=+\-@]|^[\t\r\n]/.test(str))str="'"+str;return '"'+str.replace(/"/g,'""')+'"';};
+ const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+ const href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+ a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+function geAscapRequireOwner(){
+ if(!serverAuthenticated||!token())throw Error('Back Room owner login required. Sign in again.');
+}
+$('brAscapCatalogExport').addEventListener('click',async()=>{
+ const button=$('brAscapCatalogExport'),status=$('brAscapStatus');button.disabled=true;
+ try{
+  geAscapRequireOwner();
+  const paths=await brReadMasterMusicInventory();
+  if(!paths.length)throw Error('Master music inventory is empty.');
+  const rows=[['Recording album','Candidate title (verify)','Source recording path','Confirmed composition title','Alternate title','Composition year','Writer name(s)','Writer PRO / IPI','Writer share(s)','Publisher name(s)','Publisher PRO / IPI','Publisher share(s)','ASCAP Work ID','ISWC','ISRC (recording)','Registration status','Notes']];
+  for(const path of paths){
+   const file=path.split('/').pop().replace(/\.[^.]+$/,'');
+   const title=file.replace(/^.*?_\d+_/,'');
+   rows.push([brMasterAlbum(path),title,path,'','','','','','','','','','','','','REVIEW REQUIRED','']);
+  }
+  geAscapDownload('GE-ASCAP-work-registration-review.csv',rows);
+  status.textContent=paths.length+' recording candidates exported · composition identity and ownership must be verified.';
+ }catch(error){status.textContent='ASCAP worksheet unavailable · '+String(error.message||error);}
+ finally{button.disabled=false;}
+});
+$('brAscapRoyaltiesExport').addEventListener('click',()=>{
+ const status=$('brAscapStatus');
+ try{
+  geAscapRequireOwner();
+  geAscapDownload('GE-ASCAP-royalty-reconciliation.csv',[['Statement reference','Account type (writer/publisher)','Distribution period','Performance period','Work title','ASCAP Work ID','Usage source','Territory','Currency','Royalty amount','Payment date','Payment reference','USD equivalent','Finance ledger reference','Reconciliation status','Notes']]);
+  status.textContent='Blank royalty reconciliation worksheet exported · use actual ASCAP statements and payment records.';
+ }catch(error){status.textContent='ASCAP worksheet unavailable · '+String(error.message||error);}
+});
 
 // Public website settings are saved only by the authenticated Cloudflare
 // Publisher, which uses an automatically renewable GitHub App installation.
@@ -5122,8 +5348,7 @@ const backroomVaultManagers=(()=>{
       const diag=document.createElement('details');diag.id='brAccessStatusPanel';
       const heading=document.createElement('summary');heading.textContent='STATUS / DIAGNOSTICS';
       diag.appendChild(heading);
-      for(const el of [$('brAccessStatus'),$('brAccessReconnect').parentNode,
-        $('brAccessAudit'),$('brAccessSaved'),$('brAccessLegacyNotice'),
+      for(const el of [$('brAccessStatus'),$('brAccessSaved'),$('brAccessLegacyNotice'),
         $('brAccessBrowse').parentNode]){
         if(el&&!diag.contains(el))diag.appendChild(el);
       }
@@ -5233,7 +5458,7 @@ const backroomVaultManagers=(()=>{
         // Until a real saved Vault ID is loaded, show NO stale settings.
         activeFanProfileId=fan?.id||'';
         fanProfile.hidden=!fan;
-        $('brFanPlaylistVault').hidden=!!fan;
+
         fanTitle.textContent=fan?'FAN · '+(fan.display_name||fan.id):'FAN PROFILE';
         if(fan){
           fanSelect.value=fan.id;fanChoice();fanSearch.value=fan.display_name||'';
@@ -5264,7 +5489,7 @@ const backroomVaultManagers=(()=>{
       });
       fanClose.addEventListener('click',()=>{
         showFanProfile('');fanSearch.value='';fanSelect.value='';
-        $('brFanPlaylistVault').hidden=false;
+
       });
       fanCreate.addEventListener('click',async()=>{
         const name=fanSearch.value.trim();
@@ -5354,6 +5579,8 @@ const backroomVaultManagers=(()=>{
       // A visitor label uses the existing, single private Fan Vault profile.
       // Expose navigation, not a second fan database or authentication path.
       window.GE_BACKROOM_OPEN_FAN_PROFILE=async id=>{
+        $('brTabFans').click();
+        $('brFansRoot-tab-profiles')?.click();
         fanPanel.open=true;
         await refreshFanDirectory();
         if(!knownFans.some(row=>row.id===id))return false;
@@ -5377,6 +5604,7 @@ const backroomVaultManagers=(()=>{
       // Never duplicate a second profile or permission store in page state.
       $('brAccessFansShortcut').addEventListener('click',()=>{
         $('brTabFans').click();
+        $('brFansRoot-tab-profiles')?.click();
         fanPanel.open=true;
         fanSearch.focus();
       });
@@ -5539,7 +5767,6 @@ const backroomVaultManagers=(()=>{
         document.querySelector('#backroomTabs button[data-tab="music"]')?.click();
       });
       $('brAccessRefresh').addEventListener('click',()=>void reconnectAllSources());
-      $('brAccessReconnect').addEventListener('click',()=>void reconnectAllSources());
       $('brAccessNew').addEventListener('click',()=>showCodeEditor());
       $('brAccessEdit').addEventListener('click',()=>{if(selectedCode())showCodeEditor(selectedCodeId);});
       $('brAccessCancel').addEventListener('click',showCodeBrowser);
@@ -5936,6 +6163,8 @@ async function bootBackroom(){
   if(geDJPlaylistReady)syncDJSavedPlaylistsToPublic();
   const selectedTab=document.querySelector('#backroomTabs button[aria-selected="true"]')?.dataset.tab;
   if(selectedTab==='scores')void loadBackroomScores();
+  if(selectedTab==='finance')window.GE_BACKROOM_FINANCE_OPEN?.();
+  if(selectedTab==='vault')window.GE_BACKROOM_VAULT_OPEN?.();
   if(serverAuthenticated)backroomVaultManagers.init();
   if(serverAuthenticated){
     await refreshPresets();
@@ -5960,35 +6189,6 @@ $('gatePassword').focus();
  const api='https://ge-backroom-publisher.grandelement.workers.dev';
  const tokenKey='GE_BACKROOM_PUBLISH_SESSION_V1';
  const selectors=['brGeoPeriod','brGeoCountry','brGeoState','brGeoEvent','brGeoPage'];
- $('brVaultReconnect').addEventListener('click',async()=>{
-  const button=$('brVaultReconnect'),status=$('brVaultReconnectStatus');
-  const token=sessionStorage.getItem(tokenKey);
-  if(!token){status.textContent='SIGN IN TO BACK ROOM FIRST.';return}
-  button.disabled=true;status.textContent='Checking Vault, D1, service binding, fan analytics and access codes…';
-  try{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
-   let response;
-   try{response=await fetch(api+'/manage/vault-reconnect',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:controller.signal})}
-   finally{clearTimeout(timer)}
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw Error(data.error||'HTTP '+response.status);
-   const c=data.checks||{};
-   const names=[['Publisher',c.publisher_configured],['Private binding',c.service_binding],
-    ['Private scoped bridge',c.scoped_bridge_configured],['Vault D1 ready',c.vault_ready],
-    ['Access tables',c.access_tables_ready],['Fan analytics readable',c.fan_analytics_readable],
-    ['Fan playlists readable',c.fan_playlists_readable],['Access codes readable',c.access_codes_readable]];
-   status.textContent=(data.ok?'CONNECTED AND VERIFIED':'CONNECTION NEEDS REPAIR')+'\n'+
-    names.map(([name,ok])=>(ok?'PASS':'FAIL')+' · '+name).join('\n')+'\n'+(data.advice||'');
-   if(data.ok){
-    // This is a FAN VAULT read-only diagnostic. Do not treat GitHub playlist
-    // or Access Codes editor reloads as prerequisites for verified fan reads.
-    // Those managers have separate buttons and separate error reporting.
-    void refresh();
-    void refreshFanPlaylistVault();
-   }
-  }catch(error){status.textContent='VERIFICATION FAILED · '+String(error.message||error)}
-  finally{button.disabled=false}
- });
  let busy=false;
  const text=(id,value)=>{$(id).textContent=String(value)};
  async function refresh(keepOptions=false){
@@ -6073,7 +6273,7 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
 <script src="./music-router.js?v=20261128-radio55-nav"></script>
 <script src="./music-section-nav.js?v=20261128-radio55-nav"></script>
-<script src="./save-center.js?v=20261130-gear-finance-hidden"></script>
+<script src="./save-center.js?v=20261201-vault-finance-tabs"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>
