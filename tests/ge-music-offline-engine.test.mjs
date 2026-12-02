@@ -659,3 +659,20 @@ test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer g
  assert.ok(music.includes('.geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}'));
  assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
 });
+
+test('The MUSIC top controls share one non-scrolling row and footer icons retain existing actions',()=>{
+ assert.ok(music.includes('<div class="geMusicTopBar"><div class="albumDetailNav"'));
+ assert.ok(music.includes('grid-template-columns:minmax(0,3fr) minmax(0,4fr)'));
+ assert.ok(music.includes('grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))'));
+ assert.ok(music.includes('aria-label="Offline downloads"'));
+ assert.ok(music.includes("shareSelectedButton.title='Share';"));
+ assert.ok(music.includes("shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');"));
+ assert.equal((music.match(/class="geFooterIcon"/g)||[]).length,2);
+ assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
+ assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
+ for(const width of [320,375,390,430,768,1280]){
+  const available=width-13,nav=available*3/7,actions=available*4/7;
+  assert.ok((nav-6)/3>=40);
+  assert.ok((actions-9)/4.35>=35);
+ }
+});
