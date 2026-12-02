@@ -47,7 +47,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261129-rainbow-meter" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261201-radio-wordmark" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -614,7 +614,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <span id="sunEQAura" aria-hidden="true" style="inset:0!important"></span>
       <img class="logo" id="geLogo" alt="Grand Element">
     </a>
-    <h1>Grand Element Radio</h1>
+    <h1><span class="ge-radio-wordmark"><span class="ge-radio-wordmark-text">Grand Element Radio</span></span></h1>
     <div class="tag">music to set your soul free</div>
   </header>
 
@@ -10583,11 +10583,15 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  function advanceAlbumStrip(current,elapsed,count){
    return (current+Math.max(0,elapsed)/COVER_SECONDS)%count;
  }
- function albumStripOffset(position,count){
-   return -100*(count-position)/(count+2);
+ function albumStripOffset(position,count,coverWidth,windowHeight){
+   const bottomInset=coverWidth>0?Math.max(0,1-windowHeight/coverWidth):0;
+   return -100*(count-position+bottomInset)/(count+2);
  }
  function paint(){
-   for(const {strip} of rows)strip.style.transform='translate3d(0,'+albumStripOffset(position,albums.length).toFixed(6)+'%,0)';
+   for(const {row,strip} of rows){
+     if(!row.clientWidth||!row.clientHeight)continue;
+     strip.style.transform='translate3d(0,'+albumStripOffset(position,albums.length,row.clientWidth,row.clientHeight).toFixed(6)+'%,0)';
+   }
  }
  function resetFromSong(force=false){
    const song=albumStripSong(titleBtn?.textContent);
@@ -10641,7 +10645,43 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  new MutationObserver(wake).observe(document.body,{attributes:true,attributeFilter:['class','data-ge-shuffle-style']});
  document.addEventListener('visibilitychange',wake);window.addEventListener('pageshow',wake);
  motion.addEventListener?.('change',wake);
+ if(typeof ResizeObserver==='function'){
+   const resize=new ResizeObserver(()=>{if(previousMode===false)paint();});
+   for(const {row} of rows)resize.observe(row);
+ }
  render();
+})();
+</script>
+<script id="ge-radio-wordmark-animation">
+(()=>{
+ const title=document.querySelector('header .ge-radio-wordmark');
+ if(!title)return;
+ const letters=title.querySelector('.ge-radio-wordmark-text');
+ if(!letters)return;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const nextDelay=()=>33000+Math.floor(Math.random()*38001);
+ let timer=0;
+ function stop(){
+   clearTimeout(timer);timer=0;title.removeAttribute('data-ge-shining');
+ }
+ function schedule(){
+   if(timer||document.hidden||motion.matches)return;
+   timer=setTimeout(()=>{
+     timer=0;
+     if(document.hidden||motion.matches)return;
+     title.setAttribute('data-ge-shining','');
+     schedule();
+   },nextDelay());
+ }
+ letters.addEventListener('animationend',event=>{
+   if(event.animationName==='geRadioTitleShine')title.removeAttribute('data-ge-shining');
+ });
+ function sync(){stop();schedule();}
+ document.addEventListener('visibilitychange',sync);
+ window.addEventListener('pagehide',stop);
+ window.addEventListener('pageshow',sync);
+ motion.addEventListener?.('change',sync);
+ schedule();
 })();
 </script>
 <script id="ge-music-button-album-flight-v1">

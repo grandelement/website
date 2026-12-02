@@ -598,10 +598,25 @@ test('Continuous artwork is full-width and begins at the current song album',()=
  assert.equal(helpers.albumStripSong('GE Station Identification'),null);
  assert.equal(helpers.advanceAlbumStrip(1,5,3),1.5);
  assert.equal(helpers.advanceAlbumStrip(2.5,5,3),0);
- assert.equal(helpers.albumStripOffset(0,3),-60);
- assert.equal(helpers.albumStripOffset(1,3),-40);
- assert.ok(helpers.albumStripOffset(1.5,3)>helpers.albumStripOffset(1,3),'Artwork moves downward');
+ assert.equal(helpers.albumStripOffset(0,3,200,200),-60);
+ assert.equal(helpers.albumStripOffset(1,3,200,200),-40);
+ for(const [width,height] of [[120,44],[200,72],[320,80],[250,250]]){
+   const offset=helpers.albumStripOffset(1,3,width,height);
+   const top=-offset/100*5*width;
+   assert.ok(Math.abs(top+height-3*width)<.00001,'Bottom edge aligns with the button');
+   assert.ok(helpers.albumStripOffset(1.5,3,width,height)>offset,'Artwork moves downward');
+   assert.ok(Math.abs(helpers.albumStripOffset(3,3,width,height)-helpers.albumStripOffset(0,3,width,height)-60)<.00001,'Loop remains periodic');
+ }
+ assert.match(script,/albumStripOffset\(position,albums.length,row.clientWidth,row.clientHeight\)/);
  assert.match(script,/strip.replaceChildren\(dots\[0\]\.cloneNode\(true\),\.\.\.\[\.\.\.dots\]\.reverse\(\),dots\[dots.length-1\]\.cloneNode\(true\)\)/);
  assert.match(radioLayoutCSS,/\.ge-album-strip\{\s*position:absolute;top:0;left:0;width:100%/);
  assert.match(radioLayoutCSS,/\.ge-album-rainbow:not\(\.ge-planets-orbit\) \.ge-album-rainbow-planet\{[\s\S]*?border-radius:0/);
+});
+
+ test('Radio title uses the existing heading with accessible, bounded independent animations',()=>{
+ const titleScript=html.slice(html.indexOf('<script id="ge-radio-wordmark-animation">'),html.indexOf('<script id="ge-music-button-album-flight-v1">'));
+ assert.match(html,/<h1><span class="ge-radio-wordmark"><span class="ge-radio-wordmark-text">Grand Element Radio<\/span><\/span><\/h1>/);
+ assert.match(titleScript,/33000\+Math.floor\(Math.random\(\)\*38001\)/);
+ assert.match(titleScript,/document.hidden\|\|motion.matches/);
+ assert.match(titleScript,/geRadioTitleShine/);
 });
