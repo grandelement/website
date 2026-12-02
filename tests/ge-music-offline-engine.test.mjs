@@ -620,3 +620,17 @@ test('Continuous artwork is full-width and begins at the current song album',()=
  assert.match(titleScript,/document.hidden\|\|motion.matches/);
  assert.match(titleScript,/geRadioTitleShine/);
 });
+
+test('An individual album keeps ALBUMS active without changing its detail layout',()=>{
+ const start=music.indexOf('function activeCategory(){');
+ const end=music.indexOf('function card(',start);
+ const category=new Function('state',music.slice(start,end)+'return activeCategory()');
+ for(const view of ['albums','album:Aether','album:Intergy','album:Singles'])assert.equal(category({view}),'albums');
+ for(const view of ['browse-songs','all','checked','test-purchases'])assert.equal(category({view}),'songs');
+ for(const view of ['playlist-display','user-playlists','ge-playlists','playlist-order','vault:1','local:1'])assert.equal(category({view}),'playlists');
+ assert.ok(music.includes("const activeNav=cat==='albums'?'.albumDetailBack':cat==='playlists'?'.albumDetailPlaylist':'.albumDetailSongs';"));
+ assert.ok(music.includes("el(nav).setAttribute('aria-pressed',String(selected));"));
+ assert.ok(music.includes("el(nav).classList.toggle('geNavActive',selected);"));
+ assert.ok(music.includes("el('.scroll').classList.toggle('geAlbumUniverse',albumUniverseActive);"));
+ assert.ok(!music.includes('.window:has(.browse [data-tab="albums"][aria-pressed="true"])'));
+});

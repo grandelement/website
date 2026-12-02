@@ -129,7 +129,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .header .geRepairWebsite[data-update-available="true"]:not(:disabled){background:linear-gradient(110deg,#ac245b,#a36900,#007a62,#146dc0,#783bb9,#ac245b);background-size:400% 100%;animation:geWebsiteRainbow 4s linear infinite;border-color:#bde6ff;color:#fff;text-shadow:0 1px 3px #000}
 @keyframes geWebsiteRainbow{to{background-position:400% 0}}
 @media(prefers-reduced-motion:reduce){.header .geRepairWebsite[data-update-available="true"]:not(:disabled){animation:none;background-position:40% 0}}
-@media(max-width:820px){.window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geRepairWebsite{display:none!important}}
+@media(max-width:820px){.window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geRepairWebsite{display:none!important}}
 @media(max-width:420px){.header .geRepairWebsite{padding:5px 4px!important;font-size:10px!important}.header .geCodeIdentity{max-width:42px!important}.header .geHeaderActions{gap:3px!important}}
 .geRepairStatus{margin:0;color:#dfbaff;font-size:12px;overflow-wrap:anywhere}
 .geRepairStatus[hidden]{display:none!important}
@@ -904,16 +904,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* Albums universe: subdued Soul-style circular BACK button, soft glow.
    Keep the album canvas unobstructed; other MUSIC views retain controls. */
 @media(max-width:820px){
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header{
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header{
    position:absolute!important;z-index:12!important;top:7px!important;left:8px!important;
    width:auto!important;min-height:0!important;padding:0!important;background:transparent!important;
    border:0!important;pointer-events:none!important;
  }
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .brand,
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .accessToggle,
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geCodeIdentity{display:none!important}
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geHeaderActions{pointer-events:none!important}
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .header .close{
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .brand,
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .accessToggle,
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geCodeIdentity{display:none!important}
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geHeaderActions{pointer-events:none!important}
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .close{
    display:flex!important;pointer-events:auto!important;width:56px!important;height:56px!important;
    min-width:56px!important;min-height:56px!important;padding:0!important;
    border:1px solid rgba(216,235,247,.42)!important;border-radius:50%!important;
@@ -922,9 +922,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
    box-shadow:0 0 15px 4px rgba(198,224,248,.16),inset 0 0 13px rgba(218,239,255,.09)!important;
    backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;
  }
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .tools,
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .selectionBar{display:none!important}
- .window:has(.browse [data-tab="albums"][aria-pressed="true"]) .scroll{
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .tools,
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .selectionBar{display:none!important}
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .scroll{
    padding:68px 8px 16px!important;flex:1 1 auto!important;height:auto!important;
    background:#020817 url('../ge-images/images/stars%20backgrounds/1.jpeg') center center/cover no-repeat!important;
  }
@@ -2750,7 +2750,8 @@ function setView(view){
 }
 function activeCategory(){
  return state.view==='playlist-display'||state.view==='user-playlists'||state.view==='ge-playlists'||state.view==='playlist-order'||
-        state.view.startsWith('vault:')||state.view.startsWith('local:')?'playlists':state.view==='albums'?'albums':'songs';
+        state.view.startsWith('vault:')||state.view.startsWith('local:')?'playlists':
+        state.view==='albums'||state.view.startsWith('album:')?'albums':'songs';
 }
 function card(parent,title,detail,action,album=''){
  const b=elem('button','album');
@@ -2876,7 +2877,7 @@ function render(){
   el(nav).classList.toggle('geNavActive',selected);
  }
  selectionTools.hidden=false;
- el('.scroll').classList.toggle('geAlbumUniverse',cat==='albums');
+ el('.scroll').classList.toggle('geAlbumUniverse',albumUniverseActive);
  const access=musicAccessActive();
  // Keep code scope but remove redundant MY ORDER / BY ALBUM / PLAYLISTS controls.
  root.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===cat)));
@@ -2907,7 +2908,7 @@ function render(){
  for(const name of albumNames)songFilter.add(new Option('ALBUM · '+name,'album:'+name));
  songFilter.value=albumDetail?state.view:'albums';
  playlistFilter.value=state.view==='ge-playlists'?'ge-playlists':state.view==='user-playlists'?'user-playlists':'playlist-order';
- el('.search').placeholder=cat==='albums'?'Find an album':cat==='songs'?'Find a song or album':'Find a playlist or checked song';
+ el('.search').placeholder=albumUniverseActive?'Find an album':cat==='playlists'?'Find a playlist or checked song':'Find a song or album';
  const previous=scroller.scrollTop;
  el('.window').classList.toggle('arranging',state.arranging);
  // Playlist editor appears under PLAYLISTS (and in ARRANGE), not SONGS.
