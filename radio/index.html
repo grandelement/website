@@ -7316,7 +7316,7 @@ Vector ${vector}. ${pair[1]}.`;
   const geBlitzRawBins=new Uint8Array(256);
   let spectrumRawBins=null,spectrumRawLayout='unknown';
   async function pollBlitzSpectrum(){
-    if(GE_STATIC_RADIO_PRIMARY||!GE_IOS_AUDIO||!state.live||document.hidden||audio.paused||geBlitzSpectrumPending)return;
+    if(!GE_IOS_AUDIO||!state.live||document.hidden||audio.paused||geBlitzSpectrumPending)return;
     const now=performance.now();
     if(now-geBlitzSpectrumRequestAt<225)return;
     geBlitzSpectrumRequestAt=now;
