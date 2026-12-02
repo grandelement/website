@@ -1,7 +1,8 @@
 name: GE Studios Workers — direct Cloudflare deploy
 
 # Manual only. Deploys via GitHub Actions/Wrangler, not Cloudflare Builds.
-# This workflow DOES NOT create/replace D1, run migrations, or modify secrets.
+# Existing deployment choices do not create D1, run migrations, or modify secrets.
+# The explicit finance-setup choice provisions only Finance D1 and matching Finance credentials; payments stay disabled.
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +16,7 @@ on:
           - radio-relay
           - owner-services
           - both
+          - finance-setup
 
 permissions:
   contents: read
@@ -45,6 +47,146 @@ jobs:
             echo "::error::Configure repository Actions secret CLOUDFLARE_ACCOUNT_ID first."
             exit 1
           fi
+
+
+      - uses: actions/setup-node@v4
+        if: ${{ inputs.service == 'finance-setup' }}
+        with:
+          node-version: '22'
+
+      - name: Validate Finance source and require stable private credential
+        if: ${{ inputs.service == 'finance-setup' }}
+        env:
+          FINANCE_ADMIN_TOKEN: ${{ secrets.FINANCE_ADMIN_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, pathlib, tomllib
+          if len(os.environ.get('FINANCE_ADMIN_TOKEN','')) < 32:
+              raise SystemExit('Set a random FINANCE_ADMIN_TOKEN Actions secret of at least 32 characters first.')
+          cfg=tomllib.loads(pathlib.Path('support/payments/wrangler.toml').read_text())
+          assert cfg['name']=='ge-support-payments'
+          for key in ('PAYMENTS_ENABLED','RECOVERY_ENABLED','DELIVERY_AUDITED','FINANCIAL_RECORDS_AUDITED','AQUA_RECEIVING_VERIFIED','DIGITAL_DELIVERY_READY','RADIO_ACCESS_READY','MERCH_CHECKOUT_READY','COVER_LICENSE_VERIFIED'):
+              assert cfg['vars'].get(key)=='false',key
+          assert json.loads(pathlib.Path('support/checkout-config.json').read_text())['live_payments_enabled'] is False
+          print('PASS: checkout and recovery remain disabled.')
+          PY
+          node --check support/payments/worker.js
+          node tests/ge-finance-debug.test.mjs
+          node --experimental-sqlite tests/ge-finance-recovery.test.mjs
+
+      - name: Identify or provision the dedicated Finance D1 database
+        if: ${{ inputs.service == 'finance-setup' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, json, pathlib, re, urllib.request, urllib.error, tomllib
+          base='https://api.cloudflare.com/client/v4/accounts/'+os.environ['CLOUDFLARE_ACCOUNT_ID']
+          def cf(path, method='GET', data=None, missing_ok=False):
+              req=urllib.request.Request(base+path,method=method,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Content-Type':'application/json'},data=None if data is None else json.dumps(data).encode())
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as resp: result=json.load(resp)
+              except urllib.error.HTTPError as error:
+                  if missing_ok and error.code==404: return None
+                  raise SystemExit('Cloudflare '+method+' '+path+' returned HTTP '+str(error.code))
+              if result.get('success') is not True: raise SystemExit('Cloudflare API operation failed: '+path)
+              return result['result']
+          name='ge-support-orders'
+          # Never replace an active Worker or repoint an existing database binding.
+          settings=cf('/workers/scripts/ge-support-payments/settings',missing_ok=True)
+          bindings=(settings or {}).get('bindings',[])
+          if settings is not None:
+              flags=[b for b in bindings if b.get('name')=='PAYMENTS_ENABLED']
+              if len(flags)!=1 or flags[0].get('text')!='false':
+                  raise SystemExit('Existing payment Worker is not explicitly disabled. No changes made.')
+          matches=[db for db in cf('/d1/database?name='+name) if db.get('name')==name]
+          if len(matches)>1: raise SystemExit('Ambiguous Finance database name; no database selected.')
+          if not matches and any(b.get('name')=='DB' for b in bindings):
+              raise SystemExit('Existing payment Worker has another DB binding; no database created.')
+          db=matches[0] if matches else cf('/d1/database','POST',{'name':name})
+          uuid=db['uuid']
+          if not re.fullmatch(r'[0-9a-fA-F-]{36}',uuid): raise SystemExit('Invalid D1 UUID.')
+          existing=[b for b in bindings if b.get('name')=='DB']
+          if existing and (len(existing)!=1 or existing[0].get('id')!=uuid):
+              raise SystemExit('Existing DB binding differs; refusing to replace it.')
+          path=pathlib.Path('support/payments/wrangler.toml')
+          source=path.read_text()
+          config=tomllib.loads(source)
+          declared=config.get('d1_databases',[])
+          if declared:
+              if len(declared)!=1 or declared[0].get('binding')!='DB' or declared[0].get('database_id')!=uuid:
+                  raise SystemExit('Source DB binding differs; refusing to replace it.')
+          else:
+              old='# [[d1_databases]]\n# binding = "DB"\n# database_name = "ge-support-orders"\n# database_id = "REPLACE_WITH_REAL_CLOUDFLARE_D1_DATABASE_ID"'
+              if source.count(old)!=1: raise SystemExit('Unexpected D1 configuration; refusing to modify.')
+              source=source.replace(old,'[[d1_databases]]\nbinding = "DB"\ndatabase_name = "'+name+'"\ndatabase_id = "'+uuid+'"')
+              path.write_text(source)
+          print('Finance D1 database ID:',uuid)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('Finance D1 database ID: '+uuid+'\n')
+          PY
+
+      - name: Apply additive Finance schema (no drops or resets)
+        if: ${{ inputs.service == 'finance-setup' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: support/payments
+          command: d1 execute ge-support-orders --remote --file=./schema.sql
+
+      - name: Deploy disabled Finance Worker
+        if: ${{ inputs.service == 'finance-setup' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: support/payments
+          command: deploy
+
+      - name: Configure Finance Worker secret
+        if: ${{ inputs.service == 'finance-setup' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FINANCE_ADMIN_TOKEN: ${{ secrets.FINANCE_ADMIN_TOKEN }}
+        run: |
+          printf '%s' "$FINANCE_ADMIN_TOKEN" | npx --yes wrangler@4 secret put FINANCE_ADMIN_TOKEN --config support/payments/wrangler.toml
+
+      - name: Verify disabled checkout and protected Finance database reads
+        if: ${{ inputs.service == 'finance-setup' }}
+        env:
+          FINANCE_ADMIN_TOKEN: ${{ secrets.FINANCE_ADMIN_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          base='https://ge-support-payments.grandelement.workers.dev'
+          def check(path, auth=False):
+              headers={'Authorization':'Bearer '+os.environ['FINANCE_ADMIN_TOKEN']} if auth else {}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(base+path,headers=headers),timeout=30) as r: return r.status,json.load(r)
+              except urllib.error.HTTPError as e: return e.code,{}
+          status, health=check('/health')
+          assert status==200 and health.get('ready') is False and health.get('recoveryReady') is False,'Checkout not verified disabled'
+          assert check('/internal/finance?diagnostic=1')[0]==401,'Anonymous finance request not denied'
+          status, report=check('/internal/finance?diagnostic=1',True)
+          assert status==200 and report.get('ok') is True,'Authenticated finance diagnostic failed'
+          c=report.get('checks',{})
+          keys=('database_binding','database_read','orders_schema','customer_details_schema','journal_schema','journal_guards','recovery_schema','backup_schema')
+          assert all(c.get(key)=='pass' for key in keys), 'Database readiness failed: '+json.dumps({key:c.get(key) for key in keys})
+          assert c.get('payments_enabled')=='disabled' and c.get('payment_gate')=='disabled','Payment gate not disabled'
+          print('PASS: Finance database, schemas, anonymous-access denial, disabled payments and recovery.')
+          PY
+
+      - name: Set matching Finance-only secret on existing Publisher
+        if: ${{ inputs.service == 'finance-setup' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FINANCE_ADMIN_TOKEN: ${{ secrets.FINANCE_ADMIN_TOKEN }}
+        run: |
+          printf '%s' "$FINANCE_ADMIN_TOKEN" | npx --yes wrangler@4 secret put FINANCE_ADMIN_TOKEN --config backroom/wrangler.toml
+          echo 'Finance Worker and D1 verified. Next: persist the D1 ID, configure Publisher GE_FINANCE binding and public API address through the coordinated release; do not activate payments.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy GE Studios Vault Worker
         if: ${{ inputs.service == 'vault' || inputs.service == 'both' }}
