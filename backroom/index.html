@@ -898,7 +898,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <section data-br-tab="finance" id="brFinance">
 <h2>FINANCE</h2>
-<nav class="brSectionTabs" data-subnav role="tablist" aria-label="Finance views"><button type="button" data-subpage="aqua" role="tab" aria-selected="true">AQUA</button><button type="button" data-subpage="orders" role="tab" aria-selected="false">ORDERS</button><button type="button" data-subpage="sales" role="tab" aria-selected="false">PRODUCT SALES</button><button type="button" data-subpage="accounting" role="tab" aria-selected="false">ACCOUNTING</button><button type="button" data-subpage="irs" role="tab" aria-selected="false">IRS</button></nav>
+<nav class="brSectionTabs" data-subnav role="tablist" aria-label="Finance views"><button type="button" data-subpage="aqua" role="tab" aria-selected="true">AQUA</button><button type="button" data-subpage="orders" role="tab" aria-selected="false">ORDERS</button><button type="button" data-subpage="sales" role="tab" aria-selected="false">PRODUCT SALES</button><button type="button" data-subpage="accounting" role="tab" aria-selected="false">ACCOUNTING</button><button type="button" data-subpage="irs" role="tab" aria-selected="false">IRS</button><button type="button" data-subpage="ascap" role="tab" aria-selected="false">ASCAP</button></nav>
 <button type="button" id="brFinanceRefresh">REFRESH FINANCE</button>
 <p id="brFinanceStatus" role="status" aria-live="polite">Not checked.</p>
 <div data-subshared="orders sales" hidden>  <div id="brFinancePeriods" class="grid3" role="group" aria-label="Order date range">
@@ -963,6 +963,13 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <h3>FORMS &amp; PREPARATION</h3>
 <div id="brTaxForms"></div>
 <p class="sub">Preparation requires actual receipts, expenses, inventory, royalty and contractor payouts, digital-asset values at receipt and disposition, and verified trust tax treatment. No taxpayer IDs or completed tax returns belong in public GitHub.</p>
+</div>
+<div data-subpanel="ascap" role="tabpanel" hidden>
+<h3>ASCAP · WORK REGISTRATION &amp; ROYALTIES</h3>
+<p class="sub">Prepare a work registration review sheet from the existing Master Music manifest. Recordings are not necessarily distinct compositions; verify titles, co-writers, publishers, IPI numbers and shares before registering. No registration or royalty claim is submitted automatically.</p>
+<div class="grid"><a href="https://members.ascap.com/" target="_blank" rel="noopener noreferrer">ASCAP MEMBER ACCESS</a><button type="button" id="brAscapCatalogExport">DOWNLOAD WORK REGISTRATION WORKSHEET (.CSV)</button><button type="button" id="brAscapRoyaltiesExport">DOWNLOAD ROYALTY RECONCILIATION WORKSHEET (.CSV)</button></div>
+<p id="brAscapStatus" role="status" aria-live="polite">ASCAP account and statement connection not verified.</p>
+<p class="sub">Download official royalty statements from Member Access. Reconcile actual payments against the Finance ledger. Local worksheets are preparation tools, not official ASCAP filing formats; they do not prove earnings. Keep tax forms, completed statements and ownership records in private storage, never public GitHub. Private royalty storage and reconciliation are not yet connected.</p>
 </div>
 </section>
 <section data-br-tab="vault" id="brVault">
@@ -2620,6 +2627,13 @@ function brMasterRender(){
  if(!host.childElementCount)host.textContent='NO MATCHING SONGS';
  brMasterCount();
 }
+async function brReadMasterMusicInventory(){
+ const response=await fetch('../radio/manifest.json?master='+Date.now(),{cache:'no-store'});
+ if(!response.ok)throw Error('Music manifest unavailable · HTTP '+response.status);
+ const manifest=await response.json();
+ if(!Array.isArray(manifest.files))throw Error('Music manifest contains no file list');
+ return [...new Set(manifest.files.filter(path=>typeof path==='string'&&brMasterRoot.test(path)&&!path.includes('..')))].sort();
+}
 async function brMasterLoadPublished(force=false){
  if(brMasterBusy)return;
  if(brMasterDirty&&!force&&!confirm('Discard unsaved Master changes and load the published song list?'))return;
@@ -2628,17 +2642,10 @@ async function brMasterLoadPublished(force=false){
  try{
   // The manifest inventories audio files. Removal from Radio/Shuffle approval
   // never deletes the original files or rewrites this physical inventory.
-  const [response,live]=await Promise.all([
-   fetch('../radio/manifest.json?master='+Date.now(),{cache:'no-store'}),repoLive()
-  ]);
-  if(!response.ok)throw Error('Music manifest unavailable · HTTP '+response.status);
-  const manifest=await response.json();
-  if(!Array.isArray(manifest.files))throw Error('Music manifest contains no file list');
-  const available=manifest.files.filter(path=>typeof path==='string'&&brMasterRoot.test(path)&&
-    !path.includes('..'));
-  const approvals=live?.music?.radioMasterSongPaths;
+  const [available,live]=await Promise.all([brReadMasterMusicInventory(),repoLive()]);
+   const approvals=live?.music?.radioMasterSongPaths;
   if(!Array.isArray(approvals))throw Error('Published Master list is unavailable');
-  brMasterCatalog=[...new Set(available)].sort();
+  brMasterCatalog=available;
   brMasterLoaded=true;cfg.music=cfg.music||{};
   cfg.music.radioMasterSongPaths=[...new Set(approvals)].sort();
   brMasterSavedSignature=brMasterSignature(approvals);
@@ -3123,6 +3130,42 @@ $('brTaxCalendar').addEventListener('click',()=>{
   lines.push('BEGIN:VEVENT','UID:ge-tax-2026-'+i+'@grandelement.com','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replaceAll('-',''),'SUMMARY:'+esc('Conditional IRS review: '+name),'DESCRIPTION:'+esc(condition+'; verify applicability. '+url),'BEGIN:VALARM','TRIGGER:-P30D','ACTION:DISPLAY','DESCRIPTION:Review conditional filing requirement','END:VALARM','BEGIN:VALARM','TRIGGER:-P7D','ACTION:DISPLAY','DESCRIPTION:Review conditional filing requirement','END:VALARM','END:VEVENT');
  }
  lines.push('END:VCALENDAR');const href=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/calendar'})),a=document.createElement('a');a.href=href;a.download='GE-2026-conditional-IRS-deadlines.ics';a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+});
+
+
+function geAscapDownload(name,rows){
+ const cell=value=>{let str=String(value??'');if(/^[\s]*[=+\-@]|^[\t\r\n]/.test(str))str="'"+str;return '"'+str.replace(/"/g,'""')+'"';};
+ const csv='\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')+'\r\n';
+ const href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
+ a.href=href;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+function geAscapRequireOwner(){
+ if(!serverAuthenticated||!token())throw Error('Back Room owner login required. Sign in again.');
+}
+$('brAscapCatalogExport').addEventListener('click',async()=>{
+ const button=$('brAscapCatalogExport'),status=$('brAscapStatus');button.disabled=true;
+ try{
+  geAscapRequireOwner();
+  const paths=await brReadMasterMusicInventory();
+  if(!paths.length)throw Error('Master music inventory is empty.');
+  const rows=[['Recording album','Candidate title (verify)','Source recording path','Confirmed composition title','Alternate title','Composition year','Writer name(s)','Writer PRO / IPI','Writer share(s)','Publisher name(s)','Publisher PRO / IPI','Publisher share(s)','ASCAP Work ID','ISWC','ISRC (recording)','Registration status','Notes']];
+  for(const path of paths){
+   const file=path.split('/').pop().replace(/\.[^.]+$/,'');
+   const title=file.replace(/^.*?_\d+_/,'');
+   rows.push([brMasterAlbum(path),title,path,'','','','','','','','','','','','','REVIEW REQUIRED','']);
+  }
+  geAscapDownload('GE-ASCAP-work-registration-review.csv',rows);
+  status.textContent=paths.length+' recording candidates exported · composition identity and ownership must be verified.';
+ }catch(error){status.textContent='ASCAP worksheet unavailable · '+String(error.message||error);}
+ finally{button.disabled=false;}
+});
+$('brAscapRoyaltiesExport').addEventListener('click',()=>{
+ const status=$('brAscapStatus');
+ try{
+  geAscapRequireOwner();
+  geAscapDownload('GE-ASCAP-royalty-reconciliation.csv',[['Statement reference','Account type (writer/publisher)','Distribution period','Performance period','Work title','ASCAP Work ID','Usage source','Territory','Currency','Royalty amount','Payment date','Payment reference','USD equivalent','Finance ledger reference','Reconciliation status','Notes']]);
+  status.textContent='Blank royalty reconciliation worksheet exported · use actual ASCAP statements and payment records.';
+ }catch(error){status.textContent='ASCAP worksheet unavailable · '+String(error.message||error);}
 });
 
 // Public website settings are saved only by the authenticated Cloudflare
