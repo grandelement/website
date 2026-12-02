@@ -660,19 +660,20 @@ test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer g
  assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
 });
 
-test('The MUSIC top controls share one non-scrolling row and footer icons retain existing actions',()=>{
- assert.ok(music.includes('<div class="geMusicTopBar"><div class="albumDetailNav"'));
- assert.ok(music.includes('grid-template-columns:minmax(0,3fr) minmax(0,4fr)'));
- assert.ok(music.includes('grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))'));
+
+test('The original two MUSIC top rows are compact and footer icons retain existing actions',()=>{
+ assert.ok(music.includes('<div class="albumDetailNav" aria-label="Album navigation">'));
+ assert.ok(music.includes('<div class="geBrowseTools" role="search"'));
+ assert.ok(!music.includes('geMusicTopBar'));
+ assert.ok(music.includes('.albumDetailNav{order:1!important;display:flex!important;flex-wrap:nowrap!important}'));
+ assert.ok(music.includes('.geBrowseTools{order:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important'));
+ assert.ok(music.includes('height:36px!important;min-height:36px!important'));
+ assert.ok(music.includes('min-height:40px;padding:6px 12px'));
+ assert.ok(music.includes('grid-template-areas:"select center actions"'));
  assert.ok(music.includes('aria-label="Offline downloads"'));
  assert.ok(music.includes("shareSelectedButton.title='Share';"));
  assert.ok(music.includes("shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');"));
  assert.equal((music.match(/class="geFooterIcon"/g)||[]).length,2);
  assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
- for(const width of [320,375,390,430,768,1280]){
-  const available=width-13,nav=available*3/7,actions=available*4/7;
-  assert.ok((nav-6)/3>=40);
-  assert.ok((actions-9)/4.35>=35);
- }
 });
