@@ -1427,27 +1427,25 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser > .geBrowseTools .geBrowseSearch{display:block!important;grid-column:1!important;flex:none!important;width:100%!important;min-width:0!important;height:40px!important;min-height:40px!important;padding:5px 7px!important;font-size:clamp(12px,3vw,14px)!important;box-sizing:border-box!important}
 .window.geSimpleSongBrowser > .geBrowseTools .geBrowseSave,.window.geSimpleSongBrowser > .geBrowseTools .gePlaylistTopButton{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;min-width:0!important;width:auto!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:4px 7px!important;margin:0!important;font-size:clamp(10px,2.7vw,12px)!important;white-space:nowrap!important;line-height:1!important;border-radius:8px!important}
 @media(max-width:355px){.window.geSimpleSongBrowser > .geBrowseTools{gap:3px!important;padding-inline:5px!important}.window.geSimpleSongBrowser > .geBrowseTools .geBrowseSave,.window.geSimpleSongBrowser > .geBrowseTools .gePlaylistTopButton{font-size:10px!important;padding-inline:4px!important}}
-/* Number is private state, never a public counter. OFFLINE, Blue Sun and
-   SHARE form one centered group, independent of the selection actions. */
+/* The seven existing footer controls always occupy one non-scrolling row.
+   Equal left/right groups center the Blue Sun, even on narrow phones. */
 .window.geSimpleSongBrowser > .selectionBar .checkedCount,.window.geAlbumDetailClean > .selectionBar .checkedCount,.window.gePlaylistWorkspace > .selectionBar .checkedCount{display:none!important}
-.window.geSimpleSongBrowser > .selectionBar .gePlayerSunReturn,.window.geAlbumDetailClean > .selectionBar .gePlayerSunReturn,.window.gePlaylistWorkspace > .selectionBar .gePlayerSunReturn{display:inline-flex!important;order:2!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;align-items:center!important;justify-content:center!important;margin:0 4px!important;padding:2px!important;background:transparent!important;border:0!important;border-radius:50%!important;box-shadow:none!important;position:relative!important;z-index:5!important;pointer-events:auto!important;touch-action:manipulation!important}
-.window > .selectionBar .gePlayerSunReturn img{width:100%!important;height:100%!important;display:block!important;object-fit:cover!important;border-radius:50%!important;box-shadow:0 0 9px 2px rgba(54,174,255,.58)!important;pointer-events:none!important}
+.window.geSimpleSongBrowser > .selectionBar .gePlayerSunReturn,.window.geAlbumDetailClean > .selectionBar .gePlayerSunReturn,.window.gePlaylistWorkspace > .selectionBar .gePlayerSunReturn{display:inline-flex!important;width:100%!important;min-width:0!important;max-width:44px!important;height:44px!important;min-height:44px!important;align-items:center!important;justify-content:center!important;margin:0!important;padding:2px!important;background:transparent!important;border:0!important;border-radius:50%!important;box-shadow:none!important;position:relative!important;z-index:5!important;pointer-events:auto!important;touch-action:manipulation!important}
+.window > .selectionBar .gePlayerSunReturn img{width:100%!important;height:auto!important;aspect-ratio:1;display:block!important;object-fit:cover!important;border-radius:50%!important;box-shadow:0 0 9px 2px rgba(54,174,255,.58)!important;pointer-events:none!important}
 .window.geSimpleSongBrowser > .selectionBar,.window.gePlaylistWorkspace > .selectionBar,.window.geAlbumDetailClean > .selectionBar{
- display:grid!important;grid-template-columns:minmax(0,1fr) minmax(176px,auto) minmax(0,1fr)!important;
- grid-template-areas:"select center actions";align-items:center!important;gap:4px!important;
+ display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,2fr)!important;
+ grid-template-areas:"select center actions";grid-template-rows:auto!important;align-items:center!important;gap:3px!important;
+ box-sizing:border-box!important;min-width:0!important;padding:5px 5px max(5px,env(safe-area-inset-bottom))!important;
 }
-.window.geSimpleSongBrowser > .selectionBar .geSelectionTools,.window.gePlaylistWorkspace > .selectionBar .geSelectionTools,.window.geAlbumDetailClean > .selectionBar .geSelectionTools{grid-area:select;min-width:0!important;width:100%!important}
-.window.geSimpleSongBrowser > .selectionBar .selectionActions,.window.gePlaylistWorkspace > .selectionBar .selectionActions,.window.geAlbumDetailClean > .selectionBar .selectionActions{grid-area:actions;min-width:0!important;width:100%!important;margin:0!important}
-.window > .selectionBar > .geFooterCenter{grid-area:center;display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;gap:5px;min-width:0}
-.window > .selectionBar > .geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1;margin:0!important}
+.window.geSimpleSongBrowser > .selectionBar .geSelectionTools,.window.gePlaylistWorkspace > .selectionBar .geSelectionTools,.window.geAlbumDetailClean > .selectionBar .geSelectionTools{grid-area:select;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;min-width:0!important;width:100%!important}
+.window.geSimpleSongBrowser > .selectionBar .selectionActions,.window.gePlaylistWorkspace > .selectionBar .selectionActions,.window.geAlbumDetailClean > .selectionBar .selectionActions{grid-area:actions;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;min-width:0!important;width:100%!important;margin:0!important}
+.window > .selectionBar > .geFooterCenter{grid-area:center;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:3px;min-width:0}
+.window > .selectionBar > .geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1;justify-self:center;margin:0!important}
 .window > .selectionBar > .geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}
 .window > .selectionBar > .geFooterCenter > .shareSelected{grid-column:3;grid-row:1}
-.window > .selectionBar > .geFooterCenter > :is(.geOfflineDockToggle,.shareSelected){display:inline-flex!important;justify-content:center;align-items:center;min-width:0!important;min-height:44px!important;padding:5px 7px!important;font-size:clamp(10px,2.7vw,13px)!important;white-space:nowrap;box-sizing:border-box}
-@media(max-width:600px){
- .window.geSimpleSongBrowser > .selectionBar,.window.gePlaylistWorkspace > .selectionBar,.window.geAlbumDetailClean > .selectionBar{
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"select actions" "center center";
- }
- .window > .selectionBar > .geFooterCenter{width:100%;max-width:320px;justify-self:center}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar > :is(.geSelectionTools,.geFooterCenter,.selectionActions) > button:not(.gePlayerSunReturn):not(.arrangeBtn){
+ display:inline-flex!important;justify-content:center;align-items:center;width:100%!important;min-width:0!important;max-width:100%!important;min-height:44px!important;height:44px!important;
+ padding:2px 1px!important;margin:0!important;font-size:clamp(8px,2.4vw,12px)!important;line-height:1.05!important;letter-spacing:0!important;text-align:center;white-space:normal!important;overflow-wrap:normal;box-sizing:border-box
 }
 .window.geAlbumDetailClean > .scroll .albumCollectionHeading{display:flex!important;visibility:visible!important;opacity:1!important;justify-content:center!important;min-height:44px!important;padding:7px 5px!important;margin:0 auto 6px!important}
 .window.geAlbumDetailClean > .scroll .albumDetailTitle{display:block!important;visibility:visible!important;opacity:1!important;text-align:center!important;font-size:clamp(23px,6.5vw,34px)!important;font-weight:900!important;color:white!important}
@@ -3713,7 +3711,7 @@ const selectionTools=elem('div','geSelectionTools'),selectionAll=elem('button','
 selectionAll.type='button';selectionClear.type='button';
 selectionAll.addEventListener('click',()=>{const access=musicAccessActive(),allowed=access?.restricted?new Set(access.allowed):null;const scope=state.view.startsWith('album:')?state.tracks.filter(t=>t.album===state.view.slice(6)):state.tracks;for(const t of scope)if(!allowed||allowed.has(t.path))state.selected.add(t.path);saveSelected();render()});
 selectionClear.addEventListener('click',()=>{state.selected.clear();saveSelected();render()});
-selectionTools.append(selectionClear,selectionAll);el('.selectionBar').insertBefore(selectionTools,el('.selectionActions'));
+selectionTools.append(selectionClear,selectionAll);el('.selectionBar').insertBefore(selectionTools,el('.geFooterCenter'));
 const playlistTop=elem('button','gePlaylistTopButton','LOAD');
 playlistTop.type='button';
 playlistTop.addEventListener('click',()=>void openPlaylistPicker());

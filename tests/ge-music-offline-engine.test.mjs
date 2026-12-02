@@ -643,7 +643,18 @@ test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer g
  assert.ok(music.includes("el('.geFooterCenter').append(shareSelectedButton);"));
  assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
- assert.ok(music.includes('grid-template-areas:"select actions" "center center"'));
+ assert.ok(music.includes('grid-template-areas:"select center actions"'));
+ assert.ok(!music.includes('grid-template-areas:"select actions" "center center"'));
+ assert.ok(music.includes('grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,2fr)!important'));
+ assert.ok(music.includes("el('.selectionBar').insertBefore(selectionTools,el('.geFooterCenter'));"));
+ // Three nested groups each fit their allocated width at common phone sizes.
+ for(const viewport of [320,375,390,430,768,1280]){
+  const available=viewport-10-6;
+  const outer=available*2/7,center=available*3/7;
+  assert.ok((outer-3)/2>=40);
+  assert.ok((center-6)/3>=40);
+  assert.ok(Math.abs(outer+3+center/2+5-viewport/2)<.00001);
+ }
  assert.ok(music.includes('.geFooterCenter > .shareSelected{grid-column:3;grid-row:1}'));
  assert.ok(music.includes('.geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}'));
  assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
