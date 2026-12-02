@@ -969,7 +969,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 /* Public MUSIC cleanup: keep checkbox on each album heading; preserve song-title playback. */
 .window:not(.arranging) .songSelectAll{display:none!important}
-.window:not(.arranging) .selectionBar .shareSelected{display:none!important}
 .window:not(.arranging) .selectionBar .selectionActions{display:flex;flex:1;justify-content:flex-end;gap:10px}
 .window:not(.arranging) .selectionBar .selectionActions .buySelected,
 .window:not(.arranging) .selectionBar .selectionActions .playSelected{flex:1;max-width:240px}
@@ -1168,7 +1167,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .window.geAlbumDetailClean > .selectionBar .checkedCount,
 .window.geAlbumDetailClean > .selectionBar .quickPlaylistRow,
-.window.geAlbumDetailClean > .selectionBar .shareSelected,
 .window.geAlbumDetailClean > .selectionBar .arrangeBtn{display:none!important}
 .window.geAlbumDetailClean > .selectionBar .selectionActions{
  display:flex!important;flex-direction:row!important;justify-content:flex-end!important;align-items:center!important;
@@ -1429,12 +1427,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser > .geBrowseTools .geBrowseSearch{display:block!important;grid-column:1!important;flex:none!important;width:100%!important;min-width:0!important;height:40px!important;min-height:40px!important;padding:5px 7px!important;font-size:clamp(12px,3vw,14px)!important;box-sizing:border-box!important}
 .window.geSimpleSongBrowser > .geBrowseTools .geBrowseSave,.window.geSimpleSongBrowser > .geBrowseTools .gePlaylistTopButton{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;min-width:0!important;width:auto!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:4px 7px!important;margin:0!important;font-size:clamp(10px,2.7vw,12px)!important;white-space:nowrap!important;line-height:1!important;border-radius:8px!important}
 @media(max-width:355px){.window.geSimpleSongBrowser > .geBrowseTools{gap:3px!important;padding-inline:5px!important}.window.geSimpleSongBrowser > .geBrowseTools .geBrowseSave,.window.geSimpleSongBrowser > .geBrowseTools .gePlaylistTopButton{font-size:10px!important;padding-inline:4px!important}}
-/* Number is private state, never a public counter. Blue Sun owns its position. */
+/* Number is private state, never a public counter. OFFLINE, Blue Sun and
+   SHARE form one centered group, independent of the selection actions. */
 .window.geSimpleSongBrowser > .selectionBar .checkedCount,.window.geAlbumDetailClean > .selectionBar .checkedCount,.window.gePlaylistWorkspace > .selectionBar .checkedCount{display:none!important}
 .window.geSimpleSongBrowser > .selectionBar .gePlayerSunReturn,.window.geAlbumDetailClean > .selectionBar .gePlayerSunReturn,.window.gePlaylistWorkspace > .selectionBar .gePlayerSunReturn{display:inline-flex!important;order:2!important;flex:0 0 44px!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;align-items:center!important;justify-content:center!important;margin:0 4px!important;padding:2px!important;background:transparent!important;border:0!important;border-radius:50%!important;box-shadow:none!important;position:relative!important;z-index:5!important;pointer-events:auto!important;touch-action:manipulation!important}
 .window > .selectionBar .gePlayerSunReturn img{width:100%!important;height:100%!important;display:block!important;object-fit:cover!important;border-radius:50%!important;box-shadow:0 0 9px 2px rgba(54,174,255,.58)!important;pointer-events:none!important}
-.window.geSimpleSongBrowser > .selectionBar .geSelectionTools{order:1!important;min-width:0!important;flex:1 1 0!important}
-.window.geSimpleSongBrowser > .selectionBar .selectionActions{order:3!important;min-width:0!important;flex:1 1 0!important}
+.window.geSimpleSongBrowser > .selectionBar,.window.gePlaylistWorkspace > .selectionBar,.window.geAlbumDetailClean > .selectionBar{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(176px,auto) minmax(0,1fr)!important;
+ grid-template-areas:"select center actions";align-items:center!important;gap:4px!important;
+}
+.window.geSimpleSongBrowser > .selectionBar .geSelectionTools,.window.gePlaylistWorkspace > .selectionBar .geSelectionTools,.window.geAlbumDetailClean > .selectionBar .geSelectionTools{grid-area:select;min-width:0!important;width:100%!important}
+.window.geSimpleSongBrowser > .selectionBar .selectionActions,.window.gePlaylistWorkspace > .selectionBar .selectionActions,.window.geAlbumDetailClean > .selectionBar .selectionActions{grid-area:actions;min-width:0!important;width:100%!important;margin:0!important}
+.window > .selectionBar > .geFooterCenter{grid-area:center;display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;gap:5px;min-width:0}
+.window > .selectionBar > .geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1;margin:0!important}
+.window > .selectionBar > .geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}
+.window > .selectionBar > .geFooterCenter > .shareSelected{grid-column:3;grid-row:1}
+.window > .selectionBar > .geFooterCenter > :is(.geOfflineDockToggle,.shareSelected){display:inline-flex!important;justify-content:center;align-items:center;min-width:0!important;min-height:44px!important;padding:5px 7px!important;font-size:clamp(10px,2.7vw,13px)!important;white-space:nowrap;box-sizing:border-box}
+@media(max-width:600px){
+ .window.geSimpleSongBrowser > .selectionBar,.window.gePlaylistWorkspace > .selectionBar,.window.geAlbumDetailClean > .selectionBar{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-areas:"select actions" "center center";
+ }
+ .window > .selectionBar > .geFooterCenter{width:100%;max-width:320px;justify-self:center}
+}
 .window.geAlbumDetailClean > .scroll .albumCollectionHeading{display:flex!important;visibility:visible!important;opacity:1!important;justify-content:center!important;min-height:44px!important;padding:7px 5px!important;margin:0 auto 6px!important}
 .window.geAlbumDetailClean > .scroll .albumDetailTitle{display:block!important;visibility:visible!important;opacity:1!important;text-align:center!important;font-size:clamp(23px,6.5vw,34px)!important;font-weight:900!important;color:white!important}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle{width:100%!important;min-height:44px!important;margin:0!important;padding:4px 6px!important;background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer!important;touch-action:manipulation}
@@ -1457,16 +1471,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* ARRANGE is obsolete: playlist changes are made within PLAYLIST itself. */
 .window .geBrowseTools .gePlaylistArrangeTop{display:none!important}
 
-/* One small OFFLINE strip directly ABOVE the checked-song toolbar.
-   It never replaces browsing, playlists or the player, and stays live during downloads. */
+/* Download progress and options stay above the checked-song toolbar.
+   The original OFFLINE toggle is in the centered footer group. */
 .header .musicOfflineLaunch{display:none!important}
 .window .geOfflineWorkspace{
  display:flex!important;position:relative;z-index:12;flex:0 0 auto;order:7!important;
- flex-direction:column;gap:0;min-width:0;width:100%;min-height:47px;
+ flex-direction:column;gap:0;min-width:0;width:100%;min-height:27px;
  padding:4px 9px 3px;background:rgba(2,21,40,.97);
  border-top:1px solid #428bb7;border-bottom:1px solid #589fc2;
 }
-.geOfflineDockLine{display:flex;align-items:center;gap:7px;min-height:38px;width:100%;min-width:0}
+.geOfflineDockLine{display:flex;align-items:center;gap:7px;min-height:20px;width:100%;min-width:0}
 .geOfflineDockToggle{flex:0 0 auto;min-width:87px;min-height:38px;padding:5px 10px;
  font-size:13px;font-weight:900;background:#075181;color:#fff;border:1px solid #8ad9ff}
 .geOfflineDockToggle[aria-expanded="true"]{background:#187bb6;border:2px solid #d1efff}
@@ -1583,7 +1597,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="gePlaylistPicker" hidden><section class="gePlaylistDialog" role="dialog" aria-modal="true" aria-label="Load a saved playlist"><div class="gePlaylistDialogHead"><strong>LOAD PLAYLIST</strong><button type="button" class="gePlaylistPickerClose" aria-label="Close playlist list">CLOSE</button></div><div class="gePlaylistTabs"><button type="button" class="gePlaylistTabGE" aria-pressed="true">GE PLAYLISTS</button><button type="button" class="gePlaylistTabUser" aria-pressed="false">USER PLAYLISTS</button></div><div class="gePlaylistItems" role="group" aria-label="Saved playlists"></div><button class="gePlaylistConfirm" type="button" disabled>LOAD SELECTED</button><div class="gePlaylistPickerStatus" role="status" aria-live="polite"></div></section></div>
  <section class="geOfflineWorkspace" aria-label="Music offline progress and download choices">
   <div class="geOfflineDockLine">
-   <button class="geOfflineDockToggle" type="button" aria-expanded="false" aria-controls="geOfflineChoices">OFFLINE</button>
    <div class="geOfflineDockReadout" aria-label="Download progress">
     <span class="geOfflineStatus" role="status" aria-live="polite">NOT READY</span>
     <strong class="geOfflinePercent">0%</strong>
@@ -1603,7 +1616,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <label class="geOfflinePlaylistRow" hidden>Choose playlist<select class="geOfflinePlaylist" aria-label="Playlist to download"></select></label>
   </div>
  </section>
- <div class="selectionBar" aria-label="Checked song controls"><div class="quickPlaylistRow"><input class="quickPlaylistName" type="text" maxlength="100" autocomplete="off" placeholder="Name your playlist" aria-label="Playlist name"><button class="quickPlaylistDelete" type="button" aria-label="Delete current user playlist" disabled>DELETE</button><button class="quickPlaylistLoad" type="button">LOAD</button><button class="quickPlaylistSave" type="button">SAVE</button></div><strong class="checkedCount" aria-hidden="true"></strong><button class="gePlayerSunReturn" type="button" aria-label="Return to the Radio player" title="Return to player"><img src="../ge-images/images/ge-logo-2.jpg" alt=""></button><div class="selectionActions"><button type="button" class="arrangeBtn" aria-pressed="false" hidden>ARRANGE</button><button type="button" class="buySelected buyBtn" disabled aria-label="Buy checked songs">BUY</button><button type="button" class="playSelected" disabled aria-label="Play checked songs">▶ PLAY</button></div></div>
+ <div class="selectionBar" aria-label="Checked song controls"><div class="quickPlaylistRow"><input class="quickPlaylistName" type="text" maxlength="100" autocomplete="off" placeholder="Name your playlist" aria-label="Playlist name"><button class="quickPlaylistDelete" type="button" aria-label="Delete current user playlist" disabled>DELETE</button><button class="quickPlaylistLoad" type="button">LOAD</button><button class="quickPlaylistSave" type="button">SAVE</button></div><strong class="checkedCount" aria-hidden="true"></strong><div class="geFooterCenter" aria-label="Offline, player and sharing controls"><button class="geOfflineDockToggle" type="button" aria-expanded="false" aria-controls="geOfflineChoices">OFFLINE</button><button class="gePlayerSunReturn" type="button" aria-label="Return to the Radio player" title="Return to player"><img src="../ge-images/images/ge-logo-2.jpg" alt=""></button></div><div class="selectionActions"><button type="button" class="arrangeBtn" aria-pressed="false" hidden>ARRANGE</button><button type="button" class="buySelected buyBtn" disabled aria-label="Buy checked songs">BUY</button><button type="button" class="playSelected" disabled aria-label="Play checked songs">▶ PLAY</button></div></div>
 
 </section>`;
 document.body.appendChild(host);
@@ -3712,7 +3725,7 @@ el('.geBrowseTools').append(playlistDeleteTop,playlistTop);
 const shareSelectedButton=elem('button','shareSelected','SHARE');
 shareSelectedButton.type='button';
 shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');
-el('.selectionActions').insertBefore(shareSelectedButton,el('.buySelected'));
+el('.geFooterCenter').append(shareSelectedButton);
 shareSelectedButton.addEventListener('click',()=>{
  const selected=shareSelection();
  if(!selected){say('Select an album, playlist or songs to share.');return}

@@ -634,3 +634,17 @@ test('An individual album keeps ALBUMS active without changing its detail layout
  assert.ok(music.includes("el('.scroll').classList.toggle('geAlbumUniverse',albumUniverseActive);"));
  assert.ok(!music.includes('.window:has(.browse [data-tab="albums"][aria-pressed="true"])'));
 });
+
+test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer group',()=>{
+ const footer=music.slice(music.indexOf('<div class="geFooterCenter"'),music.indexOf('<div class="selectionActions">',music.indexOf('<div class="geFooterCenter"')));
+ assert.ok(footer.includes('class="geOfflineDockToggle"'));
+ assert.ok(footer.indexOf('class="geOfflineDockToggle"')<footer.indexOf('class="gePlayerSunReturn"'));
+ assert.equal((music.match(/<button class="geOfflineDockToggle"/g)||[]).length,1);
+ assert.ok(music.includes("el('.geFooterCenter').append(shareSelectedButton);"));
+ assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
+ assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
+ assert.ok(music.includes('grid-template-areas:"select actions" "center center"'));
+ assert.ok(music.includes('.geFooterCenter > .shareSelected{grid-column:3;grid-row:1}'));
+ assert.ok(music.includes('.geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}'));
+ assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
+});
