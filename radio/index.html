@@ -948,7 +948,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>
 <script src="./iam-private-studio.js?v=20261029-iam-opt-in-v2"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261129-station-id-envelope"></script>
+<script src="./ge-gate-audio.js?v=20261203-root-eq"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
 <script>
 'use strict';
@@ -6382,7 +6382,17 @@ async function registerServiceWorker(){
       const button=$(id);if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
     }
   }
+  // Permanent master rule: active music always has at least one approved
+  // Sun effect. Keep the listener's selected modes and published profiles.
+  function sunMusicPlaying(){
+    const transport=geInlineMusicActive?geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.():audio;
+    return !!transport&&!transport.paused&&!transport.ended;
+  }
   function syncSunEnabledAudio(){
+    if(!sunEnabledModes.size&&sunMusicPlaying()){
+      const preferred=sunModePreference();
+      sunEnabledModes.add(validSunMode(preferred)&&!isSpectrumMode(preferred)?preferred:'spectrum');
+    }
     const eq=window.GELiveAudioEQ;
     if(eq&&eq.isEnabled()!==(sunEnabledModes.size>0))eq.setEnabled(sunEnabledModes.size>0);
     syncSunEnabledUI();
@@ -6391,11 +6401,11 @@ async function registerServiceWorker(){
     if(!validSunMode(mode))return;
     if(isSpectrumMode(mode))mode='spectrum';
     if(on)sunEnabledModes.add(mode);else sunEnabledModes.delete(mode);
-    try{localStorage.setItem(SUN_ENABLED_KEY,JSON.stringify([...sunEnabledModes]));}catch(_){}
     syncSunEnabledAudio();
+    try{localStorage.setItem(SUN_ENABLED_KEY,JSON.stringify([...sunEnabledModes]));}catch(_){}
     if(on)void ensureLiveEQ();
     // Hide unchecked layers immediately, without waiting for the next animation frame.
-    if(!on)for(const key of mode==='spectrum'?['spectrum','rainbow']:[mode]){const layer=sunRenderLayers.get(key);if(layer){layer.aura.remove();layer.fog.remove();sunRenderLayers.delete(key);}}
+    if(!on&&!sunEnabledModes.has(mode))for(const key of mode==='spectrum'?['spectrum','rainbow']:[mode]){const layer=sunRenderLayers.get(key);if(layer){layer.aura.remove();layer.fog.remove();sunRenderLayers.delete(key);}}
   }
   // Private, tab-local history; a slider drag is one undo step, not one step per pixel.
   const sunUndoHistory=[];
@@ -8770,6 +8780,9 @@ Vector ${vector}. ${pair[1]}.`;
   }
   function updateEQ(){
     ensureEQ(eqLeft,5);ensureEQ(eqRight,10);
+    // One source of truth for Radio, albums, songs, offline queues and
+    // automatic track transitions. Actual playback, not button identity.
+    if(sunMusicPlaying()&&(!sunEnabledModes.size||window.GELiveAudioEQ?.isEnabled?.()===false))syncSunEnabledAudio();
     const effectsOn=sunEnabledModes.size>0;
     if(!effectsOn){updateRadioBroadcastR21(null);eqMessage('MUSIC EQ · OFF');updateSunEQ(false);return;}
     let live=false,rawLayout='unknown';
@@ -11004,7 +11017,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <!-- Advanced position now lives in the scoped, published preset editor. -->
 <!-- Global EQ presets use GitHub, not device-import links. -->
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
-<script defer src="./live-spectrum.js?v=20261129-station-id-eq"></script>
+<script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
 <script defer src="./offline-manager.js?v=20261129-complete-recordings"></script>
 
