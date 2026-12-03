@@ -4570,6 +4570,8 @@ function appendShareState(target){
 // Shared links contain no access codes, owner sessions or private Fan Vault keys.
 let geIncomingShare=null;
 let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarting=null;
+// The introduction is allowed to preload audio, not hide or replace the player.
+let geSharedAlbumArrivalPending=new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album');
 function gePrepareSharedAlbum(){
  if(!geSharedAlbumBootReady||geIncomingShare?.kind!=='album'||!geIncomingShare.paths?.length)return false;
  if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;return true;}
@@ -4582,6 +4584,9 @@ function gePrepareSharedAlbum(){
 }
 window.GEStartSharedAlbum=function(){
  const shared=geIncomingShare;
+ // Reset the existing HUD idle clock once the album flight hands over.
+ // Do not close MUSIC if the listener has deliberately opened it.
+ if(geSharedAlbumArrivalPending){geSharedAlbumArrivalPending=false;window.GEHUD?.show();}
  if(!geSharedAlbumBootReady||shared?.kind!=='album'||!shared.paths?.length)return Promise.resolve(false);
  if(geSharedAlbumStarting)return geSharedAlbumStarting;
  if(offlinePlaybackMode()){
@@ -4602,7 +4607,10 @@ window.GEStartSharedAlbum=function(){
  try{
   // Invoke synchronously so a user retry retains Safari's actual gesture.
   const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name);
-  geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).finally(()=>{geSharedAlbumStarting=null;});
+  geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).then(ok=>{
+   if(!ok&&!state.live&&!geInlineMusicActive)setStatus('Tap PLAYER to listen to '+shared.name+'.');
+   return ok;
+  }).finally(()=>{geSharedAlbumStarting=null;});
   return geSharedAlbumStarting;
  }catch(_){return Promise.resolve(false);}
 };
@@ -5838,6 +5846,7 @@ window.addEventListener('click',event=>{
   }
   function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(hideNow,120);}
   function hideNow(){
+    if(geSharedAlbumArrivalPending)return;
     if(document.body.classList.contains('ge-eq-open'))return;
     if(Date.now()<rotationUntil||document.body.classList.contains('iam-studio-open'))return;
     if(window.GEMusicV5?.state?.().open)return;
