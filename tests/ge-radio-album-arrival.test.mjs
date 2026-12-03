@@ -56,6 +56,32 @@ try{
  ]){
   const context=await browser.createBrowserContext();
   try{
+   // Sample actual compositor keyframes before the reveal at every viewport.
+   // The ordinary QR and shared albums must use the same continuous flight.
+   const motionPage=await openPage(context,viewport);
+   try{
+    await motionPage.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+    await motionPage.goto(base+'/qr/radio/'+(label==='tablet'?'':'?album=aether'),{waitUntil:'domcontentloaded'});
+    await motionPage.waitForFunction(()=>document.getElementById('sunWrap')?.getAnimations().length>0,{timeout:10000});
+    const flight=await motionPage.$eval('#sunWrap',sun=>{
+      const effect=sun.getAnimations()[0].effect;
+      const duration=effect.getTiming().duration;
+      return effect.getKeyframes().map(f=>({
+        time:Math.round(f.computedOffset*duration),
+        scale:Number(f.transform.match(/scale3d\(([0-9.]+)/)?.[1])
+      })).filter(f=>f.time>=2900&&f.time<=17950);
+    });
+    assert(flight.length>60,label+' complete QR flight keyframes');
+    assert.equal(flight[0].time,2900);
+    assert.equal(flight.at(-1).time,17950);
+    for(let i=1;i<flight.length;i++){
+      assert(flight[i].scale>flight[i-1].scale,label+' forward zoom stopped at '+flight[i].time+'ms');
+    }
+    const horizon=flight.find(f=>f.time===9900),flyStart=flight.find(f=>f.time===10750),flyExit=flight.at(-1);
+    assert(horizon&&flyStart&&flyStart.scale>horizon.scale&&flyExit.scale>flyStart.scale*1.2,label+' zoom continues visibly through corner and flyby');
+    assert(flyExit.scale<=17.5,label+' original mobile compositor limit');
+    console.log('PASS '+label+' · continuous shared QR flyby zoom');
+   }finally{await motionPage.close();}
    const page=await openPage(context,viewport,blocked);
    if(reduced)await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
    try{await page.goto(base+'/aether/',{waitUntil:'domcontentloaded',timeout:30000})}
