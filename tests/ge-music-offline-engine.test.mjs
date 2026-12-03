@@ -598,10 +598,110 @@ test('Continuous artwork is full-width and begins at the current song album',()=
  assert.equal(helpers.albumStripSong('GE Station Identification'),null);
  assert.equal(helpers.advanceAlbumStrip(1,5,3),1.5);
  assert.equal(helpers.advanceAlbumStrip(2.5,5,3),0);
- assert.equal(helpers.albumStripOffset(0,3),-60);
- assert.equal(helpers.albumStripOffset(1,3),-40);
- assert.ok(helpers.albumStripOffset(1.5,3)>helpers.albumStripOffset(1,3),'Artwork moves downward');
+ assert.equal(helpers.albumStripOffset(0,3,200,200),-60);
+ assert.equal(helpers.albumStripOffset(1,3,200,200),-40);
+ for(const [width,height] of [[120,44],[200,72],[320,80],[250,250]]){
+   const offset=helpers.albumStripOffset(1,3,width,height);
+   const top=-offset/100*5*width;
+   assert.ok(Math.abs(top+height-3*width)<.00001,'Bottom edge aligns with the button');
+   assert.ok(helpers.albumStripOffset(1.5,3,width,height)>offset,'Artwork moves downward');
+   assert.ok(Math.abs(helpers.albumStripOffset(3,3,width,height)-helpers.albumStripOffset(0,3,width,height)-60)<.00001,'Loop remains periodic');
+ }
+ assert.match(script,/albumStripOffset\(position,albums.length,row.clientWidth,row.clientHeight\)/);
  assert.match(script,/strip.replaceChildren\(dots\[0\]\.cloneNode\(true\),\.\.\.\[\.\.\.dots\]\.reverse\(\),dots\[dots.length-1\]\.cloneNode\(true\)\)/);
  assert.match(radioLayoutCSS,/\.ge-album-strip\{\s*position:absolute;top:0;left:0;width:100%/);
  assert.match(radioLayoutCSS,/\.ge-album-rainbow:not\(\.ge-planets-orbit\) \.ge-album-rainbow-planet\{[\s\S]*?border-radius:0/);
+});
+
+ test('Radio title uses the existing heading with accessible, bounded independent animations',()=>{
+ const titleScript=html.slice(html.indexOf('<script id="ge-radio-wordmark-animation">'),html.indexOf('<script id="ge-music-button-album-flight-v1">'));
+ assert.match(html,/<h1><span class="ge-radio-wordmark"><span class="ge-radio-wordmark-text">Grand Element Radio<\/span><\/span><\/h1>/);
+ assert.match(titleScript,/33000\+Math.floor\(Math.random\(\)\*38001\)/);
+ assert.match(titleScript,/document.hidden\|\|motion.matches/);
+ assert.match(titleScript,/geRadioTitleShine/);
+});
+
+test('An individual album keeps ALBUMS active without changing its detail layout',()=>{
+ const start=music.indexOf('function activeCategory(){');
+ const end=music.indexOf('function card(',start);
+ const category=new Function('state',music.slice(start,end)+'return activeCategory()');
+ for(const view of ['albums','album:Aether','album:Intergy','album:Singles'])assert.equal(category({view}),'albums');
+ for(const view of ['browse-songs','all','checked','test-purchases'])assert.equal(category({view}),'songs');
+ for(const view of ['playlist-display','user-playlists','ge-playlists','playlist-order','vault:1','local:1'])assert.equal(category({view}),'playlists');
+ assert.ok(music.includes("const activeNav=cat==='albums'?'.albumDetailBack':cat==='playlists'?'.albumDetailPlaylist':'.albumDetailSongs';"));
+ assert.ok(music.includes("el(nav).setAttribute('aria-pressed',String(selected));"));
+ assert.ok(music.includes("el(nav).classList.toggle('geNavActive',selected);"));
+ assert.ok(music.includes("el('.scroll').classList.toggle('geAlbumUniverse',albumUniverseActive);"));
+ assert.ok(!music.includes('.window:has(.browse [data-tab="albums"][aria-pressed="true"])'));
+});
+
+test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer group',()=>{
+ const footer=music.slice(music.indexOf('<div class="geFooterCenter"'),music.indexOf('<div class="selectionActions">',music.indexOf('<div class="geFooterCenter"')));
+ assert.ok(footer.includes('class="geOfflineDockToggle"'));
+ assert.ok(footer.indexOf('class="geOfflineDockToggle"')<footer.indexOf('class="gePlayerSunReturn"'));
+ assert.equal((music.match(/<button class="geOfflineDockToggle"/g)||[]).length,1);
+ assert.ok(music.includes("el('.geFooterCenter').append(shareSelectedButton);"));
+ assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
+ assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
+ assert.ok(music.includes('grid-template-areas:"select center actions"'));
+ assert.ok(!music.includes('grid-template-areas:"select actions" "center center"'));
+ assert.ok(music.includes('grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,2fr)!important'));
+ assert.ok(music.includes("el('.selectionBar').insertBefore(selectionTools,el('.geFooterCenter'));"));
+ // Three nested groups each fit their allocated width at common phone sizes.
+ for(const viewport of [320,375,390,430,768,1280]){
+  const available=viewport-10-6;
+  const outer=available*2/7,center=available*3/7;
+  assert.ok((outer-3)/2>=40);
+  assert.ok((center-6)/3>=40);
+  assert.ok(Math.abs(outer+3+center/2+5-viewport/2)<.00001);
+ }
+ assert.ok(music.includes('.geFooterCenter > .shareSelected{grid-column:3;grid-row:1}'));
+ assert.ok(music.includes('.geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}'));
+ assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
+});
+
+
+test('The original two MUSIC top rows are compact and footer icons retain existing actions',()=>{
+ assert.ok(music.includes('<div class="albumDetailNav" aria-label="Album navigation">'));
+ assert.ok(music.includes('<div class="geBrowseTools" role="search"'));
+ assert.ok(!music.includes('geMusicTopBar'));
+ assert.ok(music.includes('.albumDetailNav{order:1!important;display:flex!important;flex-wrap:nowrap!important}'));
+ assert.ok(music.includes('.geBrowseTools{order:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important'));
+ assert.ok(music.includes('height:36px!important;min-height:36px!important'));
+ assert.ok(music.includes('min-height:40px;padding:6px 12px'));
+ assert.ok(music.includes('grid-template-areas:"select center actions"'));
+ assert.ok(music.includes('aria-label="Offline downloads"'));
+ assert.ok(music.includes("shareSelectedButton.title='Share';"));
+ assert.ok(music.includes("shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');"));
+ assert.equal((music.match(/class="geFooterIcon"/g)||[]).length,2);
+ assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
+ assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
+});
+
+test('Blue Sun moves for four seconds then holds six; auto hide is opt-in',()=>{
+ const start=html.indexOf('(function createHUDController(){'),end=html.indexOf('// Smart bubble layout:',start);
+ const source=html.slice(start,end);
+ const classes=new Set(['view-player']);
+ const classList={contains:x=>classes.has(x),add:(...x)=>x.forEach(v=>classes.add(v)),remove:(...x)=>x.forEach(v=>classes.delete(v))};
+ const style={},dataset={},attrs={},events={},storage={};let motion=null,timers=[];
+ const floating={style,dataset,animate:(frames,options)=>{motion={frames,options,cancel(){this.cancelled=true}};return motion}};
+ const normal={getBoundingClientRect:()=>({left:10,top:20,right:110,bottom:120,width:100,height:100})};
+ const elements={geFloatingSun:floating,homeLink:normal,sunLabAutoHide:{setAttribute:(k,v)=>attrs[k]=v,addEventListener:(k,v)=>events[k]=v}};
+ const doc={body:{classList},querySelector:()=>null};
+ const window={GEMusicV5:{state:()=>({open:false})}};
+ const localStorage={getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v};
+ const delay=(f,ms)=>{const entry={f,ms};timers.push(entry);return entry};
+ const cancel=t=>timers=timers.filter(v=>v!==t);
+ const Observer=class{observe(){}};
+ new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:false}),()=>style,delay,cancel,()=>{});
+ const hud=window.GEHUD;
+ assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
+ hud.hide();assert.equal(motion.options.duration,4000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
+ motion.onfinish();assert.equal(style.left,'150px');assert.equal(timers.length,0);assert.equal(classes.has('sun-faded'),false);
+ hud.show();hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
+ hud.hide();assert.equal(timers.length,0);motion.onfinish();assert.equal(timers.length,1);assert.equal(timers[0].ms,6000);
+ const fade=timers.shift();fade.f();assert.equal(classes.has('sun-faded'),true);
+ hud.show();assert.equal(classes.has('hud-hidden'),false);assert.equal(classes.has('sun-faded'),false);
+ hud.hide();hud.show();assert.equal(motion.cancelled,true);assert.equal(motion.onfinish,null);assert.equal(timers.length,0);
+ hud.setSunAutoHide(false);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'0');
 });

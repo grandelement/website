@@ -3,6 +3,21 @@
  'use strict';
  const AUDIO=/^ge-music\/music\/.+\.(?:mp3|m4a|wav|ogg|flac)$/i;
  const TARGETS=['front','store','player','radio'];
+ // Permanent public album identities; do not rename a published slug.
+ const ALBUM_LINKS=Object.freeze({
+  'fundamental-groove':'Fundamental Groove','trio':'Trio','live-album':'Live',
+  'sessions-1':'Sessions I','sessions-2':'Sessions II','intergy':'Intergy',
+  'love':'Love','soul':'Soul','spirit':'Spirit','fire':'Fire','aether':'Aether','singles':'Singles'
+ });
+ function albumSlug(name){
+  const wanted=String(name||'').trim().toLowerCase();
+  return Object.keys(ALBUM_LINKS).find(slug=>ALBUM_LINKS[slug].toLowerCase()===wanted)||'';
+ }
+ function albumLink(slug){
+  if(!Object.prototype.hasOwnProperty.call(ALBUM_LINKS,slug))return null;
+  const name=ALBUM_LINKS[slug];
+  return {slug,name,path:'/'+slug+'/',cover:'/ge-images/images/'+encodeURIComponent('Grand Element - '+name+'.jpg')};
+ }
  function albumOf(path){
   return (String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
  }
@@ -41,5 +56,5 @@
   }
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,selection,resolve,entries});
+ global.GEMusicRouting=Object.freeze({albumOf,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS});
 })(window);

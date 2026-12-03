@@ -144,6 +144,7 @@ html,body{
 <button id="soundHint" type="button" hidden>TAP TO PLAY RADIO</button>
 
 <script src="../../ge-vault-client.js"></script>
+<script src="../../config/music-routing.js?v=20261203-album-links"></script>
 
 <script>
 (function(){
@@ -151,6 +152,24 @@ html,body{
 const gate=document.getElementById('gate'),site=document.getElementById('site');
 const sunWrap=document.getElementById('sunWrap'),moonWrap=document.getElementById('moonWrap'),space=document.getElementById('space');
 const soundHint=document.getElementById('soundHint');
+const sharedAlbum=window.GEMusicRouting?.albumLink(new URLSearchParams(location.search).get('album'))||null;
+const radioURL=new URL('../../radio/',location.href);
+const cleanArrivalURL=sharedAlbum?new URL('../..'+sharedAlbum.path,location.href).href:radioURL.href;
+radioURL.searchParams.set('qr','1');
+if(sharedAlbum){
+ radioURL.searchParams.set('album',sharedAlbum.name);
+ radioURL.searchParams.set('kind','album');
+ radioURL.searchParams.set('shuffle','0');
+ const planet=document.getElementById('moon');
+ planet.src=new URL('../..'+sharedAlbum.cover,location.href).href;
+ planet.alt=sharedAlbum.name+' album artwork';
+ document.title=sharedAlbum.name+' · Grand Element Radio';
+}
+function directRadioURL(){
+ const target=new URL(radioURL.href);
+ target.searchParams.delete('qr');
+ return target.href;
+}
 let hintPurpose='play';
 function showHint(label,purpose='play'){
   hintPurpose=purpose;soundHint.textContent=label;
@@ -158,7 +177,8 @@ function showHint(label,purpose='play'){
 }
 function hideHint(){soundHint.classList.remove('show');soundHint.hidden=true;}
 soundHint.addEventListener('click',()=>{
-  if(hintPurpose==='open'){location.assign('../../radio/');return;}
+  if(hintPurpose==='open'){location.assign(sharedAlbum?directRadioURL():'../../radio/');return;}
+  if(sharedAlbum){startAlbumAudio();return;}
   try{
     const w=site.contentWindow;
     const p=w.document.getElementById('player');
@@ -199,10 +219,27 @@ if(showFps){
 }
 function loadRadio(){
   if(radioLoading)return;
-  radioLoading=true;site.src='../../radio/?qr=1';
+  radioLoading=true;site.src=sharedAlbum?radioURL.href:'../../radio/?qr=1';
+}
+let albumAttempted=false,albumStarting=false;
+function startAlbumAudio(){
+ if(!sharedAlbum||!finished||audioRequested||albumStarting)return;
+ const w=site.contentWindow;
+ if(!w?.GEStartSharedAlbum){
+  showHint('OPEN '+sharedAlbum.name.toUpperCase(),'open');return;
+ }
+ albumAttempted=true;albumStarting=true;
+ try{
+  Promise.resolve(w.GEStartSharedAlbum()).then(ok=>{
+   audioRequested=!!ok;
+   if(ok)hideHint();else showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play');
+  }).catch(()=>showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play'))
+  .finally(()=>{albumStarting=false;});
+ }catch(_){albumStarting=false;showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play');}
 }
 function startAudio(){
   if(audioRequested||!finished)return;
+  if(sharedAlbum){if(!albumAttempted)startAlbumAudio();return;}
   try{
     const w=site.contentWindow;
     if(!w||!w.GEQRIntroAudioReady||w.GEIAmStudio?.isRadioSuspended?.())return;
@@ -227,7 +264,10 @@ function finish(){
   startAudio();
   if(!audioRequested)setTimeout(startAudio,700);
   setTimeout(()=>{
-    try{history.replaceState({qrRadioArrival:true},'','../../radio/')}catch(_e){}
+    try{
+      if(sharedAlbum)history.replaceState({qrRadioArrival:true,album:sharedAlbum.slug},'',cleanArrivalURL);
+      else history.replaceState({qrRadioArrival:true},'','../../radio/');
+    }catch(_e){}
     try{site.contentWindow.focus()}catch(_e){}
   },450);
   if(meterRAF)cancelAnimationFrame(meterRAF);
@@ -252,9 +292,23 @@ site.addEventListener('load',()=>{
     const url=site.contentWindow.location.href;
     if(!url.includes('/radio/')||!url.includes('qr=1'))return;
   }catch(_e){return;}
-  siteReady=true;
-  hideHint();
-  if(moonFinished)fadeToRadio();
+  function revealWhenReady(){
+    if(sharedAlbum){
+      try{if(!site.contentWindow.GEQRIntroAudioReady)return false;}catch(_e){return false;}
+    }
+    siteReady=true;hideHint();
+    if(moonFinished)fadeToRadio();
+    return true;
+  }
+  if(revealWhenReady())return;
+  if(moonFinished)showHint('OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY','open');
+  const deadline=Date.now()+35000;
+  function waitForAlbum(){
+    if(finished||revealWhenReady())return;
+    if(Date.now()>=deadline){showHint('OPEN '+sharedAlbum.name.toUpperCase(),'open');return;}
+    setTimeout(waitForAlbum,100);
+  }
+  waitForAlbum();
 });
 function frames(duration,step,at){
   const stops=new Set([0,duration,STARS_ONLY,ZOOM_START,ZOOM_START+ZOOM_TIME,FLYBY_START,MOON_APPROACH_START]);
@@ -303,10 +357,10 @@ function animateScene(){
   },MOON_APPROACH_START+140);
   moonMotion.onfinish=()=>{
     moonFinished=true;
-    // Radio begins loading only after the full moon zoom. If it is slow,
-    // give visitors a working, direct way into Radio instead of a frozen moon.
+    // The original QR starts loading here. New album arrivals already
+    // prepare behind the flight; both retain the direct-open fallback.
     loadRadio();
-    if(!siteReady)showHint('OPENING RADIO · TAP TO OPEN DIRECTLY','open');
+    if(!siteReady)showHint(sharedAlbum?'OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY':'OPENING RADIO · TAP TO OPEN DIRECTLY','open');
     if(siteReady)fadeToRadio();
   };
 }
@@ -315,6 +369,8 @@ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
   setTimeout(loadRadio,20);
 }else if(sunWrap.animate&&moonWrap.animate){
   animateScene();
+  // Prepare the selected album behind the original fly-through, not after it.
+  if(sharedAlbum)setTimeout(loadRadio,STARS_ONLY);
 }else{
   // Older browser fallback: provide a working radio instead of hanging at the gate.
   moonFinished=true;setTimeout(loadRadio,100);

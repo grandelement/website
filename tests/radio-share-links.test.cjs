@@ -31,9 +31,9 @@ const sandbox={
  }
 };
 Object.defineProperty(sandbox.location,'search',{get(){return new URL(this.href).search;}});
+vm.runInNewContext(fs.readFileSync('config/music-routing.js','utf8'),sandbox);
 const api=vm.runInNewContext(source+';({share:geShareURLForSelection,read:geReadSharedSelection});',sandbox);
 for(const selection of [
- {kind:'album',name:'Aether',paths:[musicPaths[0],musicPaths[1]]},
  {kind:'playlist',name:'Bangers',paths:[musicPaths[2],musicPaths[0],musicPaths[1]],id:'bangers_main',startPath:musicPaths[0]},
  {kind:'user',name:'Listener mix',paths:[musicPaths[1],musicPaths[2]],startPath:musicPaths[1]},
  {kind:'selection',name:'My chosen songs',paths:[musicPaths[0]]}
@@ -52,11 +52,11 @@ sandbox.location.href='https://grandelement.com/radio/?mix=not-valid';
 assert.match(api.read().error,/Invalid shared playlist/);
 sandbox.location.href='https://grandelement.com/radio/?song=Aether_02_Drift.mp3';
 assert.deepEqual(Array.from(api.read().paths),[musicPaths[1]]);
-assert.match(html,/const selected=currentQueue\|\|window\.GEMusicV5\?\.shareSelection\?\.\(\)/);
+assert.match(html,/const selected=geActiveShareSelection\(\)/);
 assert.match(html,/geIncomingShare=geReadSharedSelection\(\)/);
 assert.match(html,/frame\.GEPlayLibraryQueue\(songs,start,title\)/);
 assert.match(html,/sharedFirstBackgroundPending/);
-assert.match(music,/window\.GEMusicV5=\{open,close,preload:preloadCatalog,shareSelection/);
+assert.match(music,/window\.GEMusicV5=\{open,close,[^}]*preload:preloadCatalog,shareSelection/);
 assert.match(music,/SHARE ALBUM/);
 assert.match(music,/Share selected songs or current playlist/);
 // Main Radio SHARE must use the active PLAYER queue and never a bare homepage.
@@ -90,3 +90,31 @@ for(const script of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
  if(script[2].trim())new vm.Script(script[2],{filename:'radio inline'});
 }
 console.log('PASS: GE music shares preserve song order, background, album and user playlists; no access credentials copied.');
+
+const registry=sandbox.window.GEMusicRouting;
+const catalog=JSON.parse(fs.readFileSync('radio/manifest.json','utf8')).files.filter(p=>p.startsWith('ge-music/music/'));
+const qr=fs.readFileSync('qr/radio/index.html','utf8');
+for(const [slug,name] of Object.entries(registry.albumLinks)){
+ const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=catalog.filter(p=>registry.albumOf(p)===name);
+ assert.ok(tracks.length>0,slug+' catalog');
+ assert.equal(registry.albumSlug(name),slug);
+ assert.ok(page.includes('content="https://grandelement.com'+album.cover+'"'));
+ assert.ok(page.includes('href="../qr/radio/?album='+slug+'"'));
+ sandbox.state.catalog=catalog.slice();sandbox.location.href='https://grandelement.com/radio/?album='+encodeURIComponent(name)+'&kind=album';
+ assert.deepEqual(Array.from(api.read().paths),tracks);
+ assert.equal(api.share({kind:'album',name,paths:tracks}),'https://grandelement.com'+album.path);
+}
+assert.equal(registry.albumLink('ether'),null);
+assert.equal(registry.albumLink('live'),null);
+assert.equal(registry.albumLink('__proto__'),null);
+assert.match(qr,/planet.src=new URL/);
+assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
+
+assert.match(qr,/if\(sharedAlbum\)\{if\(!albumAttempted\)startAlbumAudio\(\);return;\}/);
+assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
+assert.match(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
+assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
+const preview=fs.readFileSync('radio/preview-lab.html','utf8');
+assert.match(preview,/window.GEPrepareLibraryQueue=function/);
+assert.match(preview,/if\(!prepared\)\{[\s\S]*?audio.src=requestedURL/);
+assert.match(preview,/window.GEStartLibraryQueue=function/);

@@ -6,6 +6,24 @@ on:
       - 'radio/index.html'
       - 'radio/ge-music-v5.js'
       - 'tests/radio-share-links.test.cjs'
+      - 'tests/ge-radio-album-arrival.test.mjs'
+      - 'tests/ge-radio-release-baseline.mjs'
+      - 'config/music-routing.js'
+      - 'qr/radio/index.html'
+      - 'scripts/build-album-links.cjs'
+      - '*/index.html'
+      - '.github/workflows/ge-radio-share-links.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'radio/**'
+      - 'qr/radio/**'
+      - 'config/music-routing.js'
+      - 'scripts/build-album-links.cjs'
+      - '*/index.html'
+      - 'tests/radio-share-links.test.cjs'
+      - 'tests/ge-radio-album-arrival.test.mjs'
+      - 'tests/ge-radio-release-baseline.mjs'
       - '.github/workflows/ge-radio-share-links.yml'
   workflow_dispatch:
 permissions:
@@ -13,11 +31,36 @@ permissions:
 jobs:
   share-links:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify portable music link roundtrips and no credential leakage
-        run: node tests/radio-share-links.test.cjs
+        run: |
+          node scripts/build-album-links.cjs --check
+          node tests/radio-share-links.test.cjs
+      - name: Install Chromium browser test runner
+        run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Verify album arrivals, Sun and music controls on phone, tablet and desktop
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-album-arrival-http.log 2>&1 &
+          node tests/ge-radio-album-arrival.test.mjs
+  baseline-regressions:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .ge-main-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install existing browser test runner
+        run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Compare original regression checks with MAIN
+        run: node tests/ge-radio-release-baseline.mjs .ge-main-baseline

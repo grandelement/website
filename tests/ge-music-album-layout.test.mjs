@@ -28,7 +28,7 @@ try{
    headings:headings.map(x=>x.textContent),
    songs:rows.map(x=>x.querySelector('.songLabel')?.textContent),
    selected:rows.filter(x=>x.classList.contains('selectedSong')).length,
-   visibleBoxes:rows.filter(x=>visible(x.querySelector('input[type=checkbox]'))).length,
+   visibleTitles:rows.filter(x=>visible(x.querySelector('.songTitlePlay'))&&x.querySelector('.songTitlePlay').hasAttribute('aria-pressed')).length,
    divider:rows[0]?getComputedStyle(rows[0]).borderBottomWidth:null,
    firstHeadingOffset:first?Math.round(first.getBoundingClientRect().top-scroll.getBoundingClientRect().top):null,
    nav:visible(root.querySelector('.albumDetailBack'))&&visible(root.querySelector('.albumDetailPlaylist')),
@@ -51,6 +51,8 @@ try{
  });
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Aether');
  assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').textContent),'SONGS','Album name must not replace the SONGS button');
+ assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').getAttribute('aria-pressed')),'true','ALBUMS stays active inside an album');
+ assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').getAttribute('aria-pressed')),'false','SONGS must not illuminate for an individual album');
  const aether=await inspect();
  const expectedAether=['The Journey I','The Journey II','The Journey III','Gravity',
   'Free Energy','Prana','Nexus','Polaris','Conduit','Peace','Aether','Starlight'];
@@ -84,7 +86,7 @@ try{
  assert.equal(listing.divider,'0px','Song rows must not show dividers');
  assert(listing.search&&listing.save&&listing.nav,'Search, SAVE and navigation must stay visible');
  assert(!/\b\d+\s+SONGS\b/.test(listing.publicCountBanner),'Public song total must stay private');
- assert.equal(listing.visibleBoxes,listing.songs.length,'Every song must expose an iPhone-tappable selection checkbox');
+ assert.equal(listing.visibleTitles,listing.songs.length,'Every song must expose an iPhone-tappable selection title');
  const before=listing.count;
  await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
@@ -92,7 +94,7 @@ try{
  });
  const selected=await inspect();
  assert.equal(selected.count,before+1,'Tap a song title to select it into the working playlist');
- assert.equal(selected.visibleBoxes,selected.songs.length,'Selected songs retain visible checkbox controls');
+ assert.equal(selected.visibleTitles,selected.songs.length,'Selected songs retain visible title controls');
  const marked=await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   const node=root.querySelector('.scroll .song.selectedSong .geSongTitleGlow');
@@ -106,7 +108,7 @@ try{
  });
  const cleared=await inspect();
  assert.equal(cleared.count,before,'Unselecting by title restores the original selection');
- assert.equal(cleared.visibleBoxes,cleared.songs.length,'Unselected songs keep tappable checkboxes');
+ assert.equal(cleared.visibleTitles,cleared.songs.length,'Unselected songs keep tappable titles');
  await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelectorAll('.albumBrowseHeading').length>2);
  const all=await inspect();
@@ -116,5 +118,5 @@ try{
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.gePlaylistListTitle')?.textContent==='SAVED PLAYLISTS');
  const playlist=await inspect();
  assert(playlist.search&&playlist.save,'PLAYLIST must keep shared SEARCH and SAVE');
- console.log('PASS ALBUMS, album song views, permanent SONGS, tappable checkboxes and exact song selection');
+ console.log('PASS ALBUMS, album song views, permanent SONGS, tappable titles and exact song selection');
 }finally{await browser.close()}
