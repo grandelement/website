@@ -51,6 +51,8 @@ try{
  });
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Aether');
  assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').textContent),'SONGS','Album name must not replace the SONGS button');
+ assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').getAttribute('aria-pressed')),'true','ALBUMS stays active inside an album');
+ assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').getAttribute('aria-pressed')),'false','SONGS must not illuminate for an individual album');
  const aether=await inspect();
  const expectedAether=['The Journey I','The Journey II','The Journey III','Gravity',
   'Free Energy','Prana','Nexus','Polaris','Conduit','Peace','Aether','Starlight'];

@@ -49,6 +49,8 @@ button,a,input,select,textarea,[role="button"]{touch-action:manipulation}
 html,body{min-height:100%;margin:0;background:#000;color:var(--fg);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;overscroll-behavior:none}
 /* Keep the player and Ship controls unpainted until their saved layout, labels and sizing have settled. */
 body.ge-radio-initializing > .wrap,body.ge-radio-initializing #shipStage,body.ge-radio-initializing #viewToggle{visibility:hidden!important}
+#geOfflineLoading{display:none;position:fixed;inset:0;z-index:32000;background:#020b1a;color:#e4f7ff;align-items:center;justify-content:center;text-align:center;padding:24px;font:700 20px/1.3 system-ui}
+html[data-ge-offline-starting="1"] #geOfflineLoading{display:flex}
 html{min-height:100svh}
 body{min-height:100svh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:manipulation}
 #bgImage{

@@ -27,7 +27,7 @@ permissions:
 jobs:
   share-links:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,3 +37,9 @@ jobs:
         run: |
           node scripts/build-album-links.cjs --check
           node tests/radio-share-links.test.cjs
+      - name: Install Chromium browser test runner
+        run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Verify album arrivals and music controls on phone, tablet and desktop
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-album-arrival-http.log 2>&1 &
+          node tests/ge-radio-album-arrival.test.mjs

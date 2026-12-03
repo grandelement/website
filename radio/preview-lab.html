@@ -1120,6 +1120,9 @@ async function startTrack(t){
   if(requestSerial!==geTrackRequestSerial||currentTrack!==t)return;
   audio.pause();
   const reason=String(error?.name||error?.message||'PlaybackError').slice(0,80);
+  // A blocked autoplay has not consumed the prepared recording. A real tap
+  // can resume the same buffered source rather than downloading it again.
+  if(/NotAllowedError/.test(reason)&&audio.src===requestedURL&&!audio.error&&audio.currentTime<.1)gePreparedTrackURL=requestedURL;
   const detail=/NotAllowedError/.test(reason)
     ?'iPhone blocked audio. Tap PLAY again.'
     :'The recording could not start. Check the connection or song file.';

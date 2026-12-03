@@ -29,6 +29,8 @@ LIVE no longer rebuilds the station from 85 local files. The LIVE button now tun
 <meta charset="utf-8">
 <script id="ge-offline-first-paint">
 /* Load saved-package activation before the normal Radio boot runs. */
+if(navigator.onLine===false||document.documentElement.dataset.geOfflineBoot==='1')
+ document.documentElement.dataset.geOfflineStarting='1';
 window.GEOffline=window.GEOffline||{isActive:()=>{
  try{return localStorage.getItem('GE_RADIO_OFFLINE_ACTIVATED_V1')==='yes'}catch(_){return false}
 }};
@@ -47,7 +49,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261201-radio-wordmark" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261203-radio-arrival" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -336,6 +338,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261203-album-links"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"></head>
 <body class="ge-radio-initializing">
+<div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
 (()=>{
@@ -3594,7 +3597,7 @@ window.addEventListener('ge-vault-music-access-updated',syncRadioOfflineAccessUI
 setInterval(syncRadioOfflineAccessUI,60000); // expire client controls when a code expires
 syncRadioOfflineAccessUI();
 
-let geInlineMusicPanel=null,geInlineMusicBackdrop=null,geInlineMusicFrame=null;
+let geInlineMusicPanel=null,geInlineMusicBackdrop=null,geInlineMusicFrame=null,geInlineMusicFrameReady=false;
 let geInlineMusicActive=false,geInlineMusicPaused=true,geInlineMusicTitle='',geInlineMusicCurrentPath='';
 let gePendingMainMusicDirection='';
 let gePlaylistQuickQueue=[],gePlaylistQuickLabels=[],gePlaylistQuickPath='',gePlaylistQuickName='',gePlaylistQuickIsCustom=false,gePlaylistQuickShareKind='song';
@@ -3914,6 +3917,7 @@ function geInlineMusicInit(){
       }
     }
     if(musicAudio&&!musicAudio.dataset.geParentSeekSync){musicAudio.dataset.geParentSeekSync='yes';['timeupdate','durationchange','loadedmetadata','seeked','play','pause'].forEach(e=>musicAudio.addEventListener(e,geInlineMusicSyncTransport));}
+    geInlineMusicFrameReady=true;
     geRetryPendingMainMusic();
     geFinishSharedAlbumPreparation();
     if(geQuickSongPanel&&!geQuickSongPanel.hidden)geOpenQuickSongPanel();
@@ -4571,7 +4575,7 @@ function gePrepareSharedAlbum(){
  if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;return true;}
  if(geSharedAlbumPrepared)return true;
  const engine=geInlineMusicFrame?.contentWindow;
- if(!engine?.GEPrepareLibraryQueue||!engine?.GEStartLibraryQueue)return false;
+ if(!geInlineMusicFrameReady||!engine?.GEPrepareLibraryQueue||!engine?.GEStartLibraryQueue)return false;
  engine.GESetMusicQueueShuffle?.(false);
  try{engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0]);}catch(_){}
  geSharedAlbumPrepared=true;window.GEQRIntroAudioReady=true;return true;
@@ -4589,7 +4593,7 @@ window.GEStartSharedAlbum=function(){
   return Promise.resolve(!!result?.ok);
  }
  const engine=geInlineMusicFrame?.contentWindow;
- if(!engine?.GEStartLibraryQueue)return Promise.resolve(false);
+ if(!geInlineMusicFrameReady||!engine?.GEStartLibraryQueue)return Promise.resolve(false);
  const start=shared.startPath||shared.paths[0];
  state.userStarted=true;state.shuffle=false;syncModeButtons();
  geInlineMusicCurrentPath=start;
@@ -10439,7 +10443,7 @@ gateTestBtn?.addEventListener('click',()=>{
   }
 
   try{window.GEShip?.syncAll();}catch(_e){}
-})();
+})().finally(()=>{delete document.documentElement.dataset.geOfflineStarting;});
 document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   // Reuse this tab so only one music player is alive at a time.
   geOpenMusicSelection();
