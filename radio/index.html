@@ -333,7 +333,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 
-<script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
+<script src="../config/music-routing.js?v=20261203-album-links"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"></head>
 <body class="ge-radio-initializing">
 <script id="ge-radio-first-paint-mode">
@@ -4573,6 +4573,11 @@ function geShareURLForSelection(selection){
  const paths=[...new Set((selection?.paths||[]).map(canonicalSongPath).filter(Boolean))];
  if(!paths.length)throw Error('Choose at least one song or album to share.');
  if(paths.length>250)throw Error('This playlist exceeds the 250-song share limit. Choose a smaller playlist.');
+ const slug=selection.kind==='album'?window.GEMusicRouting?.albumSlug(selection.name):'';
+ if(slug){
+  const album=window.GEMusicRouting.albumLink(slug);
+  if(album)return 'https://grandelement.com'+album.path;
+ }
  const tokens=paths.map(geShareSongHash);
  if(new Set(tokens).size!==tokens.length)throw Error('Song identity collision. Cannot safely share this playlist.');
  const url=appendShareState(new URL('./',location.href));
@@ -4621,13 +4626,13 @@ function geReadSharedSelection(){
  }else{
   paths=state.catalog.map(canonicalSongPath).filter(path=>{
    const folder=path.split('/')[2]||'';
-   return folder.replace(/^Grand Element - \d{4} - /,'').toLowerCase()===albumName.toLowerCase();
+   return folder.replace(/^Grand Element - (?:\d{4} - )?/,'').toLowerCase()===albumName.toLowerCase();
   });
   if(!paths.length)return {error:'Shared album not found in this catalog.'};
  }
  const start=matchingStartSong(),startPath=canonicalSongPath(start);
  const name=String(params.get('name')||albumName||'Shared playlist').trim().slice(0,80);
- return {kind:String(params.get('kind')||'playlist').slice(0,24),
+ return {kind:String(params.get('kind')||(albumName?'album':'playlist')).slice(0,24),
   name:name||'Shared playlist',paths,startPath:paths.includes(startPath)?startPath:paths[0]};
 }
 async function geSendShare(url,title){
@@ -4764,7 +4769,7 @@ function startPlayerPlaylist(){
   frame.GESetMusicQueueShuffle?.(shared?false:state.shuffle);
   const title=shared?shared.name:'PLAYER';
   const ok=frame.GEPlayLibraryQueue(songs,start,title);
-  if(ok)gePlaylistQuickSet(title,songs,{custom:!!shared,currentPath:start});
+  if(ok)gePlaylistQuickSet(title,songs,{custom:!!shared,currentPath:start,shareKind:shared?.kind});
   else setStatus('PLAYER could not start. Check the music file or access gate.');
   return !!ok;
 }
@@ -10308,10 +10313,11 @@ gateTestBtn?.addEventListener('click',()=>{
   // Do not invent a current playing song or radio title from playlist metadata.
   const requestedSong=matchingStartSong();
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!(offlinePlaybackMode()&&state.userStarted)){
-    if(geIncomingShare?.paths?.length>1){
+    if(geIncomingShare?.paths?.length>1||(geIncomingShare?.kind==='album'&&geIncomingShare.paths.length)){
       state.currentURL='';
       titleBtn.textContent=geIncomingShare.name+' · '+geIncomingShare.paths.length+' SONGS';
-      setStatus('SHARED PLAYLIST READY · Tap PLAYER to begin listening. The 33:33 timer starts with playback.');
+      if(geIncomingShare.kind==='album')gePlaylistQuickSet(geIncomingShare.name,geIncomingShare.paths,{custom:true,currentPath:geIncomingShare.startPath,shareKind:'album'});
+      setStatus((geIncomingShare.kind==='album'?'SHARED ALBUM READY':'SHARED PLAYLIST READY')+' · Tap PLAYER to begin listening. The 33:33 timer starts with playback.');
     }else if(requestedSong){
       state.currentURL=requestedSong;
       titleBtn.textContent=displayTitle(requestedSong,!state.shuffle);
