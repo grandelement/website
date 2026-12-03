@@ -28,6 +28,7 @@ try{
    headings:headings.map(x=>x.textContent),
    songs:rows.map(x=>x.querySelector('.songLabel')?.textContent),
    selected:rows.filter(x=>x.classList.contains('selectedSong')).length,
+   playReady:!root.querySelector('.playSelected').disabled,
    visibleTitles:rows.filter(x=>visible(x.querySelector('.songTitlePlay'))&&x.querySelector('.songTitlePlay').hasAttribute('aria-pressed')).length,
    divider:rows[0]?getComputedStyle(rows[0]).borderBottomWidth:null,
    firstHeadingOffset:first?Math.round(first.getBoundingClientRect().top-scroll.getBoundingClientRect().top):null,
@@ -57,6 +58,9 @@ try{
  const expectedAether=['The Journey I','The Journey II','The Journey III','Gravity',
   'Free Energy','Prana','Nexus','Polaris','Conduit','Peace','Aether','Starlight'];
  assert.deepEqual(aether.songs,expectedAether,'AETHER must display all 12 existing recordings in source order, even with duplicate filename numbers');
+ assert.equal(aether.selected,aether.songs.length,'Opening AETHER checks every track');
+ assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
+ assert(aether.playReady,'PLAY is ready without a second selection step');
  const aetherScroll=await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   const list=root.querySelector('.scroll'),rows=[...list.querySelectorAll('.song')];
@@ -87,13 +91,16 @@ try{
  assert(listing.search&&listing.save&&listing.nav,'Search, SAVE and navigation must stay visible');
  assert(!/\b\d+\s+SONGS\b/.test(listing.publicCountBanner),'Public song total must stay private');
  assert.equal(listing.visibleTitles,listing.songs.length,'Every song must expose an iPhone-tappable selection title');
+ assert.equal(listing.selected,listing.songs.length,'Opening Fire checks every track');
+ assert.equal(listing.count,listing.songs.length,'No songs from the previous album remain selected');
+ assert(listing.playReady,'PLAY is ready immediately');
  const before=listing.count;
  await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   root.querySelector('.scroll .song .songTitlePlay').click();
  });
  const selected=await inspect();
- assert.equal(selected.count,before+1,'Tap a song title to select it into the working playlist');
+ assert.equal(selected.count,before-1,'Tap a selected title to deselect it');
  assert.equal(selected.visibleTitles,selected.songs.length,'Selected songs retain visible title controls');
  const marked=await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
@@ -104,10 +111,10 @@ try{
   'Selected song title must have its visible highlighted state');
  await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
-  root.querySelector('.scroll .song.selectedSong .songTitlePlay').click();
+  root.querySelector('.scroll .song .songTitlePlay').click();
  });
  const cleared=await inspect();
- assert.equal(cleared.count,before,'Unselecting by title restores the original selection');
+ assert.equal(cleared.count,before,'Reselecting by title restores the entire album');
  assert.equal(cleared.visibleTitles,cleared.songs.length,'Unselected songs keep tappable titles');
  await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelectorAll('.albumBrowseHeading').length>2);
