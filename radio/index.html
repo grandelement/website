@@ -5766,9 +5766,9 @@ window.addEventListener('click',event=>{
   function returnFloatingSun(){
     const body=document.body;
     if(sunReturning)return; // Ignore repeated taps during the same return.
-    if(!body.classList.contains('hud-hidden')||!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!floatingSun||!normalSun){show();return;}
+    if(!body.classList.contains('hud-hidden')||!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!floatingSun||!normalSun){revealHUD();return;}
     const current=floatingSun.getBoundingClientRect(),home=normalSun.getBoundingClientRect();
-    if(current.width<=0||current.height<=0||home.width<=0||home.height<=0){show();return;}
+    if(current.width<=0||current.height<=0||home.width<=0||home.height<=0){revealHUD();return;}
     const interrupted=!!sunMotion;
     const fullDistance=Math.hypot((innerWidth-home.width)/2-home.left,(innerHeight-home.height)/2-home.top);
     const remaining=Math.hypot(current.left+current.width/2-home.left-home.width/2,current.top+current.height/2-home.top-home.height/2);
@@ -5786,7 +5786,7 @@ window.addEventListener('click',event=>{
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     body.classList.remove('sun-faded');
-    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,show);
+    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD);
   }
   function positionFloatingSunFromLogo(){
     const logo=$('homeLink');
@@ -5821,16 +5821,20 @@ window.addEventListener('click',event=>{
     if(shipAuto)shipAuto.checked=shipAutoEnabled;
     sunAutoButton?.setAttribute('aria-pressed',String(sunAutoHide));
   }
-  function show(){
+  function revealHUD(){
     clearTimeout(manualHideTimer);manualHideTimer=0;
     sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     document.body.classList.remove('hud-hidden','sun-faded');
     syncHiddenSunEffects();
     lastActivity=Date.now();
   }
+  function show(){
+    if(document.body.classList.contains('hud-hidden')&&document.body.classList.contains('view-player')&&!document.body.classList.contains('iam-studio-open'))returnFloatingSun();
+    else revealHUD();
+  }
   function resetForView(){
     rotationUntil=Date.now()+900;
-    show();
+    revealHUD();
   }
   function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(hideNow,120);}
   function hideNow(){
@@ -5864,7 +5868,7 @@ window.addEventListener('click',event=>{
   function suspendForIAm(){
     // Cancel an in-flight six-second Sun fade and clear any previously active
     // HUD Sun. Do not create or position another Sun during the I AM session.
-    show();
+    revealHUD();
     clearSunFade();
   }
   function resumeFromIAm(){
@@ -10605,7 +10609,8 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
   sun.addEventListener('pointerup',function(e){
     if(e.pointerType==='touch')return;
-    end(); // A floating Sun tap pins it; the normal Home link remains unchanged.
+    const tapped=dragging&&!moved;
+    end();if(tapped)window.GEHUD?.returnSun();
   });
 
   sun.addEventListener('touchstart',function(e){
@@ -10625,8 +10630,9 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   },{passive:false});
   sun.addEventListener('touchend',function(e){
     if(e.touches&&e.touches.length===1){begin(e.touches[0].clientX,e.touches[0].clientY);return;}
+    const tapped=dragging&&!moved&&pinchDistance===0;
     pinchDistance=0;end();if(e.cancelable)e.preventDefault();
-    // Keep the floating Sun pinned on tap; background tap restores the controls.
+    if(tapped)window.GEHUD?.returnSun();
   },{passive:false});
 
   sun.addEventListener('touchcancel',function(){dragging=false;pinchDistance=0;stop();},{passive:true});
@@ -10944,7 +10950,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 })();
 </script>
-<script defer src="../ge-accessibility.js?v=20261127-radio53-consolidated-v1"></script>
+<script defer src="../ge-accessibility.js?v=20261203-qr-no-prompt"></script>
 
 
 <link rel="stylesheet" href="./radio-layout.css?v=20261130-continuous-downward" data-ge-css="layout">
