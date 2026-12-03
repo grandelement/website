@@ -113,6 +113,12 @@ try{
    },{timeout:35000});
    const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
    assert(radioFrame,'The original Radio player must own playback');
+   await radioFrame.waitForFunction(()=>{
+    const bins=window.GEGetLiveSpectrum?.();
+    const graph=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEAudioGain?.getStatus?.();
+    return window.GELiveAudioEQ?.isEnabled?.()&&graph?.contextState==='running'&&graph?.spectrumReady&&bins?.some(v=>v>1);
+   },{timeout:25000});
+
    assert.equal(await radioFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' QR suppresses unsolicited language prompt');
    const musicFrame=page.frames().find(f=>f.url().includes('/radio/preview-lab.html'));
    if(musicFrame)assert.equal(await musicFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' nested Music suppresses QR language prompt');
