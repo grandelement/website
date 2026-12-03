@@ -1350,6 +1350,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare > .geAlbumSectionArt{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
  object-position:center;z-index:0;pointer-events:none;margin:0;padding:0;border:0;
+ /* The source covers contain thin screenshot edges. Crop them inside the existing album panel. */
+ transform:scale(1.025);transform-origin:center;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare::before{
  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
