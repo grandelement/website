@@ -90,7 +90,7 @@ try{
   const footer=root.querySelector('.selectionBar'),headerButton=root.querySelector('.musicOfflineLaunch');
   const b=toggle.getBoundingClientRect(),f=footer.getBoundingClientRect(),d=dock.getBoundingClientRect();
   return {dock:!!dock&&getComputedStyle(dock).display!=='none',
-   button:b.width>=60&&b.height>=35,aboveFooter:d.bottom<=f.top+3,
+   button:b.width>=36&&b.height>=40&&toggle.getAttribute('aria-label')==='Offline downloads'&&footer.contains(toggle),aboveFooter:d.bottom<=f.top+3,
    headerHidden:getComputedStyle(headerButton).display==='none',
    footerVisible:f.height>0,choicesHidden:root.querySelector('.geOfflineChoices').hidden};
  });

@@ -262,13 +262,17 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  assert.deepEqual(harness.frames[3].levels,[0,0,0]);
  assert.ok(harness.frames[3].history.some(frame=>frame.levels[0]===.8));
  assert.match(radio,/const on=sunEnabledModes\.size>0;/);
- assert.match(radio,/if\(layer&&!on\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(mode\);\}/);
+ assert.match(radio,/if\(!on\)for\(const key of mode==='spectrum'\?\['spectrum','rainbow'\]:\[mode\]\)\{const layer=sunRenderLayers.get\(key\);if\(layer\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(key\);\}\}/);
 });
 
-test('explicit online song selection bypasses old cached versions while downloads retain their canonical keys',()=>{
+test('ordinary online listening prefers downloaded recordings; explicit reload replaces only the selected canonical file',()=>{
  const media=sw.slice(sw.indexOf('async function media(request)'),sw.indexOf('async function staticFile(request)'));
+ const preview=readFileSync('radio/preview-lab.html','utf8');
  assert.match(media,/AUDIO\.test\(url\.pathname\)&&!url\.searchParams\.has\('ge_online'\)/);
- assert.match(radio,/onlineRequest\.searchParams\.set\('ge_online'/);
+ assert.ok(media.indexOf('const saved=await cached(request,{media:true})')<media.indexOf('const network=await timeoutFetch(request'));
+ assert.doesNotMatch(radio,/onlineRequest\.searchParams\.set\('ge_online'/);
+ assert.doesNotMatch(preview,/searchParams\.set\('ge_online'/);
+ assert.match(preview,/if\(offline\)request\.searchParams\.set\('ge_offline','1'\)/);
  assert.match(manager,/fresh\.searchParams\.set\('ge_recording_update'/);
  assert.match(manager,/await cache\.put\(url,new Response\(blob/);
 });

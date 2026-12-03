@@ -56,7 +56,7 @@ assert.match(html,/const selected=geActiveShareSelection\(\)/);
 assert.match(html,/geIncomingShare=geReadSharedSelection\(\)/);
 assert.match(html,/frame\.GEPlayLibraryQueue\(songs,start,title\)/);
 assert.match(html,/sharedFirstBackgroundPending/);
-assert.match(music,/window\.GEMusicV5=\{open,close,preload:preloadCatalog,shareSelection/);
+assert.match(music,/window\.GEMusicV5=\{open,close,[^}]*preload:preloadCatalog,shareSelection/);
 assert.match(music,/SHARE ALBUM/);
 assert.match(music,/Share selected songs or current playlist/);
 // Main Radio SHARE must use the active PLAYER queue and never a bare homepage.
