@@ -7,6 +7,20 @@
 const A=document;
 const preview=!!A.getElementById('albumWall')&&!!A.getElementById('audio');
 const radio=!!A.getElementById('musicGroup')||preview;
+// QR arrivals (including the nested album transport) must not interrupt
+// the cinematic experience with an automatic language recommendation.
+const cinematicArrival=(()=>{
+ let frame=window;
+ for(let depth=0;depth<8;depth++){
+  try{
+   const url=new URL(frame.location.href);
+   if(url.searchParams.get('qr')==='1'||/^\/qr(?:\/|$)/.test(url.pathname))return true;
+   if(frame.parent===frame)break;
+   frame=frame.parent;
+  }catch(_e){break;}
+ }
+ return false;
+})();
 const localeKey='GE_LANGUAGE_V1';
 const declinedKey='GE_LANGUAGE_ENGLISH_CHOICE_V1';
 const zoomKey='GE_ACCESS_ZOOM_V1';
@@ -453,7 +467,7 @@ function start(){
  try{const url=new URL(location.href);resetLanguage=radio&&url.searchParams.get('ge_reset_language')==='1';
   if(resetLanguage){url.searchParams.delete('ge_reset_language');history.replaceState(history.state,'',url.href);}
  }catch(_e){}
- if(!prior)void suggestedLanguage().then(preferred=>{
+ if(!prior&&!cinematicArrival)void suggestedLanguage().then(preferred=>{
   if(resetLanguage&&!preferred)preferred='en';
   // Don't interrupt the visitor's interaction or a currently open dialog.
   if(preferred && dialog?.hidden && !A.hidden){
