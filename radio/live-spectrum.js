@@ -3,12 +3,12 @@
    second HTMLAudioElement, or second MediaElementAudioSourceNode. */
 (()=>{
 'use strict';
-const EQ_BUILD='20261129-station-id-eq-v5';
+const EQ_BUILD='20261203-root-eq-v6';
 const FFT_SIZE=2048;
 const GE_IS_IOS=/iPad|iPhone|iPod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const GE_IOS_PREVIEW=new URLSearchParams(location.search).get('eq_preview')==='1';
-// Default ON for every listener. Only an explicit OFF survives reloads.
+// Default ON. An idle OFF preference never suppresses actual playback EQ.
 const EQ_OFF_KEY='GE_SUN_EQ_EXPLICIT_OFF_V1';
 let enabled=true,lastError='',lastSignal=0;
 try{enabled=localStorage.getItem(EQ_OFF_KEY)!=='1';}catch(_){}
@@ -85,11 +85,15 @@ function showEnableControl(){
     button.setAttribute('aria-label','Open EQ Effects — '+(enabled?'effects on':'effects off'));
   }
 }
+function nativePlaying(){
+  const audio=element();
+  return !!audio&&!audio.paused&&!audio.ended;
+}
 function setEnabled(value){
-  enabled=!!value;
+  enabled=!!value||nativePlaying();
   try{localStorage.setItem(EQ_OFF_KEY,enabled?'0':'1');}catch(_){}
   lastError='';lastSignal=0;showEnableControl();
-  if(enabled){arm();window.GEResumeLiveEQ?.();}
+  if(enabled)recover();
   else window.GEStopEQTapIfUnused?.();
   return enabled;
 }
@@ -100,7 +104,8 @@ document.addEventListener('click',event=>{
 },true);
 function recover(){
   const audio=element();
-  if(!enabled||document.hidden||!audio||audio.paused||audio.ended)return;
+  if(document.hidden||!audio||audio.paused||audio.ended)return;
+  if(!enabled){setEnabled(true);return;}
   // Resume the existing graph; never create a competing audio element.
   const graph=window.GEAudioGain?.getStatus?.();
   if(localSong()&&(!graph?.spectrumReady||graph.contextState!=='running'))arm();
