@@ -102,17 +102,21 @@ try{
    assert(decodeURIComponent(prep.source).includes(aether[0]),label+' prepares first actual album recording');
    if(prep.hidden)assert.equal(prep.paused,true,'Do not start before the reveal');
    await page.waitForFunction(()=>document.querySelector('#gate')?.classList.contains('done'),{timeout:45000});
+   const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
+   assert(radioFrame,'The original Radio player must own playback');
    if(blocked){
-    await page.waitForFunction(()=>document.querySelector('#soundHint')?.classList.contains('show')&&document.querySelector('#soundHint').textContent==='PLAY AETHER',{timeout:15000});
-    await page.click('#soundHint');
+    await radioFrame.waitForFunction(()=>window.GEInlineMusic?.active?.()===false&&document.getElementById('playBtn')?.textContent==='PLAYER',{timeout:15000});
+    await radioFrame.evaluate(()=>window.GEMusicV5.open());
+    await radioFrame.waitForFunction(()=>window.GEMusicV5.state().open);
+    assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'No QR playback overlay over the album universe');
+    await radioFrame.evaluate(()=>window.GEMusicV5.close());
+    await radioFrame.click('#playBtn');
    }
    await page.waitForFunction(()=>{
     const w=document.querySelector('#site').contentWindow;
     const a=w.document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();
     return a&&!a.paused&&a.currentTime>.25;
    },{timeout:35000});
-   const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
-   assert(radioFrame,'The original Radio player must own playback');
    await radioFrame.waitForFunction(()=>{
     const bins=window.GEGetLiveSpectrum?.();
     const graph=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEAudioGain?.getStatus?.();
@@ -124,6 +128,7 @@ try{
    if(musicFrame)assert.equal(await musicFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' nested Music suppresses QR language prompt');
    await radioFrame.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await radioFrame.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Aether"]'));
+   assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'Album universe stays free of detached QR controls');
    await radioFrame.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
    await radioFrame.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Aether');
    const layout=await radioFrame.evaluate(()=>{
