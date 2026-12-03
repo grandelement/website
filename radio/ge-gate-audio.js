@@ -4,8 +4,7 @@
   const main=document.getElementById('player')||document.getElementById('audio');
   if(!main)return;
   const AudioContextType=window.AudioContext||window.webkitAudioContext;
-  const ios=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  let ctx=null,source=null,trackGain=null,master=null,wet=null,dry=null,hasReverb=false;
+  let ctx=null,pendingContext=null,source=null,trackGain=null,master=null,wet=null,dry=null,hasReverb=false;
   let spectrumAnalyser=null,spectrumRaw=null,spectrumError='';
   let scheduled=null,blocked=false,lastError='',pendingResume=null;
   const clamp=value=>Math.max(0,Math.min(1,Number(value)||0));
@@ -35,9 +34,15 @@
     }
   }
 
-  // IMPORTANT: Only invoked from a listener's trusted PLAY or TEST GATE tap.
-  // Never createMediaElementSource at the start of the automatic Blue Sun
-  // entrance. Doing so without user activation can suspend iPhone playback.
+  // One shared analyzer for every actual local music transport. Do not
+  // connect a suspended AudioContext to the native element: autoplay may
+  // start before Safari permits Web Audio, and must remain audible.
+  function localSource(){
+    try{
+      const url=main.getAttribute('src')||main.currentSrc||'';
+      return !!url&&new URL(url,location.href).origin===location.origin;
+    }catch(_e){return false;}
+  }
   function arm(){
     if(blocked||gateLocked())return false;
     // BLITZ currently returns HTTP 503 to Origin-bearing requests.
@@ -56,12 +61,26 @@
     }
     if(!AudioContextType){lastError='Web Audio unavailable';return false;}
     if(!ctx){
-      // Do not attach an unactivated, suspended iOS graph to an audible player.
-      if(ios&&navigator.userActivation&&!navigator.userActivation.isActive){
-        lastError='Tap RADIO, PLAY or EQ Effects to activate audio analysis';return false;
-      }
       try{
-        const created=new AudioContextType();
+        const created=pendingContext||(pendingContext=new AudioContextType());
+        if(created.state!=='running'){
+          lastError='Audio analysis awaits browser audio permission; native music remains audible';
+          // Retry directly within a trusted user gesture, even if a previous
+          // automatic resume is pending. No source is attached until running.
+          if(!pendingResume||navigator.userActivation?.isActive){
+            const request=Promise.resolve(created.resume());
+            pendingResume=request;
+            request.then(()=>{
+              if(pendingResume===request)pendingResume=null;
+              if(pendingContext===created&&created.state==='running'&&!main.paused&&!main.ended)arm();
+            }).catch(error=>{
+              if(pendingResume===request)pendingResume=null;
+              lastError='AudioContext resume: '+String(error?.message||error);
+            });
+          }
+          return false;
+        }
+        pendingResume=null;
         const output=created.createGain();output.gain.value=1;
         const dryBus=created.createGain();dryBus.gain.value=1;
         dryBus.connect(output);output.connect(created.destination);
@@ -101,8 +120,8 @@
           // Gate must still work if audio measurements are unsupported.
           spectrumError=String(error?.message||error);
         }
-        ctx=created;source=elementSource;trackGain=perTrack;master=output;dry=dryBus;
-        wet=wetBus;hasReverb=reverbReady;
+        ctx=created;pendingContext=null;source=elementSource;trackGain=perTrack;master=output;dry=dryBus;
+        wet=wetBus;hasReverb=reverbReady;lastError='';
       }catch(error){
         lastError='Listener Web Audio unavailable: '+String(error?.message||error);
         return false;
@@ -209,13 +228,26 @@
     stopAutomation(1);
   }
 
-  // Install only on trusted controls; the same graph plays Radio and songs.
-  document.addEventListener('click',event=>{
+  // Reuse the same graph for any real playback and the next trusted tap.
+  // A tap on the outer Radio HUD must unlock the actual nested album
+  // transport, never start an additional player or analyzer.
+  function unlockOnInteraction(event){
     if(!event.isTrusted||blocked)return;
-    if(event.target?.closest?.('#play,#songs,#playBtn,#liveBtn,#shipPlay,#shipStage [data-proxy="liveBtn"],#gateTestBtn,#shipGateTestBtn,#trackList,#geGate,#sunLabBtn,#shipSunLabBtn,.sunlab-modebtn')){
+    try{
+      const nested=document.getElementById('geInlineMusicFrame')?.contentWindow;
+      const transport=nested?.GEGetMusicTransport?.();
+      if(transport&&!transport.paused&&!transport.ended){
+        nested.GEAudioGain?.arm?.();return;
+      }
+    }catch(_e){}
+    if((!main.paused&&!main.ended&&localSource())||
+       event.target?.closest?.('#play,#songs,#playBtn,#liveBtn,#shipPlay,#shipStage [data-proxy="liveBtn"],#gateTestBtn,#shipGateTestBtn,#trackList,#geGate,#sunLabBtn,#shipSunLabBtn,.sunlab-modebtn')){
       arm();
     }
-  },true);
+  }
+  document.addEventListener('click',unlockOnInteraction,true);
+  // Hidden-HUD touch handling prevents synthetic clicks on iOS.
+  document.addEventListener('touchend',unlockOnInteraction,{capture:true,passive:true});
   document.addEventListener('play',event=>{
     if(blocked||gateLocked()){
       try{event.target.muted=true;event.target.pause();}catch(_e){}
@@ -243,7 +275,10 @@
     if(time<duration-edge)param.setValueAtTime(1,now+duration-edge-time);
     if(time<duration)param.linearRampToValueAtTime(0,now+duration-time);
   }
-  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended'])main.addEventListener(event,syncStationEnvelope);
+  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended'])main.addEventListener(event,()=>{
+    if(event==='playing'&&localSource())arm();
+    syncStationEnvelope();
+  });
 
   function spectrumFrame(){
     if(!ctx||ctx.state!=='running'||!spectrumAnalyser||!spectrumRaw||
@@ -257,7 +292,7 @@
     arm,scheduleGate,scheduleFade,syncProgress,setImmediate,resetReverb,stopAll,restore,
     getSpectrumFrame:spectrumFrame,
     getStatus:()=>({
-      active:!!master,contextState:ctx?.state||'uninitialized',
+      active:!!master,contextState:ctx?.state||pendingContext?.state||'uninitialized',
       spectrumReady:!!spectrumAnalyser,spectrumError,
       reverb:hasReverb,scheduled,lastError
     })
