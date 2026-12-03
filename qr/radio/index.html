@@ -178,7 +178,8 @@ function showHint(label,purpose='play'){
 function hideHint(){soundHint.classList.remove('show');soundHint.hidden=true;}
 soundHint.addEventListener('click',()=>{
   if(hintPurpose==='open'){location.assign(sharedAlbum?directRadioURL():'../../radio/');return;}
-  if(sharedAlbum){startAlbumAudio();return;}
+  // Album playback belongs to Radio's own PLAYER, never this QR overlay.
+  if(sharedAlbum){hideHint();return;}
   try{
     const w=site.contentWindow;
     const p=w.document.getElementById('player');
@@ -221,25 +222,24 @@ function loadRadio(){
   if(radioLoading)return;
   radioLoading=true;site.src=sharedAlbum?radioURL.href:'../../radio/?qr=1';
 }
-let albumAttempted=false,albumStarting=false;
+let albumAttempted=false;
 function startAlbumAudio(){
- if(!sharedAlbum||!finished||audioRequested||albumStarting)return;
+ if(!sharedAlbum||!finished||albumAttempted)return;
+ albumAttempted=true;
+ // The QR owns the introduction only. Once it ends, hand playback and
+ // every retry to the existing Radio transport. Never put a second PLAY
+ // button over MUSIC, the album universe, the Gate or the Blue Sun.
+ hideHint();
  const w=site.contentWindow;
- if(!w?.GEStartSharedAlbum){
-  showHint('OPEN '+sharedAlbum.name.toUpperCase(),'open');return;
- }
- albumAttempted=true;albumStarting=true;
+ if(!w?.GEStartSharedAlbum){location.replace(directRadioURL());return;}
  try{
-  Promise.resolve(w.GEStartSharedAlbum()).then(ok=>{
-   audioRequested=!!ok;
-   if(ok)hideHint();else showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play');
-  }).catch(()=>showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play'))
-  .finally(()=>{albumStarting=false;});
- }catch(_){albumStarting=false;showHint('PLAY '+sharedAlbum.name.toUpperCase(),'play');}
+  Promise.resolve(w.GEStartSharedAlbum()).then(ok=>{audioRequested=!!ok;})
+    .catch(()=>{});
+ }catch(_){/* Radio owns the retry and its status. */}
 }
 function startAudio(){
   if(audioRequested||!finished)return;
-  if(sharedAlbum){if(!albumAttempted)startAlbumAudio();return;}
+  if(sharedAlbum){startAlbumAudio();return;}
   try{
     const w=site.contentWindow;
     if(!w||!w.GEQRIntroAudioReady||w.GEIAmStudio?.isRadioSuspended?.())return;
@@ -260,6 +260,7 @@ function startAudio(){
 function finish(){
   if(finished)return;
   finished=true;
+  if(sharedAlbum)hideHint();
   gate.style.opacity='0';gate.classList.add('done');
   startAudio();
   if(!audioRequested)setTimeout(startAudio,700);
