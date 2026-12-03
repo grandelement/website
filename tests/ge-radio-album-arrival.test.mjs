@@ -101,6 +101,73 @@ try{
    assert(layout.tabs<=3&&layout.tools<=3&&layout.twoRows,label+' compact original two-row navigation');
    assert.equal(layout.active,'true');assert.equal(layout.inactive,'false');
    console.log('PASS '+label+' · album preview, prepared source, playback, compact controls');
+   // Public Sun Lab button must exist in the actual opened panel, not just
+   // in the source markup. Check a fresh device's opt-in preference.
+   await radioFrame.evaluate(()=>{
+    window.GEMusicV5.close();
+    window.GEHUD.setAuto(false);
+    window.GEHUD.show();
+    if(!document.body.classList.contains('view-player')){
+      localStorage.setItem('GE_RADIO_LANDSCAPE_VIEW_V2','player');
+      document.getElementById('viewToggle').click();
+    }
+   });
+   await radioFrame.waitForFunction(()=>document.body.classList.contains('view-player'),{timeout:10000});
+   await radioFrame.waitForSelector('#sunLabBtn',{visible:true,timeout:10000});
+   await radioFrame.click('#sunLabBtn');
+   await radioFrame.waitForSelector('#sunLabPanel.show #sunLabAutoHide',{visible:true,timeout:10000});
+   const toggle=await radioFrame.$eval('#sunLabAutoHide',b=>{
+    const r=b.getBoundingClientRect(),p=b.parentElement.getBoundingClientRect();
+    const reset=b.parentElement.querySelector('.ge-eq-reset-slot').getBoundingClientRect();
+    return {pressed:b.getAttribute('aria-pressed'),label:b.textContent.trim(),hidden:b.hidden,
+      width:r.width,height:r.height,inside:r.left>=p.left-1&&r.right<=p.right+1&&r.top>=p.top-1&&r.bottom<=p.bottom+1,
+      afterReset:r.left>=reset.right-2};
+   });
+   assert.equal(toggle.pressed,'false',label+' Sun auto hide defaults OFF');
+   assert.equal(toggle.label,'AUTO HIDE');
+   assert(!toggle.hidden&&toggle.width>40&&toggle.height>=35&&toggle.inside&&toggle.afterReset,label+' Sun toggle in the fourth action slot: '+JSON.stringify(toggle));
+   await radioFrame.click('#sunLabAutoHide');
+   assert.equal(await radioFrame.$eval('#sunLabAutoHide',b=>b.getAttribute('aria-pressed')),'true');
+   assert.equal(await radioFrame.evaluate(()=>localStorage.getItem('GE_SUN_AUTO_HIDE_V1')),'1');
+   await radioFrame.click('#sunLabAutoHide');
+   assert.equal(await radioFrame.$eval('#sunLabAutoHide',b=>b.getAttribute('aria-pressed')),'false');
+   await radioFrame.click('#sunLabBtn');
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('ge-eq-open'));
+   // Rotation resets the HUD for 900 ms. Respect the existing guard.
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   await radioFrame.evaluate(()=>window.GEHUD.hide());
+   await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-hidden'),{timeout:5000});
+   if(!reduced){
+    const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===4000));
+    assert(moving,'Sun actually animates over four seconds');
+   }
+   await radioFrame.waitForFunction(()=>{
+    const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
+    return Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2;
+   },{timeout:8000});
+   if(label==='phone'){
+    await new Promise(resolve=>setTimeout(resolve,6300));
+    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'OFF remains visible past six-second hold');
+   }
+   await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'));
+   await radioFrame.click('#sunLabBtn');
+   await radioFrame.waitForSelector('#sunLabPanel.show #sunLabAutoHide',{visible:true});
+   await radioFrame.click('#sunLabAutoHide');
+   await radioFrame.click('#sunLabBtn');
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('ge-eq-open'));
+   await radioFrame.evaluate(()=>window.GEHUD.hide());
+   await radioFrame.waitForFunction(()=>{
+    const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
+    return document.body.classList.contains('hud-hidden')&&Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2;
+   },{timeout:8000});
+   assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'ON holds the centered Sun');
+   if(label==='phone')await new Promise(resolve=>setTimeout(resolve,5000));
+   assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'Sun remains visible before six seconds');
+   await radioFrame.waitForFunction(()=>document.body.classList.contains('sun-faded'),{timeout:9000});
+   await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded'));
+   console.log('PASS '+label+' · public AUTO HIDE button, centered Sun, opt-in hold and fade, touch restore');
   }finally{await context.close();}
  }
  // Existing Radio QR must keep the original moon, original URL and no album.
