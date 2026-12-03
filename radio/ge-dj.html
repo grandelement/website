@@ -7728,7 +7728,22 @@ function headers(extra){
  return h
 }
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
-function api(path,opt){opt=opt||{};opt.headers=headers(opt.headers);opt.cache='no-store';opt.mode='cors';return fetch(GE_DJ_CONTROL_BRIDGE+path,opt).then(function(r){if(!r.ok&&typeof geUxCount==='function')geUxCount('errors','API '+String(path).split('?')[0]+' · '+r.status);return r})}
+async function geDjBoundedFetch(url,opt){
+ opt=Object.assign({},opt||{});
+ const controller=typeof AbortController==='function'&&!opt.signal?new AbortController():null;
+ if(controller)opt.signal=controller.signal;
+ let timer;
+ try{
+  return await Promise.race([fetch(url,opt),new Promise(function(resolve,reject){
+   timer=setTimeout(function(){if(controller)controller.abort();reject(new Error('Connection timed out.'))},10000);
+  })]);
+ }finally{clearTimeout(timer)}
+}
+function api(path,opt){
+ opt=Object.assign({},opt||{});opt.headers=headers(opt.headers);opt.cache='no-store';opt.mode='cors';
+ const request=path==='/control/status'?geDjBoundedFetch(GE_DJ_CONTROL_BRIDGE+path,opt):fetch(GE_DJ_CONTROL_BRIDGE+path,opt);
+ return request.then(function(r){if(!r.ok&&typeof geUxCount==='function')geUxCount('errors','API '+String(path).split('?')[0]+' · '+r.status);return r})
+}
 
 function geUxCount(bucket,name,amount){
  if(!geUxPending[bucket])return;
@@ -7873,113 +7888,126 @@ async function rememberDjDevice(){
   }
  }catch(e){}
 }
-// Back Room ownership and the BLITZ radio connection are independent.
- // A radio outage must not lock the owner out of the local DJ console.
-async function geOpenVerifiedOwnerOffline(){
- var t='';try{t=sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||''}catch(e){}
- if(!t)return false;
- try{
-  const check=await fetch('https://ge-backroom-publisher.grandelement.workers.dev/session',{
-   method:'GET',headers:{'Authorization':'Bearer '+t},cache:'no-store'
-  });
-  if(!check.ok)return false;
-  const owner=await check.json().catch(function(){return {}});
-  if(owner.ok!==true)return false;
- }catch(e){return false}
- document.body.classList.add('geAuthenticated');
- $('lock').classList.add('hide');
- $('loginStatus').textContent='';
+// One owner authentication path, independent of BLITZ readiness.
+const GE_DJ_PUBLISHER='https://ge-backroom-publisher.grandelement.workers.dev';
+let geDjUnlocked=false,geDjRadioInitialized=false,geDjVerifyBusy=false;
+function geDjOptional(name,work){
+ Promise.resolve().then(work).catch(function(e){console.warn('DJ '+name+':',e)});
+}
+function geDjFailure(message,status){
+ const e=new Error(message);e.status=status||0;return e;
+}
+function geDjOwnerToken(){
+ try{return sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||''}catch(e){return ''}
+}
+async function geDjCheckOwnerSession(token){
+ let r;
+ try{r=await geDjBoundedFetch(GE_DJ_PUBLISHER+'/session',{method:'GET',headers:{'Authorization':'Bearer '+token},cache:'no-store'})}
+ catch(e){throw geDjFailure('Back Room verification unavailable. Credentials unchanged.',0)}
+ if(!r.ok)throw geDjFailure(r.status===401||r.status===403?'Back Room session expired. Sign in again.':'Back Room verification unavailable (HTTP '+r.status+'). Credentials unchanged.',r.status);
+ const owner=await r.json().catch(function(){return {}});
+ if(owner.ok!==true)throw geDjFailure('Back Room session could not be verified.',0);
+}
+function geDjRadioOffline(){
  $('statusPill').textContent='RADIO OFFLINE';
  if($('diagSummary'))$('diagSummary').textContent='BLITZ CONNECTION UNAVAILABLE';
  if($('nowTitle'))$('nowTitle').textContent='RADIO CONNECTION OFFLINE';
- if($('nowMeta'))$('nowMeta').textContent='DJ console is open. Radio controls require BLITZ to reconnect.';
- geVerifyRunningDjBuild().catch(function(){});
- applyEmbedMode();
- refreshDevices().catch(function(){});
- updateLineSourceLabel();
- // Reconnect automatically without erasing device tokens or asking for passwords.
- if(!window.__GE_DJ_RECONNECT_TIMER){
-  window.__GE_DJ_RECONNECT_TIMER=setInterval(async function(){
-   try{
-    const probe=await api('/control/status');
-    if(!probe.ok)return;
-    clearInterval(window.__GE_DJ_RECONNECT_TIMER);
-    window.__GE_DJ_RECONNECT_TIMER=null;
-    await verify('');
-   }catch(e){}
-  },10000);
- }
- return true;
+ if($('nowMeta'))$('nowMeta').textContent='DJ console is open. Live radio controls require BLITZ to reconnect.';
 }
-async function verify(k){
- key=String(k||'');
- let r;
- try{r=await api('/control/status')}
- catch(e){
-  if(!key&&await geOpenVerifiedOwnerOffline())return;
-  throw new Error('Radio connection unavailable. BLITZ is not responding.');
- }
- if(!r.ok){
-  if(!key&&await geOpenVerifiedOwnerOffline())return;
-   let msg=r.status===401?'DJ code or session was rejected.':'DJ radio connection failed (HTTP '+r.status+').';
-   const ownerToken=(function(){try{return !key&&(sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||'')}catch(e){return ''}})();
-   if(ownerToken&&r.status===401){
-     try{
-       const check=await fetch('https://ge-backroom-publisher.grandelement.workers.dev/session',{method:'GET',headers:{'Authorization':'Bearer '+ownerToken},cache:'no-store'});
-       msg=check.ok?'Back Room login verified, but the radio bridge was rejected. Check the Cloudflare BLITZ_DJ_PASSWORD secret and current Worker deployment.':'Back Room session expired. Sign in again.';
-     }catch(e){msg='Radio bridge rejected the connection. Back Room session check was unavailable.'}
-   }
-   const failure=new Error(msg);
-   failure.status=r.status;
-   throw failure;
- }
- status=await r.json();
- if(key)await rememberDjDevice();
+function geDjUnlock(){
+ if(geDjUnlocked)return;
+ geDjUnlocked=true;
  document.body.classList.add('geAuthenticated');
  $('lock').classList.add('hide');
- geVerifyRunningDjBuild().catch(function(){});
- // Layout is automatically detected; do not show a layout modal on login.
- await loadDjPermanentState();await loadFxPresets().catch(function(e){console.warn('DJ FX preset load:',e)});
- render();warmDjSources().catch(function(e){console.warn('DJ source warm-up:',e)});
- await loadLibrary();await loadPlaylists();await refreshDevices();await loadDjInputProfile();updateLineSourceLabel();applyEmbedMode();startPoll();startRadioMeterPoll();startGeUxSession()
+ $('loginStatus').textContent='';
+ geDjRadioOffline();
+ geDjOptional('local layout',applyEmbedMode);
+ geDjOptional('local devices',refreshDevices);
+ geDjOptional('source label',updateLineSourceLabel);
+ geDjOptional('local mixer controls',syncDjMixerControls);
+ startPoll();
+}
+function geDjInitializeRadio(){
+ if(geDjRadioInitialized)return;
+ geDjRadioInitialized=true;
+ geDjOptional('build check',geVerifyRunningDjBuild);
+ geDjOptional('mixer settings',loadDjPermanentState);
+ geDjOptional('effects presets',loadFxPresets);
+ geDjOptional('music library',loadLibrary);
+ geDjOptional('playlists',loadPlaylists);
+ geDjOptional('source warm-up',warmDjSources);
+ geDjOptional('input profile',loadDjInputProfile);
+ geDjOptional('radio meter',startRadioMeterPoll);
+ geDjOptional('board heartbeat',startBoardHeartbeat);
+ geDjOptional('board meter bus',startBoardFastMeterBus);
+ geDjOptional('session telemetry',startGeUxSession);
+}
+async function verify(k,ownerJustVerified){
+ if(geDjVerifyBusy)return false;
+ geDjVerifyBusy=true;
+ key=String(k||'');
+ try{
+  const ownerToken=!key&&geDjOwnerToken();
+  if(ownerToken){
+   // A successful explicit Back Room login has already verified the owner.
+   // Reloads must revalidate their stored token; a token alone never unlocks.
+   if(!ownerJustVerified)await geDjCheckOwnerSession(ownerToken);
+   geDjUnlock();
+   return true;
+  }
+  let r;
+  try{r=await api('/control/status')}
+  catch(e){throw geDjFailure('BLITZ is unavailable. Use Back Room sign-in to open the DJ independently.',0)}
+  if(!r.ok)throw geDjFailure(r.status===401||r.status===403?'DJ code or device credentials rejected.':'BLITZ unavailable (HTTP '+r.status+'). Credentials unchanged.',r.status);
+  const data=await r.json().catch(function(){return null});
+  if(!data||typeof data!=='object'||!data.version)throw geDjFailure('Unexpected radio response. Credentials unchanged.',0);
+  status=data;
+  geDjUnlock();
+  geDjInitializeRadio();
+  geDjOptional('radio render',render);
+  if(key)geDjOptional('remember device',rememberDjDevice);
+  return true;
+ }finally{geDjVerifyBusy=false}
 }
 async function geDjOwnerLogin(password){
  if(!password){
-  try{if(sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1'))return}catch(e){}
+  if(geDjOwnerToken())return false;
   throw new Error('Enter your Back Room password.');
  }
- const r=await fetch('https://ge-backroom-publisher.grandelement.workers.dev/login',{
+ let r;
+ try{r=await geDjBoundedFetch(GE_DJ_PUBLISHER+'/login',{
   method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
   body:JSON.stringify({password:password})
- });
+ })}
+ catch(e){throw geDjFailure('Back Room sign-in unavailable. Credentials unchanged.',0)}
  const result=await r.json().catch(function(){return {}});
  if(!r.ok||!result.ok||!result.token){
-  if(r.status===401)throw new Error('Back Room password not accepted. The original DJ code uses the separate button below.');
-  throw new Error('Back Room login service unavailable (HTTP '+r.status+').');
+  if(r.status===401)throw geDjFailure('Back Room password not accepted. The original DJ code uses the separate button below.',401);
+  throw geDjFailure('Back Room login service unavailable (HTTP '+r.status+').',r.status);
  }
  try{sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1',result.token)}
  catch(e){throw new Error('Browser session storage is disabled. Allow storage for grandelement.com.')}
+ return true;
 }
 async function geDjEnter(useLegacy){
  const button=$(useLegacy?'enterLegacy':'enter');
- if(button.disabled)return;
- button.disabled=true;
+ if(geDjVerifyBusy||$('enter').disabled||$('enterLegacy').disabled)return;
+ $('enter').disabled=true;$('enterLegacy').disabled=true;
  const password=$('password').value;
  try{
   $('loginStatus').textContent=useLegacy?'VERIFYING ORIGINAL DJ CODE…':'VERIFYING BACK ROOM LOGIN…';
   if(useLegacy){
    if(!password)throw new Error('Enter the original DJ code.');
-   await ensureAudio();await verify(password);
+   await verify(password);
   }else{
-   await geDjOwnerLogin(password);
-   key='';
-   await ensureAudio();await verify('');
+   const fresh=await geDjOwnerLogin(password);
+   await verify('',fresh);
   }
   $('password').value='';
-  // Never start microphone or camera on password entry.
   $('loginStatus').textContent='';
+  // Login does not require Web Audio or request microphone/camera access.
  }catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}
- finally{button.disabled=false}
+ finally{$('enter').disabled=false;$('enterLegacy').disabled=false}
 }
 $('enter').onclick=function(){return geDjEnter(false)};
 $('enterLegacy').onclick=function(){return geDjEnter(true)};
@@ -8262,7 +8290,23 @@ function updateLiveDiagnostics(){
  e.textContent=local+' · '+link+' · '+server+' · '+master;
  e.classList.toggle('bad',!pm.ok||((micAirOn||liveActive)&&!b.active))
 }
-async function poll(){try{const r=await api('/control/status');if(r.ok){status=await r.json();render();if(!(status.dj_boards||[]).some(function(x){return x.id===GE_BOARD_ID&&x.online}))geBoardHeartbeat()}}catch(e){$('statusPill').textContent='OFFLINE';renderStudioStatus()}}function startPoll(){clearInterval(poller);poller=setInterval(poll,12000);poll();startBoardHeartbeat();startBoardFastMeterBus()}
+let geDjStatusPending=false;
+async function poll(){
+ if(!geDjUnlocked||geDjStatusPending)return;
+ geDjStatusPending=true;
+ try{
+  const r=await api('/control/status');
+  if(!r.ok){geDjRadioOffline();return}
+  const data=await r.json().catch(function(){return null});
+  if(!data||typeof data!=='object'||!data.version){geDjRadioOffline();return}
+  status=data;
+  geDjInitializeRadio();
+  render();
+  if(!(status.dj_boards||[]).some(function(x){return x.id===GE_BOARD_ID&&x.online}))geDjOptional('board presence',geBoardHeartbeat);
+ }catch(e){geDjRadioOffline()}
+ finally{geDjStatusPending=false}
+}
+function startPoll(){clearInterval(poller);poller=setInterval(poll,12000);poll()}
 $('crossfade').addEventListener('pointerdown',function(){crossDirty=true});$('crossfade').addEventListener('input',function(){crossDirty=true;$('crossVal').textContent=Number($('crossfade').value).toFixed(1)+'s';$('crossStatus').textContent='READY TO SAVE'});async function saveCross(){if(crossSaving)return;crossSaving=true;const seconds=Number($('crossfade').value);$('crossStatus').textContent='SAVING…';try{const r=await api('/control/crossfade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:seconds})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Save failed');crossDirty=false;$('crossStatus').textContent=d.vault_configured?'SAVED · VAULT PERMANENT':'SAVED · LOCAL CACHE'}catch(e){$('crossStatus').textContent=e.message||'Save failed'}finally{crossSaving=false}}$('saveCross').onclick=saveCross;$('crossfade').addEventListener('change',saveCross);
 $('reshuffleQueue').onclick=function(){reshuffleQueue()};$('queue').onclick=async function(e){const b=e.target.closest('button[data-act]'),row=e.target.closest('.qrow');if(!b||!row)return;const act=b.dataset.act,slot=row.dataset.slot;if(act==='replace'){openPicker(slot,row.querySelector('.qtitle').textContent);return}const slots=queueItems().map(function(x){return x.slot}),i=slots.indexOf(slot),j=i+(act==='up'?-1:1);if(i<0||j<0||j>=slots.length)return;const tmp=slots[i];slots[i]=slots[j];slots[j]=tmp;const rr=await api('/control/reorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slots:slots})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok)alert(d.error||'Queue update failed');else setTimeout(poll,250)};
 async function loadLibrary(){try{const r=await api('/control/library'),d=await r.json();library=d.items||[];renderLibrary()}catch(e){library=[]}}function renderLibrary(){const q=$('search').value.trim().toLowerCase();$('library').innerHTML=library.filter(function(x){return x.kind==='song'||x.kind==='temp_upload'}).filter(function(x){return !q||(String(x.title)+' '+String(x.album)).toLowerCase().includes(q)}).slice(0,250).map(function(x){return '<button class="track" data-path="'+esc(x.path)+'"><b>'+esc(x.picker_title||x.title)+'</b><span>'+esc(x.album||'')+'</span></button>'}).join('')}function openPicker(slot,title){targetSlot=slot;$('replaceWhich').textContent='Replacing '+title;$('picker').classList.add('show');renderLibrary()}$('closePicker').onclick=function(){$('picker').classList.remove('show')};$('search').oninput=renderLibrary;$('library').onclick=async function(e){const b=e.target.closest('.track');if(!b||!targetSlot)return;const rr=await api('/control/replace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:targetSlot,path:b.dataset.path})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Replace failed');return}$('picker').classList.remove('show');setTimeout(poll,250)};$('upload').onchange=async function(e){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const rr=await api('/control/upload',{method:'POST',headers:{'Content-Type':'audio/mpeg','X-GE-File-Name':encodeURIComponent(f.name)},body:f});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Upload failed');return}await loadLibrary()};
@@ -11974,8 +12018,11 @@ if(geDjOneTimeCode){
   $('loginStatus').textContent=(e&&e.message)||'DJ radio connection unavailable.';
  })
 }else{
- const saved=sessionStorage.getItem('geDjPassword')||localStorage.getItem('geDjPassword');
- if(saved)verify(saved).then(function(){return true}).catch(function(){sessionStorage.removeItem('geDjPassword')})
+ let saved='';try{saved=sessionStorage.getItem('geDjPassword')||localStorage.getItem('geDjPassword')||''}catch(e){}
+ if(saved)verify(saved).catch(function(e){
+  if(e&&(e.status===401||e.status===403)){try{sessionStorage.removeItem('geDjPassword')}catch(ignore){}}
+  $('loginStatus').textContent=(e&&e.message)||'DJ radio connection unavailable.';
+ })
 }
 </script><script src="https://grandelement.com/radio/ge-imac-studio.js?v=1"></script>
 <script src="https://grandelement.com/radio/ge-vault-drilldown.js?v=1"></script>
