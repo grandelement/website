@@ -29,6 +29,8 @@ async function openPage(context,viewport,blocked=false){
  const page=await context.newPage();
  await page.setViewport(viewport);
  await page.setBypassServiceWorker(true);
+ // Fresh non-English visitor: QR must never show an unsolicited language prompt.
+ await page.evaluateOnNewDocument(()=>{Object.defineProperty(navigator,'languages',{get:()=>['nl-NL','en']});Object.defineProperty(navigator,'language',{get:()=> 'nl-NL'});});
  await page.setRequestInterception(true);
  page.on('request',req=>{
   const u=req.url();
@@ -111,6 +113,9 @@ try{
    },{timeout:35000});
    const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
    assert(radioFrame,'The original Radio player must own playback');
+   assert.equal(await radioFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' QR suppresses unsolicited language prompt');
+   const musicFrame=page.frames().find(f=>f.url().includes('/radio/preview-lab.html'));
+   if(musicFrame)assert.equal(await musicFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' nested Music suppresses QR language prompt');
    await radioFrame.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await radioFrame.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Aether"]'));
    await radioFrame.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
@@ -176,7 +181,9 @@ try{
     assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'OFF remains visible past six-second hold');
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
-   await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   // A tap on the visible Sun itself must follow the same return as the background.
+   if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');
+   else await radioFrame.click('#geFloatingSun');
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
       const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===8000);
