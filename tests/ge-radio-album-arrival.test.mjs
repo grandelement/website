@@ -138,19 +138,31 @@ try{
    await radioFrame.evaluate(()=>window.GEHUD.hide());
    await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-hidden'),{timeout:5000});
    if(!reduced){
-    const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===4000));
-    assert(moving,'Sun actually animates over four seconds');
+    const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===8000));
+    assert(moving,'Sun actually animates over eight seconds');
    }
    await radioFrame.waitForFunction(()=>{
     const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
     return Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2;
-   },{timeout:8000});
+   },{timeout:12000});
    if(label==='phone'){
     await new Promise(resolve=>setTimeout(resolve,6300));
     assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'OFF remains visible past six-second hold');
    }
+   const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
    await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
-   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'));
+   if(!reduced){
+    const returnState=await radioFrame.evaluate(()=>{
+      const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===8000);
+      return {returning:sun.dataset.returning,hidden:document.body.classList.contains('hud-hidden'),duration:a?.effect.getTiming().duration};
+    });
+    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===8000,'Return must be animated without revealing text');
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')),true,'Text must remain hidden during travel');
+   }
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'),{timeout:12000});
+   const restored=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
+   assert(Math.abs(restored.x-home.x)<2&&Math.abs(restored.y-home.y)<2,'Sun returns to its original location before showing HUD');
    await radioFrame.click('#sunLabBtn');
    await radioFrame.waitForSelector('#sunLabPanel.show #sunLabAutoHide',{visible:true});
    await radioFrame.click('#sunLabAutoHide');
@@ -160,13 +172,14 @@ try{
    await radioFrame.waitForFunction(()=>{
     const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
     return document.body.classList.contains('hud-hidden')&&Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2;
-   },{timeout:8000});
+   },{timeout:12000});
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'ON holds the centered Sun');
    if(label==='phone')await new Promise(resolve=>setTimeout(resolve,5000));
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'Sun remains visible before six seconds');
    await radioFrame.waitForFunction(()=>document.body.classList.contains('sun-faded'),{timeout:9000});
    await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
-   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded'));
+   if(!reduced)assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded')),true,'Faded Sun returns while text stays hidden');
+   await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded'),{timeout:12000});
    console.log('PASS '+label+' · public AUTO HIDE button, centered Sun, opt-in hold and fade, touch restore');
   }finally{await context.close();}
  }

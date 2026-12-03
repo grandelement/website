@@ -49,7 +49,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261203-radio-arrival" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261203-sun-return" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -5668,9 +5668,9 @@ window.addEventListener('click',event=>{
   let shipAutoEnabled=localStorage.getItem('GE_SHIP_AUTO_HIDE_V1')==='1';
   let lastActivity=Date.now();
   let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0;
-  const SUN_GRACE_MS=6000,SUN_CENTER_MS=4000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
+  const SUN_GRACE_MS=6000,SUN_CENTER_MS=8000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
   const sunAutoButton=$('sunLabAutoHide');
-  let sunAutoHide=false,sunMotion=null;
+  let sunAutoHide=false,sunMotion=null,sunReturning=false;
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
   const floatingSun=$('geFloatingSun');
   const floatingSunImg=$('geFloatingSunImg');
@@ -5709,7 +5709,7 @@ window.addEventListener('click',event=>{
   }
   new MutationObserver(()=>{
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player')||document.body.classList.contains('iam-studio-open')){
-      sunPinned=false;clearSunFade();stopSunMotion();
+      sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     }
     syncHiddenSunEffects();
   }).observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -5729,27 +5729,64 @@ window.addEventListener('click',event=>{
     }
     animation.cancel();
   }
+  function clearSunReturn(){
+    sunReturning=false;
+    if(floatingSun)delete floatingSun.dataset.returning;
+  }
+  function sunBox(left,top,width,height){
+    return {left:left+'px',top:top+'px',width:width+'px',height:height+'px'};
+  }
+  function setSunBox(box){
+    Object.assign(floatingSun.style,box);
+    for(const key of ['Left','Top','Width','Height'])
+      floatingSun.dataset['base'+key]=String(parseFloat(box[key.toLowerCase()]));
+  }
+  // One animation owns both directions. The original Sun/EQ children travel
+  // together; the HUD remains hidden until the return flight has completed.
+  function moveSun(target,duration,complete){
+    stopSunMotion();
+    const from=sunBox(parseFloat(floatingSun.style.left),parseFloat(floatingSun.style.top),
+      parseFloat(floatingSun.style.width),parseFloat(floatingSun.style.height));
+    const finish=()=>{
+      stopSunMotion();setSunBox(target);complete();
+    };
+    if(duration<=0||matchMedia('(prefers-reduced-motion: reduce)').matches||!floatingSun.animate){finish();return;}
+    sunMotion=floatingSun.animate([from,target],{duration,easing:'ease-in-out',fill:'forwards'});
+    sunMotion.onfinish=finish;
+  }
   function centerFloatingSun(){
-    stopSunMotion();clearSunFade();
+    clearSunFade();
     if(!floatingSun)return;
     const width=parseFloat(floatingSun.style.width)||floatingSun.offsetWidth;
     const height=parseFloat(floatingSun.style.height)||floatingSun.offsetHeight;
-    const left=(innerWidth-width)/2,top=(innerHeight-height)/2;
-    const finish=()=>{
-      if(sunMotion){sunMotion.onfinish=null;sunMotion.cancel();sunMotion=null;}
-      if(!document.body.classList.contains('hud-hidden')||sunPinned)return;
-      floatingSun.style.left=left+'px';floatingSun.style.top=top+'px';
-      floatingSun.dataset.baseLeft=String(left);floatingSun.dataset.baseTop=String(top);
-      scheduleSunFade(SUN_GRACE_MS);
-    };
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches||!floatingSun.animate){finish();return;}
-    // Move the existing Sun (and its live EQ child layers). Leave transform
-    // under the original drag/pinch controller's ownership.
-    sunMotion=floatingSun.animate([
-      {left:floatingSun.style.left,top:floatingSun.style.top},
-      {left:left+'px',top:top+'px'}
-    ],{duration:SUN_CENTER_MS,easing:'ease-in-out',fill:'forwards'});
-    sunMotion.onfinish=finish;
+    moveSun(sunBox((innerWidth-width)/2,(innerHeight-height)/2,width,height),SUN_CENTER_MS,()=>{
+      if(document.body.classList.contains('hud-hidden')&&!sunPinned)scheduleSunFade(SUN_GRACE_MS);
+    });
+  }
+  function returnFloatingSun(){
+    const body=document.body;
+    if(sunReturning)return; // Ignore repeated taps during the same return.
+    if(!body.classList.contains('hud-hidden')||!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!floatingSun||!normalSun){show();return;}
+    const current=floatingSun.getBoundingClientRect(),home=normalSun.getBoundingClientRect();
+    if(current.width<=0||current.height<=0||home.width<=0||home.height<=0){show();return;}
+    const interrupted=!!sunMotion;
+    const fullDistance=Math.hypot((innerWidth-home.width)/2-home.left,(innerHeight-home.height)/2-home.top);
+    const remaining=Math.hypot(current.left+current.width/2-home.left-home.width/2,current.top+current.height/2-home.top-home.height/2);
+    // If tapped during the outward journey, reverse at the current position
+    // instead of jumping to the center or imposing a full eight-second wait.
+    const duration=remaining<1&&Math.abs(current.width-home.width)<1&&Math.abs(current.height-home.height)<1?0:
+      interrupted&&fullDistance>1?Math.max(150,SUN_CENTER_MS*Math.min(1,remaining/fullDistance)):SUN_CENTER_MS;
+    clearTimeout(manualHideTimer);manualHideTimer=0;
+    clearSunFade();sunPinned=false;stopSunMotion();
+    sunReturning=true;floatingSun.dataset.returning='1';
+    // Cancel inertia before transferring the actual visual rectangle to the
+    // flight controller. This preserves dragged and pinched positions.
+    floatingSun.dispatchEvent(new Event('ge-sun-return'));
+    setSunBox(sunBox(current.left,current.top,current.width,current.height));
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
+    body.classList.remove('sun-faded');
+    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,show);
   }
   function positionFloatingSunFromLogo(){
     const logo=$('homeLink');
@@ -5769,7 +5806,7 @@ window.addEventListener('click',event=>{
   }
   function scheduleSunFade(delay){
     clearSunFade();
-    if(!sunAutoHide||sunMotion||document.body.classList.contains('iam-studio-open')||sunPinned)return;
+    if(!sunAutoHide||sunMotion||sunReturning||document.body.classList.contains('iam-studio-open')||sunPinned)return;
     document.body.classList.remove('sun-faded');
     sunFadeTimer=setTimeout(()=>{
       sunFadeTimer=0;
@@ -5786,7 +5823,7 @@ window.addEventListener('click',event=>{
   }
   function show(){
     clearTimeout(manualHideTimer);manualHideTimer=0;
-    sunPinned=false;clearSunFade();stopSunMotion();
+    sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     document.body.classList.remove('hud-hidden','sun-faded');
     syncHiddenSunEffects();
     lastActivity=Date.now();
@@ -5814,11 +5851,11 @@ window.addEventListener('click',event=>{
   }
   function pinSun(){
     const body=document.body;
-    if(!body.classList.contains('view-player')||!body.classList.contains('hud-hidden')||body.classList.contains('iam-studio-open'))return;
+    if(sunReturning||!body.classList.contains('view-player')||!body.classList.contains('hud-hidden')||body.classList.contains('iam-studio-open'))return;
     sunPinned=true;clearSunFade();stopSunMotion(true);body.classList.remove('sun-faded');lastActivity=Date.now();
   }
   function sunActivity(){
-    if(document.body.classList.contains('iam-studio-open')||sunPinned)return;
+    if(sunReturning||document.body.classList.contains('iam-studio-open')||sunPinned)return;
     lastActivity=Date.now();
     if(document.body.classList.contains('view-player')&&document.body.classList.contains('hud-hidden')){
       scheduleSunFade(SUN_GRACE_MS);
@@ -5858,8 +5895,8 @@ window.addEventListener('click',event=>{
 
   ['pointerdown','keydown'].forEach(name=>document.querySelector('.wrap')?.addEventListener(name,event=>{if(event.target?.closest?.('#hudCombined'))return;show();},{passive:true}));
   $('shipStage')?.addEventListener('pointerdown',event=>{if(event.target?.closest?.('#shipHideControl'))return;show();},{passive:true});
-  $('hudTap')?.addEventListener('pointerdown',event=>{event.preventDefault();show();});
-  $('hudTap')?.addEventListener('touchend',event=>{event.preventDefault();show();},{passive:false});
+  $('hudTap')?.addEventListener('pointerdown',event=>{event.preventDefault();returnFloatingSun();});
+  $('hudTap')?.addEventListener('touchend',event=>{event.preventDefault();returnFloatingSun();},{passive:false});
 
   setInterval(()=>{
     if(document.body.classList.contains('iam-studio-open'))return;
@@ -5867,7 +5904,7 @@ window.addEventListener('click',event=>{
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash};
 })();;
 
 
@@ -10555,8 +10592,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     samples=[];inertia();activity();
   }
 
+  sun.addEventListener('ge-sun-return',function(){
+    stop();clearTrail();dragging=false;pinchDistance=0;vx=vy=0;samples=[];x=y=0;scale=1;
+  });
   sun.addEventListener('pointerdown',function(e){
-    if(e.pointerType==='touch')return;
+    if(e.pointerType==='touch'||sun.dataset.returning==='1')return;
     window.GEHUD?.pinSun();
     begin(e.clientX,e.clientY);sun.setPointerCapture&&sun.setPointerCapture(e.pointerId);e.preventDefault();
   });
@@ -10569,6 +10609,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 
   sun.addEventListener('touchstart',function(e){
+    if(sun.dataset.returning==='1')return;
     window.GEHUD?.pinSun();
     stop();
     if(e.touches.length>=2){dragging=false;pinchDistance=dist(e.touches);pinchScale=scale;moved=true;activity();}
@@ -10590,6 +10631,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 
   sun.addEventListener('touchcancel',function(){dragging=false;pinchDistance=0;stop();},{passive:true});
   sun.addEventListener('wheel',function(e){
+    if(sun.dataset.returning==='1')return;
     scale=clamp(scale*(e.deltaY<0?1.08:.92),.35,3.2);moved=true;apply();activity();e.preventDefault();
   },{passive:false});
 })();
