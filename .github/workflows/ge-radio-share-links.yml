@@ -11,6 +11,16 @@ on:
       - 'scripts/build-album-links.cjs'
       - '*/index.html'
       - '.github/workflows/ge-radio-share-links.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'radio/**'
+      - 'qr/radio/**'
+      - 'config/music-routing.js'
+      - 'scripts/build-album-links.cjs'
+      - '*/index.html'
+      - 'tests/radio-share-links.test.cjs'
+      - '.github/workflows/ge-radio-share-links.yml'
   workflow_dispatch:
 permissions:
   contents: read

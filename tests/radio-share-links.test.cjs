@@ -109,3 +109,12 @@ assert.equal(registry.albumLink('live'),null);
 assert.equal(registry.albumLink('__proto__'),null);
 assert.match(qr,/planet.src=new URL/);
 assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
+
+assert.match(qr,/if\(sharedAlbum\)\{if\(!albumAttempted\)startAlbumAudio\(\);return;\}/);
+assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
+assert.match(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
+assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
+const preview=fs.readFileSync('radio/preview-lab.html','utf8');
+assert.match(preview,/window.GEPrepareLibraryQueue=function/);
+assert.match(preview,/if\(!prepared\)\{[\s\S]*?audio.src=requestedURL/);
+assert.match(preview,/window.GEStartLibraryQueue=function/);

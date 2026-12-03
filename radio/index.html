@@ -3891,7 +3891,7 @@ function geInlineMusicInit(){
   geInlineMusicFrame.title='Grand Element albums and playlist editor';
   geInlineMusicFrame.allow='autoplay';
   // Load once; never reload on a subsequent MUSIC click.
-  geInlineMusicFrame.src='./preview-lab.html?embed=radio&accesschain=20261129-complete-shuffle';
+  geInlineMusicFrame.src='./preview-lab.html?embed=radio&accesschain=20261203-album-arrival';
   // Keep the preview document's licensed gate and transport, but mount
   // MUSIC's audio element in the top document BEFORE any track starts.
   // Safari can suspend media owned by an embedded frame in the background.
@@ -3915,6 +3915,7 @@ function geInlineMusicInit(){
     }
     if(musicAudio&&!musicAudio.dataset.geParentSeekSync){musicAudio.dataset.geParentSeekSync='yes';['timeupdate','durationchange','loadedmetadata','seeked','play','pause'].forEach(e=>musicAudio.addEventListener(e,geInlineMusicSyncTransport));}
     geRetryPendingMainMusic();
+    geFinishSharedAlbumPreparation();
     if(geQuickSongPanel&&!geQuickSongPanel.hidden)geOpenQuickSongPanel();
   });
   geInlineMusicPanel.append(head,geInlineMusicFrame);
@@ -4383,7 +4384,8 @@ async function playURL(url,{record=false,backgroundChange=false,userAction=false
     const localRequest=offlinePlaybackMode()&&window.GEOffline?.isActive?.()?new URL(url,location.href):null;
     if(localRequest)localRequest.searchParams.set('ge_offline','1');
     const onlineRequest=!localRequest&&!isStationID(url)?new URL(url,location.href):null;
-    if(onlineRequest?.origin===location.origin)onlineRequest.searchParams.set('ge_online',String(Date.now()));
+    // Normal listening prefers an already downloaded recording. Explicit
+    // MUSIC Reload remains the only operation that replaces saved media.
     const requested=localRequest?localRequest.href:onlineRequest?.href||url;
     if(forceReload || audio.src!==requested){
       // Clearing first forces iOS/Safari and installed PWAs to discard any
@@ -4563,6 +4565,50 @@ function appendShareState(target){
 // Seven-character hashes identify catalog paths, NOT playback or download rights.
 // Shared links contain no access codes, owner sessions or private Fan Vault keys.
 let geIncomingShare=null;
+let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarting=null;
+function gePrepareSharedAlbum(){
+ if(!geSharedAlbumBootReady||geIncomingShare?.kind!=='album'||!geIncomingShare.paths?.length)return false;
+ if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;return true;}
+ if(geSharedAlbumPrepared)return true;
+ const engine=geInlineMusicFrame?.contentWindow;
+ if(!engine?.GEPrepareLibraryQueue||!engine?.GEStartLibraryQueue)return false;
+ engine.GESetMusicQueueShuffle?.(false);
+ try{engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0]);}catch(_){}
+ geSharedAlbumPrepared=true;window.GEQRIntroAudioReady=true;return true;
+}
+window.GEStartSharedAlbum=function(){
+ const shared=geIncomingShare;
+ if(!geSharedAlbumBootReady||shared?.kind!=='album'||!shared.paths?.length)return Promise.resolve(false);
+ if(geSharedAlbumStarting)return geSharedAlbumStarting;
+ if(offlinePlaybackMode()){
+  const available=new Map([...offlineAvailability.songs].map(url=>[canonicalSongPath(url),url]));
+  const paths=shared.paths.filter(path=>available.has(path));
+  if(!paths.length||!window.GEOffline?.isActive?.())return Promise.resolve(false);
+  const first=paths.includes(shared.startPath)?shared.startPath:paths[0];
+  const result=window.GEMusicV5Bridge.play(first,paths,shared.name,{custom:true,shareKind:'album'});
+  return Promise.resolve(!!result?.ok);
+ }
+ const engine=geInlineMusicFrame?.contentWindow;
+ if(!engine?.GEStartLibraryQueue)return Promise.resolve(false);
+ const start=shared.startPath||shared.paths[0];
+ state.userStarted=true;state.shuffle=false;syncModeButtons();
+ geInlineMusicCurrentPath=start;
+ engine.GESetMusicQueueShuffle?.(false);
+ gePlaylistQuickSet(shared.name,shared.paths,{custom:true,currentPath:start,shareKind:'album'});
+ try{
+  // Invoke synchronously so a user retry retains Safari's actual gesture.
+  const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name);
+  geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).finally(()=>{geSharedAlbumStarting=null;});
+  return geSharedAlbumStarting;
+ }catch(_){return Promise.resolve(false);}
+};
+function geFinishSharedAlbumPreparation(){
+ if(!gePrepareSharedAlbum())return;
+ // QR controls the moment playback starts. Direct album URLs attempt
+ // playback upon arrival, using the same protected queue.
+ if(new URLSearchParams(location.search).get('qr')!=='1'&&!state.userStarted&&!state.live&&!geInlineMusicActive)
+  void window.GEStartSharedAlbum().then(ok=>{if(!ok)setStatus('Tap PLAYER to listen to '+geIncomingShare.name+'.');});
+}
 function geShareSongHash(input){
  const path=canonicalSongPath(input);if(!path)return '';
  let h=2166136261;
@@ -4742,6 +4788,10 @@ function startMainMusicLibrary(direction='all'){
   return !!started;
 }
 function startPlayerPlaylist(){
+  if(geIncomingShare?.kind==='album'&&geIncomingShare.paths?.length){
+    void window.GEStartSharedAlbum().then(ok=>{if(!ok)setStatus('Tap PLAYER to retry '+geIncomingShare.name+'.');});
+    return true;
+  }
   if(offlinePlaybackMode())return startSavedPlayer();
   if(geIncomingShare?.error){setStatus(geIncomingShare.error);return false;}
   // A shared playlist is a LISTENING SELECTION, never a code grant.
@@ -4827,7 +4877,10 @@ function startSavedPlayer(direction='play'){
 window.GESavedMusic={scan:()=>discoverOfflineMediaFromCaches(),play:()=>startSavedPlayer()};
 playBtn?.addEventListener('click',()=>{
   state.userStarted=true;
-  if(offlinePlaybackMode()){startSavedPlayer();return;}
+  if(offlinePlaybackMode()){
+    if(geIncomingShare?.kind==='album'&&!state.currentURL){void window.GEStartSharedAlbum();return;}
+    startSavedPlayer();return;
+  }
   if(geInlineMusicActive){geInlineMusicSend('toggle');return;}
   // The same center button PAUSES an already audible song rather than
   // silently starting a second PLAYER queue (including Safari native audio).
@@ -10375,7 +10428,9 @@ gateTestBtn?.addEventListener('click',()=>{
       titleBtn.textContent='Select a song';
     }
   }
-  if(qrArrival)window.GEQRIntroAudioReady=true;
+  geSharedAlbumBootReady=true;
+  if(geIncomingShare?.kind==='album'&&geIncomingShare.paths?.length)geFinishSharedAlbumPreparation();
+  else if(qrArrival)window.GEQRIntroAudioReady=true;
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!geIncomingShare?.paths?.length&&!geIncomingShare?.error){
     setStatus(state.catalog.length
       ?(qrArrival?'Radio ready. Tap PLAYER or RADIO after the introduction.':
