@@ -121,6 +121,17 @@ try{
  const all=await inspect();
  assert.equal(all.headings[0],'Aether','SONGS opens all albums starting with Aether');
  assert(all.headings.includes('Fire'),'SONGS includes the chosen album and others');
+ const edges=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot;
+  return [...root.querySelectorAll('.geSongsAlbumSquare')].map(section=>{
+   const style=getComputedStyle(section),art=section.querySelector('.geAlbumSectionArt');
+   const bounds=section.getBoundingClientRect(),image=art.getBoundingClientRect();
+   return {album:section.dataset.album,border:style.borderTopWidth==='0px'&&style.borderBottomWidth==='0px',
+    cropped:image.top<bounds.top&&image.bottom>bounds.bottom&&image.left<bounds.left&&image.right>bounds.right,
+    clipped:style.overflow==='hidden'};
+  });
+ });
+ assert(edges.length>2&&edges.every(e=>e.border&&e.cropped&&e.clipped),'All album artwork edges must be clipped without separator borders: '+JSON.stringify(edges));
  await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailPlaylist').click());
  await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.gePlaylistListTitle')?.textContent==='SAVED PLAYLISTS');
  const playlist=await inspect();
