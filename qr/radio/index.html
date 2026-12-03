@@ -322,9 +322,24 @@ function animateScene(){
   // Nearly straight right-limb horizon; cap huge bitmap scaling to protect iPhone GPUs.
   const finalSunScale=Math.min(17.5,Math.max(13.5,3500/sunBase));
   const moonGoal=Math.max(1.1,Math.max(w,h)*1.12/moonBase);
+  // One uninterrupted approach: reserve part of the logarithmic zoom for
+  // the corner and flyby, retaining the existing mobile GPU scale limit.
+  const coastTime=CORNER_HOLD+FLYBY_TIME,approachShare=.88;
+  const join=.75,power=2.65;
+  const endSlope=(1-approachShare)*ZOOM_TIME/(approachShare*coastTime);
+  function sunApproach(p){
+    if(p<=join)return Math.pow(p,power);
+    // Match position and velocity at both ends of the final approach.
+    const u=(p-join)/(1-join),u2=u*u,u3=u2*u;
+    const a=Math.pow(join,power),m0=(1-join)*power*Math.pow(join,power-1);
+    const m1=(1-join)*endSlope;
+    return (2*u3-3*u2+1)*a+(u3-2*u2+u)*m0+(-2*u3+3*u2)+(u3-u2)*m1;
+  }
   function sunAt(t){
     const zoom=clamp((t-ZOOM_START)/ZOOM_TIME),fly=smooth((t-FLYBY_START)/FLYBY_TIME);
-    const scale=.76*Math.pow(finalSunScale/.76,Math.pow(zoom,2.65));
+    const coast=clamp((t-ZOOM_START-ZOOM_TIME)/coastTime);
+    const progress=approachShare*sunApproach(zoom)+(1-approachShare)*coast;
+    const scale=.76*Math.pow(finalSunScale/.76,progress);
     const radius=sunBase*scale/(2*w);
     const edge=mix(mix(.5+radius,.5,smooth((zoom-.12)/.88)),-.2,fly);
     const cx=(edge-radius)*w;
