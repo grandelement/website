@@ -726,7 +726,7 @@ test('Blue Sun travels eight seconds each way, holds six, and keeps text hidden 
  const delay=(f,ms)=>{const entry={f,ms};timers.push(entry);return entry};
  const cancel=t=>timers=timers.filter(v=>v!==t);
  const Observer=class{observe(){}};
- new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{});
+ new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{});
  const hud=window.GEHUD,tap=()=>events.pointerdown({preventDefault(){}});
  assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
  hud.hide();assert.equal(motion.options.duration,8000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
