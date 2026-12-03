@@ -284,17 +284,17 @@ test('one service worker caches essential art, startup code and catalog; not all
  assert.ok(managerVersion&&sw.includes(managerVersion),'Worker and downloader compatibility contract');
 });
 
-test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF persists',()=>{
+test('Sun EQ starts and recovers on iPhone and never stays OFF during playback',()=>{
  const js=readFileSync('radio/live-spectrum.js','utf8');
  const values=new Map();
- function start(){
+ function start(paused=false){
   const handlers={},button={attrs:{},setAttribute(k,v){this.attrs[k]=v}};
-  const audio={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
+  const audio={paused,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
   let arms=0,state='suspended';
   const window={GEAudioGain:{arm(){arms++;state='running';return true},getStatus(){return {contextState:state,spectrumReady:true}},getSpectrumFrame(){return {bins:new Uint8Array(1024).fill(80),fftSize:2048,sampleRate:44100}}},addEventListener(k,v){handlers[k]=v}};
   const document={hidden:false,getElementById(id){return id==='player'?audio:id==='sunLabBtn'?button:null},addEventListener(k,v){handlers[k]=v}};
   runInNewContext(js,{window,document,navigator:{userAgent:'iPhone',platform:'iPhone',maxTouchPoints:1},location:{search:'',href:BASE,origin:'https://example.test'},localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},setInterval:fn=>{handlers.timer=fn},performance:{now:()=>1000},URL,URLSearchParams});
-  return {eq:window.GELiveAudioEQ,button,handlers,arms:()=>arms,interrupt:()=>{state='interrupted'}};
+  return {eq:window.GELiveAudioEQ,button,handlers,audio,arms:()=>arms,interrupt:()=>{state='interrupted'}};
  }
  const first=start();
  assert.equal(first.eq.isEnabled(),true);
@@ -302,10 +302,43 @@ test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF per
  assert.equal(first.arms(),1);
  assert.equal(first.eq.read().length,256);
  first.interrupt();first.handlers.timer();assert.equal(first.arms(),2);
- first.eq.setEnabled(false);assert.equal(first.button.attrs['aria-pressed'],'false');first.interrupt();first.handlers.playing();
- assert.equal(first.arms(),2);assert.equal(first.eq.read(),null);
- const reopened=start();assert.equal(reopened.eq.isEnabled(),false);assert.equal(reopened.arms(),0);
- reopened.eq.setEnabled(true);assert.equal(reopened.eq.isEnabled(),true);assert.equal(reopened.arms(),1);
+ first.eq.setEnabled(false);assert.equal(first.button.attrs['aria-pressed'],'true');first.interrupt();first.handlers.playing();
+ assert.equal(first.arms(),3);assert.equal(first.eq.read().length,256);
+ first.audio.paused=true;first.eq.setEnabled(false);assert.equal(first.eq.isEnabled(),false);
+ const reopened=start(true);assert.equal(reopened.eq.isEnabled(),false);assert.equal(reopened.arms(),0);
+ reopened.audio.paused=false;reopened.handlers.playing();
+ assert.equal(reopened.eq.isEnabled(),true);assert.equal(reopened.arms(),1);assert.equal(reopened.eq.read().length,256);
+});
+test('Shared audio graph never attaches a suspended context; real playback and trusted tap recover one FFT',async()=>{
+ const js=readFileSync('radio/ge-gate-audio.js','utf8');
+ const mediaEvents={},docEvents={};let contexts=0,sources=0,permission=false;
+ const main={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',dataset:{},currentTime:1,duration:60,getAttribute(){return this.currentSrc},addEventListener(k,v){mediaEvents[k]=v}};
+ const gain=()=>({value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}});
+ const node=()=>({gain:gain(),frequency:{value:0},connect(){}});
+ class Context{
+  constructor(){contexts++;this.state='suspended';this.currentTime=1;this.sampleRate=16;this.destination={}}
+  resume(){if(!permission)return new Promise(()=>{});this.state='running';return Promise.resolve()}
+  createGain(){return node()}
+  createBiquadFilter(){return node()}
+  createConvolver(){return node()}
+  createBuffer(ch,length){return {getChannelData(){return new Float32Array(length)}}}
+  createMediaElementSource(el){assert.equal(el,main);assert.equal(this.state,'running');sources++;return node()}
+  createAnalyser(){return {...node(),frequencyBinCount:1024,getByteFrequencyData(a){a.fill(75)}}}
+ }
+ const navigator={userActivation:{isActive:false}};
+ const window={AudioContext:Context};
+ const document={hidden:false,getElementById(id){return id==='player'?main:null},addEventListener(k,v){docEvents[k]=v}};
+ runInNewContext(js,{window,document,navigator,location:{href:BASE,origin:'https://example.test'},URL,Float32Array,Uint8Array});
+ mediaEvents.playing();
+ assert.equal(contexts,1);assert.equal(sources,0);assert.equal(window.GEAudioGain.getStatus().active,false);
+ assert.equal(main.paused,false);
+ permission=true;navigator.userActivation.isActive=true;
+ docEvents.click({isTrusted:true,target:{closest(){return null}}});
+ await Promise.resolve();await Promise.resolve();
+ assert.equal(sources,1);assert.equal(contexts,1);assert.equal(window.GEAudioGain.getStatus().spectrumReady,true);
+ assert.equal(window.GEAudioGain.getSpectrumFrame().bins[0],75);
+ mediaEvents.playing();docEvents.touchend({isTrusted:true,target:{closest(){return null}}});
+ assert.equal(sources,1);
 });
 test('Sun EQ release contains no old reconnect button and rays start inside the image radius',()=>{
  const js=readFileSync('radio/live-spectrum.js','utf8');
