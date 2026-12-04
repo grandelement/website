@@ -64,7 +64,7 @@ function update(){
   var source=local?(typeof localLineSourceName==="function"?String(localLineSourceName()||""):""):String(host&&host.line_source||"");
   var level=(typeof settings!=="undefined"&&settings&&settings.line)?Number(settings.line.level||100):100;
   var shared=(typeof status!=="undefined"&&status&&status.dj_controls)||{};
-  if(shared.line_level!=null)level=Number(shared.line_level);
+  if(!local&&host&&host.line_level!=null)level=Number(host.line_level);
   level=Math.max(0,Math.min(150,level));
   var peak=local?(typeof lineInputPct!=="undefined"?Number(lineInputPct||0):0):Number(host&&host.line_peak||0);
   if($("imacStudioSource"))$("imacStudioSource").textContent=connected?(source||"FOCUSRITE INPUT CONNECTED"):"ABLETON / FOCUSRITE · SELECT AUDIO INPUT";
@@ -86,7 +86,7 @@ function toggleAir(){
   return
  }
  var host=macHost();if(!host||!host.line_connected||hostList().length!==1)return;
- if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_air:!host.line_air},true);
+ if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_air:!host.line_air},true,host.id);
  setTimeout(update,1200)
 }
 function init(){
@@ -146,7 +146,7 @@ function init(){
   $("imacStudioLevel").onchange=function(){
    var n=Math.max(0,Math.min(150,Number(this.value)||0));
    if(macLocal()&&typeof settings!=="undefined"){settings.line.level=n;if(typeof applyChannel==="function")applyChannel("line");if(typeof saveSettings==="function")saveSettings()}
-   if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_level:n},true);update()
+   if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_level:n},true,macLocal()?GE_BOARD_ID:(macHost()||{}).id);update()
   }
  }
  var files=$("djFilesOpen");if(files&&!$("geSongDraftsButton")){

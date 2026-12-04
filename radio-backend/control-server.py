@@ -1645,6 +1645,7 @@ def update_dj_board_presence(board_id, role, label="", app_state="active", chann
         "line_air": bool(channel_state.get("line_air", False)),
         "line_source": " ".join(str(channel_state.get("line_source", "") or "").split())[:160],
         "line_peak": clamp_number(channel_state.get("line_peak"), 0.0, 100.0, 0.0),
+        "line_level": clamp_number(channel_state.get("line_level"), 0.0, 150.0, 100.0),
         "mic_connected": bool(channel_state.get("mic_connected", False)),
         "mic_air": bool(channel_state.get("mic_air", False)),
         "mic_muted": bool(channel_state.get("mic_muted", False)),
@@ -1829,42 +1830,68 @@ DJ_SHARED_CONTROLS = {
     "updated_at": 0.0,
     "updated_by": "",
     "mic_levels": {},
-    "line_level": 100.0,
-    "line_air": False,
+    "line_controls": {},
 }
+
 
 def dj_shared_controls():
     with DJ_SHARED_CONTROL_LOCK:
-        return {**DJ_SHARED_CONTROLS, "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"])}
+        return {**DJ_SHARED_CONTROLS,
+                "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"]),
+                "line_controls": {k: dict(v) for k, v in DJ_SHARED_CONTROLS["line_controls"].items()}}
 
-def update_dj_shared_controls(board_id, values):
+
+def update_dj_shared_controls(board_id, values, target_board_id=None):
     board_id = re.sub(r"[^A-Za-z0-9._:-]+", "-", str(board_id or "").strip())[:96]
-    if not board_id:
-        raise ValueError("Missing DJ board id.")
-    if not isinstance(values, dict):
-        raise ValueError("Control values must be an object.")
-    changed = {}
-    mic_level = None
-    if "mic_level" in values:
-        mic_level = clamp_number(values.get("mic_level"), 0.0, 150.0, 100.0)
+    if not board_id or not isinstance(values, dict):
+        raise ValueError("Board identity and control values required.")
+    line = {}
     if "line_level" in values:
-        changed["line_level"] = clamp_number(values.get("line_level"), 0.0, 150.0, 100.0)
+        line["level"] = clamp_number(values["line_level"], 0.0, 150.0, 100.0)
     if "line_air" in values:
-        changed["line_air"] = bool(values.get("line_air"))
-    if not changed and mic_level is None:
-        return dj_shared_controls()
+        if not isinstance(values["line_air"], bool):
+            raise ValueError("LINE AIR must be a boolean.")
+        line["air"] = values["line_air"]
+    mic = clamp_number(values["mic_level"], 0.0, 150.0, 100.0) if "mic_level" in values else None
+    target = ""
+    if line:
+        rows = [r for r in list_dj_board_presence() if r.get("online") and r.get("role") == "home"]
+        target = str(target_board_id or "")
+        if not target:
+            # Older clients are safe only if their own home board or exactly
+            # one available home can be identified. Never broadcast a command.
+            if any(r["id"] == board_id for r in rows):
+                target = board_id
+            elif len(rows) == 1:
+                target = rows[0]["id"]
+        selected = next((r for r in rows if r["id"] == target), None)
+        if not selected:
+            raise ValueError("Select one connected computer before changing LINE.")
+        if line.get("air") is True and not selected.get("line_connected"):
+            raise ValueError("Target computer audio input is not connected.")
     with DJ_SHARED_CONTROL_LOCK:
-        if mic_level is not None:
+        if mic is None and not line:
+            return dj_shared_controls()
+        revision = DJ_SHARED_CONTROLS["revision"] + 1
+        if mic is not None:
             levels = DJ_SHARED_CONTROLS["mic_levels"]
             levels.pop(board_id, None)
-            levels[board_id] = mic_level
+            levels[board_id] = mic
             while len(levels) > 128:
                 levels.pop(next(iter(levels)))
-        DJ_SHARED_CONTROLS.update(changed)
-        DJ_SHARED_CONTROLS["revision"] = int(DJ_SHARED_CONTROLS.get("revision", 0)) + 1
-        DJ_SHARED_CONTROLS["updated_at"] = time.time()
-        DJ_SHARED_CONTROLS["updated_by"] = board_id
-        return {**DJ_SHARED_CONTROLS, "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"])}
+        if line:
+            controls = DJ_SHARED_CONTROLS["line_controls"]
+            current = dict(controls.pop(target, {}))
+            if "level" in line:
+                current["level"] = line["level"]
+                current["level_revision"] = revision
+            if "air" in line:
+                current.update(air=line["air"], air_revision=revision, air_at=time.time())
+            controls[target] = current
+            while len(controls) > 128:
+                controls.pop(next(iter(controls)))
+        DJ_SHARED_CONTROLS.update(revision=revision, updated_at=time.time(), updated_by=board_id)
+        return dj_shared_controls()
 
 
 # GE DJ backend foundation:
@@ -3990,7 +4017,7 @@ class Handler(BaseHTTPRequestHandler):
                     body.get("app_state", "active"),
                     body.get("channel_state") or {},
                 )
-                self.json_response({"ok": True, "board": row, "boards": list_dj_board_presence(), "commands": take_dj_board_commands(row.get("id"))})
+                self.json_response({"ok": True, "board": row, "boards": list_dj_board_presence(), "commands": take_dj_board_commands(row.get("id")), "controls": dj_shared_controls()})
             except Exception as exc:
                 self.json_response({"ok": False, "error": str(exc)}, 400)
             return
@@ -4019,7 +4046,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_auth(): return
             try:
                 body = self.read_body_json()
-                controls = update_dj_shared_controls(body.get("board_id"), body.get("values") or {})
+                controls = update_dj_shared_controls(body.get("board_id"), body.get("values") or {}, body.get("target_board_id"))
                 self.json_response({"ok": True, "controls": controls})
             except Exception as exc:
                 self.json_response({"ok": False, "error": str(exc)}, 400)

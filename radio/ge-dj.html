@@ -8010,51 +8010,66 @@ async function runMusicAction(action,button){
  finally{button.disabled=false;syncStopPlayButton()}
 }
 function queueItems(){const a=[];if(status&&status.next&&status.next.slot)a.push(status.next);((status&&status.coming)||[]).forEach(function(x){if(x&&x.slot&&!a.some(function(y){return y.slot===x.slot}))a.push(x)});return a.slice(0,5)}
+let lineControlLevelSeen=0,lineControlAirSeen=0,lineControlInitialized=false;
 function applySharedDjControls(){
  const shared=status&&status.dj_controls;if(!shared)return;
+ if(document.body.classList.contains('geFaderDragging'))return;
  const rev=Number(shared.revision||0);
- // On cold start, do not replay a stale remote ON AIR command.
- if(!geDjInitialSharedControlSeen){
-  geDjInitialSharedControlSeen=true;
-  djControlRevisionSeen=rev;
-  return;
- }
- if(rev<=djControlRevisionSeen||document.body.classList.contains('geFaderDragging'))return;
+ const target=GE_BOARD_ROLE==='home'?GE_BOARD_ID:String((homeBoardState()||{}).id||'');
+ const ownLine=shared.line_controls&&shared.line_controls[GE_BOARD_ID];
+ const line=shared.line_controls&&shared.line_controls[target];
+ const first=!lineControlInitialized||rev<djControlRevisionSeen;
+ if(first){lineControlInitialized=true;lineControlAirSeen=Number(ownLine&&ownLine.air_revision||0);lineControlLevelSeen=0;}
  djControlRevisionSeen=rev;
  const ownMic=shared.mic_levels&&shared.mic_levels[GE_BOARD_ID];
  if(ownMic!=null){settings.mic.level=Number(ownMic);if($('mixMicLevel'))$('mixMicLevel').value=String(ownMic);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(ownMic))+'%';applyChannel('mic')}
- if(shared.line_level!=null){settings.line.level=Number(shared.line_level);if($('mixLineLevel'))$('mixLineLevel').value=String(shared.line_level);if($('mixLineRead'))$('mixLineRead').textContent=Math.round(Number(shared.line_level))+'%';applyChannel('line')}
- if(GE_BOARD_ROLE==='home'&&shared.line_air!=null&&!lineAirToggleBusy){
-   const wanted=!!shared.line_air,connected=hasAnyComputerSourceV125();
-   if(wanted!==!!lineAirOn&&(!wanted||connected)){
+ if(line&&line.level!=null){
+   if(GE_BOARD_ROLE==='home'&&Number(line.level_revision||0)>lineControlLevelSeen){
+     lineControlLevelSeen=Number(line.level_revision||0);settings.line.level=Number(line.level);applyChannel('line');
+   }
+   if($('mixLineLevel'))$('mixLineLevel').value=String(line.level);
+   if($('mixLineRead'))$('mixLineRead').textContent=Math.round(Number(line.level))+'%';
+ }
+ if(GE_BOARD_ROLE==='home'&&ownLine&&Number(ownLine.air_revision||0)>lineControlAirSeen&&!lineAirToggleBusy&&!applyingSharedLineAir){
+   lineControlAirSeen=Number(ownLine.air_revision||0);
+   const wanted=!!ownLine.air,connected=hasAnyComputerSourceV125();
+   if(Date.now()/1000-Number(ownLine.air_at||0)<12&&wanted!==!!lineAirOn&&(!wanted||connected)){
      applyingSharedLineAir=true;
-     (wanted?startLineOnAir():stopLineOnAir()).catch(function(e){console.warn('Shared HOME LINE command:',e)}).finally(function(){applyingSharedLineAir=false;geBoardHeartbeat()})
+     (wanted?startLineOnAir():stopLineOnAir()).catch(function(e){diagEvent('LINE CONTROL',String(e&&e.message||e))}).finally(function(){applyingSharedLineAir=false;geBoardHeartbeat()})
    }
  }
  renderLineRoleUi();
  requestAnimationFrame(syncTouchFaders)
 }
-let djControlSender=null;
-function getDjControlSender(){
- if(!djControlSender)djControlSender=GEDjControlSync.createControlSender(async function(values){
-  const r=await api('/control/board/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,values:values})});
+const djControlSenders=new Map();
+function getDjControlSender(target){
+ if(!djControlSenders.has(target))djControlSenders.set(target,GEDjControlSync.createControlSender(async function(values){
+  const r=await api('/control/board/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,target_board_id:target,values:values})});
   const d=await r.json().catch(function(){return {}});
   if(!r.ok||!d.ok||!d.controls)throw new Error(d.error||'Mixer control rejected (HTTP '+r.status+').');
   if(status&&(!status.dj_controls||Number(d.controls.revision||0)>=Number(status.dj_controls.revision||0))){
-   status.dj_controls=d.controls;
-   applySharedDjControls();
+   status.dj_controls=d.controls;applySharedDjControls();
   }
  },function(){return geDjHasAuth()},function(error){
   if(typeof diagEvent==='function')diagEvent('MIXER CONTROL',String(error&&error.message||error));
   if($('diagServer'))$('diagServer').textContent='MIXER CONTROL ERROR · '+String(error&&error.message||error);
- });
- return djControlSender;
+ }));
+ return djControlSenders.get(target);
 }
-async function sendSharedDjControls(){return getDjControlSender().flush()}
-function pushSharedDjControls(values,now){getDjControlSender().push(values);clearTimeout(djControlPushTimer);if(now)sendSharedDjControls();else djControlPushTimer=setTimeout(sendSharedDjControls,70)}
+async function sendSharedDjControls(){await Promise.all(Array.from(djControlSenders.values(),function(sender){return sender.flush()}))}
+function pushSharedDjControls(values,now,explicitTarget){
+ const line=Object.keys(values).some(function(k){return k.indexOf('line_')===0});
+ const target=line?String(explicitTarget||(GE_BOARD_ROLE==='home'?GE_BOARD_ID:(homeBoardState()||{}).id)||''):GE_BOARD_ID;
+ if(!target){if(now)alert('Select one connected computer before changing LINE.');return}
+ getDjControlSender(target).push(values);
+ clearTimeout(djControlPushTimer);if(now)sendSharedDjControls();else djControlPushTimer=setTimeout(sendSharedDjControls,70)
+}
 function homeBoardState(){
  const rows=Array.isArray(status&&status.dj_boards)?status.dj_boards:[];
- return rows.filter(function(x){return x&&x.role==='home'&&x.online}).sort(function(a,b){return Number(b.last_seen||0)-Number(a.last_seen||0)})[0]||null
+ const homes=rows.filter(function(x){return x&&x.role==='home'&&x.online});
+ const connected=homes.filter(function(x){return x.line_connected});
+ if(connected.length===1)return connected[0];
+ return homes.length===1?homes[0]:null
 }
 function localLineSourceName(){
  const names=computerInputNamesV125();
@@ -8167,14 +8182,14 @@ async function geBoardHeartbeat(){
  if((!geDjHasAuth())||boardHeartbeatBusy)return;
  boardHeartbeatBusy=true;
  try{
-  const r=await api('/control/board/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,role:GE_BOARD_ROLE,label:GE_BOARD_LABEL,app_state:geBoardAppState(),channel_state:{line_connected:hasAnyComputerSourceV125(),line_air:!!lineAirOn,line_source:localLineSourceName(),line_peak:lineInputPct,mic_connected:geTrackLive(micStream),mic_air:!!micAirOn,mic_muted:!!settings.mic.mute,mic_level:Number(settings.mic.level==null?100:settings.mic.level),mic_peak:micInputPct,audio_permission:geAudioDiag.permission,audio_inputs:(geAudioDiag.inputs||[]).map(function(x){return x.name}).slice(0,12),audio_error:String(geAudioDiag.lastError||'').slice(0,240),secure_context:!!window.isSecureContext,media_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),audio_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),camera_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),ios_version:GE_IOS_VERSION,user_agent:GE_UA.slice(0,220),device_kind:GE_PHYSICAL_KIND,device_name:GE_BOARD_LABEL,line_track_state:hasAnyComputerSourceV125()?'live':'',mic_track_state:String(micStream&&micStream.getAudioTracks&&micStream.getAudioTracks()[0]&&micStream.getAudioTracks()[0].readyState||''),video_inputs:(geAudioDiag.videoInputs||[]).map(function(x){return x.name}).slice(0,8),video_input_count:(geAudioDiag.videoInputs||[]).length,camera_permission:cameraPermission==='unknown'?((geAudioDiag.videoInputs||[]).length?'DEVICE SEEN':'UNKNOWN'):cameraPermission.toUpperCase(),camera_facing:cameraFacing,video_device_id:cameraDeviceId,video_source:(geAudioDiag.videoInputs||[]).find(function(x){return String(x.id||'')===String(cameraDeviceId||'')})?.name||'',video_fx_mode:videoFxMode,video_fx_amount:videoFxAmount,video_track_state:String(cameraStream&&cameraStream.getVideoTracks&&cameraStream.getVideoTracks()[0]&&cameraStream.getVideoTracks()[0].readyState||''),camera_error:String(cameraLastError||'').slice(0,240),media_error:''}})});
+  const r=await api('/control/board/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,role:GE_BOARD_ROLE,label:GE_BOARD_LABEL,app_state:geBoardAppState(),channel_state:{line_connected:hasAnyComputerSourceV125(),line_air:!!lineAirOn,line_source:localLineSourceName(),line_peak:lineInputPct,line_level:Number(settings.line.level),mic_connected:geTrackLive(micStream),mic_air:!!micAirOn,mic_muted:!!settings.mic.mute,mic_level:Number(settings.mic.level==null?100:settings.mic.level),mic_peak:micInputPct,audio_permission:geAudioDiag.permission,audio_inputs:(geAudioDiag.inputs||[]).map(function(x){return x.name}).slice(0,12),audio_error:String(geAudioDiag.lastError||'').slice(0,240),secure_context:!!window.isSecureContext,media_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),audio_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),camera_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),ios_version:GE_IOS_VERSION,user_agent:GE_UA.slice(0,220),device_kind:GE_PHYSICAL_KIND,device_name:GE_BOARD_LABEL,line_track_state:hasAnyComputerSourceV125()?'live':'',mic_track_state:String(micStream&&micStream.getAudioTracks&&micStream.getAudioTracks()[0]&&micStream.getAudioTracks()[0].readyState||''),video_inputs:(geAudioDiag.videoInputs||[]).map(function(x){return x.name}).slice(0,8),video_input_count:(geAudioDiag.videoInputs||[]).length,camera_permission:cameraPermission==='unknown'?((geAudioDiag.videoInputs||[]).length?'DEVICE SEEN':'UNKNOWN'):cameraPermission.toUpperCase(),camera_facing:cameraFacing,video_device_id:cameraDeviceId,video_source:(geAudioDiag.videoInputs||[]).find(function(x){return String(x.id||'')===String(cameraDeviceId||'')})?.name||'',video_fx_mode:videoFxMode,video_fx_amount:videoFxAmount,video_track_state:String(cameraStream&&cameraStream.getVideoTracks&&cameraStream.getVideoTracks()[0]&&cameraStream.getVideoTracks()[0].readyState||''),camera_error:String(cameraLastError||'').slice(0,240),media_error:''}})});
   const d=await r.json().catch(function(){return {}});
   if(r.ok&&d.ok){
-   if(status)status.dj_boards=d.boards||status.dj_boards;
+   if(status){status.dj_boards=d.boards||status.dj_boards;if(d.controls){status.dj_controls=d.controls;applySharedDjControls()}}
    // Discard stale remote commands queued before the DJ opened.
    if(d.commands&&d.commands.length&&geDjBoardCommandsArmed)await handleDjBoardCommands(d.commands);
    geDjBoardCommandsArmed=true;
-   if(djControlSender&&djControlSender.hasPending())sendSharedDjControls();
+   if(Array.from(djControlSenders.values()).some(function(sender){return sender.hasPending()}))sendSharedDjControls();
   }
  }catch(e){}finally{boardHeartbeatBusy=false}
 }
@@ -10088,7 +10103,7 @@ function queuePublicRadioLevel(v){
  },70)
 }
 function bindLocalMixer(){
- function level(kind,v,finalPush){settings[kind].level=Number(v);applyChannel(kind);$('mix'+(kind==='mic'?'Mic':'Line')+'Read').textContent=Math.round(v)+'%';const values={};values[kind+'_level']=Number(v);pushSharedDjControls(values,!!finalPush)}
+ function level(kind,v,finalPush){if(kind!=='line'||GE_BOARD_ROLE==='home'){settings[kind].level=Number(v);applyChannel(kind)}$('mix'+(kind==='mic'?'Mic':'Line')+'Read').textContent=Math.round(v)+'%';const values={};values[kind+'_level']=Number(v);pushSharedDjControls(values,!!finalPush)}
  $('mixMicLevel').oninput=function(){level('mic',this.value,false)};
  $('mixLineLevel').oninput=function(){level('line',this.value,false)};
  $('mixMicLevel').addEventListener('change',function(){level('mic',this.value,true)});
@@ -10163,7 +10178,7 @@ $('lineAudioCopy').onclick=function(){
  const txt=geAudioDiagReport(null);
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){$('lineAudioCopy').textContent='COPIED';setTimeout(function(){$('lineAudioCopy').textContent='COPY'},900)});
  else alert(txt)
-};$('lineAir').onclick=function(){if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();if(!h||!h.line_connected){renderLineRoleUi();return}pushSharedDjControls({line_air:!h.line_air},true);this.disabled=true;setTimeout(function(){poll();renderLineRoleUi()},250)}else toggleLineOnAir().catch(function(e){alert(e.message||e)})};$('lineDevice').onchange=function(){const selected=this.options[this.selectedIndex]&&this.options[this.selectedIndex].textContent||'INPUT';$('lineProfileStatus').textContent='SWITCHING · '+selected;selectAndOpenLineInput().catch(function(e){$('lineProfileStatus').textContent='INPUT ERROR · '+(e.message||e);alert(e.message||e)})};$('lineProfileAdd').onclick=function(){addCurrentLineDevice().catch(function(e){$('lineProfileStatus').textContent=e.message||e;alert(e.message||e)})};$('lineSavedInputs').onclick=function(e){const use=e.target.closest('[data-line-saved]'),remove=e.target.closest('[data-line-remove]');if(use)switchSavedLineDevice(use.dataset.lineSaved).catch(function(err){alert(err.message||err)});else if(remove)removeSavedLineDevice(remove.dataset.lineRemove).catch(function(err){alert(err.message||err)})};$('lineFile').onchange=function(e){const f=e.target.files&&e.target.files[0];e.target.value='';loadLineFile(f).catch(function(err){alert(err.message||err)})};$('micCue').onclick=function(){toggleCue('mic').catch(function(e){alert(e.message||e)})};$('lineCue').onclick=function(){toggleCue('line').catch(function(e){alert(e.message||e)})};$('mixMicCue').onclick=$('micCue').onclick;$('mixMicAir').onclick=$('micAir').onclick;$('mixLineCue').onclick=$('lineCue').onclick;$('mixLineAir').onclick=$('lineAir').onclick;$('mixMicStage').onclick=function(){cycleLocalTrackStageV129('mic').catch(function(e){alert(e.message||e)})};$('mixLineStage').onclick=function(){cycleLocalTrackStageV129('line').catch(function(e){alert(e.message||e)})};$('micFxOpen').onclick=function(){openFx('mic',null,false)};$('lineFxOpen').onclick=function(){openFx('line',null,false)};document.querySelectorAll('[data-fx]').forEach(function(b){b.onclick=function(){if(geEffectsWorkspaceSelectedV151&&fxTarget===b.dataset.fx)closeFx();else openFx(b.dataset.fx,null,false)}});
+};$('lineAir').onclick=function(){if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();if(!h||!h.line_connected){renderLineRoleUi();return}pushSharedDjControls({line_air:!h.line_air},true,h.id);this.disabled=true;setTimeout(function(){poll();renderLineRoleUi()},250)}else toggleLineOnAir().catch(function(e){alert(e.message||e)})};$('lineDevice').onchange=function(){const selected=this.options[this.selectedIndex]&&this.options[this.selectedIndex].textContent||'INPUT';$('lineProfileStatus').textContent='SWITCHING · '+selected;selectAndOpenLineInput().catch(function(e){$('lineProfileStatus').textContent='INPUT ERROR · '+(e.message||e);alert(e.message||e)})};$('lineProfileAdd').onclick=function(){addCurrentLineDevice().catch(function(e){$('lineProfileStatus').textContent=e.message||e;alert(e.message||e)})};$('lineSavedInputs').onclick=function(e){const use=e.target.closest('[data-line-saved]'),remove=e.target.closest('[data-line-remove]');if(use)switchSavedLineDevice(use.dataset.lineSaved).catch(function(err){alert(err.message||err)});else if(remove)removeSavedLineDevice(remove.dataset.lineRemove).catch(function(err){alert(err.message||err)})};$('lineFile').onchange=function(e){const f=e.target.files&&e.target.files[0];e.target.value='';loadLineFile(f).catch(function(err){alert(err.message||err)})};$('micCue').onclick=function(){toggleCue('mic').catch(function(e){alert(e.message||e)})};$('lineCue').onclick=function(){toggleCue('line').catch(function(e){alert(e.message||e)})};$('mixMicCue').onclick=$('micCue').onclick;$('mixMicAir').onclick=$('micAir').onclick;$('mixLineCue').onclick=$('lineCue').onclick;$('mixLineAir').onclick=$('lineAir').onclick;$('mixMicStage').onclick=function(){cycleLocalTrackStageV129('mic').catch(function(e){alert(e.message||e)})};$('mixLineStage').onclick=function(){cycleLocalTrackStageV129('line').catch(function(e){alert(e.message||e)})};$('micFxOpen').onclick=function(){openFx('mic',null,false)};$('lineFxOpen').onclick=function(){openFx('line',null,false)};document.querySelectorAll('[data-fx]').forEach(function(b){b.onclick=function(){if(geEffectsWorkspaceSelectedV151&&fxTarget===b.dataset.fx)closeFx();else openFx(b.dataset.fx,null,false)}});
 const MIXER_LAYOUT_KEY='geDjMixerLayoutV2';
 let mixerLayout={zoom:20,locked:false};
 function mixerVisibleCount(){return Array.from(document.querySelectorAll('#mixerSheet .mixerGrid>.mixStrip')).filter(function(x){return !x.classList.contains('channelHidden')&&!x.classList.contains('auxHidden')&&!x.classList.contains('legacyRemoteStrip')}).length||1}
