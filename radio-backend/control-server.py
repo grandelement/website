@@ -1808,8 +1808,14 @@ def queue_dj_board_command(board_id, action, value=None):
         "created_at": int(time.time()),
     }
     with DJ_BOARD_LOCK:
-        if board_id not in DJ_BOARD_PRESENCE:
-            raise ValueError("Target DJ board is not known.")
+        row = DJ_BOARD_PRESENCE.get(board_id)
+        if not row or time.time() - float(row.get("last_seen", 0) or 0) >= 15:
+            raise ValueError("Target DJ board is not connected.")
+        if action == "mic_level":
+            # Use the same addressed control state as a locally moved fader.
+            # Do not queue a competing level command.
+            update_dj_shared_controls(board_id, {"mic_level": value})
+            return command
         DJ_BOARD_COMMANDS.setdefault(board_id, []).append(command)
         DJ_BOARD_COMMANDS[board_id] = DJ_BOARD_COMMANDS[board_id][-40:]
     return command
@@ -1821,7 +1827,8 @@ def take_dj_board_commands(board_id):
     with DJ_BOARD_LOCK:
         items = list(DJ_BOARD_COMMANDS.get(board_id, []))
         DJ_BOARD_COMMANDS[board_id] = []
-    return items
+    # Never replay old capture or broadcast commands after a disconnect.
+    return [c for c in items if time.time() - float(c.get("created_at", 0)) < 12]
 
 
 DJ_SHARED_CONTROL_LOCK = threading.RLock()
@@ -1829,7 +1836,8 @@ DJ_SHARED_CONTROLS = {
     "revision": 0,
     "updated_at": 0.0,
     "updated_by": "",
-    "mic_levels": {},
+    "generation": uuid.uuid4().hex,
+    "mic_controls": {},
     "line_controls": {},
 }
 
@@ -1837,7 +1845,8 @@ DJ_SHARED_CONTROLS = {
 def dj_shared_controls():
     with DJ_SHARED_CONTROL_LOCK:
         return {**DJ_SHARED_CONTROLS,
-                "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"]),
+                "server_now": time.time(),
+                "mic_controls": {k: dict(v) for k, v in DJ_SHARED_CONTROLS["mic_controls"].items()},
                 "line_controls": {k: dict(v) for k, v in DJ_SHARED_CONTROLS["line_controls"].items()}}
 
 
@@ -1874,9 +1883,9 @@ def update_dj_shared_controls(board_id, values, target_board_id=None):
             return dj_shared_controls()
         revision = DJ_SHARED_CONTROLS["revision"] + 1
         if mic is not None:
-            levels = DJ_SHARED_CONTROLS["mic_levels"]
+            levels = DJ_SHARED_CONTROLS["mic_controls"]
             levels.pop(board_id, None)
-            levels[board_id] = mic
+            levels[board_id] = {"level": mic, "revision": revision}
             while len(levels) > 128:
                 levels.pop(next(iter(levels)))
         if line:

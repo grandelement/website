@@ -7860,7 +7860,7 @@ async function runMusicAction(action,button){
  finally{button.disabled=false;syncStopPlayButton()}
 }
 function queueItems(){const a=[];if(status&&status.next&&status.next.slot)a.push(status.next);((status&&status.coming)||[]).forEach(function(x){if(x&&x.slot&&!a.some(function(y){return y.slot===x.slot}))a.push(x)});return a.slice(0,5)}
-let lineControlLevelSeen=0,lineControlAirSeen=0,lineControlInitialized=false;
+let lineControlLevelSeen=0,lineControlAirSeen=0,micControlLevelSeen=0,controlGeneration='';
 function applySharedDjControls(){
  const shared=status&&status.dj_controls;if(!shared)return;
  if(document.body.classList.contains('geFaderDragging'))return;
@@ -7868,11 +7868,13 @@ function applySharedDjControls(){
  const target=GE_BOARD_ROLE==='home'?GE_BOARD_ID:String((homeBoardState()||{}).id||'');
  const ownLine=shared.line_controls&&shared.line_controls[GE_BOARD_ID];
  const line=shared.line_controls&&shared.line_controls[target];
- const first=!lineControlInitialized||rev<djControlRevisionSeen;
- if(first){lineControlInitialized=true;lineControlAirSeen=Number(ownLine&&ownLine.air_revision||0);lineControlLevelSeen=0;}
+ const generation=String(shared.generation||'');
+ const first=generation!==controlGeneration;
+ if(first){controlGeneration=generation;lineControlAirSeen=Number(ownLine&&ownLine.air_revision||0);lineControlLevelSeen=0;micControlLevelSeen=0;}
+ else if(rev<djControlRevisionSeen)return;
  djControlRevisionSeen=rev;
- const ownMic=shared.mic_levels&&shared.mic_levels[GE_BOARD_ID];
- if(ownMic!=null){settings.mic.level=Number(ownMic);if($('mixMicLevel'))$('mixMicLevel').value=String(ownMic);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(ownMic))+'%';applyChannel('mic')}
+ const ownMic=shared.mic_controls&&shared.mic_controls[GE_BOARD_ID];
+ if(ownMic&&Number(ownMic.revision||0)>micControlLevelSeen){micControlLevelSeen=Number(ownMic.revision||0);settings.mic.level=Number(ownMic.level);if($('mixMicLevel'))$('mixMicLevel').value=String(ownMic.level);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(ownMic.level))+'%';applyChannel('mic')}
  if(line&&line.level!=null){
    if(GE_BOARD_ROLE==='home'&&Number(line.level_revision||0)>lineControlLevelSeen){
      lineControlLevelSeen=Number(line.level_revision||0);settings.line.level=Number(line.level);applyChannel('line');
@@ -7883,7 +7885,7 @@ function applySharedDjControls(){
  if(GE_BOARD_ROLE==='home'&&ownLine&&Number(ownLine.air_revision||0)>lineControlAirSeen&&!lineAirToggleBusy&&!applyingSharedLineAir){
    lineControlAirSeen=Number(ownLine.air_revision||0);
    const wanted=!!ownLine.air,connected=hasAnyComputerSourceV125();
-   if(Date.now()/1000-Number(ownLine.air_at||0)<12&&wanted!==!!lineAirOn&&(!wanted||connected)){
+   if(Number(shared.server_now||Date.now()/1000)-Number(ownLine.air_at||0)<12&&wanted!==!!lineAirOn&&(!wanted||connected)){
      applyingSharedLineAir=true;
      (wanted?startLineOnAir():stopLineOnAir()).catch(function(e){diagEvent('LINE CONTROL',String(e&&e.message||e))}).finally(function(){applyingSharedLineAir=false;geBoardHeartbeat()})
    }
@@ -7897,7 +7899,7 @@ function getDjControlSender(target){
   const r=await api('/control/board/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,target_board_id:target,values:values})});
   const d=await r.json().catch(function(){return {}});
   if(!r.ok||!d.ok||!d.controls)throw new Error(d.error||'Mixer control rejected (HTTP '+r.status+').');
-  if(status&&(!status.dj_controls||Number(d.controls.revision||0)>=Number(status.dj_controls.revision||0))){
+  if(status&&(!status.dj_controls||d.controls.generation!==status.dj_controls.generation||Number(d.controls.revision||0)>=Number(status.dj_controls.revision||0))){
    status.dj_controls=d.controls;applySharedDjControls();
   }
  },function(){return !!(key||(djTrustedId&&djTrustedToken))},function(error){
