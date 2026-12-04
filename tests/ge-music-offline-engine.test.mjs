@@ -397,32 +397,48 @@ test('EQ preset publishing is owner-only, code scope is advanced editing only, a
  assert.match(backroom,/ADVANCED EQ KNOBS · FOR THIS CODE ONLY/);
 });
 
-test('public ACCESS repair reuses healthy files and never fetches or deletes music',async()=>{
+test('public ACCESS repair refreshes application code, preserves healthy artwork and never fetches or deletes music',async()=>{
  const origin='https://example.test';
  const assets=new Map(),musicAssets=new Map([['saved.mp3','original recording']]);
  const fetches=[];
  const self={location:{href:origin+'/radio/sw.js'},navigator:{onLine:true},addEventListener(){}};
  const key=path=>new URL(typeof path==='string'?path:path.url,self.location.href).href;
  const cache={match:async path=>assets.get(key(path))?.clone(),
-  put:async(path,res)=>assets.set(key(path),res.clone())};
+  put:async(path,res)=>assets.set(key(path),res.clone()),
+  keys:async()=>[...assets.keys()].map(url=>({url}))};
  const caches={open:async name=>{assert.match(name,/^ge-radio-shell-/);return cache}};
- const payload=(path)=>new Response(
-  path.endsWith('offline-assets.json')?JSON.stringify({backgrounds:['31.gif','47.gif']}):
-  path.endsWith('index.html')?'<!doctype html><title>Grand Element Radio</title><div id="shipStage"></div><audio id="player"></audio>GE_RADIO_UI_BUILD_20261125_HUE_PREVIEW_V8':
-  'geOfflineListBtn geRepairWebsite albumFullySelected Use the canonical same-origin recording for every album 20261125-eq-offline-v4 Published EQ editor: #sunEQAura{inset:0!important} .sun-hue-swatch 2026.11.25-offline-manager-v11-library',
-  {headers:{'Content-Type':/\.json$/.test(path)?'application/json':/\.gif$/.test(path)?'image/gif':/\.jpg$/.test(path)?'image/jpeg':'text/plain'}});
+ const payload=(path)=>{
+  const pathname=new URL(path).pathname;
+  if(/\.jpg$/i.test(pathname)){
+   const jpeg=new Uint8Array(256);jpeg.set([255,216,255]);
+   return new Response(jpeg,{headers:{'Content-Type':'image/jpeg'}});
+  }
+  if(pathname.endsWith('/radio/')||pathname.endsWith('/radio/index.html'))
+   return new Response('<!doctype html><title>Grand Element Radio</title><div id="shipStage"></div><audio id="player"></audio>GE_RADIO53_CONSOLIDATED_V1');
+  return new Response(
+   pathname.endsWith('offline-assets.json')?JSON.stringify({backgrounds:['31.gif','47.gif']}):
+   'geOfflineListBtn geRepairWebsite albumFullySelected Use the canonical same-origin recording for every album GE_SUN_EQ_EXPLICIT_OFF_V1 window.GELiveAudioEQ={ getSpectrumFrame function recover() Published EQ editor: #sunEQAura{inset:0!important} .sun-hue-swatch 2026.11.29-offline-manager-v17-update',
+   {headers:{'Content-Type':/\.json$/.test(pathname)?'application/json':/\.gif$/.test(pathname)?'image/gif':'text/plain'}});
+ };
  const ctx={self,caches,URL,Response,AbortController,setTimeout,clearTimeout,fetch:async path=>{fetches.push(String(path));return payload(String(path))}};
  const vm=await import('node:vm');
  const api=vm.runInNewContext(sw+'\n;({repairShell,REQUIRED})',ctx);
  for(const path of [...api.REQUIRED,'./index.html','./','../ge-images/img/47.gif'])assets.set(key(path),payload(key(path)));
  const healthy=await api.repairShell();
- assert.equal(healthy.ready,true);assert.equal(healthy.repaired,0);assert.equal(fetches.length,0);
+ assert.equal(healthy.ready,true);assert.equal(healthy.repaired,0);
+ const appFetches=fetches.slice().sort();
+ assert.ok(appFetches.includes(key('./index.html')));
+ assert.ok(appFetches.includes(key('./live-spectrum.js')));
+ assert.ok(appFetches.every(url=>/\.(?:js|css|json|webmanifest|html)$/.test(new URL(url).pathname)));
+ fetches.length=0;
  const missing=key('../ge-images/img/47.gif');assets.delete(missing);
  const restored=await api.repairShell();
- assert.equal(restored.ready,true);assert.equal(restored.repaired,1);assert.deepEqual(fetches,[missing]);
+ assert.equal(restored.ready,true);assert.equal(restored.repaired,1);
+ assert.deepEqual(fetches.slice().sort(),[...appFetches,missing].sort());
  assets.delete(missing);self.navigator.onLine=false;
+ const beforeOffline=fetches.length;
  const offline=await api.repairShell();
- assert.equal(offline.ready,false);assert.equal(fetches.length,1);
+ assert.equal(offline.ready,false);assert.equal(fetches.length,beforeOffline);
  assert.equal(musicAssets.get('saved.mp3'),'original recording');
  assert.match(music,/class="geRepairWebsite"/);
  assert.match(music,/type:'GE_RADIO_SHELL_REPAIR'/);
@@ -446,8 +462,8 @@ test('five public presets including Water and Rainbow remain and Glow follows me
  assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
- const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
- const update=Function('sunEQAura','sunEQFog','eqData','sunNum','clamp','lerp','currentAudioEnergy',html.slice(a,b)+'return updateGlowSun;')(aura,{style:{}},bins,(k,v)=>v,(v,a,b)=>Math.max(a,Math.min(b,v)),(a,b,t)=>a+(b-a)*t,()=>.2);
+ const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer,getBoundingClientRect:()=>({left:130,top:60,width:140,height:140})};
+ const update=Function('sunEQAura','sunEQFog','eqData','sunNum','clamp','lerp','currentAudioEnergy','window','innerWidth','innerHeight','spectrumSize',html.slice(a,b)+'return updateGlowSun;')(aura,{style:{}},bins,(k,v)=>v,(v,a,b)=>Math.max(a,Math.min(b,v)),(a,b,t)=>a+(b-a)*t,()=>.2,{visualViewport:{width:400,height:800}},400,800,0);
  update(false,0);const quiet=outer.style.boxShadow;bins.fill(220,0,64);update(true,33);
  assert.notEqual(outer.style.boxShadow,quiet);const loud=outer.style.boxShadow;
  bins.fill(0);update(false,66);assert.notEqual(outer.style.boxShadow,loud);
@@ -477,7 +493,8 @@ test('EQ hue previews match all seven color sliders and relative Waterfall hues'
 });
 
 test('Water profile remains exact and Rainbow has its own measured palette',()=>{
- assert.match(html,/data-sun-mode="spectrum"[^>]*>Water<\/button>/);
+ assert.match(html,/data-sun-mode="spectrum"[^>]*>Spectrum<\/button>/);
+ assert.match(html,/for="sunSpectrumBlend">Water<\/label>/);
  assert.match(html,/id="sunSpectrumBlend"[^>]*type="range"/);
  assert.match(html,/spectrum:'spectrum',rainbow:'spectrum'/);
  const original=JSON.parse(/spectrum:(\{"waveType":"spectrum"[^\n]+\}),/.exec(html)[1]);
@@ -541,7 +558,9 @@ test('scheduled Radio uses one native play request and reports permission rather
  assert.match(html.slice(start,end),/setLiveStatus\('TAP RADIO TO PLAY'\)/);
  assert.match(html,/if\(!deferPlay\)radio2PlayCurrent\(\{userGesture\}\)/);
  assert.match(html,/if\(radio2.active\)\{setLiveStatus\('',false\);setStatus\('Grand Element Radio'\);\}/);
- assert.doesNotMatch(html,/titleBtn\.textContent='Connecting to Grand Element Radio/);
+ assert.doesNotMatch(html.slice(start,end),/titleBtn\.textContent='Connecting to Grand Element Radio/);
+ const scheduled=html.slice(html.indexOf('function radio2PlayCurrent('),html.indexOf('function radio2PlayCurrent(')+2300);
+ assert.match(scheduled,/titleBtn\.textContent='Grand Element Radio'/);
 });
 
 

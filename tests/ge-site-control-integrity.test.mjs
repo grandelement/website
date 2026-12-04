@@ -69,7 +69,8 @@ assert.match(radio,/id="sunLabBtn"[^>]*aria-label="EQ Effects"/,'public button m
 assert.match(radio,/let publicPlayerProfile=\{playlistId:'',scopes:\['sunlab'\]\}/,
  'Public EQ must work before the published profile has finished loading');
 assert.match(radio,/const publicOnly=!geRadioSunLabPrivateAllowed\(\)/,'public EQ must not expose advanced sliders without Vault scope');
-assert.match(radio,/sunLabPanel\.classList\.toggle\('ge-sunlab-public',!geRadioSunLabPrivateAllowed\(\)\)/);
+assert.match(radio,/const editor=geRadioSunLabPrivateAllowed\(\)/);
+assert.match(radio,/sunLabPanel\?\.classList\.toggle\('ge-sunlab-public',!editor\)/);
 assert.match(css,/#sunLabPanel\.ge-sunlab-public\.show #sunLabAdvancedTools/,'mobile advanced controls must remain hidden from guests');
 assert.match(css,/#sunLabPanel\.ge-sunlab-public\.show #geSunLabTransparency/,'advanced transparency tuning needs code');
 assert.match(backroom,/ADVANCED EQ CONTROLS · FOR THIS CODE ONLY/);
