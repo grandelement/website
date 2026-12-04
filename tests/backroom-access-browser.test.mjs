@@ -144,6 +144,8 @@ try{
    assert.equal(await page.$eval('#brTabGear',el=>el.getAttribute('aria-selected')),'true');
    await page.click('#brPanel-gear [data-open-br="finance"]');
    assert.equal(await page.$eval('#brPanel-finance',el=>el.hidden),false);
+   // Finance intentionally disables controls during its automatic read.
+   await page.waitForFunction(()=>document.getElementById('brFinanceRefresh')?.disabled===false,{timeout:35000});
    assert.equal(await page.$eval('#brFinanceRefresh',el=>el.disabled),false);
    await page.click('#brTabWebsite');
    assert.equal(await page.$eval('#brWebsiteTools',el=>el.hidden),false);

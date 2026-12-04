@@ -15,8 +15,38 @@ const saved='{"radioSongPaths":["song-a"]}';
 assert.equal(detect(true,snapshot,saved),false,'unchanged, loaded settings must remain clean');
 assert.equal(detect(true,snapshot,'{"radioSongPaths":[]}'),true,
  'after loading, a genuinely changed checkbox must remain protected');
-assert.match(router,/if\(changed\(\)&&!force&&!confirm\('Discard unsaved master checkboxes and refresh\?'\)\)return;/,
- 'unsaved checkbox changes must still require confirmation on deliberate refresh');
+// Execute the actual refresh controller: canceled, successful and failed.
+const refreshCode=router.slice(router.indexOf('async function refreshCatalog(){'),router.indexOf('// Existing station and playlist controls'));
+assert.ok(refreshCode.startsWith('async function refreshCatalog(){'));
+const controls={brRouteRefresh:{disabled:false},brRouteSave:{disabled:false}};
+let dirty=true,allowDiscard=false,publisherCalls=0,readCalls=0,loadCalls=0,fail=false,lastStatus='',preserved=false;
+const fixture={files:['ge-music/music/fixture.mp3']};
+const harness=new Function('$','changed','confirm','ownerApi','readManifest','closeCuePreview','load','status','updateCount','entries',
+ 'let busy=false,serverReady=true;'+refreshCode+';return {refresh:refreshCatalog,state:()=>({busy,serverReady})};')(
+ id=>controls[id],()=>dirty,()=>allowDiscard,
+ async(method,body)=>{publisherCalls++;assert.equal(method,'POST');assert.equal(body.action,'rebuild_manifest');if(fail)throw Error('Publisher unavailable');return {commit:'fixture-sha',count:1,unchanged:false};},
+ async(ref,allowPublished,count)=>{readCalls++;assert.equal(ref,'fixture-sha');assert.equal(allowPublished,false);assert.equal(count,1);return fixture;},
+ ()=>{},async(force,data)=>{loadCalls++;assert.equal(force,true);assert.equal(data,fixture);dirty=false;return true;},
+ message=>{lastStatus=message},keep=>{preserved=keep},fixture.files
+);
+await harness.refresh();
+assert.equal(publisherCalls,0,'canceling a dirty refresh must not contact GitHub');
+assert.equal(loadCalls,0);
+assert.equal(dirty,true);
+allowDiscard=true;
+await harness.refresh();
+assert.equal(publisherCalls,1);assert.equal(readCalls,1);assert.equal(loadCalls,1);
+assert.match(lastStatus,/GITHUB CATALOG UPDATED/);
+assert.equal(harness.state().busy,false);
+assert.equal(controls.brRouteRefresh.disabled,false);
+assert.equal(preserved,true);
+dirty=true;fail=true;
+await harness.refresh();
+assert.equal(loadCalls,1,'failed scan cannot replace visible selections');
+assert.equal(dirty,true);
+assert.match(lastStatus,/REFRESH FAILED.*Existing choices retained/);
+assert.equal(harness.state().serverReady,false,'require re-verification before saving');
+assert.equal(controls.brRouteRefresh.disabled,false);
 assert.match(router,/if\(token\(\)&&!loaded\)void load\(\);/,
  'a stored session must still initialize the master data automatically');
 const html=await readFile(new URL('../backroom/index.html',import.meta.url),'utf8');

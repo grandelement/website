@@ -207,7 +207,7 @@ function updatePlaylistHint(){
   ' · Checkboxes follow the selected playlist. Choose CUSTOM to edit manually.':
   'CUSTOM controls selected. Choose a saved playlist to reuse its songs.';
 }
-function updateCount(){
+function updateCount(preserveStatus=false){
  const picked=$('brRoutePlaylistColumn').value;
  const chosen=loaded?selectedColumnSongs().length:0;
  $('brRoutePlaylistSelectionCount').textContent=loaded?
@@ -225,7 +225,7 @@ function updateCount(){
  updatePlaylistHint();
  $('brRouteSave').textContent=serverReady?'SAVE ROUTING CHANGES':'SAVE · CONNECTION NEEDED';
  $('brRouteSave').disabled=busy;
- if(changed())status(serverReady?'UNSAVED ROUTING CHANGES · SAVE ROUTING CHANGES to publish.':
+ if(changed()&&preserveStatus!==true)status(serverReady?'UNSAVED ROUTING CHANGES · SAVE ROUTING CHANGES to publish.':
   'READ ONLY · Publisher needs the new Music routing deployment before it can save.');
 }
 function toggle(kind,value,aria){
@@ -319,25 +319,21 @@ async function load(force=false,freshManifest=null){
  status('READING MASTER MUSIC MANIFEST…');
  try{
   const manifest=freshManifest||await readManifest('main',true);
-  entries=[...new Set(manifest.files.filter(path=>typeof path==='string'&&SONG.test(path)&&!path.includes('..')))]
+  // Stage inventory and routing before replacing visible selections.
+  const nextEntries=[...new Set(manifest.files.filter(path=>typeof path==='string'&&SONG.test(path)&&!path.includes('..')))]
    .map(path=>({path,album:albumOf(path),title:songOf(path),cues:readCues(manifest,path)}))
    .sort(songOrder);
-  if(!entries.length)throw Error('No committed song files. Settings were not changed.');
-  names=[...new Set(entries.map(row=>row.album))].sort(order);
-  const select=$('brRouteAlbum'),prior=select.value;
-  select.replaceChildren(new Option('ALL ALBUMS',''));
-  for(const album of names)select.add(new Option(album,album));
-  select.value=names.includes(prior)?prior:'';
-  window.GE_BACKROOM_MUSIC_CATALOG_READY?.();
-  let record;
+  if(!nextEntries.length)throw Error('No committed song files. Settings were not changed.');
+  const nextNames=[...new Set(nextEntries.map(row=>row.album))].sort(order);
+  let record,nextExpected=null,nextPlaylists=[],nextRevision='',nextReady=false,notice='';
   try{
    const result=await ownerApi('GET');
    if(!Object.prototype.hasOwnProperty.call(result,'routing'))throw Error('Publisher needs deployment of the new Music routing handler.');
    if(!Array.isArray(result.playlists)||!result.playlists.every(p=>Array.isArray(p.songs))||
       typeof result.playlistRevision!=='string')
     throw Error('The updated playlist-first Publisher must be deployed to enable saving.');
-   record=result.routing;expected=JSON.parse(JSON.stringify(record));
-   playlists=result.playlists;playlistRevision=result.playlistRevision;serverReady=true;
+   record=result.routing;nextExpected=JSON.parse(JSON.stringify(record));
+   nextPlaylists=result.playlists;nextRevision=result.playlistRevision;nextReady=true;
   }catch(error){
    const current=await fetch('../config/site-live.json?router='+Date.now(),{cache:'no-store'});
    if(!current.ok)throw error;
@@ -345,20 +341,25 @@ async function load(force=false,freshManifest=null){
    record={...saved,radioSongPaths:cfg.music?.radioMasterSongPaths||[]};
    try{
     const response=await fetch('../playlists/registry.json?router='+Date.now(),{cache:'no-store'});
-    if(response.ok){const data=await response.json();playlists=shared.entries(data)}
+    if(response.ok){const data=await response.json();nextPlaylists=shared.entries(data)}
    }catch(_){}
-   expected=null;serverReady=false;
    const detail=String(error.message||error);
-   status(/GitHub|HTTP 401|HTTP 403/i.test(detail)
+   notice=/GitHub|HTTP 401|HTTP 403/i.test(detail)
      ?'GITHUB CONNECTION FAILED · '+detail+
        ' · The private Vault can still be connected. Verify the Publisher GitHub App installation and Contents permission before saving.'
-     :'READ ONLY · '+detail+' · Verify the Back Room Publisher connection before saving.');
+     :'READ ONLY · '+detail+' · Verify the Back Room Publisher connection before saving.';
   }
+  entries=nextEntries;names=nextNames;expected=nextExpected;playlists=nextPlaylists;playlistRevision=nextRevision;serverReady=nextReady;
+  const select=$('brRouteAlbum'),prior=select.value;
+  select.replaceChildren(new Option('ALL ALBUMS',''));
+  for(const album of names)select.add(new Option(album,album));
+  select.value=names.includes(prior)?prior:'';
+  window.GE_BACKROOM_MUSIC_CATALOG_READY?.();
   useRecord(record);loaded=true;render();
-  if(serverReady)status('READY · '+entries.length+' MUSIC FILES · ONE PUBLISHED MASTER.');
+  status(serverReady?'READY · '+entries.length+' MUSIC FILES · ONE PUBLISHED MASTER.':notice);
   return true;
- }catch(error){status('NOT LOADED · '+String(error.message||error));return false}
- finally{busy=false;$('brRouteRefresh').disabled=false;updateCount()}
+ }catch(error){serverReady=false;status('NOT LOADED · '+String(error.message||error)+' · Existing choices retained.');return false}
+ finally{busy=false;$('brRouteRefresh').disabled=false;updateCount(true)}
 }
 async function saveCheckedPlaylist(){
  if(busy)return;
@@ -482,8 +483,8 @@ async function refreshCatalog(){
   if(await load(true,manifest)&&serverReady)
    status('GITHUB CATALOG '+(result.unchanged?'CURRENT':'UPDATED')+' · '+entries.length+' MUSIC FILES'+
     (result.commit?' · '+result.commit.slice(0,12):'')+' · READY');
- }catch(error){status('REFRESH FAILED · '+String(error.message||error)+' · Existing choices retained.')}
- finally{busy=false;$('brRouteRefresh').disabled=false;updateCount()}
+ }catch(error){serverReady=false;status('REFRESH FAILED · '+String(error.message||error)+' · Existing choices retained.')}
+ finally{busy=false;$('brRouteRefresh').disabled=false;updateCount(true)}
 }
 // Existing station and playlist controls are mounted in their dedicated panels.
 // Public Player settings remain in WEBSITE.

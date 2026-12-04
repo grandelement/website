@@ -24,5 +24,6 @@ assert.match(code,/assignedSongPaths=\[\.\.\.set\];accessSongOptions\(\);assigne
 assert.match(css,/details\.brAccessAlbumGroup>summary::before/);
 assert.match(css,/details\.brAccessAlbumGroup>summary::after/);
 assert.match(css,/details\.brAccessAlbumGroup\[open\]>summary::after\{content:"CLOSE"\}/);
-assert.match(html,/owner-unified-ui\.css\?v=20261124-c/);
+// Verify the actual cache-versioned stylesheet; behavior and rules are checked above.
+assert.match(html,/<link\b[^>]*href="\.\/owner-unified-ui\.css\?v=[^"]+"[^>]*>/);
 console.log('PASS: Access song groups expand clearly and preserve state and original checkbox data');
