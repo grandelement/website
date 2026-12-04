@@ -721,8 +721,8 @@ html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][cla
    original viewport-cover dimensions and intrinsic image aspect ratio.
    Rotation changes only the visible crop, never the source or focal settings. */
 html.ge-radio-ui.ge-mobile-device body:not(.ge-live-video):not(.ge-bg-hidden) #bgImage{
- /* Protected edge bleed: four CSS pixels per side, not a zoom change. */
- --ge-background-bleed:4px;
+ /* Extend the existing mobile background crop past thin source-image edges. */
+ --ge-background-bleed:8px;
  top:calc(0px - var(--ge-background-bleed))!important;bottom:auto!important;
  left:calc(0px - var(--ge-background-bleed))!important;right:auto!important;
  width:calc(100vw + 2 * var(--ge-background-bleed))!important;

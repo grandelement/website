@@ -110,9 +110,13 @@ assert.equal(registry.albumLink('__proto__'),null);
 assert.match(qr,/planet.src=new URL/);
 assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
 
-assert.match(qr,/if\(sharedAlbum\)\{if\(!albumAttempted\)startAlbumAudio\(\);return;\}/);
+assert.match(qr,/if\(sharedAlbum\)\{startAlbumAudio\(\);return;\}/);
+assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|albumAttempted\)return;/);
+assert.match(qr,/albumAttempted=true;[\s\S]*?hideHint\(\);/);
 assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
-assert.match(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
+assert.doesNotMatch(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
+assert.match(qr,/if\(!w\?\.GEStartSharedAlbum\)\{location.replace\(directRadioURL\(\)\);return;\}/);
+assert.match(html,/setStatus\('Tap PLAYER to listen to '\+shared.name\+'\.'\)/);
 assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
 const preview=fs.readFileSync('radio/preview-lab.html','utf8');
 assert.match(preview,/window.GEPrepareLibraryQueue=function/);

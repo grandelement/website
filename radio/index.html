@@ -49,7 +49,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261203-radio-arrival" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261203-sun-return" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -948,7 +948,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>
 <script src="./iam-private-studio.js?v=20261029-iam-opt-in-v2"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261129-station-id-envelope"></script>
+<script src="./ge-gate-audio.js?v=20261203-root-eq"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
 <script>
 'use strict';
@@ -3994,7 +3994,7 @@ function geInlineMusicInit(){
 function geInlineMusicShow(force=false){
   geInlineMusicInit();
   if(!force&&geInlineMusicPanel.classList.contains('ge-open'))return;
-  document.body.classList.remove('hud-hidden');
+  window.GEHUD?.show();
   geInlineMusicBackdrop.classList.add('ge-open');
   geInlineMusicPanel.inert=false;
   geInlineMusicPanel.classList.add('ge-open');
@@ -4005,7 +4005,7 @@ function geShowMainPlaylistPlayer(){
   // Preview audio and the licensed Gate remain active behind the main controls.
   syncModeButtons();
   if(!geInlineMusicPanel?.classList.contains('ge-gate-active'))geInlineMusicHide();
-  document.body.classList.remove('hud-hidden');
+  window.GEHUD?.show();
   // Song selection returns to the complete player, not the track title.
   const resetPlayerViewport=()=>{
     if(document.body.classList.contains('ge-music-v5-open'))return;
@@ -4579,6 +4579,8 @@ function appendShareState(target){
 // Shared links contain no access codes, owner sessions or private Fan Vault keys.
 let geIncomingShare=null;
 let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarting=null;
+// The introduction is allowed to preload audio, not hide or replace the player.
+let geSharedAlbumArrivalPending=new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album');
 function gePrepareSharedAlbum(){
  if(!geSharedAlbumBootReady||geIncomingShare?.kind!=='album'||!geIncomingShare.paths?.length)return false;
  if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;return true;}
@@ -4591,6 +4593,9 @@ function gePrepareSharedAlbum(){
 }
 window.GEStartSharedAlbum=function(){
  const shared=geIncomingShare;
+ // Reset the existing HUD idle clock once the album flight hands over.
+ // Do not close MUSIC if the listener has deliberately opened it.
+ if(geSharedAlbumArrivalPending){geSharedAlbumArrivalPending=false;window.GEHUD?.show();}
  if(!geSharedAlbumBootReady||shared?.kind!=='album'||!shared.paths?.length)return Promise.resolve(false);
  if(geSharedAlbumStarting)return geSharedAlbumStarting;
  if(offlinePlaybackMode()){
@@ -4611,7 +4616,10 @@ window.GEStartSharedAlbum=function(){
  try{
   // Invoke synchronously so a user retry retains Safari's actual gesture.
   const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name);
-  geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).finally(()=>{geSharedAlbumStarting=null;});
+  geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).then(ok=>{
+   if(!ok&&!state.live&&!geInlineMusicActive)setStatus('Tap PLAYER to listen to '+shared.name+'.');
+   return ok;
+  }).finally(()=>{geSharedAlbumStarting=null;});
   return geSharedAlbumStarting;
  }catch(_){return Promise.resolve(false);}
 };
@@ -5677,9 +5685,9 @@ window.addEventListener('click',event=>{
   let shipAutoEnabled=localStorage.getItem('GE_SHIP_AUTO_HIDE_V1')==='1';
   let lastActivity=Date.now();
   let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0;
-  const SUN_GRACE_MS=6000,SUN_CENTER_MS=4000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
+  const SUN_GRACE_MS=6000,SUN_CENTER_MS=6000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
   const sunAutoButton=$('sunLabAutoHide');
-  let sunAutoHide=false,sunMotion=null;
+  let sunAutoHide=false,sunMotion=null,sunReturning=false;
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
   const floatingSun=$('geFloatingSun');
   const floatingSunImg=$('geFloatingSunImg');
@@ -5718,7 +5726,7 @@ window.addEventListener('click',event=>{
   }
   new MutationObserver(()=>{
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player')||document.body.classList.contains('iam-studio-open')){
-      sunPinned=false;clearSunFade();stopSunMotion();
+      sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     }
     syncHiddenSunEffects();
   }).observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -5738,27 +5746,64 @@ window.addEventListener('click',event=>{
     }
     animation.cancel();
   }
+  function clearSunReturn(){
+    sunReturning=false;
+    if(floatingSun)delete floatingSun.dataset.returning;
+  }
+  function sunBox(left,top,width,height){
+    return {left:left+'px',top:top+'px',width:width+'px',height:height+'px'};
+  }
+  function setSunBox(box){
+    Object.assign(floatingSun.style,box);
+    for(const key of ['Left','Top','Width','Height'])
+      floatingSun.dataset['base'+key]=String(parseFloat(box[key.toLowerCase()]));
+  }
+  // One animation owns both directions. The original Sun/EQ children travel
+  // together; the HUD remains hidden until the return flight has completed.
+  function moveSun(target,duration,complete){
+    stopSunMotion();
+    const from=sunBox(parseFloat(floatingSun.style.left),parseFloat(floatingSun.style.top),
+      parseFloat(floatingSun.style.width),parseFloat(floatingSun.style.height));
+    const finish=()=>{
+      stopSunMotion();setSunBox(target);complete();
+    };
+    if(duration<=0||matchMedia('(prefers-reduced-motion: reduce)').matches||!floatingSun.animate){finish();return;}
+    sunMotion=floatingSun.animate([from,target],{duration,easing:'ease-in-out',fill:'forwards'});
+    sunMotion.onfinish=finish;
+  }
   function centerFloatingSun(){
-    stopSunMotion();clearSunFade();
+    clearSunFade();
     if(!floatingSun)return;
     const width=parseFloat(floatingSun.style.width)||floatingSun.offsetWidth;
     const height=parseFloat(floatingSun.style.height)||floatingSun.offsetHeight;
-    const left=(innerWidth-width)/2,top=(innerHeight-height)/2;
-    const finish=()=>{
-      if(sunMotion){sunMotion.onfinish=null;sunMotion.cancel();sunMotion=null;}
-      if(!document.body.classList.contains('hud-hidden')||sunPinned)return;
-      floatingSun.style.left=left+'px';floatingSun.style.top=top+'px';
-      floatingSun.dataset.baseLeft=String(left);floatingSun.dataset.baseTop=String(top);
-      scheduleSunFade(SUN_GRACE_MS);
-    };
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches||!floatingSun.animate){finish();return;}
-    // Move the existing Sun (and its live EQ child layers). Leave transform
-    // under the original drag/pinch controller's ownership.
-    sunMotion=floatingSun.animate([
-      {left:floatingSun.style.left,top:floatingSun.style.top},
-      {left:left+'px',top:top+'px'}
-    ],{duration:SUN_CENTER_MS,easing:'ease-in-out',fill:'forwards'});
-    sunMotion.onfinish=finish;
+    moveSun(sunBox((innerWidth-width)/2,(innerHeight-height)/2,width,height),SUN_CENTER_MS,()=>{
+      if(document.body.classList.contains('hud-hidden')&&!sunPinned)scheduleSunFade(SUN_GRACE_MS);
+    });
+  }
+  function returnFloatingSun(){
+    const body=document.body;
+    if(sunReturning)return; // Ignore repeated taps during the same return.
+    if(!body.classList.contains('hud-hidden')||!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!floatingSun||!normalSun){revealHUD();return;}
+    const current=floatingSun.getBoundingClientRect(),home=normalSun.getBoundingClientRect();
+    if(current.width<=0||current.height<=0||home.width<=0||home.height<=0){revealHUD();return;}
+    const interrupted=!!sunMotion;
+    const fullDistance=Math.hypot((innerWidth-home.width)/2-home.left,(innerHeight-home.height)/2-home.top);
+    const remaining=Math.hypot(current.left+current.width/2-home.left-home.width/2,current.top+current.height/2-home.top-home.height/2);
+    // If tapped during the outward journey, reverse at the current position
+    // instead of jumping to the center or imposing a full six-second wait.
+    const duration=remaining<1&&Math.abs(current.width-home.width)<1&&Math.abs(current.height-home.height)<1?0:
+      interrupted&&fullDistance>1?Math.max(150,SUN_CENTER_MS*Math.min(1,remaining/fullDistance)):SUN_CENTER_MS;
+    clearTimeout(manualHideTimer);manualHideTimer=0;
+    clearSunFade();sunPinned=false;stopSunMotion();
+    sunReturning=true;floatingSun.dataset.returning='1';
+    // Cancel inertia before transferring the actual visual rectangle to the
+    // flight controller. This preserves dragged and pinched positions.
+    floatingSun.dispatchEvent(new Event('ge-sun-return'));
+    setSunBox(sunBox(current.left,current.top,current.width,current.height));
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
+    body.classList.remove('sun-faded');
+    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD);
   }
   function positionFloatingSunFromLogo(){
     const logo=$('homeLink');
@@ -5778,7 +5823,7 @@ window.addEventListener('click',event=>{
   }
   function scheduleSunFade(delay){
     clearSunFade();
-    if(!sunAutoHide||sunMotion||document.body.classList.contains('iam-studio-open')||sunPinned)return;
+    if(!sunAutoHide||sunMotion||sunReturning||document.body.classList.contains('iam-studio-open')||sunPinned)return;
     document.body.classList.remove('sun-faded');
     sunFadeTimer=setTimeout(()=>{
       sunFadeTimer=0;
@@ -5793,19 +5838,24 @@ window.addEventListener('click',event=>{
     if(shipAuto)shipAuto.checked=shipAutoEnabled;
     sunAutoButton?.setAttribute('aria-pressed',String(sunAutoHide));
   }
-  function show(){
+  function revealHUD(){
     clearTimeout(manualHideTimer);manualHideTimer=0;
-    sunPinned=false;clearSunFade();stopSunMotion();
+    sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     document.body.classList.remove('hud-hidden','sun-faded');
     syncHiddenSunEffects();
     lastActivity=Date.now();
   }
+  function show(){
+    if(document.body.classList.contains('hud-hidden')&&document.body.classList.contains('view-player')&&!document.body.classList.contains('iam-studio-open'))returnFloatingSun();
+    else revealHUD();
+  }
   function resetForView(){
     rotationUntil=Date.now()+900;
-    show();
+    revealHUD();
   }
   function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(hideNow,120);}
   function hideNow(){
+    if(geSharedAlbumArrivalPending)return;
     if(document.body.classList.contains('ge-eq-open'))return;
     if(Date.now()<rotationUntil||document.body.classList.contains('iam-studio-open'))return;
     if(window.GEMusicV5?.state?.().open)return;
@@ -5823,11 +5873,11 @@ window.addEventListener('click',event=>{
   }
   function pinSun(){
     const body=document.body;
-    if(!body.classList.contains('view-player')||!body.classList.contains('hud-hidden')||body.classList.contains('iam-studio-open'))return;
+    if(sunReturning||!body.classList.contains('view-player')||!body.classList.contains('hud-hidden')||body.classList.contains('iam-studio-open'))return;
     sunPinned=true;clearSunFade();stopSunMotion(true);body.classList.remove('sun-faded');lastActivity=Date.now();
   }
   function sunActivity(){
-    if(document.body.classList.contains('iam-studio-open')||sunPinned)return;
+    if(sunReturning||document.body.classList.contains('iam-studio-open')||sunPinned)return;
     lastActivity=Date.now();
     if(document.body.classList.contains('view-player')&&document.body.classList.contains('hud-hidden')){
       scheduleSunFade(SUN_GRACE_MS);
@@ -5836,7 +5886,7 @@ window.addEventListener('click',event=>{
   function suspendForIAm(){
     // Cancel an in-flight six-second Sun fade and clear any previously active
     // HUD Sun. Do not create or position another Sun during the I AM session.
-    show();
+    revealHUD();
     clearSunFade();
   }
   function resumeFromIAm(){
@@ -5867,8 +5917,8 @@ window.addEventListener('click',event=>{
 
   ['pointerdown','keydown'].forEach(name=>document.querySelector('.wrap')?.addEventListener(name,event=>{if(event.target?.closest?.('#hudCombined'))return;show();},{passive:true}));
   $('shipStage')?.addEventListener('pointerdown',event=>{if(event.target?.closest?.('#shipHideControl'))return;show();},{passive:true});
-  $('hudTap')?.addEventListener('pointerdown',event=>{event.preventDefault();show();});
-  $('hudTap')?.addEventListener('touchend',event=>{event.preventDefault();show();},{passive:false});
+  $('hudTap')?.addEventListener('pointerdown',event=>{event.preventDefault();returnFloatingSun();});
+  $('hudTap')?.addEventListener('touchend',event=>{event.preventDefault();returnFloatingSun();},{passive:false});
 
   setInterval(()=>{
     if(document.body.classList.contains('iam-studio-open'))return;
@@ -5876,7 +5926,7 @@ window.addEventListener('click',event=>{
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash};
 })();;
 
 
@@ -6241,7 +6291,7 @@ async function registerServiceWorker(){
   $('shipSunLabBtn')?.addEventListener('click',()=>$('sunLabBtn')?.click());
   $('shipGateTestBtn')?.addEventListener('click',()=>{if(geRadioLocalTestAccess())$('gateTestBtn')?.click();});
   shipTitle?.addEventListener('click',()=>titleBtn.click());shipPrev?.addEventListener('click',()=>previousTrack(true));shipNext?.addEventListener('click',()=>nextTrack(true));shipPlay?.addEventListener('click',()=>{state.userStarted=true;if(audio.paused){if(state.live||state.livePreparing)void requestRadioStart({userGesture:true});else resumeAudio();}else requestUserPause();});
-  autoPilotBtn?.addEventListener('click',()=>{autopilot=!autopilot;autopilotReason='manual';setPressed(autoPilotBtn,autopilot);if(autopilot)document.body.classList.remove('hud-hidden');});
+  autoPilotBtn?.addEventListener('click',()=>{autopilot=!autopilot;autopilotReason='manual';setPressed(autoPilotBtn,autopilot);if(autopilot)window.GEHUD?.show();});
 
   function seekFromClientX(clientX){const duration=Number(audio.duration);if(!Number.isFinite(duration)||duration<=0||!shipProgressHit)return;const rect=shipProgressHit.getBoundingClientRect();const ratio=Math.max(0,Math.min(1,(clientX-rect.left)/rect.width));audio.currentTime=ratio*duration;syncTransport();}
   shipProgressHit?.addEventListener('pointerdown',event=>{shipProgressHit.setPointerCapture?.(event.pointerId);seekFromClientX(event.clientX);});
@@ -6350,7 +6400,17 @@ async function registerServiceWorker(){
       const button=$(id);if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
     }
   }
+  // Permanent master rule: active music always has at least one approved
+  // Sun effect. Keep the listener's selected modes and published profiles.
+  function sunMusicPlaying(){
+    const transport=geInlineMusicActive?geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.():audio;
+    return !!transport&&!transport.paused&&!transport.ended;
+  }
   function syncSunEnabledAudio(){
+    if(!sunEnabledModes.size&&sunMusicPlaying()){
+      const preferred=sunModePreference();
+      sunEnabledModes.add(validSunMode(preferred)&&!isSpectrumMode(preferred)?preferred:'spectrum');
+    }
     const eq=window.GELiveAudioEQ;
     if(eq&&eq.isEnabled()!==(sunEnabledModes.size>0))eq.setEnabled(sunEnabledModes.size>0);
     syncSunEnabledUI();
@@ -6359,11 +6419,11 @@ async function registerServiceWorker(){
     if(!validSunMode(mode))return;
     if(isSpectrumMode(mode))mode='spectrum';
     if(on)sunEnabledModes.add(mode);else sunEnabledModes.delete(mode);
-    try{localStorage.setItem(SUN_ENABLED_KEY,JSON.stringify([...sunEnabledModes]));}catch(_){}
     syncSunEnabledAudio();
+    try{localStorage.setItem(SUN_ENABLED_KEY,JSON.stringify([...sunEnabledModes]));}catch(_){}
     if(on)void ensureLiveEQ();
     // Hide unchecked layers immediately, without waiting for the next animation frame.
-    if(!on)for(const key of mode==='spectrum'?['spectrum','rainbow']:[mode]){const layer=sunRenderLayers.get(key);if(layer){layer.aura.remove();layer.fog.remove();sunRenderLayers.delete(key);}}
+    if(!on&&!sunEnabledModes.has(mode))for(const key of mode==='spectrum'?['spectrum','rainbow']:[mode]){const layer=sunRenderLayers.get(key);if(layer){layer.aura.remove();layer.fog.remove();sunRenderLayers.delete(key);}}
   }
   // Private, tab-local history; a slider drag is one undo step, not one step per pixel.
   const sunUndoHistory=[];
@@ -7322,7 +7382,7 @@ Electron drift ${(seed*2-1).toFixed(2)} ψ · ${stageNotes[depthStage]}`;
         autopilot=false;autopilotReason='manual';setPressed(autoPilotBtn,false);
         resetArrivalSendState();
         arrivalContact.classList.remove('open');
-        document.body.classList.remove('hud-hidden');
+        window.GEHUD?.show();
         document.body.classList.add('arrival-mode');
         approach.throttle=0;
         autoGrowArrival();
@@ -8738,6 +8798,9 @@ Vector ${vector}. ${pair[1]}.`;
   }
   function updateEQ(){
     ensureEQ(eqLeft,5);ensureEQ(eqRight,10);
+    // One source of truth for Radio, albums, songs, offline queues and
+    // automatic track transitions. Actual playback, not button identity.
+    if(sunMusicPlaying()&&(!sunEnabledModes.size||window.GELiveAudioEQ?.isEnabled?.()===false))syncSunEnabledAudio();
     const effectsOn=sunEnabledModes.size>0;
     if(!effectsOn){updateRadioBroadcastR21(null);eqMessage('MUSIC EQ · OFF');updateSunEQ(false);return;}
     let live=false,rawLayout='unknown';
@@ -9177,7 +9240,7 @@ Vector ${vector}. ${pair[1]}.`;
   setSoulUniverse(soulUniverse);
   loadVaultReflections().catch(()=>{});
   arrivalViewWall?.addEventListener('click',()=>{arrivalContact?.classList.remove('open');openReflectionWall('');loadVaultReflections().catch(()=>{});});
-  arrivalClose?.addEventListener('click',()=>{clearTimeout(arrivalRevealTimer);arrivalRevealTimer=0;arrivalContact?.classList.remove('open');arrivalContactShown=false;arrivalDismissed=true;document.body.classList.remove('arrival-mode');document.body.classList.remove('hud-hidden');});
+  arrivalClose?.addEventListener('click',()=>{clearTimeout(arrivalRevealTimer);arrivalRevealTimer=0;arrivalContact?.classList.remove('open');arrivalContactShown=false;arrivalDismissed=true;document.body.classList.remove('arrival-mode');window.GEHUD?.show();});
 
   async function sendPrivateReflection(payload){
     const endpoint=(CONFIG.REFLECTION_ENDPOINT||'').trim();
@@ -10460,7 +10523,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261129-unified-update"></script>
-<script defer src="./ge-music-v5.js?v=20261201-compact-original-top"></script>
+<script defer src="./ge-music-v5.js?v=20261203-seamless-albums"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -10564,8 +10627,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     samples=[];inertia();activity();
   }
 
+  sun.addEventListener('ge-sun-return',function(){
+    stop();clearTrail();dragging=false;pinchDistance=0;vx=vy=0;samples=[];x=y=0;scale=1;
+  });
   sun.addEventListener('pointerdown',function(e){
-    if(e.pointerType==='touch')return;
+    if(e.pointerType==='touch'||sun.dataset.returning==='1')return;
     window.GEHUD?.pinSun();
     begin(e.clientX,e.clientY);sun.setPointerCapture&&sun.setPointerCapture(e.pointerId);e.preventDefault();
   });
@@ -10574,10 +10640,12 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
   sun.addEventListener('pointerup',function(e){
     if(e.pointerType==='touch')return;
-    end(); // A floating Sun tap pins it; the normal Home link remains unchanged.
+    const tapped=dragging&&!moved;
+    end();if(tapped)window.GEHUD?.returnSun();
   });
 
   sun.addEventListener('touchstart',function(e){
+    if(sun.dataset.returning==='1')return;
     window.GEHUD?.pinSun();
     stop();
     if(e.touches.length>=2){dragging=false;pinchDistance=dist(e.touches);pinchScale=scale;moved=true;activity();}
@@ -10592,13 +10660,15 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(e.cancelable)e.preventDefault();
   },{passive:false});
   sun.addEventListener('touchend',function(e){
-    if(e.touches&&e.touches.length===1){begin(e.touches[0].clientX,e.touches[0].clientY);return;}
+    if(e.touches&&e.touches.length===1){begin(e.touches[0].clientX,e.touches[0].clientY);moved=true;return;}
+    const tapped=dragging&&!moved&&pinchDistance===0;
     pinchDistance=0;end();if(e.cancelable)e.preventDefault();
-    // Keep the floating Sun pinned on tap; background tap restores the controls.
+    if(tapped)window.GEHUD?.returnSun();
   },{passive:false});
 
   sun.addEventListener('touchcancel',function(){dragging=false;pinchDistance=0;stop();},{passive:true});
   sun.addEventListener('wheel',function(e){
+    if(sun.dataset.returning==='1')return;
     scale=clamp(scale*(e.deltaY<0?1.08:.92),.35,3.2);moved=true;apply();activity();e.preventDefault();
   },{passive:false});
 })();
@@ -10911,10 +10981,10 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 })();
 </script>
-<script defer src="../ge-accessibility.js?v=20261127-radio53-consolidated-v1"></script>
+<script defer src="../ge-accessibility.js?v=20261203-qr-no-prompt"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261130-continuous-downward" data-ge-css="layout">
+<link rel="stylesheet" href="./radio-layout.css?v=20261203-edge-bleed" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261128-radio54-shared-effects" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">
@@ -10965,7 +11035,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <!-- Advanced position now lives in the scoped, published preset editor. -->
 <!-- Global EQ presets use GitHub, not device-import links. -->
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
-<script defer src="./live-spectrum.js?v=20261129-station-id-eq"></script>
+<script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
 <script defer src="./offline-manager.js?v=20261129-complete-recordings"></script>
 

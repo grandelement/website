@@ -1350,6 +1350,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare > .geAlbumSectionArt{
  position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
  object-position:center;z-index:0;pointer-events:none;margin:0;padding:0;border:0;
+ /* The source covers contain thin screenshot edges. Crop them inside the existing album panel. */
+ transform:scale(1.025);transform-origin:center;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare::before{
  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
@@ -1801,7 +1803,7 @@ function renderStandaloneAlbums(){
   image.src=new URL('../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg',location.href).href;
   image.alt='';image.loading='eager';image.decoding='async';image.setAttribute('fetchpriority','high');image.onerror=()=>image.remove();
   item.append(image);
-  item.addEventListener('click',event=>{event.stopPropagation();openAlbumInSongs(name)});
+  item.addEventListener('click',event=>{event.stopPropagation();setView('album:'+name)});
   board.append(item);
  }
  if(!names.length){const empty=document.createElement('p');empty.textContent='No albums available';board.append(empty);}
@@ -1949,7 +1951,7 @@ async function fetchCatalog(options={}){
   state.catalogAllTracks=inventory;
   const unique=playerTracksFromCatalog(inventory);
   state.tracks=unique;state.loaded=inventory.length>0||(offlineMode()&&final);state.loading=!state.loaded&&!final;
-  if(!state.activePlaylist)restoreWorkingOrder();
+  if(!state.activePlaylist&&!state.open&&!state.view.startsWith('album:'))restoreWorkingOrder();
   const filter=el('.songFilter'),prior=filter.value;
   // One album selector. Never recreate the retired ALL SONGS / CHECKED SONGS interface.
   filter.replaceChildren(new Option('ALBUMS','albums'));
@@ -2540,6 +2542,7 @@ async function playCheckedSongs(showPlayer=true){
  if(accepted){
   // The Radio bridge owns a separate snapshot of the playback queue.
   // Consume only the temporary checked set; never edit saved playlists.
+  const wasAlbum=state.view.startsWith('album:');
   state.selected.clear();
   state.activePlaylist=null;
   state.playlistDraftName='';
@@ -2548,7 +2551,7 @@ async function playCheckedSongs(showPlayer=true){
   state.lastSelectedAlbum='';
   // Prevent catalog refresh or the next MUSIC opening from reloading
   // the consumed working selection. Keep the actual saved playlist records.
-  try{localStorage.removeItem(workingKey+':'+workingScope())}catch(_){}
+  if(!wasAlbum)try{localStorage.removeItem(workingKey+':'+workingScope())}catch(_){}
   saveSelected();
   if(state.open){updateMeta();render();}
  }
@@ -2722,16 +2725,20 @@ document.addEventListener('mouseup',()=>{if(dragSession?.kind==='mouse')finishDr
 
 // ONE music scroll surface. Category tabs stay pinned above it; selecting an
 // album or playlist replaces content inside the SAME scroll surface.
-function openAlbumInSongs(album){
- // Cover opens only this album. SONGS always restores the complete catalog.
- state.browseBackgroundAlbum=album;
- setView('album:'+album);
-}
 function setView(view){
  // Obsolete ALL SONGS page is not a public destination. Keep the underlying catalog intact.
  if(view==='all'||view==='checked')view='browse-songs';
  if(dragSession)finishDrag(false);
- // Browsing an album never changes selected songs or saved playlists.
+ // Entering an album explicitly starts a fresh, complete album selection.
+ // Keep saved playlists and their working order separate from this queue.
+ if(view.startsWith('album:')){
+  const album=view.slice(6);
+  preserveWorkingOrder();
+  state.activePlaylist=null;state.playlistDraftName='';
+  state.browseBackgroundAlbum=album;state.lastSelectedAlbum=album;
+  state.selected=new Set(selectableAlbumTracks(album).map(track=>track.path));
+  saveSelected();
+ }
  state.view=view;state.arranging=view==='playlist-order';if(view!=='playlist-order')gePlaylistEditMode=false;
  if(state.arranging)state.arrangeReturnView='checked';
  state.term='';el('.search').value='';
