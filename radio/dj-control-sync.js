@@ -1,0 +1,31 @@
+/* Shared DJ control transport: one authoritative implementation for both consoles. */
+(function(root){
+ 'use strict';
+ function sourceId(boardId){
+  const id=String(boardId||'').trim().toLowerCase().replace(/[^a-z0-9._:-]/g,'-').slice(0,77);
+  if(!id)throw new Error('Missing DJ board identity.');
+  return 'dj:'+id;
+ }
+ function createControlSender(send,canSend,onError){
+  let pending={},inFlight=false;
+  function push(values){Object.assign(pending,values||{});}
+  async function flush(){
+   if(inFlight||!canSend()||!Object.keys(pending).length)return false;
+   inFlight=true;
+   const values=pending;pending={};
+   try{
+    await send(values);
+    return true;
+   }catch(error){
+    // A newer local adjustment wins. Never silently lose a failed write.
+    // Do not automatically replay a failed request to start a live broadcast.
+    if(values.line_air===true)delete values.line_air;
+    pending=Object.assign({},values,pending);
+    if(onError)onError(error);
+    return false;
+   }finally{inFlight=false;}
+  }
+  return {push,flush,hasPending:()=>Object.keys(pending).length>0,isBusy:()=>inFlight};
+ }
+ root.GEDjControlSync={sourceId,createControlSender};
+})(typeof globalThis!=='undefined'?globalThis:this);

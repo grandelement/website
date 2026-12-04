@@ -7029,6 +7029,7 @@ a.geReleaseLink{display:inline-flex;align-items:center;justify-content:center;mi
   </div>
 </div></div>
 <div class="modal" id="picker"><div class="modalBox"><div class="modalHead"><div><b>REPLACE TRACK</b><div class="note" id="replaceWhich"></div></div><button id="closePicker">CLOSE</button></div><label class="upload">UPLOAD TEMP MP3<input id="upload" type="file" accept="audio/mpeg,.mp3"></label><input class="search" id="search" placeholder="Search song or album"><div class="library" id="library"></div></div></div>
+<script src="/radio/dj-control-sync.js"></script>
 <script>
 /* V127 UI fault guard: radio transport remains independent; surface controller faults instead of silently dead buttons. */
 window.__GE_DJ_BOOT_OK=false;
@@ -7165,7 +7166,7 @@ let geDjInitialSharedControlSeen=false,geDjBoardCommandsArmed=false;
 let geUxSessionId='',geUxFlushTimer=0,geUxStarting=false;
 let geUxPending={clicks:{},changes:{},transitions:{},backtracks:{},repeats:{},errors:{}};
 let geUxRecentViews=[],geUxLastClick={key:'',at:0,count:0,burst:false};
-let boardHeartbeatTimer=0,boardHeartbeatBusy=false,boardWakeLock=null,boardWakeKeepAliveTimer=0,boardFastMeterTimer=0,boardFastMeterBusy=false,boardFastMeters={};let djControlRevisionSeen=0,djControlPushTimer=0;let djControlPending={};
+let boardHeartbeatTimer=0,boardHeartbeatBusy=false,boardWakeLock=null,boardWakeKeepAliveTimer=0,boardFastMeterTimer=0,boardFastMeterBusy=false,boardFastMeters={};let djControlRevisionSeen=0,djControlPushTimer=0;
 const GE_UA=String(navigator.userAgent||''),GE_PLATFORM=String(navigator.platform||'');
 const GE_IOS_VERSION=(function(){const m=GE_UA.match(/OS (\d+)[_\.](\d+)(?:[_\.](\d+))?/i);return m?(m[1]+'.'+m[2]+(m[3]?'.'+m[3]:'')):''})();
 const GE_APPLE_TOUCH_DESKTOP=(/Macintosh|MacIntel/i.test(GE_UA+' '+GE_PLATFORM))&&Number(navigator.maxTouchPoints||0)>1;
@@ -7369,7 +7370,7 @@ async function removeSavedLineDevice(slotId){
 }
 let djPermanentSaveTimer=0;
 function currentChannelVisibility(){const out={};document.querySelectorAll('[data-mixer-channel]').forEach(function(box){out[box.dataset.mixerChannel]=!!box.checked});return out}
-function scheduleDjPermanentSave(){clearTimeout(djPermanentSaveTimer);if(!key&&!djTrustedId)return;djPermanentSaveTimer=setTimeout(function(){api('/control/permanent-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'dj_mixer',state:{mic:settings.mic,line:settings.line,visibleChannels:currentChannelVisibility(),customFxSlots:customFxSlots}})}).catch(function(e){console.warn('DJ Vault state save:',e)})},450)}
+function scheduleDjPermanentSave(){clearTimeout(djPermanentSaveTimer);if(!geDjHasAuth())return;djPermanentSaveTimer=setTimeout(function(){api('/control/permanent-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope:'dj_mixer',state:{mic:settings.mic,line:settings.line,visibleChannels:currentChannelVisibility(),customFxSlots:customFxSlots}})}).catch(function(e){console.warn('DJ Vault state save:',e)})},450)}
 function saveSettings(){try{localStorage.setItem('geDjMixerV7',JSON.stringify(settings))}catch(e){}scheduleDjPermanentSave()}
 function syncSendToggles(){
   [['mixMicSendA','mixMicSendAOn','mic','delayOn'],['mixMicSendB','mixMicSendBOn','mic','reverbOn'],['mixLineSendA','mixLineSendAOn','line','delayOn'],['mixLineSendB','mixLineSendBOn','line','reverbOn']].forEach(function(x){
@@ -7664,7 +7665,7 @@ function headers(extra){
  const ownerToken=(function(){try{return sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||''}catch(e){return ''}})();
  if(key)h['X-GE-DJ-Key']=key;
  else if(ownerToken)h['Authorization']='Bearer '+ownerToken;
- if(djTrustedId&&djTrustedToken){h['X-GE-DJ-Device-ID']=djTrustedId;h['X-GE-DJ-Device-Token']=djTrustedToken}
+ else if(djTrustedId&&djTrustedToken){h['X-GE-DJ-Device-ID']=djTrustedId;h['X-GE-DJ-Device-Token']=djTrustedToken}
  return h
 }
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
@@ -7681,7 +7682,7 @@ async function geDjBoundedFetch(url,opt){
 }
 function api(path,opt){
  opt=Object.assign({},opt||{});opt.headers=headers(opt.headers);opt.cache='no-store';opt.mode='cors';
- const request=(path==='/control/status'||path==='/control/crossfade')?geDjBoundedFetch(GE_DJ_CONTROL_BRIDGE+path,opt):fetch(GE_DJ_CONTROL_BRIDGE+path,opt);
+ const request=(path==='/control/status'||path==='/control/crossfade'||path==='/control/board/control'||path==='/control/board/heartbeat')?geDjBoundedFetch(GE_DJ_CONTROL_BRIDGE+path,opt):fetch(GE_DJ_CONTROL_BRIDGE+path,opt);
  return request.then(function(r){if(!r.ok&&typeof geUxCount==='function')geUxCount('errors','API '+String(path).split('?')[0]+' · '+r.status);return r})
 }
 
@@ -7753,7 +7754,7 @@ function geUxMergeBack(detail){
  })
 }
 async function geUxFlush(){
- if(!geUxSessionId||(!key&&!djTrustedId)||!geUxHasPending())return;
+ if(!geUxSessionId||(!geDjHasAuth())||!geUxHasPending())return;
  const detail=geUxTakePending();
  try{
    const r=await api('/control/work-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'event',session_id:geUxSessionId,event_type:'ux_summary',detail:{surface:'dj',arrangement:Number(geArrangement||1),...detail}})});
@@ -7764,7 +7765,7 @@ async function geUxFlush(){
  }
 }
 async function startGeUxSession(){
- if(geUxSessionId||geUxStarting||(!key&&!djTrustedId))return;
+ if(geUxSessionId||geUxStarting||(!geDjHasAuth()))return;
  geUxStarting=true;
  try{
    const r=await api('/control/work-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'start',device_scope:getDjBrowserScope(),device_name:GE_BOARD_LABEL+' · '+navigator.platform})});
@@ -7819,7 +7820,7 @@ function geUxReportText(d){
 }
 function applyEmbedMode(){if(new URLSearchParams(location.search).get('embed')==='mixer'){document.body.classList.add('embedMixer');$('mixerSheet').classList.add('show')}}
 async function rememberDjDevice(){
- if(!key||djTrustedId&&djTrustedToken)return;
+ if(!geDjHasAuth()&&djTrustedToken)return;
  try{
   const r=await api('/control/auth/trust-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:GE_BOARD_LABEL+' · AUTO',device_scope:getDjBrowserScope(),days:180})}),d=await r.json().catch(function(){return {}});
   if(r.ok&&d.ok&&d.device&&d.device.id&&d.device_token){
@@ -7837,6 +7838,7 @@ function geDjOptional(name,work){
 function geDjFailure(message,status){
  const e=new Error(message);e.status=status||0;return e;
 }
+function geDjHasAuth(){return !!(key||(geDjUnlocked&&geDjOwnerToken())||(djTrustedId&&djTrustedToken))}
 function geDjOwnerToken(){
  try{return sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||''}catch(e){return ''}
 }
@@ -8019,7 +8021,8 @@ function applySharedDjControls(){
  }
  if(rev<=djControlRevisionSeen||document.body.classList.contains('geFaderDragging'))return;
  djControlRevisionSeen=rev;
- if(shared.mic_level!=null){settings.mic.level=Number(shared.mic_level);if($('mixMicLevel'))$('mixMicLevel').value=String(shared.mic_level);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(shared.mic_level))+'%';applyChannel('mic')}
+ const ownMic=shared.mic_levels&&shared.mic_levels[GE_BOARD_ID];
+ if(ownMic!=null){settings.mic.level=Number(ownMic);if($('mixMicLevel'))$('mixMicLevel').value=String(ownMic);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(ownMic))+'%';applyChannel('mic')}
  if(shared.line_level!=null){settings.line.level=Number(shared.line_level);if($('mixLineLevel'))$('mixLineLevel').value=String(shared.line_level);if($('mixLineRead'))$('mixLineRead').textContent=Math.round(Number(shared.line_level))+'%';applyChannel('line')}
  if(GE_BOARD_ROLE==='home'&&shared.line_air!=null&&!lineAirToggleBusy){
    const wanted=!!shared.line_air,connected=hasAnyComputerSourceV125();
@@ -8031,11 +8034,24 @@ function applySharedDjControls(){
  renderLineRoleUi();
  requestAnimationFrame(syncTouchFaders)
 }
-async function sendSharedDjControls(){
- const values=djControlPending;djControlPending={};if(!Object.keys(values).length||(!key&&!djTrustedId))return;
- try{const r=await api('/control/board/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,values:values})});const d=await r.json().catch(function(){return {}});if(r.ok&&d.ok&&d.controls){djControlRevisionSeen=Number(d.controls.revision||djControlRevisionSeen);if(status)status.dj_controls=d.controls}}catch(e){}
+let djControlSender=null;
+function getDjControlSender(){
+ if(!djControlSender)djControlSender=GEDjControlSync.createControlSender(async function(values){
+  const r=await api('/control/board/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,values:values})});
+  const d=await r.json().catch(function(){return {}});
+  if(!r.ok||!d.ok||!d.controls)throw new Error(d.error||'Mixer control rejected (HTTP '+r.status+').');
+  if(status&&(!status.dj_controls||Number(d.controls.revision||0)>=Number(status.dj_controls.revision||0))){
+   status.dj_controls=d.controls;
+   applySharedDjControls();
+  }
+ },function(){return geDjHasAuth()},function(error){
+  if(typeof diagEvent==='function')diagEvent('MIXER CONTROL',String(error&&error.message||error));
+  if($('diagServer'))$('diagServer').textContent='MIXER CONTROL ERROR · '+String(error&&error.message||error);
+ });
+ return djControlSender;
 }
-function pushSharedDjControls(values,now){Object.assign(djControlPending,values||{});clearTimeout(djControlPushTimer);if(now)sendSharedDjControls();else djControlPushTimer=setTimeout(sendSharedDjControls,70)}
+async function sendSharedDjControls(){return getDjControlSender().flush()}
+function pushSharedDjControls(values,now){getDjControlSender().push(values);clearTimeout(djControlPushTimer);if(now)sendSharedDjControls();else djControlPushTimer=setTimeout(sendSharedDjControls,70)}
 function homeBoardState(){
  const rows=Array.isArray(status&&status.dj_boards)?status.dj_boards:[];
  return rows.filter(function(x){return x&&x.role==='home'&&x.online}).sort(function(a,b){return Number(b.last_seen||0)-Number(a.last_seen||0)})[0]||null
@@ -8128,7 +8144,7 @@ function applyBoardFastMeters(items){
 // 120ms animation tick. Local audio processing and on-air paths are unchanged.
 let geBoardMeterLastSentAt=0,geBoardMeterPauseUntil=0;
 async function pushBoardFastMeter(){
- if((!key&&!djTrustedId)||boardFastMeterBusy)return;
+ if((!geDjHasAuth())||boardFastMeterBusy)return;
  const now=Date.now();
  const meterActive=!!(micAirOn||lineAirOn||radioMonitorOn||geTrackLive(micStream));
  const minimumGap=document.hidden?30000:(meterActive?12000:30000);
@@ -8148,7 +8164,7 @@ function startBoardFastMeterBus(){
  boardFastMeterTimer=setInterval(pushBoardFastMeter,1500)
 }
 async function geBoardHeartbeat(){
- if((!key&&!djTrustedId)||boardHeartbeatBusy)return;
+ if((!geDjHasAuth())||boardHeartbeatBusy)return;
  boardHeartbeatBusy=true;
  try{
   const r=await api('/control/board/heartbeat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,role:GE_BOARD_ROLE,label:GE_BOARD_LABEL,app_state:geBoardAppState(),channel_state:{line_connected:hasAnyComputerSourceV125(),line_air:!!lineAirOn,line_source:localLineSourceName(),line_peak:lineInputPct,mic_connected:geTrackLive(micStream),mic_air:!!micAirOn,mic_muted:!!settings.mic.mute,mic_level:Number(settings.mic.level==null?100:settings.mic.level),mic_peak:micInputPct,audio_permission:geAudioDiag.permission,audio_inputs:(geAudioDiag.inputs||[]).map(function(x){return x.name}).slice(0,12),audio_error:String(geAudioDiag.lastError||'').slice(0,240),secure_context:!!window.isSecureContext,media_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),audio_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),camera_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),ios_version:GE_IOS_VERSION,user_agent:GE_UA.slice(0,220),device_kind:GE_PHYSICAL_KIND,device_name:GE_BOARD_LABEL,line_track_state:hasAnyComputerSourceV125()?'live':'',mic_track_state:String(micStream&&micStream.getAudioTracks&&micStream.getAudioTracks()[0]&&micStream.getAudioTracks()[0].readyState||''),video_inputs:(geAudioDiag.videoInputs||[]).map(function(x){return x.name}).slice(0,8),video_input_count:(geAudioDiag.videoInputs||[]).length,camera_permission:cameraPermission==='unknown'?((geAudioDiag.videoInputs||[]).length?'DEVICE SEEN':'UNKNOWN'):cameraPermission.toUpperCase(),camera_facing:cameraFacing,video_device_id:cameraDeviceId,video_source:(geAudioDiag.videoInputs||[]).find(function(x){return String(x.id||'')===String(cameraDeviceId||'')})?.name||'',video_fx_mode:videoFxMode,video_fx_amount:videoFxAmount,video_track_state:String(cameraStream&&cameraStream.getVideoTracks&&cameraStream.getVideoTracks()[0]&&cameraStream.getVideoTracks()[0].readyState||''),camera_error:String(cameraLastError||'').slice(0,240),media_error:''}})});
@@ -8158,17 +8174,18 @@ async function geBoardHeartbeat(){
    // Discard stale remote commands queued before the DJ opened.
    if(d.commands&&d.commands.length&&geDjBoardCommandsArmed)await handleDjBoardCommands(d.commands);
    geDjBoardCommandsArmed=true;
+   if(djControlSender&&djControlSender.hasPending())sendSharedDjControls();
   }
  }catch(e){}finally{boardHeartbeatBusy=false}
 }
 function startBoardHeartbeat(){
  clearInterval(boardHeartbeatTimer);
  geBoardHeartbeat();
- boardHeartbeatTimer=setInterval(geBoardHeartbeat,6000);
+ boardHeartbeatTimer=setInterval(geBoardHeartbeat,2500);
  if(boardWakeKeepAliveTimer)clearInterval(boardWakeKeepAliveTimer);
  requestBoardWakeLock();
  boardWakeKeepAliveTimer=setInterval(function(){
-   if((key||djTrustedId)&&document.visibilityState==='visible')requestBoardWakeLock()
+   if((geDjHasAuth())&&document.visibilityState==='visible')requestBoardWakeLock()
  },10000)
 }
 async function requestBoardWakeLock(){
@@ -8257,7 +8274,7 @@ async function poll(){
  }catch(e){geDjRadioOffline(e&&e.message||'Radio connection unavailable.')}
  finally{geDjStatusPending=false}
 }
-function startPoll(){clearInterval(poller);poller=setInterval(poll,12000);poll()}
+function startPoll(){clearInterval(poller);poller=setInterval(poll,5000);poll()}
 // One crossfade value, one serialized save path. No slider or competing handlers.
 let crossSeconds=8,crossQueued=false,crossSaveTimer=0,crossRetryAfterPoll=false;
 function crossReadout(){
@@ -8325,7 +8342,7 @@ function applyRealRadioMeter(m){
  updateRadioDiagnostics()
 }
 async function pollRadioMeter(){
- if((!key&&!djTrustedId)||radioMeterBusy)return;
+ if((!geDjHasAuth())||radioMeterBusy)return;
  radioMeterBusy=true;
  try{
    const r=await api('/control/radio-meter'),d=await r.json().catch(function(){return {}});
@@ -8602,7 +8619,7 @@ async function enterBufferedMic(reason){
    if(lineAirGain&&ctx)lineAirGain.gain.setTargetAtTime(0,ctx.currentTime,.02);
    liveActive=false;liveTransport='';livePcmMode='';pcmProcessor&&pcmProcessor.port.postMessage({type:'on',value:false});
    const ws=liveSocket;liveSocket=null;try{ws&&ws.close()}catch(e){}
-   api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'dj'})}).catch(function(){});
+   api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:GEDjControlSync.sourceId(GE_BOARD_ID)})}).catch(function(){});
    updateAirButtons();$('micPathStatus').textContent='BUFFERED MIC · OFF AIR · CLEAN LOCAL RECORDING · '+String(reason||'WEAK LINK');
    diagEvent('BUFFERED MIC FALLBACK',String(reason||'WEAK LINK'))
  }finally{weakFallbackBusy=false}
@@ -8638,7 +8655,7 @@ async function stopDjLiveTransport(options){
  pcmProcessor&&pcmProcessor.port.postMessage({type:'on',value:false});
  liveActive=false;liveTransport='';livePcmMode='';
  const ws=liveSocket;liveSocket=null;try{ws&&ws.close()}catch(e){}
- await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'dj'})}).catch(function(){});
+ await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:GEDjControlSync.sourceId(GE_BOARD_ID)})}).catch(function(){});
  if(!keepRecording)await stopDjRecording()
 }
 async function handleDjLinkFailure(reason){
@@ -8663,7 +8680,7 @@ async function startDjLiveTransport(mode){
  let sr=null,sd={};
  for(let attempt=1;attempt<=5;attempt++){
    try{
-     sr=await api('/control/broadcast/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'dj'})});
+     sr=await api('/control/broadcast/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:GEDjControlSync.sourceId(GE_BOARD_ID)})});
      sd=await sr.json().catch(function(){return {}});
      if(sr.ok&&sd.ok)break;
      liveLastError='DJ SESSION HTTP '+sr.status;
@@ -8673,7 +8690,7 @@ async function startDjLiveTransport(mode){
    if(attempt<5){diagEvent('DJ SESSION RETRY','attempt '+(attempt+1));await new Promise(function(resolve){setTimeout(resolve,700)})}
  }
  if(!sr||!sr.ok||!sd.ok)throw new Error(sd.error||liveLastError||'Could not create DJ live session.');
- const br=await api('/control/broadcast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='full'?'performance':'voice',transport:'websocket',owner:'dj'})}),bd=await br.json().catch(function(){return {}});
+ const br=await api('/control/broadcast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode==='full'?'performance':'voice',transport:'websocket',owner:GEDjControlSync.sourceId(GE_BOARD_ID)})}),bd=await br.json().catch(function(){return {}});
  if(!br.ok||!bd.ok)throw new Error(bd.error||'DJ audio server is busy.');
  diagEvent('DJ WS CONNECTING',mode);
  let wsUrl=API.replace(/^http/,'ws')+'/control/live?token='+encodeURIComponent(sd.token);
@@ -8691,7 +8708,7 @@ async function startDjLiveTransport(mode){
  }catch(e){
    if(liveSocket===ws)liveSocket=null;
    try{ws.close()}catch(closeErr){}
-   await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'dj'})}).catch(function(){});
+   await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:GEDjControlSync.sourceId(GE_BOARD_ID)})}).catch(function(){});
    throw e
  }
  liveActive=true;liveTransport='direct';livePcmMode=mode;liveLastError='';liveSentBytes=0;liveDroppedFrames=0;
@@ -11288,7 +11305,7 @@ if(GE_IS_IPAD||GE_IS_IPHONE){
 }
 document.addEventListener('visibilitychange',function(){
  geBoardHeartbeat();
- if(document.visibilityState==='visible'&&(key||djTrustedId)){
+ if(document.visibilityState==='visible'&&(geDjHasAuth())){
    requestBoardWakeLock();
    if(cameraStream&&cameraStream.getVideoTracks&&cameraStream.getVideoTracks()[0]&&cameraStream.getVideoTracks()[0].readyState==='live'){startCameraPreviewUpload();bindLocalVideoElementsV112();uploadCameraPreviewFrame()}
  }
@@ -11428,13 +11445,13 @@ loadMixerChannelPrefs();
 renderBoardVideoWall();
 loadGeArrangement();
 document.addEventListener('click',function(e){
- if((!key&&!djTrustedId)||!geUxSessionId)return;
+ if((!geDjHasAuth())||!geUxSessionId)return;
  const el=e.target&&e.target.closest&&e.target.closest('button,[role="button"],label,a,select');
  if(!el||el.closest('#lock'))return;
  geUxTrackClick(el)
 },{capture:true});
 document.addEventListener('change',function(e){
- if((!key&&!djTrustedId)||!geUxSessionId)return;
+ if((!geDjHasAuth())||!geUxSessionId)return;
  const el=e.target;if(!el||el.closest&&el.closest('#lock'))return;
  if(el.matches&&el.matches('input[type="text"],input[type="password"],textarea'))return;
  const label=geUxTargetLabel(el);if(label)geUxCount('changes',geUxView()+' · '+label)
@@ -11974,7 +11991,7 @@ $('gePlayer').onclick=function(){
 };
 if(new URLSearchParams(location.search).get('player')==='1')$('gePlayer').textContent='FULLSCREEN';
 document.addEventListener('pointerdown',function gePrimeDj(){
- if(key||djTrustedId)warmDjSources().catch(function(){});
+ if(geDjHasAuth())warmDjSources().catch(function(){});
  requestBoardWakeLock();
  // Touching the page does not start microphone capture.
 },{once:true,capture:true});

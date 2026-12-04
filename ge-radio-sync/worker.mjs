@@ -72,7 +72,8 @@ function cors(req){
   const o=req.headers.get("Origin");
   return {"Access-Control-Allow-Origin":GOOD_ORIGINS.has(o)?o:"https://grandelement.com",
     "Vary":"Origin","Access-Control-Allow-Methods":"GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers":"Authorization, Content-Type, X-GE-DJ-Key, X-GE-DJ-Device-ID, X-GE-DJ-Device-Token",
+    "Access-Control-Allow-Headers":"Authorization, Content-Type, X-GE-DJ-Key, X-GE-DJ-Device-ID, X-GE-DJ-Device-Token, X-GE-Board-ID, X-GE-Audio-After, X-GE-Audio-Rate, X-GE-File-Name",
+    "Access-Control-Expose-Headers":"X-GE-Audio-Seq, X-GE-Audio-Rate, X-GE-Audio-Channels",
     "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 }
 function json(data,status=200,req){
@@ -179,7 +180,10 @@ async function relayBlitzControl(request,env){
     if(!auth.has("X-GE-DJ-Device-ID")||!auth.has("X-GE-DJ-Device-Token"))
       return json({ok:false,error:"Sign in to the GE DJ Booth."},401,request);
   }
-  if(request.headers.has("Content-Type"))auth.set("Content-Type",request.headers.get("Content-Type"));
+  for(const name of ["Content-Type","X-GE-Board-ID","X-GE-Audio-After","X-GE-Audio-Rate","X-GE-File-Name"]){
+    const value=request.headers.get(name);
+    if(value&&value.length<=2048)auth.set(name,value);
+  }
   auth.set("Accept",request.headers.get("Accept")||"application/json");
   const upstreamUrl="https://radio.grandelement.blitz.cloud"+path+input.search;
   try{
@@ -191,6 +195,9 @@ async function relayBlitzControl(request,env){
     if(result.status>=300&&result.status<400)
       return json({ok:false,error:"Unexpected BLITZ redirect."},502,request);
     const h={"Content-Type":result.headers.get("Content-Type")||"application/octet-stream",...cors(request)};
+    for(const name of ["X-GE-Audio-Seq","X-GE-Audio-Rate","X-GE-Audio-Channels"]){
+      const value=result.headers.get(name);if(value!==null)h[name]=value;
+    }
     // Keep the upstream status (including 401) without exposing any server secrets.
     return new Response(result.body,{status:result.status,headers:h});
   }catch(_){

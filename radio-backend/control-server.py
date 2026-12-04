@@ -1827,14 +1827,14 @@ DJ_SHARED_CONTROLS = {
     "revision": 0,
     "updated_at": 0.0,
     "updated_by": "",
-    "mic_level": 100.0,
+    "mic_levels": {},
     "line_level": 100.0,
     "line_air": False,
 }
 
 def dj_shared_controls():
     with DJ_SHARED_CONTROL_LOCK:
-        return dict(DJ_SHARED_CONTROLS)
+        return {**DJ_SHARED_CONTROLS, "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"])}
 
 def update_dj_shared_controls(board_id, values):
     board_id = re.sub(r"[^A-Za-z0-9._:-]+", "-", str(board_id or "").strip())[:96]
@@ -1843,29 +1843,27 @@ def update_dj_shared_controls(board_id, values):
     if not isinstance(values, dict):
         raise ValueError("Control values must be an object.")
     changed = {}
+    mic_level = None
     if "mic_level" in values:
-        changed["mic_level"] = clamp_number(values.get("mic_level"), 0.0, 150.0, 100.0)
+        mic_level = clamp_number(values.get("mic_level"), 0.0, 150.0, 100.0)
     if "line_level" in values:
         changed["line_level"] = clamp_number(values.get("line_level"), 0.0, 150.0, 100.0)
     if "line_air" in values:
         changed["line_air"] = bool(values.get("line_air"))
-    if not changed:
+    if not changed and mic_level is None:
         return dj_shared_controls()
     with DJ_SHARED_CONTROL_LOCK:
+        if mic_level is not None:
+            levels = DJ_SHARED_CONTROLS["mic_levels"]
+            levels.pop(board_id, None)
+            levels[board_id] = mic_level
+            while len(levels) > 128:
+                levels.pop(next(iter(levels)))
         DJ_SHARED_CONTROLS.update(changed)
         DJ_SHARED_CONTROLS["revision"] = int(DJ_SHARED_CONTROLS.get("revision", 0)) + 1
         DJ_SHARED_CONTROLS["updated_at"] = time.time()
         DJ_SHARED_CONTROLS["updated_by"] = board_id
-        result = dict(DJ_SHARED_CONTROLS)
-    if "mic_level" in changed:
-        remote_level = float(changed["mic_level"]) / 100.0
-        for device in list_remote_devices():
-            if device.get("online"):
-                try:
-                    queue_remote_command(device.get("id"), "level", remote_level)
-                except Exception:
-                    pass
-    return result
+        return {**DJ_SHARED_CONTROLS, "mic_levels": dict(DJ_SHARED_CONTROLS["mic_levels"])}
 
 
 # GE DJ backend foundation:
