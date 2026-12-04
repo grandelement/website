@@ -6614,13 +6614,13 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxCenter
  order:4!important;flex:1 1 auto!important;min-height:0!important;
 }
 /* Nine independent live faders: opaque native painting is hidden, not its input events.
-   The text remains behind a translucent, outlined moving thumb. */
+   The smaller text stays readable behind a solid, high-contrast moving thumb. */
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider{
  position:relative!important;isolation:isolate!important;overflow:hidden!important;
  --ge-fx-position:50%;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualTrack{
- display:block!important;position:absolute!important;z-index:1!important;
+ display:block!important;position:absolute!important;z-index:6!important;
  top:5px!important;bottom:5px!important;left:4px!important;right:4px!important;
  border:1px solid rgba(176,214,236,.28)!important;border-radius:20px!important;
  background:rgba(18,40,56,.13)!important;pointer-events:none!important;
@@ -6631,8 +6631,8 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
  transform:translate(-50%,-50%)!important;
  width:clamp(28px,8.5vw,38px)!important;height:clamp(28px,8.5vw,38px)!important;
  border-radius:50%!important;
- background:rgba(222,238,248,.10)!important;
- border:2px solid rgba(226,242,255,.78)!important;
+ background:#eef4f6!important;
+ border:2px solid #25323c!important;
  box-shadow:0 0 0 1px rgba(0,0,0,.24)!important;
  pointer-events:none!important;
 }
@@ -6647,7 +6647,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label,
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label span{
- font-size:clamp(23px,6.8vw,32px)!important;line-height:1.03!important;
+ font-size:clamp(15px,4.6vw,21px)!important;line-height:1.03!important;
  font-weight:950!important;opacity:1!important;white-space:nowrap!important;
 }
 /* Real iOS touch slider remains on top and interactive, but no opaque browser track or dot. */
@@ -6675,7 +6675,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider:not(.fxSecondaryControl)>.geFxBackdropText{
  display:flex!important;position:absolute!important;top:50%!important;left:50%!important;
  z-index:3!important;flex-direction:row!important;justify-content:center!important;
- align-items:center!important;gap:12px!important;
+ align-items:center!important;gap:7px!important;
  width:max-content!important;max-width:none!important;height:40px!important;
  transform:translate(-50%,-50%) rotate(90deg)!important;
  padding:0!important;margin:0!important;white-space:nowrap!important;
@@ -6684,7 +6684,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxBackdropText>span{
  display:inline!important;position:static!important;
- font-size:clamp(25px,7.3vw,35px)!important;line-height:1!important;
+ font-size:clamp(15px,4.6vw,21px)!important;line-height:1!important;
  font-weight:950!important;letter-spacing:-.03em!important;
  color:inherit!important;white-space:nowrap!important;
  overflow:visible!important;opacity:1!important;
@@ -6701,9 +6701,6 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxVisualTrack{
  background:rgba(14,35,49,.12)!important;
-}
-html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{
- background:rgba(221,241,252,.07)!important;border:2px solid rgba(218,239,251,.78)!important;
 }
 
 /* v171 - iPhone 11 RADIO in one screen, with the live status at the bottom. */
@@ -6768,7 +6765,6 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>input.fxvf::-webkit-slider-runnable-track{background:transparent!important;border:0!important}
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>input.fxvf::-webkit-slider-thumb{background:transparent!important;border:0!important}
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxBackdropText{display:flex!important;visibility:visible!important;z-index:5!important;opacity:1!important}
-html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{z-index:6!important;background:rgba(220,240,250,.07)!important}
 /* Daytime contrast instead of solid black bars/backgrounds. */
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull,
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet,
@@ -6784,7 +6780,7 @@ html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="phaser"]>.geFxBackdropText{color:#693e99!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="delay"]>.geFxBackdropText{color:#8a5800!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="reverb"]>.geFxBackdropText{color:#923b6e!important}
-html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{background:rgba(255,255,255,.25)!important;border:2px solid #35546a!important}
+html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{background:#35546a!important;border:2px solid #eef4f6!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxEffectButtons button{color:#102938!important;background:#e0edf4!important;border-width:2px!important}
 
 
