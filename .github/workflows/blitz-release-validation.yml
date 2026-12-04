@@ -1,0 +1,56 @@
+name: BLITZ integrated release validation
+# Isolated test build only. No production credentials, deployments or BLITZ minutes.
+on:
+  push:
+    branches: [blitz-release-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blitz-release-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GE_QA_DJ_PASSWORD: local-isolated-qa-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Dockerfile.radio
+            /radio-backend/
+            /radio/
+            /dj/
+            /backroom/
+            /ge-radio-sync/
+            /tests/
+            /index.html
+            /config/site-live.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Python, shell, JavaScript and focused integration tests
+        run: |
+          python3 -m py_compile radio-backend/*.py
+          bash -n radio-backend/start-radio.sh
+          python3 -m unittest discover -s radio-backend -p 'test_*.py' -v
+          node tests/dj-control-sync.test.cjs
+          node --check ge-radio-sync/worker.mjs
+          node tests/blitz-release-source.test.cjs
+      - name: Build actual radio container without deploying
+        run: docker build -f Dockerfile.radio -t "ge-blitz-qa:$GITHUB_SHA" .
+      - name: Start isolated low-memory radio and verify audio and device controls
+        run: |
+          docker run -d --name ge-blitz-qa --memory 512m --cpus 2 -p 127.0.0.1:18080:8080 \
+            -e DJ_PASSWORD="$GE_QA_DJ_PASSWORD" -e GE_VAULT_ADMIN_TOKEN= \
+            -e GE_RADIO_LOW_MEMORY=1 "ge-blitz-qa:$GITHUB_SHA"
+          python3 tests/blitz_container_smoke.py
+      - name: Capture diagnostics and remove isolated container
+        if: always()
+        run: |
+          docker logs --tail 200 ge-blitz-qa || true
+          docker rm -f -v ge-blitz-qa || true
