@@ -27,8 +27,8 @@ function makeRuntime({previous=[]}={}){
  if(previous.length)store.set(planKey,JSON.stringify({type:'music',mode:'all',paths:previous}));
  const savedFiles=new Map(),audioRequests=[];
  const cache={
-  async match(url){return savedFiles.get(String(url))||null;},
-  async put(url,response){savedFiles.set(String(url),response);}
+  async match(url){return savedFiles.get(String(url))?.clone()||null;},
+  async put(url,response){savedFiles.set(String(url),response.clone());}
  };
  const caches={
   async keys(){return ['ge-radio-media-v4'];},
@@ -47,13 +47,20 @@ function makeRuntime({previous=[]}={}){
    this.port2={send(data){queueMicrotask(()=>first.onmessage?.({data}));}};
   }
  }
- const activeWorker={postMessage(message,[port]){
-  port.send({type:'GE_RADIO_SHELL_STATUS',version:'test',ready:true,missing:[]});
+ const origin='https://grandelement.com',scope=origin+'/radio/';
+ const activeWorker={state:'activated',scriptURL:scope+'sw.js',postMessage(message,[port]){
+  assert.equal(message.type,'GE_RADIO_SHELL_STATUS');
+  port.send({type:message.type,version:'test',ready:true,missing:[]});
  }};
- const registration={active:activeWorker,async update(){}};
+ const registration={scope,active:activeWorker,async update(){}};
+ const rootWorker={state:'activated',scriptURL:origin+'/sw.js',postMessage(message,[port]){
+  assert.equal(message.type,'GE_RADIO_BOOKMARK_STATUS');
+  port.send({type:message.type,ready:true,target:scope});
+ }};
+ const rootRegistration={scope:origin+'/',active:rootWorker};
  const navigator={
   onLine:true,userAgent:'TestBrowser',platform:'test',
-  serviceWorker:{async getRegistration(){return registration;}}
+  serviceWorker:{controller:activeWorker,async getRegistration(path){return path===origin+'/radio'?rootRegistration:registration;}}
  };
  const window={
   matchMedia(){return {matches:false};},addEventListener(){},dispatchEvent(){},
@@ -63,6 +70,8 @@ function makeRuntime({previous=[]}={}){
  };
  const fetch=async url=>{
   const target=String(url);
+  if(new URL(target).searchParams.has('ge_offline_boot_check'))
+   return new Response('<div id="shipStage"></div><audio id="player"></audio>',{headers:{'X-GE-Offline-Boot':'test'}});
   if(target.endsWith('/manifest.json'))
    return new Response(JSON.stringify({files:[...songs,station]}),{
     status:200,headers:{'Content-Type':'application/json'}});

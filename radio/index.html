@@ -48,7 +48,7 @@ window.addEventListener('unhandledrejection',function(e){
   if(window.__GE_PLAYER_ERRORS.length>80)window.__GE_PLAYER_ERRORS.shift();
 });
 </script>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="./radio-base.css?v=20261203-sun-return" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
@@ -57,10 +57,12 @@ window.addEventListener('unhandledrejection',function(e){
 <script>
 (function(){
   if(!/iPhone|iPad|iPod/i.test(navigator.userAgent))return;
-  document.addEventListener('gesturestart',function(e){if(e.cancelable)e.preventDefault()},{passive:false});
-  document.addEventListener('gesturechange',function(e){if(e.cancelable)e.preventDefault()},{passive:false});
-  document.addEventListener('gestureend',function(e){if(e.cancelable)e.preventDefault()},{passive:false});
-  document.addEventListener('touchmove',function(e){if(e.touches.length>1&&!e.target.closest?.('#geFloatingSun')&&e.cancelable)e.preventDefault();},{passive:false});
+  // Preserve the saved accessibility zoom preference and the Sun's own pinch.
+  function lockPageZoom(e){return !window.GE_A11Y_ZOOM&&!e.target?.closest?.('#geFloatingSun');}
+  for(const name of ['gesturestart','gesturechange','gestureend']){
+    document.addEventListener(name,e=>{if(lockPageZoom(e)&&e.cancelable)e.preventDefault();},{passive:false});
+  }
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&lockPageZoom(e)&&e.cancelable)e.preventDefault();},{passive:false});
 })();
 </script>
 
@@ -139,7 +141,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 
-<link rel="stylesheet" href="../ge-accessibility.css?v=20261022-radio-controls-restored-v2">
+<link rel="stylesheet" href="../ge-accessibility.css?v=20261204-zoom-access">
 <link rel="stylesheet" href="./radio-components.css?v=20261203-sun-action-fit" data-ge-css="components">
 
 

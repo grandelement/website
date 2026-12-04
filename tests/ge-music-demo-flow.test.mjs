@@ -21,7 +21,7 @@ try{
  });
  const eligible=await page.evaluate(()=>window.GEDemoCheckout.authorizedMusic());
  if(!eligible)throw Error('Synthetic all-music checkout eligibility did not work');
- const path='ge-music/music/Grand Element - 2026 - Aether/Aether_01_The Journey.mp3';
+ const path='ge-music/music/Grand Element - 2026 - Aether/Aether_01-The Journey I.mp3';
  await page.evaluate(path=>window.GEDemoCheckout.open({mode:'tracks',paths:[path]}),path);
  await page.waitForFunction(()=>document.querySelector('#geDemoContent')?.innerText.includes('REVIEW SELECTED MUSIC'),{timeout:15000});
  const initial=await page.$eval('#geDemoContent',e=>e.innerText);

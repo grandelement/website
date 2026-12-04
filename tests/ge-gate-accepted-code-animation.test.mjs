@@ -3,13 +3,15 @@ import {readFileSync} from 'node:fs';
 import {Script} from 'node:vm';
 
 const source=readFileSync('radio/index.html','utf8');
+const css=readFileSync('radio/radio-base.css','utf8');
+assert.match(source,/data-ge-css="base"/);
 const inline=[...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .filter(m=>!/src=|application\/json/i.test(m[1]));
 for(const [i,m] of inline.entries())new Script(m[2],{filename:'radio-inline-'+i});
 
-assert.match(source,/@keyframes geGateAcceptedCodeZoom\s*\{/);
-assert.match(source,/#geGate\.unlocking #geGateSun\s*\{\s*animation:geGateAcceptedCodeZoom/);
-assert.match(source,/#geGate\.unlocking #geGateBackdrop\s*\{animation:geGateAcceptedCodeBackdrop/);
+assert.match(css,/@keyframes geGateAcceptedCodeZoom\s*\{/);
+assert.match(css,/#geGate\.unlocking #geGateSun\s*\{\s*animation:geGateAcceptedCodeZoom/);
+assert.match(css,/#geGate\.unlocking #geGateBackdrop\s*\{animation:geGateAcceptedCodeBackdrop/);
 assert.match(source,/function startVerifiedCodeExit\(\)/);
 assert.match(source,/requestAnimationFrame\(\(\)=>requestAnimationFrame\(\(\)=>\{/);
 assert.match(source,/gate\.classList\.add\('unlocking'\)/);
