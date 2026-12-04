@@ -540,8 +540,15 @@ test('scheduled Radio uses one native play request and reports permission rather
  assert.match(html.slice(start,end),/error\?\.name==='NotAllowedError'/);
  assert.match(html.slice(start,end),/setLiveStatus\('TAP RADIO TO PLAY'\)/);
  assert.match(html,/if\(!deferPlay\)radio2PlayCurrent\(\{userGesture\}\)/);
- assert.match(html,/if\(radio2.active\)\{setLiveStatus\('',false\);setStatus\('Grand Element Radio'\);\}/);
- assert.doesNotMatch(html,/titleBtn\.textContent='Connecting to Grand Element Radio/);
+ assert.match(html,/const connected=radioTransportConfirmed\(\)/);
+ assert.match(html,/setPressed\(button,connected\)/);
+ assert.match(html,/function confirmRadio2ForwardTime\(t\)/);
+ assert.match(html,/if\(!offlinePlaybackMode\(\)&&!explicitMusic&&!state.userStarted/);
+ const boot=html.slice(html.indexOf('(async function boot(){'));
+ assert.ok(boot.indexOf('void requestRadioStart()')<boot.indexOf('registerServiceWorker()'));
+ const qr=readFileSync('qr/radio/index.html','utf8');
+ assert.doesNotMatch(qr,/player\.play\(|p\.play\(/);
+ assert.match(qr,/if\(sharedAlbum\)startAlbumAudio\(\)/);
 });
 
 
@@ -580,7 +587,8 @@ test('authorized publishing occupies its own row and standby signal is visible',
  assert.match(html,/\.62\+wave.energy\*\.38/);
  assert.match(html,/ctx.lineWidth=1.8\+wave.energy\*1.6/);
  assert.match(html,/const visual=target\?\.closest\?\.\('#sunLabBtn/);
- assert.match(html,/!liveState.autoplayBlocked\)\{requestRadio2NativePlay\(\);\}/);
+ assert.match(html,/else if\(audio.paused&&liveState.wantedPlayback\)requestRadio2NativePlay\(\)/);
+ assert.match(html,/window.addEventListener\('touchend',recoverRadioGesture/);
 });
 
 
@@ -752,4 +760,31 @@ test('Blue Sun travels six seconds each way, holds six, and keeps text hidden un
  hud.hide();const canceled=motion;hud.show();assert.equal(canceled.cancelled,true);assert.equal(canceled.onfinish,null);assert.equal(timers.length,0);
  hud.setSunAutoHide(false);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'0');
  reduced=true;hud.hide();assert.equal(style.left,'150px');tap();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);
+});
+
+
+test('Radio playback evidence is independent of visuals and rejects silent or stale states',()=>{
+ const a=html.indexOf('function radioTransportConfirmed(){'),b=html.indexOf('\nfunction syncMainTransport()',a);
+ const state={live:true,livePreparing:false},liveState={wantedPlayback:true};
+ const audio={paused:false,muted:false,ended:false,error:null,seeking:false,volume:1,readyState:4,currentSrc:'https://example.test/track.mp3'};
+ const radio2={active:true,url:audio.currentSrc};
+ let graph={active:false},bins=null;
+ const window={GEAudioGain:{getStatus:()=>graph,getSpectrumFrame:()=>bins?{bins}:null}};
+ const run=new Function('state','liveState','audio','radio2','window','Date','observedRadio2Progress','lastRadio2Progress','observedRadio1Progress','lastRadio1Progress',html.slice(a,b)+';return radioTransportConfirmed();');
+ const check=(progress=false,age=0)=>run(state,liveState,audio,radio2,window,{now:()=>10000},progress,10000-age,false,0);
+ assert.equal(check(),false);assert.equal(check(true),true);assert.equal(check(true,7000),false);
+ bins=new Uint8Array([0,24]);graph={active:true,contextState:'running'};assert.equal(check(),true);
+ audio.muted=true;assert.equal(check(true),false);audio.muted=false;
+ audio.paused=true;assert.equal(check(true),false);audio.paused=false;
+ audio.seeking=true;assert.equal(check(true),false);audio.seeking=false;
+ graph.contextState='suspended';assert.equal(check(true),false);graph.contextState='running';
+ audio.currentSrc='old-track';assert.equal(check(true),false);audio.currentSrc=radio2.url;
+ liveState.wantedPlayback=false;assert.equal(check(true),false);
+});
+test('HUD fades only its text and control surfaces after the six-second Sun return',()=>{
+ const base=readFileSync('radio/radio-base.css','utf8');
+ assert.match(base,/body\.view-player :is\([^\n]+\)\{transition:opacity 2s ease\}/);
+ assert.match(base,/body\.view-player\.hud-hidden #homeLink\{visibility:hidden/);
+ assert.match(base,/body\.hud-hidden:not\(\.view-player\) \.wrap/);
+ assert.match(html,/moveSun\(sunBox\(home.left,home.top,home.width,home.height\),duration,revealHUD\)/);
 });

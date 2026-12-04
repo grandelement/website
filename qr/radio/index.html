@@ -141,7 +141,7 @@ html,body{
   <div id="vignette"></div>
   <div id="whiteout"></div>
 </div>
-<button id="soundHint" type="button" hidden>TAP TO PLAY RADIO</button>
+<button id="soundHint" type="button" hidden>OPEN RADIO DIRECTLY</button>
 
 <script src="../../ge-vault-client.js"></script>
 <script src="../../config/music-routing.js?v=20261203-album-links"></script>
@@ -170,27 +170,13 @@ function directRadioURL(){
  target.searchParams.delete('qr');
  return target.href;
 }
-let hintPurpose='play';
-function showHint(label,purpose='play'){
-  hintPurpose=purpose;soundHint.textContent=label;
+function showHint(label){
+  soundHint.textContent=label;
   soundHint.hidden=false;soundHint.classList.add('show');
 }
 function hideHint(){soundHint.classList.remove('show');soundHint.hidden=true;}
 soundHint.addEventListener('click',()=>{
-  if(hintPurpose==='open'){location.assign(sharedAlbum?directRadioURL():'../../radio/');return;}
-  // Album playback belongs to Radio's own PLAYER, never this QR overlay.
-  if(sharedAlbum){hideHint();return;}
-  try{
-    const w=site.contentWindow;
-    const p=w.document.getElementById('player');
-    if(!p)throw new Error('Radio not ready');
-    p.muted=false;p.defaultMuted=false;
-    const result=p.play();
-    if(result&&result.then){
-      result.then(()=>{audioRequested=true;hideHint();})
-        .catch(()=>showHint('OPEN RADIO DIRECTLY','open'));
-    }else{audioRequested=true;hideHint();}
-  }catch(_e){showHint('OPEN RADIO DIRECTLY','open');}
+  location.assign(sharedAlbum?directRadioURL():'../../radio/');
 });
 const STARS_ONLY=1800,FADE_IN=1100,ZOOM_START=2900,ZOOM_TIME=7000;
 const CORNER_HOLD=850,FLYBY_START=ZOOM_START+ZOOM_TIME+CORNER_HOLD,FLYBY_TIME=7200;
@@ -199,7 +185,7 @@ const FADE_START=MOON_APPROACH_START+MOON_APPROACH_TIME,FADE_TIME=1350;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const mix=(a,b,x)=>a+(b-a)*x;
-let siteReady=false,radioLoading=false,finished=false,fadeStarted=false,audioRequested=false;
+let siteReady=false,radioLoading=false,finished=false,fadeStarted=false;
 const showFps=new URLSearchParams(location.search).get('fps')==='1';
 let meter=null,meterFrames=0,meterStart=0,meterRAF=0;
 if(showFps){
@@ -233,37 +219,15 @@ function startAlbumAudio(){
  const w=site.contentWindow;
  if(!w?.GEStartSharedAlbum){location.replace(directRadioURL());return;}
  try{
-  Promise.resolve(w.GEStartSharedAlbum()).then(ok=>{audioRequested=!!ok;})
-    .catch(()=>{});
+  Promise.resolve(w.GEStartSharedAlbum()).catch(()=>{});
  }catch(_){/* Radio owns the retry and its status. */}
-}
-function startAudio(){
-  if(audioRequested||!finished)return;
-  if(sharedAlbum){startAlbumAudio();return;}
-  try{
-    const w=site.contentWindow;
-    if(!w||!w.GEQRIntroAudioReady||w.GEIAmStudio?.isRadioSuspended?.())return;
-    const player=w.document.getElementById('player');
-    if(!player||(!player.src&&!player.currentSrc))return;
-    player.muted=false;player.defaultMuted=false;
-    const p=player.play();
-    if(p&&typeof p.then==='function'){
-      p.then(()=>{audioRequested=true;hideHint();})
-        .catch(error=>{
-          showHint(/NotAllowedError/i.test(String(error?.name||''))?
-            'TAP TO PLAY RADIO':'OPEN RADIO DIRECTLY',
-            /NotAllowedError/i.test(String(error?.name||''))?'play':'open');
-        });
-    }else{audioRequested=true;hideHint();}
-  }catch(_e){}
 }
 function finish(){
   if(finished)return;
   finished=true;
   if(sharedAlbum)hideHint();
   gate.style.opacity='0';gate.classList.add('done');
-  startAudio();
-  if(!audioRequested)setTimeout(startAudio,700);
+  if(sharedAlbum)startAlbumAudio();
   setTimeout(()=>{
     try{
       if(sharedAlbum)history.replaceState({qrRadioArrival:true,album:sharedAlbum.slug},'',cleanArrivalURL);
@@ -302,11 +266,11 @@ site.addEventListener('load',()=>{
     return true;
   }
   if(revealWhenReady())return;
-  if(moonFinished)showHint('OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY','open');
+  if(moonFinished)showHint('OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY');
   const deadline=Date.now()+35000;
   function waitForAlbum(){
     if(finished||revealWhenReady())return;
-    if(Date.now()>=deadline){showHint('OPEN '+sharedAlbum.name.toUpperCase(),'open');return;}
+    if(Date.now()>=deadline){showHint('OPEN '+sharedAlbum.name.toUpperCase());return;}
     setTimeout(waitForAlbum,100);
   }
   waitForAlbum();
@@ -376,7 +340,7 @@ function animateScene(){
     // The original QR starts loading here. New album arrivals already
     // prepare behind the flight; both retain the direct-open fallback.
     loadRadio();
-    if(!siteReady)showHint(sharedAlbum?'OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY':'OPENING RADIO · TAP TO OPEN DIRECTLY','open');
+    if(!siteReady)showHint(sharedAlbum?'OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY':'OPENING RADIO · TAP TO OPEN DIRECTLY');
     if(siteReady)fadeToRadio();
   };
 }

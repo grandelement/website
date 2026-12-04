@@ -87,7 +87,16 @@ body:not(.ge-live-video) #liveCameraLayer{pointer-events:none}
 #hudTap{position:fixed;inset:0;z-index:9998;display:none;background:transparent}
 body.hud-hidden #hudTap{display:block}
 .wrap{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.25svh,13px);padding:clamp(10px,2svh,24px) 18px clamp(18px,3svh,32px);text-align:center;max-width:900px;margin:0 auto;transition:opacity .25s ease}
-body.hud-hidden .wrap{opacity:0;pointer-events:none}
+body.hud-hidden:not(.view-player) .wrap{opacity:0;pointer-events:none}
+/* Keep the Sun visible at its return position; fade only the HUD, including
+   the utility strip's children (its mobile layout is display:contents). */
+body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition:opacity 2s ease}
+body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){opacity:0!important;pointer-events:none!important;transition-duration:.25s}
+body.view-player.hud-hidden .wrap{pointer-events:none}
+body.view-player.hud-hidden #homeLink{visibility:hidden;pointer-events:none}
+@media(prefers-reduced-motion:reduce){
+ body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition-duration:0s}
+}
 header{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:clamp(12px,2.6svh,28px) 0 0;padding:0}
 .logo-wrap{width:min(234px,25.2vw);height:min(234px,25.2vw);border-radius:50%;overflow:visible;display:block;margin:0 auto 22px;box-shadow:0 0 0 2px rgba(255,255,255,.15) inset,0 8px 28px rgba(0,0,0,.6);position:relative;isolation:isolate}
 .logo{width:100%;height:100%;object-fit:cover;object-position:center;border-radius:50%;position:relative;z-index:4;display:block}
@@ -391,7 +400,6 @@ body.arrange-mode *{user-select:none;-webkit-user-select:none;-webkit-touch-call
  #reflectionBubble.open{display:block}
 }
 body.hud-hidden #hudTap{display:block;z-index:30000;touch-action:manipulation}
-body.view-player.hud-hidden #viewToggle{opacity:0!important;pointer-events:none!important}
 @media(orientation:landscape){
  #shipRightControls #shipHideControl{position:relative!important;inset:auto!important;right:auto!important;top:auto!important;width:100%!important;height:100%!important;min-height:0!important;z-index:auto!important;padding:0 4px!important;border-radius:14px!important;background:rgba(3,24,45,.18)!important}
 }
@@ -1055,7 +1063,7 @@ body.view-ship #geFloatingSun{display:none!important;pointer-events:none!importa
    This overrides the high-z-index, six-second HUD floating Sun on all devices. */
 body.iam-studio-open #geFloatingSun{display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 body.iam-studio-open header .logo-wrap{visibility:hidden!important;pointer-events:none!important}
-body.hud-hidden #radioCopyright,body.hud-hidden footer{opacity:0!important;pointer-events:none!important}
+body.hud-hidden:not(.view-player) #radioCopyright,body.hud-hidden:not(.view-player) footer{opacity:0!important;pointer-events:none!important}
 
 
 @keyframes geRadioGlowBreath{
