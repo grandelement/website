@@ -282,7 +282,7 @@ function radioAuthorized(){
 function updateLiveButton(){
  var b=el("liveToggle");if(!b)return;
  var audioReady=localAudioReady(),radioReady=radioAuthorized(),socketReady=!!w.WebSocket;
- b.textContent=busy?"WORKING…":air?"RETURN TO BANGERS":"GO LIVE ON BLITZ";
+ b.textContent=busy?"WORKING…":air?(dropStarted?"RETURN TO BANGERS":"TAKE INPUT OFF AIR"):"GO LIVE ON BLITZ";
  b.className=air?"red":"green";
  b.disabled=busy||(!air&&(!audioReady||!radioReady||!socketReady||activeOtherLiveTab()));
  out("liveState",air?"ON AIR · BLITZ RADIO 1":"OFF AIR · BANGERS");
@@ -375,14 +375,17 @@ function startAir(remoteRequested){
   return;
  }
  busy=true;updateLiveButton();showLive("LIVE PRE-FLIGHT · Checking Radio 1 and local audio…");
- var launched=false;
+ var launched=false,overlay=remoteRequested===true;
  requestJSON("GET","/control/status",null).then(function(status){
   var current=status&&status.broadcast||{},sources=current.sources||[];
-  for(var i=0;i<sources.length;i++){
-   if(sources[i]&&sources[i].owner!==OWNER)throw new Error("Another studio or DJ is already LIVE. Disconnect it intentionally before broadcasting.");
+  // The explicitly confirmed local GO LIVE action is exclusive. A remote mixer LINE
+  // action is an addressed contribution, never a global DROP or takeover.
+  if(!overlay){
+   for(var i=0;i<sources.length;i++){
+    if(sources[i]&&sources[i].owner!==OWNER)throw new Error("Another studio or DJ is already LIVE. Disconnect it intentionally before broadcasting.");
+   }
+   if(current.active&&current.owner!==OWNER&&current.owner!=="multi")throw new Error("Another source is currently LIVE: "+String(current.owner||"unknown"));
   }
-  if(current.active&&current.owner!==OWNER&&current.owner!=="multi")
-   throw new Error("Another source is currently LIVE: "+String(current.owner||"unknown"));
   if(current.ready===false)throw new Error("BLITZ live mixer is not ready.");
   if(!localAudioReady())throw new Error("Ableton signal was lost during preflight.");
   return requestJSON("POST","/control/broadcast/session",{owner:OWNER});
@@ -399,11 +402,13 @@ function startAir(remoteRequested){
   return waitForServerAudio(0);
  }).then(function(){
   if(!air||!ws||ws.readyState!==1)throw new Error("Live WebSocket closed before the BANGERS handoff.");
+  if(overlay)return null;
   showLive("BLITZ CONFIRMED AUDIO · Crossfading from BANGERS to Ableton…");
+  dropStarted=true; // Also clean up if the server applied DROP but its response was lost.
   return requestJSON("POST","/control/drop/start",{mode:"stop"});
  }).then(function(){
-  dropStarted=true;busy=false;updateLiveButton();
-  showLive("ON AIR · ABLETON → BLITZ RADIO 1 · BANGERS faded out. Press RETURN TO BANGERS to end LIVE.");
+  busy=false;updateLiveButton();
+  showLive(overlay?"ON AIR · iMAC INPUT IN UNIVERSAL MIXER":"ON AIR · ABLETON → BLITZ RADIO 1 · BANGERS faded out. Press RETURN TO BANGERS to end LIVE.");
   if(!ws||ws.readyState!==1)stopAir(true);
  }).catch(function(e){
   var message="LIVE NOT STARTED · "+String(e&&e.message||e);
@@ -419,9 +424,10 @@ function startAir(remoteRequested){
 function stopAir(fast,priorError){
  if(busy&&fast!==true)return;
  if(!air&&!dropStarted)return;
- busy=true;updateLiveButton();showLive("RETURNING TO BANGERS · Restoring station music…");
+ var restoring=dropStarted;
+ busy=true;updateLiveButton();showLive(restoring?"RETURNING TO BANGERS · Restoring station music…":"TAKING iMAC INPUT OFF AIR…");
  var dropError="";
- requestJSON("POST","/control/drop/stop",{fast:!!fast}).catch(function(e){
+ (restoring?requestJSON("POST","/control/drop/stop",{fast:!!fast}):Promise.resolve()).catch(function(e){
   dropError="Station fade could not be confirmed: "+String(e&&e.message||e);
  }).then(function(){
   return requestJSON("POST","/control/broadcast/stop",{owner:OWNER,force:false});
@@ -431,7 +437,7 @@ function stopAir(fast,priorError){
   updateLiveButton();
   out("liveStatus",(priorError?priorError+" · ":"")+
    (dropError?"BLITZ SOURCE STOPPED BUT "+dropError+" · Verify BANGERS on the public stream.":
-   "OFF AIR · BANGERS restored by the BLITZ server."));
+   (restoring?"OFF AIR · BANGERS restored by the BLITZ server.":"OFF AIR · iMAC input stopped; other sources unchanged.")));
  }).catch(function(e){
   // The radio may still have a live source. Keep a reconnect/return path.
   busy=false;

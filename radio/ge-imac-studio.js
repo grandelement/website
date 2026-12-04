@@ -14,8 +14,8 @@ function hostList(){
  return rows.filter(function(x){return x&&x.online&&x.role==="home"});
 }
 function macHost(){
- return hostList().filter(function(x){return /imac|mac/i.test(String(x.label||"")+" "+String(x.device_name||"")+" "+String(x.device_kind||""))})
-  .sort(function(a,b){return Number(b.last_seen||0)-Number(a.last_seen||0)})[0]||null;
+ var macs=hostList().filter(function(x){return /imac|mac/i.test(String(x.label||"")+" "+String(x.device_name||"")+" "+String(x.device_kind||""))});
+ return macs.length===1?macs[0]:null;
 }
 function style(){
  if($("geImacStyle"))return;
@@ -69,7 +69,7 @@ function update(){
   var peak=local?(typeof lineInputPct!=="undefined"?Number(lineInputPct||0):0):Number(host&&host.line_peak||0);
   if($("imacStudioSource"))$("imacStudioSource").textContent=connected?(source||"FOCUSRITE INPUT CONNECTED"):"ABLETON / FOCUSRITE · SELECT AUDIO INPUT";
   if($("imacStudioNote"))$("imacStudioNote").textContent=!host&&!local?"iMAC OFFLINE · OPEN DJ ON iMAC":!connected?"SELECT FOCUSRITE INPUT OR ABLETON RETURN":hostList().length>1&&!local?"MULTIPLE HOME SOURCES · CONTROL AT iMAC":air?"iMAC LIVE ON RADIO 1":"iMAC READY · OFF AIR";
-  var b=$("imacStudioAir");if(b){b.disabled=!connected||(hostList().length>1&&!local);b.textContent=air?"TAKE OFF AIR":"PUT ON AIR";b.classList.toggle("imacLive",air)}
+  var b=$("imacStudioAir");if(b){b.disabled=!connected;b.textContent=air?"TAKE OFF AIR":"PUT ON AIR";b.classList.toggle("imacLive",air)}
   var monitor=$("imacStudioMonitor");if(monitor){monitor.hidden=!local;monitor.disabled=!connected;monitor.textContent=typeof lineCueOn!=="undefined"&&lineCueOn?"STOP MONITOR":"MONITOR"}
   if($("imacStudioLevel")&&d.activeElement!==$("imacStudioLevel"))$("imacStudioLevel").value=String(level);
   if($("imacStudioRead"))$("imacStudioRead").textContent=Math.round(level)+"%";
@@ -78,14 +78,14 @@ function update(){
   if(hidden===wanted&&typeof refreshMixerLayout==="function")refreshMixerLayout()
  }
  var note=$("geImacSetupStatus");if(note)note.textContent=!local&&!host?"iMac not connected. Open this DJ page on your iMac.":!connected?"iMac identified. Select the actual recording/return input carrying Ableton audio.":air?"iMac audio is ON AIR on Radio 1.":"iMac is OFF AIR. Check the input meter before broadcasting.";
- var live=$("geImacSetupAir");if(live){live.textContent=air?"TAKE OFF AIR":"PUT iMAC ON AIR";live.disabled=!connected||(hostList().length>1&&!local)}
+ var live=$("geImacSetupAir");if(live){live.textContent=air?"TAKE OFF AIR":"PUT iMAC ON AIR";live.disabled=!connected}
 }
 function toggleAir(){
  if(macLocal()){
   if(typeof toggleLineOnAir==="function")toggleLineOnAir().then(update).catch(function(e){w.alert(e.message||e)});
   return
  }
- var host=macHost();if(!host||!host.line_connected||hostList().length!==1)return;
+ var host=macHost();if(!host||!host.line_connected)return;
  if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_air:!host.line_air},true,host.id);
  setTimeout(update,1200)
 }
@@ -146,7 +146,8 @@ function init(){
   $("imacStudioLevel").onchange=function(){
    var n=Math.max(0,Math.min(150,Number(this.value)||0));
    if(macLocal()&&typeof settings!=="undefined"){settings.line.level=n;if(typeof applyChannel==="function")applyChannel("line");if(typeof saveSettings==="function")saveSettings()}
-   if(typeof pushSharedDjControls==="function")pushSharedDjControls({line_level:n},true,macLocal()?GE_BOARD_ID:(macHost()||{}).id);update()
+   var target=macLocal()?GE_BOARD_ID:(macHost()||{}).id;
+   if(target&&typeof pushSharedDjControls==="function")pushSharedDjControls({line_level:n},true,target);update()
   }
  }
  var files=$("djFilesOpen");if(files&&!$("geSongDraftsButton")){

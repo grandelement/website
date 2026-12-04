@@ -11764,8 +11764,8 @@ if(djTrustedId&&djTrustedToken){
   function macLocal(){return typeof GE_PHYSICAL_KIND!=='undefined'&&GE_PHYSICAL_KIND==='mac'&&GE_BOARD_ROLE==='home'}
   function macHost(){
     var rows=(typeof status!=='undefined'&&status&&status.dj_boards)||[];
-    return rows.filter(function(x){return x&&x.online&&x.role==='home'&&/imac|mac/i.test(String(x.label||'')+' '+String(x.device_name||'')+' '+String(x.device_kind||''))})
-      .sort(function(a,b){return Number(b.last_seen||0)-Number(a.last_seen||0)})[0]||null
+    var matches=rows.filter(function(x){return x&&x.online&&x.role==='home'&&/imac|mac/i.test(String(x.label||'')+' '+String(x.device_name||'')+' '+String(x.device_kind||''))})
+      ;return matches.length===1?matches[0]:null
   }
   function homeHosts(){
     return ((typeof status!=='undefined'&&status&&status.dj_boards)||[]).filter(function(x){return x&&x.online&&x.role==='home'})
@@ -11839,7 +11839,7 @@ if(djTrustedId&&djTrustedToken){
     $im('imacStudioLevel').onchange=function(){
       var n=Math.max(0,Math.min(150,Number(this.value)||0));
       if(macLocal()){settings.line.level=n;applyChannel('line');saveSettings()}
-      pushSharedDjControls({line_level:n},true,macLocal()?GE_BOARD_ID:(macHost()||{}).id);update()
+      var target=macLocal()?GE_BOARD_ID:(macHost()||{}).id;if(target)pushSharedDjControls({line_level:n},true,target);update()
     };
     update();setInterval(update,1200)
   }
