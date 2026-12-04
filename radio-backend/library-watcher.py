@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 from pathlib import Path
-from rotation_transitions import DEFAULT_CROSSFADE, normalize_crossfade, render_playlist
+from rotation_transitions import DEFAULT_CROSSFADE, normalize_crossfade, render_playlist, playback_mode, album_sort_key
 
 REPO = "grandelement/website"
 REPO_URL = "https://github.com/grandelement/website.git"
@@ -27,6 +27,7 @@ DATA.mkdir(parents=True, exist_ok=True)
 META_REPO = RUNTIME / "repo-meta"
 PLAYLIST = RUNTIME / "playlist.m3u"
 ROTATION = RUNTIME / "rotation.json"
+REFRESH_REQUEST = RUNTIME / "rotation-refresh.request"
 LIBRARY = RUNTIME / "library.json"
 SETTINGS = DATA / "settings.json"
 CUSTOM_PLAYLISTS = DATA / "custom-playlists.json"
@@ -342,14 +343,16 @@ def fetch_library():
     if not songs:
         raise RuntimeError("No Grand Element songs found in the Git tree.")
 
-    return commit_sha, songs, clips
+    music = json.loads(git_run(["show", f"{commit_sha}:config/site-live.json"])).get("music", {})
+    if not isinstance(music, dict):
+        raise RuntimeError("Invalid published Radio settings")
+    return commit_sha, songs, clips, music
 
-def approved_master_paths():
+def approved_master_paths(music):
     # Read owner-published selections from the *same checked-out commit* as
     # the audio tree. Reject missing or malformed approvals, never fall back
     # to the unrestricted all-albums library.
-    raw = git_run(["show", "FETCH_HEAD:config/site-live.json"])
-    rows = json.loads(raw).get("music", {}).get("radioMasterSongPaths")
+    rows = music.get("radioMasterSongPaths")
     if not isinstance(rows, list) or not rows or len(rows) > 10000:
         raise RuntimeError("GE Radio Master Song List is unavailable")
     approved = set()
@@ -361,7 +364,7 @@ def approved_master_paths():
         approved.add(path)
     return approved
 
-def eligible_songs(songs, settings):
+def eligible_songs(songs, settings, music):
     # Preserve the already-curated live Bangers playlist. These tracks were
     # explicitly chosen by the owner; a provisional new Master list must not
     # silently remove Trio/legacy songs during the audio-source migration.
@@ -371,7 +374,7 @@ def eligible_songs(songs, settings):
         return [song for song in songs if song.get("path") in wanted]
 
     # All automatic/default rotations obey the explicit Back Room Master list.
-    approved = approved_master_paths()
+    approved = approved_master_paths(music)
     return [song for song in songs if song.get("path") in approved]
 
 def save_library(commit_sha, songs, clips):
@@ -415,8 +418,9 @@ def save_library(commit_sha, songs, clips):
         "items": items,
     })
 
-def build_rotation(commit_sha, songs, clips, settings):
-    songs = dedupe_songs(eligible_songs(songs, settings))
+def build_rotation(commit_sha, songs, clips, settings, music):
+    songs = dedupe_songs(eligible_songs(songs, settings, music))
+    mode = playback_mode(music.get("radioPlaybackMode"))
     if not songs:
         if settings.get("custom_mix_enabled"):
             raise RuntimeError("The active Custom Mix has no available songs.")
@@ -433,7 +437,7 @@ def build_rotation(commit_sha, songs, clips, settings):
     previous_tail = list(recent_keys[-8:])
 
     for pass_no in range(1, 13):
-        pass_songs = guarded_shuffle(songs, rng, previous_tail, guard=min(8, max(1, len(songs)//4)))
+        pass_songs = sorted(songs, key=album_sort_key) if mode == "album" else guarded_shuffle(songs, rng, previous_tail, guard=min(8, max(1, len(songs)//4)))
         pos = 0
 
         while pos < len(pass_songs):
@@ -442,7 +446,7 @@ def build_rotation(commit_sha, songs, clips, settings):
             pos += block_size
 
             chosen_clip = None
-            if clips and pos <= len(pass_songs):
+            if mode == "shuffle" and clips and len(block) >= 4:
                 choices = [c for c in clips if c["path"] != last_clip_path] or clips
                 chosen_clip = dict(rng.choice(choices))
                 last_clip_path = chosen_clip["path"]
@@ -467,6 +471,7 @@ def build_rotation(commit_sha, songs, clips, settings):
         "commit": commit_sha,
         "legacy": legacy,
         "crossfade_seconds": crossfade,
+        "playback_mode": mode,
         "custom_mix_enabled": bool(settings.get("custom_mix_enabled", False)),
         "custom_mix_id": str(settings.get("custom_mix_id", "") or ""),
         "generated_at": int(time.time()),
@@ -488,6 +493,7 @@ def main():
     last_repo_check = 0.0
     next_retry_at = 0.0
     last_signature = None
+    last_refresh_request = 0
     last_now_seen = 0
 
     while True:
@@ -496,9 +502,11 @@ def main():
             last_now_seen = remember_now(last_now_seen)
             now = time.time()
 
-            if now >= next_retry_at and (cached is None or now - last_repo_check >= CHECK_SECONDS):
+            request_stamp = REFRESH_REQUEST.stat().st_mtime_ns if REFRESH_REQUEST.exists() else 0
+            if now >= next_retry_at and (cached is None or now - last_repo_check >= CHECK_SECONDS or request_stamp > last_refresh_request):
                 try:
                     cached = fetch_library()
+                    last_refresh_request = request_stamp
                     last_repo_check = now
                     next_retry_at = 0.0
                 except Exception as exc:
@@ -516,24 +524,25 @@ def main():
                 time.sleep(2)
                 continue
 
-            commit_sha, songs, clips = cached
+            commit_sha, songs, clips, music = cached
             save_library(commit_sha, songs, clips)
             custom_paths = active_custom_paths(settings)
             custom_sig = ",".join(custom_paths or []) if settings.get("custom_mix_enabled") else ""
             # Updating unrelated website files must not reshuffle a station.
             # A selected song's replacement blob DOES trigger a new rotation,
             # even when its filename and approval remain unchanged.
-            active = eligible_songs(songs, settings)
+            active = eligible_songs(songs, settings, music)
             signature = (
                 json.dumps([(item["path"], item["sha"]) for item in active],sort_keys=True)
                 + "|station=" + json.dumps([(item["path"],item["sha"]) for item in clips],sort_keys=True)
+                + f"|mode={playback_mode(music.get('radioPlaybackMode'))}"
                 + f"|legacy={int(settings['legacy'])}"
                 + f"|custom={int(settings.get('custom_mix_enabled', False))}"
                 + f"|custom_id={settings.get('custom_mix_id','')}"
                 + f"|paths={custom_sig}"
             )
             if not PLAYLIST.exists() or signature != last_signature:
-                build_rotation(commit_sha, songs, clips, settings)
+                build_rotation(commit_sha, songs, clips, settings, music)
                 last_signature = signature
 
         except Exception as exc:

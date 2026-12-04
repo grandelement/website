@@ -1134,7 +1134,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <section aria-label="Website radio playback mode">
         <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
         <select id="brRadioPlaybackMode"><option value="shuffle">SHUFFLE · STATION IDs</option><option value="album">ALBUM · CONSECUTIVE TRACKS</option></select>
-        <p class="brRouteHelp">Shuffle uses the approved Radio songs and GEIDs every 4–6 songs. Album keeps the approved tracks in album order with no inserted IDs. Save publishes the station mode.</p>
+        <p class="brRouteHelp">Shuffle uses the approved Radio songs and GEIDs every 4–6 songs. Album keeps the approved tracks in album order with no inserted IDs. Save publishes the station mode. BLITZ applies the published setting on rotation refresh; CHECK RADIO 1 confirms the loaded mode.</p>
       </section>
       <div id="brRouteRadioAux">
         <h3>LEGACY BLITZ / CLOUDFLARE</h3>
@@ -1791,7 +1791,7 @@ function geDJAuthHeaders(){
   const ownerSession=(function(){try{return sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1')||''}catch(_e){return ''}})();
   if(ownerSession)headers['Authorization']='Bearer '+ownerSession;
   else if(pass||cachedPassword)headers['X-GE-DJ-Key']=pass||cachedPassword;
-  if(id&&trusted){headers['X-GE-DJ-Device-ID']=id;headers['X-GE-DJ-Device-Token']=trusted;}
+  if(!ownerSession&&!headers['X-GE-DJ-Key']&&id&&trusted){headers['X-GE-DJ-Device-ID']=id;headers['X-GE-DJ-Device-Token']=trusted;}
   return headers;
 }
 async function geDJApi(path,payload){
@@ -2977,7 +2977,7 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
    return {ok:true,unchanged:true};
  }
  if(!confirm('SAVE THESE WEBSITE SETTINGS TO GITHUB?\n\n'+paths.join(', ').toUpperCase()+
-   '\n\nPrivate fan records, access codes, original BLITZ DJ and live radio queue will not change.'))
+   '\n\nPrivate fan records and access codes will not change. Publishing Radio playback mode requests a BLITZ rotation refresh.'))
    return {ok:false,cancelled:true};
  const changes={},expected={};
  for(const path of paths){
@@ -3015,8 +3015,13 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
  $('brShuffleButtonStyleStatus').textContent='Published and verified · '+result.commit.slice(0,12);
  if(paths.includes('hiddenText')){geHiddenDirty=false;$('brHiddenStatus').textContent='PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);}
  if(paths.includes('about'))$('brAboutCopyStatus').textContent='ABOUT PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);
+ let rotationNotice='';
+ if(paths.includes('music.radioPlaybackMode')){
+   try{await geDJApi('/control/refresh-rotation',{});rotationNotice=' · BLITZ refresh requested; CHECK RADIO 1 to verify.';}
+   catch(error){rotationNotice=' · BLITZ refresh not confirmed; scheduled Git refresh remains available.';}
+ }
  if(!onlyPath)dirty=false;setStatus('GITHUB SAVE VERIFIED · '+result.commit.slice(0,12)+
-   ' · '+paths.join(', ').toUpperCase()+' · Website Pages deployment follows.');
+   ' · '+paths.join(', ').toUpperCase()+' · Website Pages deployment follows.'+rotationNotice);
  return {ok:true,commit:result.commit,paths};
 };
 // One visible, authenticated GitHub save path. Never use the retired
@@ -4953,6 +4958,7 @@ const backroomVaultManagers=(()=>{
         'BLITZ custom playlist not verified as active';
       output.textContent='BLITZ DJ CONTROL CONNECTED · '+playlist+' · '+active+
         (bangersSelected?' · BANGERS VERIFIED':'')+
+        ' · LOADED MODE: '+(status.playback_mode?String(status.playback_mode).toUpperCase():'NOT VERIFIED')+
         ' · This does not verify live audio or Radio 2 queue parity.';
     }catch(error){
       radio1Playlists=[];onAirSelect.disabled=true;onAirSelect.replaceChildren(new Option('CONNECTION UNAVAILABLE',''));

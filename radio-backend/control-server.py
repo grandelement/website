@@ -30,6 +30,7 @@ DATA = Path(os.environ.get("GE_DATA_DIR", "/app/data"))
 DATA.mkdir(parents=True, exist_ok=True)
 SETTINGS = DATA / "settings.json"
 ROTATION = RUNTIME / "rotation.json"
+REFRESH_REQUEST = RUNTIME / "rotation-refresh.request"
 LIBRARY = RUNTIME / "library.json"
 PLAYLIST = RUNTIME / "playlist.m3u"
 NOW = RUNTIME / "now.json"
@@ -3040,6 +3041,7 @@ class Handler(BaseHTTPRequestHandler):
                 "next": nxt,
                 "coming": coming,
                 "live_active": bool(live_state.get("active", False)),
+                "playback_mode": rot.get("playback_mode"),
             })
             return
 
@@ -3231,6 +3233,8 @@ class Handler(BaseHTTPRequestHandler):
 
             self.json_response({
                 "version": "7.0",
+                "playback_mode": rot.get("playback_mode"),
+                "rotation_commit": rot.get("commit"),
                 "legacy": bool(settings.get("legacy", False)),
                 "crossfade_seconds": normalize_crossfade(settings.get("crossfade_seconds")),
                 "custom_mix_enabled": bool(settings.get("custom_mix_enabled", False)),
@@ -4262,12 +4266,24 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response({"ok": False, "error": str(exc)}, 400)
             return
 
+        if self.path == "/control/refresh-rotation":
+            if not self.require_auth(): return
+            try:
+                # The GitHub-published mode remains authoritative.
+                REFRESH_REQUEST.touch()
+                self.json_response({"ok": True, "refresh_requested": True}, 202)
+            except Exception as exc:
+                self.json_response({"ok": False, "error": str(exc)}, 503)
+            return
+
         if self.path == "/control/reshuffle":
             if not self.require_auth():
                 return
             try:
                 rotation = read_json(ROTATION, {"entries": []})
                 entries = list(rotation.get("entries", []))
+                if rotation.get("playback_mode") == "album":
+                    raise ValueError("Publish SHUFFLE in Back Room before reshuffling the station.")
                 if len(entries) < 3:
                     raise ValueError("Rotation is not ready to reshuffle.")
 

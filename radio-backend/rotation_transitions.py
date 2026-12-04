@@ -1,5 +1,6 @@
 """Canonical automation transition policy for both playlist writers."""
 import math
+import re
 from urllib.parse import quote
 
 DEFAULT_CROSSFADE = 8.0
@@ -50,3 +51,22 @@ def render_playlist(entries, commit_sha, ordinary):
         source = path if entry.get('kind') == 'temp_upload' or path.startswith('/app/runtime/uploads/') else raw_url(commit_sha, path)
         lines.append('annotate:' + ','.join(fields) + ':' + source)
     return '\n'.join(lines) + '\n'
+
+
+# Album order matches the published Grand Element catalog.
+ALBUM_ORDER = ('fundamental groove', 'trio', 'live', 'sessions i', 'sessions ii',
+               'intergy', 'love', 'soul', 'spirit', 'fire', 'aether', 'singles')
+
+
+def playback_mode(value):
+    return 'album' if value == 'album' else 'shuffle'
+
+
+def album_sort_key(song):
+    album = str(song.get('album', '')).strip().lower()
+    rank = ALBUM_ORDER.index(album) if album in ALBUM_ORDER else len(ALBUM_ORDER)
+    path = str(song.get('path', ''))
+    name = path.rsplit('/', 1)[-1]
+    match = re.search(r'(?:^|[_ -])(\d{1,3})(?:[_ -])', name)
+    track = int(match.group(1)) if match else 0
+    return (rank, album, track, path.casefold())
