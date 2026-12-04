@@ -334,7 +334,9 @@ test('Shared audio graph never attaches a suspended context; real playback and t
  assert.equal(main.paused,false);
  permission=true;navigator.userActivation.isActive=true;
  docEvents.click({isTrusted:true,target:{closest(){return null}}});
- await Promise.resolve();await Promise.resolve();
+ // The AudioContext promise crosses the VM boundary. Flush the complete
+ // microtask queue before checking the source attachment, not just two turns.
+ await new Promise(resolve=>setImmediate(resolve));
  assert.equal(sources,1);assert.equal(contexts,1);assert.equal(window.GEAudioGain.getStatus().spectrumReady,true);
  assert.equal(window.GEAudioGain.getSpectrumFrame().bins[0],75);
  mediaEvents.playing();docEvents.touchend({isTrusted:true,target:{closest(){return null}}});
