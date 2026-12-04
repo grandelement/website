@@ -1,0 +1,27 @@
+name: GE LIGHT first-load and production browser verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'light/index.html'
+      - 'index.html'
+      - 'ge-images/images/ge-logo-2.jpg'
+      - 'tests/ge-light-browser.test.mjs'
+      - '.github/workflows/ge-light-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Verify phone, landscape, tablet, desktop and live site
+        env:
+          GE_LIGHT_LIVE_URL: https://www.grandelement.com/light/
+        run: node tests/ge-light-browser.test.mjs

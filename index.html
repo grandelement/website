@@ -231,6 +231,7 @@ Preserve together:
   }
   .sunAbout{ pointer-events:auto; font-weight:900; letter-spacing:.18em; font-size:11px; opacity:.92;
              text-shadow:0 0 14px rgba(150,190,255,.55); cursor:pointer; }
+  #geLightLink{color:#fff;text-decoration:underline;text-underline-offset:3px;padding:4px 8px;line-height:1.2;}
 
   /* HUD near lower sun */
   .sunHUD{
@@ -2883,7 +2884,7 @@ body.autopilot-active #autopilotHUD{display:flex}
 #autopilotCheckin[data-mode="choose"] .autoCard{width:min(620px,94vw)}
 #autopilotCheckin[data-mode="choose"] .autoChoiceGrid button{min-height:68px;font-size:19px;letter-spacing:.075em}
 #autopilotCheckin .autoHint{margin-top:12px;font-size:12px;opacity:.82;line-height:1.35}
-body.autopilot-active #aboutBtn,body.autopilot-active #btnMusic,body.autopilot-active #mini,body.autopilot-active .planet .label{opacity:0!important;pointer-events:none!important}
+body.autopilot-active #aboutBtn,body.autopilot-active #geLightLink,body.autopilot-active #btnMusic,body.autopilot-active #mini,body.autopilot-active .planet .label{opacity:0!important;pointer-events:none!important}
 body.autopilot-active #sunWrap{opacity:1;transition:opacity .16s linear,filter .16s linear}
 body.autopilot-active #fx,body.autopilot-active #fxFront{opacity:.60;transition:opacity 1.5s ease}
 body.autopilot-calm #fx,body.autopilot-calm #fxFront{opacity:.20!important}
@@ -4087,6 +4088,7 @@ body.ge-home-radio-ready #mini #geHomeRadioLink{
     <div class="sun" id="sun" title="Music Player Controls">
       <div class="sunOverlayTop">
         <div class="sunAbout" id="aboutBtn">ABOUT</div>
+        <a class="sunAbout" id="geLightLink" href="./light/" aria-label="GE LIGHT — lightweight site">GE LIGHT</a>
       </div>
 
       <!-- HUD near bottom of the sun -->
