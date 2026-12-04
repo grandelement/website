@@ -481,6 +481,21 @@ hr{border:0;border-top:1px solid #243747;margin:12px 0}
    var el=$(id);if(!el)return;
    el.className='device'+(self?' self':(on?' online':''));
  }
+ var micControlGeneration='',micControlRevision=0,micDragging=false;
+ function homeComputer(){
+   var rows=boardRows(),homes=[],connected=[],i;
+   for(i=0;i<rows.length;i++)if(rows[i]&&rows[i].role==='home'&&rows[i].online&&rows[i].id!==boardId){homes.push(rows[i]);if(rows[i].line_connected)connected.push(rows[i]);}
+   if(connected.length===1)return connected[0];
+   return homes.length===1?homes[0]:null;
+ }
+ function applyMicControl(){
+   var shared=status&&status.dj_controls;if(!shared)return;
+   var generation=String(shared.generation||''),own=shared.mic_controls&&shared.mic_controls[boardId];
+   if(generation!==micControlGeneration){micControlGeneration=generation;micControlRevision=0;}
+   if(!micDragging&&own&&Number(own.revision||0)>micControlRevision){
+     micControlRevision=Number(own.revision);micLevel=clamp(own.level,0,150);applyLiteFx();
+   }
+ }
  function render(){
    if(!status)return;
    $('serverPill').className='pill on';$('serverPill').innerHTML='CONNECTED';
@@ -500,19 +515,16 @@ hr{border:0;border-top:1px solid #243747;margin:12px 0}
      $('liteMicUnavailable').style.display='none';
      $('legacyNote').innerHTML='LIGHTWEIGHT DEVICE MODE · MIC + VIDEO + LIVE METERS + LEVEL + VOICE + ECHO + ON AIR.';
    }
-   updateMicUi();updateVideoUi();
-   var shared=status.dj_controls||{};
-   var level=Number(shared.line_level);
+   applyMicControl();updateMicUi();updateVideoUi();
+   var home=homeComputer(),level=Number(home&&home.line_level!=null?home.line_level:100);
    if(isNaN(level))level=100;
-   $('computerLevel').value=String(level);
+   if(document.activeElement!==$('computerLevel'))$('computerLevel').value=String(level);
    $('computerLevelRead').innerHTML=Math.round(level)+'%';
-   var air=!!shared.line_air;
+   var air=!!(home&&home.line_air);
    $('computerAir').innerHTML=air?'STOP COMPUTER ON AIR':'COMPUTER OFF AIR';
    $('computerAir').className='btn'+(air?' air':'');
-   var home=null,rows=boardRows(),i;
-   for(i=0;i<rows.length;i++){
-     if(rows[i]&&rows[i].role==='home'&&rows[i].online&&rows[i].id!==boardId){home=rows[i];break;}
-   }
+   $('computerAir').disabled=!home||!home.line_connected;
+   $('computerLevel').disabled=!home;
    if(home&&home.line_connected){
      $('computerState').innerHTML='COMPUTER AUDIO SOURCE CONNECTED';
      $('computerMeter').style.width=Math.max(0,Math.min(100,Number(home.line_peak||0)))+'%';
@@ -556,13 +568,14 @@ hr{border:0;border-top:1px solid #243747;margin:12px 0}
      }
    },function(code,d){
      if(code>=200&&code<300&&d){
-       if(d.boards&&status){status.dj_boards=d.boards;render();}
+       if(status){if(d.boards)status.dj_boards=d.boards;if(d.controls)status.dj_controls=d.controls;render();}
        if(d.commands&&d.commands.length)handleBoardCommands(d.commands);
      }
    });
  }
  function sendComputer(values){
-   request('/control/board/control','POST',{board_id:boardId,values:values},function(code,d){
+   var home=homeComputer();if(!home){alert('Select one connected computer before changing LINE.');return;}
+   request('/control/board/control','POST',{board_id:boardId,target_board_id:home.id,values:values},function(code,d){
      if(code>=200&&code<300&&d&&d.controls){
        if(!status)status={};
        status.dj_controls=d.controls;render();
@@ -620,7 +633,7 @@ hr{border:0;border-top:1px solid #243747;margin:12px 0}
  $('loginBtn').onclick=login;
  $('password').onkeypress=function(e){e=e||window.event;if((e.keyCode||e.which)===13)login();};
  $('computerLevel').onchange=function(){var v=Number(this.value)||0;$('computerLevelRead').innerHTML=Math.round(v)+'%';sendComputer({line_level:v});};
- $('computerAir').onclick=function(){var shared=status&&status.dj_controls||{};sendComputer({line_air:!shared.line_air});};
+ $('computerAir').onclick=function(){var home=homeComputer();if(home&&home.line_connected)sendComputer({line_air:!home.line_air});};
  $('refreshBtn').onclick=function(){poll();heartbeat();};
  $('skipBtn').onclick=function(){
    var b=this;b.disabled=true;b.innerHTML='SKIPPING...';
@@ -635,8 +648,8 @@ hr{border:0;border-top:1px solid #243747;margin:12px 0}
  $('liteVideoFlip').onclick=function(){setLiteCameraFacing(cameraFacing==='user'?'environment':'user');};
  $('liteMicAir').onclick=function(){if(micAir)stopLiteAir();else startLiteAir();};
  $('liteMicMute').onclick=function(){micMuted=!micMuted;applyLiteFx();updateMicUi();heartbeat();};
- $('liteMicLevel').oninput=function(){micLevel=clamp(this.value,0,150);$('liteMicLevelRead').innerHTML=Math.round(micLevel)+'%';applyLiteFx();};
- $('liteMicLevel').onchange=function(){heartbeat();};
+ $('liteMicLevel').oninput=function(){micDragging=true;micLevel=clamp(this.value,0,150);$('liteMicLevelRead').innerHTML=Math.round(micLevel)+'%';applyLiteFx();};
+ $('liteMicLevel').onchange=function(){var v=micLevel;request('/control/board/control','POST',{board_id:boardId,values:{mic_level:v}},function(code,d){micDragging=false;if(code>=200&&code<300&&d&&d.controls){if(status)status.dj_controls=d.controls;render();}else alert((d&&d.error)||'Microphone gain sync failed.');heartbeat();});};
  $('liteComp').oninput=function(){compAmount=clamp(this.value,0,100);$('liteCompRead').innerHTML=Math.round(compAmount)+'%';applyLiteFx();};
  $('liteEcho').oninput=function(){echoAmount=clamp(this.value,0,60);$('liteEchoRead').innerHTML=Math.round(echoAmount)+'%';applyLiteFx();};
  $('monitorBtn').onclick=function(){

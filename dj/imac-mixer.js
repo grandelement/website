@@ -364,12 +364,12 @@ function waitForServerAudio(attempt){
   return new Promise(function(resolve){setTimeout(resolve,450)}).then(function(){return waitForServerAudio(attempt+1)});
  });
 }
-function startAir(){
+function startAir(remoteRequested){
  if(busy||air)return;
  if(!localAudioReady()){showLive("NOT READY · Play Ableton and confirm both local meters before LIVE.");return}
  if(!radioAuthorized()){showLive("RADIO DISCONNECTED · Connect to BLITZ first. Local audio stays available.");return}
  if(!w.WebSocket){showLive("LIVE UNAVAILABLE · This browser cannot open WebSocket audio.");return}
- if(!w.confirm("GO LIVE on BLITZ RADIO 1?\n\nThis sends Soundflower stereo audio to BLITZ Radio 1. BLITZ may briefly lower BANGERS while opening the source; the final crossfade happens only after the server confirms incoming audio.\n\nStop the local radio monitor to prevent feedback. Continue?"))return; 
+ if(remoteRequested!==true&&!w.confirm("GO LIVE on BLITZ RADIO 1?\n\nThis sends Soundflower stereo audio to BLITZ Radio 1. BLITZ may briefly lower BANGERS while opening the source; the final crossfade happens only after the server confirms incoming audio.\n\nStop the local radio monitor to prevent feedback. Continue?"))return; 
  if(!claimLiveTab()){
   showLive("LIVE BLOCKED · Another GE DJ Booth tab is preparing or broadcasting LIVE. Return that tab to BANGERS before trying here.");
   return;
@@ -441,9 +441,38 @@ function stopAir(fast,priorError){
    ". Check public radio and retry RETURN TO BANGERS. Do not close this tab.");
  });
 }
+var controlGeneration="",controlRevision=0,lineLevelRevision=0,lineAirRevision=0,heartbeatBusy=false;
+function setLiveGain(v){
+ v=Math.max(0,Math.min(150,Number(v)||0));liveGain=v/100;
+ if(el("liveGain"))el("liveGain").value=String(v);
+ out("liveGainRead",Math.round(v)+"%");
+}
+function applyBoardControls(shared){
+ if(!shared)return;
+ var generation=String(shared.generation||""),revision=Number(shared.revision||0);
+ var own=shared.line_controls&&shared.line_controls[boardId];
+ if(generation!==controlGeneration){
+  controlGeneration=generation;controlRevision=0;lineLevelRevision=0;
+  lineAirRevision=Number(own&&own.air_revision||0);
+ }
+ if(revision<controlRevision)return;
+ controlRevision=revision;
+ if(!own)return;
+ if(Number(own.level_revision||0)>lineLevelRevision){
+  lineLevelRevision=Number(own.level_revision);setLiveGain(own.level);
+ }
+ if(!busy&&Number(own.air_revision||0)>lineAirRevision){
+  lineAirRevision=Number(own.air_revision);
+  if(Number(shared.server_now||Date.now()/1000)-Number(own.air_at||0)<12){
+   if(own.air&&!air&&localOn)startAir(true);
+   else if(!own.air&&(air||dropStarted))stopAir();
+  }
+ }
+}
 function heartbeat(){
  renewLiveTab();
- if(!w.GEImacClassic||!w.GEImacClassic.loggedIn||!w.GEImacClassic.loggedIn())return;
+ if(heartbeatBusy||!w.GEImacClassic||!w.GEImacClassic.loggedIn||!w.GEImacClassic.loggedIn())return;
+ heartbeatBusy=true;
  var input=el("inputs"),names=[];
  if(input)for(var i=1;i<input.options.length&&names.length<12;i++)names.push(input.options[i].textContent);
  var track=stream&&stream.getAudioTracks&&stream.getAudioTracks()[0];
@@ -453,13 +482,15 @@ function heartbeat(){
   channel_state:{
    device_kind:"mac",device_name:"iMac Ableton Focusrite",
    line_connected:localOn,line_air:air,line_source:track&&track.label||"",
-   line_peak:latestPeak,audio_inputs:names,audio_permission:localOn?"granted":"unknown",
+   line_peak:latestPeak,line_level:Math.round(liveGain*100),audio_inputs:names,audio_permission:localOn?"granted":"unknown",
    line_track_state:track&&track.readyState||"none",
    audio_capture_supported:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),
    secure_context:location.protocol==="https:",user_agent:navigator.userAgent||""
   }
  },function(err,data){
+  heartbeatBusy=false;
   if(err)return;
+  if(data&&data.controls)applyBoardControls(data.controls);
   if(data&&data.boards&&el("deviceRoster")){
    var online=data.boards.filter(function(x){return x&&x.online}).map(function(x){return String(x.label||x.device_name||x.role)+" · "+(x.line_air||x.mic_air?"ON AIR":x.line_connected||x.mic_connected?"INPUT READY":"CONNECTED")});
    out("deviceRoster",online.length?online.join(" | "):"No linked GE DJ devices detected yet.");
@@ -488,11 +519,12 @@ function init(){
  el("refreshInputs").onclick=requestDevices;
  el("liveToggle").onclick=function(){if(air)stopAir();else startAir()};
  if(el("testLive"))el("testLive").onclick=testReadiness;
- el("liveGain").oninput=function(){liveGain=Math.max(0,Math.min(1.5,Number(this.value)/100));out("liveGainRead",String(this.value)+"%")};
+ el("liveGain").oninput=function(){setLiveGain(this.value)};
+ el("liveGain").onchange=function(){if(!radioAuthorized())return;api("POST","/control/board/control",{board_id:boardId,target_board_id:boardId,values:{line_level:Math.round(liveGain*100)}},function(err,data){if(err){showLive("GAIN SYNC FAILED · "+String(err.message||err));return}if(data&&data.controls)applyBoardControls(data.controls);heartbeat()})};
  if(el("stopInput"))el("stopInput").onclick=function(){if(air){showLive("Take LIVE off air first.");return}stopLocal();updateLiveButton();out("inputStatus","Recording input disconnected")};
  requestDevices();updateLiveButton();
  radioPoll=setInterval(radioMeter,1200);
- setInterval(heartbeat,5000);
+ setInterval(heartbeat,2500);
  w.addEventListener("beforeunload",function(e){
   if(!air)return;
   // A navigation may cancel network commands and leave the radio muted.
