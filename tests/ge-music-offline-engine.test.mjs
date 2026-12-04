@@ -724,8 +724,8 @@ test('The original two MUSIC top rows are compact and footer icons retain existi
 test('Blue Sun overlaps two-second HUD fades with six-second travel and preserves the six-second hold',()=>{
  const start=html.indexOf('(function createHUDController(){'),end=html.indexOf('// Smart bubble layout:',start);
  const source=html.slice(start,end);
- const classes=new Set(['view-player']);
- const classList={contains:x=>classes.has(x),add:(...x)=>x.forEach(v=>classes.add(v)),remove:(...x)=>x.forEach(v=>classes.delete(v))};
+ const classes=new Set(['view-player']);let classWrites=0,observeBody=null;
+ const classList={contains:x=>classes.has(x),add:(...x)=>{classWrites++;x.forEach(v=>classes.add(v))},remove:(...x)=>{classWrites++;x.forEach(v=>classes.delete(v))}};
  const style={},dataset={},attrs={},events={},storage={},bodyStyles={};let motion=null,timers=[],rectOverride=null,stops=0,reduced=false;
  const frames=new Map();let frameId=0;
  const raf=f=>{frames.set(++frameId,f);return frameId};
@@ -739,10 +739,12 @@ test('Blue Sun overlaps two-second HUD fades with six-second travel and preserve
  const localStorage={getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v};
  const delay=(f,ms)=>{const entry={f,ms};timers.push(entry);return entry};
  const cancel=t=>timers=timers.filter(v=>v!==t);
- const Observer=class{observe(){}};
+ const Observer=class{constructor(callback){observeBody=callback}observe(){}};
  new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending','requestAnimationFrame','cancelAnimationFrame',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{},false,raf,caf);
  const hud=window.GEHUD,tap=()=>events.pointerdown({preventDefault(){}});
  assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
+ // DOMTokenList.remove may emit a class mutation even for an absent token.
+ const beforeObserver=classWrites;observeBody();observeBody();assert.equal(classWrites,beforeObserver);
  hud.hide();assert.equal(motion.options.duration,6000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
  assert.equal(bodyStyles['--ge-hud-fade-duration'],'2000ms');assert.equal(classes.has('hud-revealing'),false);
  motion.onfinish();assert.equal(style.left,'150px');assert.equal(timers.length,0);assert.equal(classes.has('sun-faded'),false);
@@ -752,6 +754,7 @@ test('Blue Sun overlaps two-second HUD fades with six-second travel and preserve
  const returning=motion;tap();assert.equal(motion,returning);assert.equal(stops,1);
  tick(3999);assert.equal(classes.has('hud-revealing'),false);tick(4000);assert.equal(classes.has('hud-revealing'),true);assert.equal(classes.has('hud-hidden'),true);assert.equal(dataset.returning,'1');
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);assert.equal(classes.has('hud-revealing'),false);assert.equal(dataset.returning,undefined);assert.equal(frames.size,0);
+ const afterReturn=classWrites;observeBody();observeBody();assert.equal(classWrites,afterReturn);
  hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
  hud.hide();assert.equal(timers.length,0);motion.onfinish();assert.equal(timers.length,1);assert.equal(timers[0].ms,6000);
  const fade=timers.shift();fade.f();assert.equal(classes.has('sun-faded'),true);

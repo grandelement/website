@@ -5747,7 +5747,9 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function clearSunReturn(){
     sunReturning=false;
-    document.body.classList.remove('hud-revealing');
+    // This function also runs in the body class observer. Removing an absent
+    // token can still emit a class mutation in real DOMs and starve rendering.
+    if(document.body.classList.contains('hud-revealing'))document.body.classList.remove('hud-revealing');
     document.body.style.setProperty('--ge-hud-fade-duration',HUD_FADE_MS+'ms');
     if(floatingSun)delete floatingSun.dataset.returning;
   }
