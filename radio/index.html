@@ -49,7 +49,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261204-hud-fade" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261204-hud-overlap" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -5682,9 +5682,10 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   let shipAutoEnabled=localStorage.getItem('GE_SHIP_AUTO_HIDE_V1')==='1';
   let lastActivity=Date.now();
   let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0;
-  const SUN_GRACE_MS=6000,SUN_CENTER_MS=6000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
+  const SUN_GRACE_MS=6000,SUN_CENTER_MS=6000,HUD_FADE_MS=2000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
   const sunAutoButton=$('sunLabAutoHide');
-  let sunAutoHide=false,sunMotion=null,sunReturning=false;
+  let sunAutoHide=false,sunMotion=null,sunReturning=false,hudRevealFrame=0;
+  document.body.style.setProperty('--ge-hud-fade-duration',HUD_FADE_MS+'ms');
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
   const floatingSun=$('geFloatingSun');
   const floatingSunImg=$('geFloatingSunImg');
@@ -5730,6 +5731,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
 
   function clearSunFade(){if(sunFadeTimer){clearTimeout(sunFadeTimer);sunFadeTimer=0;}}
   function stopSunMotion(keepPosition=false){
+    if(hudRevealFrame){cancelAnimationFrame(hudRevealFrame);hudRevealFrame=0;}
     if(!sunMotion)return;
     const animation=sunMotion;sunMotion=null;
     animation.onfinish=null;
@@ -5745,6 +5747,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function clearSunReturn(){
     sunReturning=false;
+    document.body.classList.remove('hud-revealing');
+    document.body.style.setProperty('--ge-hud-fade-duration',HUD_FADE_MS+'ms');
     if(floatingSun)delete floatingSun.dataset.returning;
   }
   function sunBox(left,top,width,height){
@@ -5755,9 +5759,9 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     for(const key of ['Left','Top','Width','Height'])
       floatingSun.dataset['base'+key]=String(parseFloat(box[key.toLowerCase()]));
   }
-  // One animation owns both directions. The original Sun/EQ children travel
-  // together; the HUD remains hidden until the return flight has completed.
-  function moveSun(target,duration,complete){
+  // One motion controller owns both directions and the overlapping HUD fades.
+  // Keep the floating Sun and its EQ alive until the exact return position.
+  function moveSun(target,duration,complete,revealDuringReturn=false){
     stopSunMotion();
     const from=sunBox(parseFloat(floatingSun.style.left),parseFloat(floatingSun.style.top),
       parseFloat(floatingSun.style.width),parseFloat(floatingSun.style.height));
@@ -5767,6 +5771,22 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(duration<=0||matchMedia('(prefers-reduced-motion: reduce)').matches||!floatingSun.animate){finish();return;}
     sunMotion=floatingSun.animate([from,target],{duration,easing:'ease-in-out',fill:'forwards'});
     sunMotion.onfinish=finish;
+    if(revealDuringReturn){
+      const animation=sunMotion,fadeDuration=Math.min(HUD_FADE_MS,duration);
+      const revealAt=duration-fadeDuration;
+      document.body.style.setProperty('--ge-hud-fade-duration',fadeDuration+'ms');
+      // Follow the same animation clock, including browser suspension. A
+      // canceled or reversed flight must never reveal a later hidden HUD.
+      const watchReveal=()=>{
+        hudRevealFrame=0;
+        if(sunMotion!==animation||!sunReturning)return;
+        if(animation.currentTime!==null&&Number(animation.currentTime)>=revealAt){
+          document.body.classList.add('hud-revealing');
+        }else hudRevealFrame=requestAnimationFrame(watchReveal);
+      };
+      if(revealAt===0)document.body.classList.add('hud-revealing');
+      else hudRevealFrame=requestAnimationFrame(watchReveal);
+    }
   }
   function centerFloatingSun(){
     clearSunFade();
@@ -5800,7 +5820,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     body.classList.remove('sun-faded');
-    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD);
+    moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD,true);
   }
   function positionFloatingSunFromLogo(){
     const logo=$('homeLink');

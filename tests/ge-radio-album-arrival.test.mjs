@@ -182,6 +182,8 @@ try{
    if(!reduced){
     const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===6000));
     assert(moving,'Sun actually animates over six seconds');
+    await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return o>0&&o<.98;},{timeout:2000});
+    assert.equal(await radioFrame.$eval('header h1',e=>getComputedStyle(e).transitionDuration),'2s');
    }
    await radioFrame.waitForFunction(()=>{
     const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
@@ -202,17 +204,16 @@ try{
     });
     assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text');
     await new Promise(resolve=>setTimeout(resolve,3000));
-    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')),true,'Text must remain hidden during travel');
+    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('hud-revealing')),true,'Text remains hidden through the first four seconds of return');
+    await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return document.body.classList.contains('hud-revealing')&&document.body.classList.contains('hud-hidden')&&o>0&&o<.98;},{timeout:3000});
+    const overlap=await radioFrame.$eval('#geFloatingSun',sun=>{const a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);return a?.currentTime});
+    assert(overlap>=3900&&overlap<6000,'Fade-in overlaps final two seconds of the return');
    }
    await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'),{timeout:12000});
    const restored=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,visibility:getComputedStyle(e).visibility}});
-   assert(Math.abs(restored.x-home.x)<2&&Math.abs(restored.y-home.y)<2,'Sun returns to its original location before showing HUD');
-   assert.equal(restored.visibility,'visible','Sun is visible during HUD fade');
-   if(!reduced){
-    await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return o>0&&o<.98;},{timeout:2000});
-    assert.equal(await radioFrame.$eval('header h1',e=>getComputedStyle(e).transitionDuration),'2s');
-   }
-   await radioFrame.waitForFunction(()=>Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:3500});
+   assert(Math.abs(restored.x-home.x)<2&&Math.abs(restored.y-home.y)<2,'Sun returns to its original location');
+   assert.equal(restored.visibility,'visible','Sun is visible at arrival');
+   await radioFrame.waitForFunction(()=>Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:500});
    await radioFrame.click('#sunLabBtn');
    await radioFrame.waitForSelector('#sunLabPanel.show #sunLabAutoHide',{visible:true});
    await radioFrame.click('#sunLabAutoHide');

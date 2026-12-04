@@ -721,31 +721,37 @@ test('The original two MUSIC top rows are compact and footer icons retain existi
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
 });
 
-test('Blue Sun travels six seconds each way, holds six, and keeps text hidden until arrival',()=>{
+test('Blue Sun overlaps two-second HUD fades with six-second travel and preserves the six-second hold',()=>{
  const start=html.indexOf('(function createHUDController(){'),end=html.indexOf('// Smart bubble layout:',start);
  const source=html.slice(start,end);
  const classes=new Set(['view-player']);
  const classList={contains:x=>classes.has(x),add:(...x)=>x.forEach(v=>classes.add(v)),remove:(...x)=>x.forEach(v=>classes.delete(v))};
- const style={},dataset={},attrs={},events={},storage={};let motion=null,timers=[],rectOverride=null,stops=0,reduced=false;
- const floating={style,dataset,dispatchEvent(){stops++},getBoundingClientRect:()=>rectOverride||{left:parseFloat(style.left),top:parseFloat(style.top),width:parseFloat(style.width),height:parseFloat(style.height)},animate:(frames,options)=>{motion={frames,options,cancel(){this.cancelled=true}};return motion}};
+ const style={},dataset={},attrs={},events={},storage={},bodyStyles={};let motion=null,timers=[],rectOverride=null,stops=0,reduced=false;
+ const frames=new Map();let frameId=0;
+ const raf=f=>{frames.set(++frameId,f);return frameId};
+ const caf=id=>frames.delete(id);
+ const tick=ms=>{motion.currentTime=ms;const callbacks=[...frames.values()];frames.clear();callbacks.forEach(f=>f());};
+ const floating={style,dataset,dispatchEvent(){stops++},getBoundingClientRect:()=>rectOverride||{left:parseFloat(style.left),top:parseFloat(style.top),width:parseFloat(style.width),height:parseFloat(style.height)},animate:(frames,options)=>{motion={frames,options,currentTime:0,cancel(){this.cancelled=true}};return motion}};
  const normal={getBoundingClientRect:()=>({left:10,top:20,right:110,bottom:120,width:100,height:100})};
  const elements={geFloatingSun:floating,homeLink:normal,sunLabAutoHide:{setAttribute:(k,v)=>attrs[k]=v,addEventListener:(k,v)=>events[k]=v},hudTap:{addEventListener:(k,v)=>events[k]=v}};
- const doc={body:{classList},querySelector:()=>null};
+ const doc={body:{classList,style:{setProperty:(k,v)=>bodyStyles[k]=v}},querySelector:()=>null};
  const window={GEMusicV5:{state:()=>({open:false})}};
  const localStorage={getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v};
  const delay=(f,ms)=>{const entry={f,ms};timers.push(entry);return entry};
  const cancel=t=>timers=timers.filter(v=>v!==t);
  const Observer=class{observe(){}};
- new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{});
+ new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending','requestAnimationFrame','cancelAnimationFrame',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{},false,raf,caf);
  const hud=window.GEHUD,tap=()=>events.pointerdown({preventDefault(){}});
  assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
  hud.hide();assert.equal(motion.options.duration,6000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
+ assert.equal(bodyStyles['--ge-hud-fade-duration'],'2000ms');assert.equal(classes.has('hud-revealing'),false);
  motion.onfinish();assert.equal(style.left,'150px');assert.equal(timers.length,0);assert.equal(classes.has('sun-faded'),false);
  tap();assert.equal(dataset.returning,'1');assert.equal(motion.options.duration,6000);
  assert.equal(motion.frames[0].left,'150px');assert.equal(motion.frames[1].left,'10px');
  assert.equal(motion.frames[1].top,'20px');assert.equal(classes.has('hud-hidden'),true);
  const returning=motion;tap();assert.equal(motion,returning);assert.equal(stops,1);
- motion.onfinish();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);
+ tick(3999);assert.equal(classes.has('hud-revealing'),false);tick(4000);assert.equal(classes.has('hud-revealing'),true);assert.equal(classes.has('hud-hidden'),true);assert.equal(dataset.returning,'1');
+ motion.onfinish();assert.equal(classes.has('hud-hidden'),false);assert.equal(classes.has('hud-revealing'),false);assert.equal(dataset.returning,undefined);assert.equal(frames.size,0);
  hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
  hud.hide();assert.equal(timers.length,0);motion.onfinish();assert.equal(timers.length,1);assert.equal(timers[0].ms,6000);
  const fade=timers.shift();fade.f();assert.equal(classes.has('sun-faded'),true);
@@ -753,13 +759,15 @@ test('Blue Sun travels six seconds each way, holds six, and keeps text hidden un
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
  hud.hide();const outward=motion;rectOverride={left:80,top:185,width:100,height:100};tap();rectOverride=null;
  assert.equal(outward.cancelled,true);assert.equal(motion.options.duration,3000);assert.equal(motion.frames[0].left,'80px');assert.equal(motion.frames[1].left,'10px');assert.equal(timers.length,0);
+ tick(999);assert.equal(classes.has('hud-revealing'),false);tick(1000);assert.equal(classes.has('hud-revealing'),true);
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
  hud.hide();motion.onfinish();rectOverride={left:200,top:300,width:160,height:160};tap();rectOverride=null;
  assert.equal(motion.frames[0].width,'160px');assert.equal(motion.frames[1].width,'100px');assert.equal(style.transform,'translate3d(0px,0px,0) scale(1)');
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
  hud.hide();const canceled=motion;hud.show();assert.equal(canceled.cancelled,true);assert.equal(canceled.onfinish,null);assert.equal(timers.length,0);
  hud.setSunAutoHide(false);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'0');
- reduced=true;hud.hide();assert.equal(style.left,'150px');tap();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);
+ reduced=true;hud.hide();assert.equal(style.left,'150px');tap();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);assert.equal(frames.size,0);
+ reduced=false;hud.hide();motion.onfinish();tap();tick(4000);assert.equal(classes.has('hud-revealing'),true);hud.resetForView();assert.equal(classes.has('hud-revealing'),false);assert.equal(frames.size,0);
 });
 
 
@@ -781,10 +789,14 @@ test('Radio playback evidence is independent of visuals and rejects silent or st
  audio.currentSrc='old-track';assert.equal(check(true),false);audio.currentSrc=radio2.url;
  liveState.wantedPlayback=false;assert.equal(check(true),false);
 });
-test('HUD fades only its text and control surfaces after the six-second Sun return',()=>{
+test('HUD fades only text and controls during the first and final two seconds of Sun travel',()=>{
  const base=readFileSync('radio/radio-base.css','utf8');
- assert.match(base,/body\.view-player :is\([^\n]+\)\{transition:opacity 2s ease\}/);
+ assert.match(base,/body\.view-player :is\([^\n]+\)\{transition:opacity var\(--ge-hud-fade-duration,2s\) ease\}/);
+ assert.match(base,/hud-hidden:not\(\.hud-revealing\)/);
+ assert.doesNotMatch(base,/hud-hidden[^\n]*transition-duration:\.25s/);
  assert.match(base,/body\.view-player\.hud-hidden #homeLink\{visibility:hidden/);
  assert.match(base,/body\.hud-hidden:not\(\.view-player\) \.wrap/);
- assert.match(html,/moveSun\(sunBox\(home.left,home.top,home.width,home.height\),duration,revealHUD\)/);
+ assert.match(html,/moveSun\(sunBox\(home.left,home.top,home.width,home.height\),duration,revealHUD,true\)/);
+ assert.match(html,/HUD_FADE_MS=2000/);
+ assert.match(html,/const revealAt=duration-fadeDuration/);
 });

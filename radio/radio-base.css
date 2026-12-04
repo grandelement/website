@@ -90,8 +90,9 @@ body.hud-hidden #hudTap{display:block}
 body.hud-hidden:not(.view-player) .wrap{opacity:0;pointer-events:none}
 /* Keep the Sun visible at its return position; fade only the HUD, including
    the utility strip's children (its mobile layout is display:contents). */
-body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition:opacity 2s ease}
-body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){opacity:0!important;pointer-events:none!important;transition-duration:.25s}
+body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition:opacity var(--ge-hud-fade-duration,2s) ease}
+body.view-player.hud-hidden:not(.hud-revealing) :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){opacity:0!important}
+body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){pointer-events:none!important}
 body.view-player.hud-hidden .wrap{pointer-events:none}
 body.view-player.hud-hidden #homeLink{visibility:hidden;pointer-events:none}
 @media(prefers-reduced-motion:reduce){
