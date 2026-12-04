@@ -7,13 +7,14 @@
 (function(w,d){
 "use strict";
 var API="https://radio.grandelement.blitz.cloud";
-var OWNER="imac-live",a=null,stream=null,source=null,processor=null,silent=null,ctx=null,analyser=null,ws=null;
+var OWNER="",a=null,stream=null,source=null,processor=null,silent=null,ctx=null,analyser=null,ws=null;
 var localOn=false,busy=false,air=false,dropStarted=false,lastSignal=0,meterTimer=0,radioPoll=0,liveGain=1,raf=0,bufferedDropping=0,latestPeak=0,boardId="";
 var actualInputName="",selectedInputName="",pcmFrames=0,connectedAt=0,diagnosticTimer=0,meterProbe=0,probeSeen=false,lastPcmFrames=0;
-try{boardId=w.localStorage.getItem("geImacClassicBoardId")||"";if(!boardId){boardId="imac-classic-"+Date.now();w.localStorage.setItem("geImacClassicBoardId",boardId)}}catch(e){boardId="imac-classic"}
+try{boardId=w.localStorage.getItem("geImacClassicBoardId")||"";if(!boardId){boardId="imac-classic-"+Date.now();w.localStorage.setItem("geImacClassicBoardId",boardId)}}catch(e){boardId="imac-classic-"+Date.now()+"-"+Math.floor(Math.random()*1000000)}
+OWNER="imac:"+String(boardId).toLowerCase().replace(/[^a-z0-9._:-]/g,"-").slice(0,75);
 
 // Prevent two copies of the same GE Studio page simultaneously starting a
-// public LIVE session under the shared "imac-live" server owner. The lock lives
+// public LIVE session under this device-specific server owner. The lock lives
 // only in this browser profile and expires if this tab crashes.
 var LIVE_LEASE_KEY="geStudioLiveTabLeaseV1";
 var thisLiveTab="studio-"+Date.now()+"-"+Math.floor(Math.random()*1000000);

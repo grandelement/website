@@ -261,6 +261,7 @@ http {
       proxy_buffering off; proxy_request_buffering off; proxy_connect_timeout 5s;
       proxy_read_timeout 3600s; proxy_send_timeout 3600s; access_log off;
       add_header Access-Control-Allow-Origin $ge_studio_origin always;
+      add_header Access-Control-Expose-Headers "X-GE-Audio-Seq, X-GE-Audio-Rate, X-GE-Audio-Channels" always;
       add_header Vary "Origin" always; add_header Cache-Control "no-store" always;
     }
     location = /control/realtime-ingest {
@@ -275,7 +276,7 @@ http {
       if ($request_method = OPTIONS) {
         add_header Access-Control-Allow-Origin $ge_studio_origin always;
         add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
-        add_header Access-Control-Allow-Headers "Content-Type, X-GE-DJ-Key, X-GE-File-Name" always;
+        add_header Access-Control-Allow-Headers "Content-Type, X-GE-DJ-Key, X-GE-DJ-Device-ID, X-GE-DJ-Device-Token, X-GE-File-Name, X-GE-Board-ID, X-GE-Audio-After, X-GE-Audio-Rate" always;
         add_header Access-Control-Max-Age 86400 always; add_header Vary "Origin" always;
         return 204;
       }
@@ -286,7 +287,8 @@ http {
       proxy_read_timeout 30s; proxy_send_timeout 30s;
       add_header Access-Control-Allow-Origin $ge_studio_origin always;
       add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
-      add_header Access-Control-Allow-Headers "Content-Type, X-GE-DJ-Key, X-GE-File-Name" always;
+      add_header Access-Control-Allow-Headers "Content-Type, X-GE-DJ-Key, X-GE-DJ-Device-ID, X-GE-DJ-Device-Token, X-GE-File-Name, X-GE-Board-ID, X-GE-Audio-After, X-GE-Audio-Rate" always;
+      add_header Access-Control-Expose-Headers "X-GE-Audio-Seq, X-GE-Audio-Rate, X-GE-Audio-Channels" always;
       add_header Vary "Origin" always; add_header Cache-Control "no-store" always;
     }
   }

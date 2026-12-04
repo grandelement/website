@@ -2609,10 +2609,9 @@ function clearLiveReconnect(){
   if(liveState.reconnectTimer){clearTimeout(liveState.reconnectTimer);liveState.reconnectTimer=0;}
 }
 
-// Public station: the existing same-origin Bangers clock, with the GE Backup schedule.
-// Legacy provider recovery is only applicable when static primary is disabled.
+// Radio 1 BLITZ is primary; Radio 2 uses the Cloudflare program, then the static backup.
 const GE_RADIO2_DISABLED=false;
-const GE_STATIC_RADIO_PRIMARY=true;
+const GE_STATIC_RADIO_PRIMARY=false;
 let geRadio1RetryTimer=0,geRadio1RetryAttempts=0;
 // The live BLITZ /wake-radio route still returns 404. Never redirect a
 // listener to that broken route. Their RADIO tap always retries MP3 here.
@@ -2991,8 +2990,18 @@ async function switchToRadio2(reason='radio1_unavailable'){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
   try{
     const sent=Date.now();
-    const program=await preloadStaticRadio();
-    if(!program)throw Error('Local Bangers / backup clock unavailable');
+    let program=null;
+    try{
+      const response=await fetch(RADIO2_PROGRAM,{cache:'no-store',signal:controller.signal});
+      if(response.ok){
+        const body=await response.json(),candidate=body?.program;
+        if(body?.ok&&radio2ProgramKind(candidate)&&Array.isArray(candidate.tracks)&&
+           candidate.tracks.length>=3&&candidate.tracks.every(radio2ValidTrack)&&
+           Number(candidate.cycle_duration_ms)>0&&Number.isFinite(Number(candidate.epoch_utc_ms)))program=candidate;
+      }
+    }catch(error){console.warn('Radio 2 Cloudflare unavailable; checking static fallback',error)}
+    if(!program)program=await preloadStaticRadio();
+    if(!program)throw Error('Cloudflare Bangers / static backup clock unavailable');
     const received=Date.now(),data={ok:true,program,server_now_ms:received};
     const kind=radio2ProgramKind(program);
     if(!data?.ok||program?.format!=='ge-radio-clock-v1'||!kind||
