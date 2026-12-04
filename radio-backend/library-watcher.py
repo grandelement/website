@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 from pathlib import Path
+from rotation_transitions import DEFAULT_CROSSFADE, normalize_crossfade, render_playlist
 
 REPO = "grandelement/website"
 REPO_URL = "https://github.com/grandelement/website.git"
@@ -50,14 +51,14 @@ def atomic_json(path, value):
 def load_settings():
     settings = {
         "legacy": False,
-        "crossfade_seconds": 5.0,
+        "crossfade_seconds": DEFAULT_CROSSFADE,
         "custom_mix_enabled": False,
         "custom_mix_id": "",
     }
     try:
         data = json.loads(SETTINGS.read_text(encoding="utf-8"))
         settings["legacy"] = bool(data.get("legacy", False))
-        settings["crossfade_seconds"] = max(0.0, min(12.0, float(data.get("crossfade_seconds", 5.0))))
+        settings["crossfade_seconds"] = normalize_crossfade(data.get("crossfade_seconds"))
         settings["custom_mix_enabled"] = bool(data.get("custom_mix_enabled", False))
         settings["custom_mix_id"] = str(data.get("custom_mix_id", "") or "")
     except Exception:
@@ -343,32 +344,6 @@ def fetch_library():
 
     return commit_sha, songs, clips
 
-def raw_url(commit_sha, path):
-    encoded = urllib.parse.quote(path, safe="/")
-    return f"https://raw.githubusercontent.com/{REPO}/{commit_sha}/{encoded}"
-
-def q(value):
-    return str(value).replace("\\", "\\\\").replace('"', '\\"')
-
-def annotation(entry, commit_sha, cross=None):
-    fields = [
-        'artist="Grand Element"',
-        f'title="{q(entry["title"])}"',
-        f'album="{q(entry["album"])}"',
-        f'ge_kind="{q(entry["kind"])}"',
-        f'ge_slot="{q(entry["slot"])}"',
-        f'ge_path="{q(entry["path"])}"',
-    ]
-    if entry.get("ascap_work_id"):
-        fields.append(f'ascap_work_id="{q(entry["ascap_work_id"])}"')
-    if entry.get("ascap_title"):
-        fields.append(f'ascap_title="{q(entry["ascap_title"])}"')
-    if entry.get("ascap_status"):
-        fields.append(f'ascap_status="{q(entry["ascap_status"])}"')
-    if cross is not None:
-        fields.append(f'liq_cross_duration="{cross:.1f}"')
-    return "annotate:" + ",".join(fields) + ":" + raw_url(commit_sha, entry["path"])
-
 def approved_master_paths():
     # Read owner-published selections from the *same checked-out commit* as
     # the audio tree. Reject missing or malformed approvals, never fall back
@@ -448,11 +423,10 @@ def build_rotation(commit_sha, songs, clips, settings):
         raise RuntimeError("No eligible Grand Element songs found for the current rotation.")
 
     legacy = bool(settings.get("legacy", False))
-    crossfade = max(0.0, min(12.0, float(settings.get("crossfade_seconds", 5.0))))
+    crossfade = normalize_crossfade(settings.get("crossfade_seconds"))
 
     rng = random.Random(secrets.randbits(128))
     rotation = []
-    playlist_lines = ["#EXTM3U"]
     last_clip_path = None
     slot_counter = 0
     recent_keys = load_recent_played()
@@ -473,27 +447,22 @@ def build_rotation(commit_sha, songs, clips, settings):
                 chosen_clip = dict(rng.choice(choices))
                 last_clip_path = chosen_clip["path"]
 
-            for idx, song in enumerate(block):
+            for song in block:
                 slot_counter += 1
                 entry = dict(song)
                 entry["kind"] = "song"
                 entry["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
-                rotation.append({k: entry[k] for k in ("slot","kind","title","album","path")})
-                short_to_id = chosen_clip is not None and idx == len(block) - 1
-                playlist_lines.append(
-                    annotation(entry, commit_sha, cross=1.2 if short_to_id else crossfade)
-                )
+                rotation.append({k: entry[k] for k in ("slot","kind","title","album","path","ascap_work_id","ascap_title","ascap_status") if k in entry})
 
             if chosen_clip:
                 slot_counter += 1
                 chosen_clip["kind"] = "station_id"
                 chosen_clip["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
                 rotation.append({k: chosen_clip[k] for k in ("slot","kind","title","album","path")})
-                playlist_lines.append(annotation(chosen_clip, commit_sha, cross=1.2))
 
         previous_tail = [song_key(x) for x in pass_songs[-min(8, len(pass_songs)):]]
 
-    atomic_text(PLAYLIST, "\n".join(playlist_lines) + "\n")
+    atomic_text(PLAYLIST, render_playlist(rotation, commit_sha, crossfade))
     atomic_json(ROTATION, {
         "commit": commit_sha,
         "legacy": legacy,

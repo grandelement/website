@@ -23,6 +23,7 @@ except Exception:
     zmq = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from rotation_transitions import normalize_crossfade, raw_url, render_playlist
 
 RUNTIME = Path("/app/runtime")
 DATA = Path(os.environ.get("GE_DATA_DIR", "/app/data"))
@@ -75,7 +76,7 @@ def station_settings():
     raw = read_json(SETTINGS, {})
     return {
         "legacy": bool(raw.get("legacy", False)),
-        "crossfade_seconds": max(0.0, min(30.0, float(raw.get("crossfade_seconds", 5.0) if raw.get("crossfade_seconds", 5.0) is not None else 5.0))),
+        "crossfade_seconds": normalize_crossfade(raw.get("crossfade_seconds")),
         "custom_mix_enabled": bool(raw.get("custom_mix_enabled", False)),
         "custom_mix_id": str(raw.get("custom_mix_id", "") or ""),
     }
@@ -294,7 +295,7 @@ def vault_restore_crossfade():
                 value = raw
         else:
             value = row.get("value_text")
-        seconds = max(0.0, min(30.0, float(value)))
+        seconds = normalize_crossfade(value)
         settings = station_settings()
         settings["crossfade_seconds"] = seconds
         write_json(SETTINGS, settings)
@@ -619,13 +620,6 @@ def match_rotation_track(entries, stream_track):
             return entry
     return None
 
-def q(value):
-    return str(value).replace("\\", "\\\\").replace('"', '\\"')
-
-def raw_url(commit_sha, path):
-    from urllib.parse import quote
-    return f"https://raw.githubusercontent.com/grandelement/website/{commit_sha}/{quote(path, safe='/')}"
-
 TRACK_DURATION_CACHE = {}
 TRACK_DURATION_LOADING = set()
 TRACK_DURATION_LOCK = threading.Lock()
@@ -658,48 +652,11 @@ def track_duration_seconds(commit_sha, path):
             threading.Thread(target=_probe_track_duration, args=(commit_sha, path, key), daemon=True, name="ge-duration-probe").start()
     return 0.0
 
-def annotation(entry, commit_sha, cross=None, fade_in=None, fade_out=None):
-    fields = [
-        'artist="Grand Element"',
-        f'title="{q(entry.get("title",""))}"',
-        f'album="{q(entry.get("album",""))}"',
-        f'ge_kind="{q(entry.get("kind",""))}"',
-        f'ge_slot="{q(entry.get("slot",""))}"',
-    ]
-    if cross is not None:
-        fields.append(f'liq_cross_duration="{cross:.1f}"')
-        fields.append(f'liq_fade_in="{(cross if fade_in is None else fade_in):.1f}"')
-        fields.append(f'liq_fade_out="{(cross if fade_out is None else fade_out):.1f}"')
-        fields.append('liq_fade_in_type="sin"')
-        fields.append('liq_fade_out_type="sin"')
-    path = entry.get("path", "")
-    if entry.get("kind") == "temp_upload" or path.startswith("/app/runtime/uploads/"):
-        source = path
-    else:
-        source = raw_url(commit_sha, path)
-    return "annotate:" + ",".join(fields) + ":" + source
-
-def transition_seconds(outgoing, incoming, ordinary):
-    if outgoing.get("kind") == "station_id" or incoming.get("kind") == "station_id":
-        return min(1.0, ordinary)
-    return ordinary
-
 def rewrite_playlist(rotation):
-    commit_sha = rotation.get("commit", "")
-    entries = rotation.get("entries", [])
-    if not commit_sha or not entries:
-        raise RuntimeError("Rotation is not ready.")
-    crossfade = station_settings().get("crossfade_seconds", 5.0)
-    lines = ["#EXTM3U"]
-    for i, entry in enumerate(entries):
-        previous_entry = entries[(i - 1) % len(entries)]
-        next_entry = entries[(i + 1) % len(entries)]
-        incoming = transition_seconds(previous_entry, entry, crossfade)
-        outgoing = transition_seconds(entry, next_entry, crossfade)
-        lines.append(annotation(entry, commit_sha, cross=outgoing,
-                                fade_in=incoming, fade_out=outgoing))
-    tmp = PLAYLIST.with_suffix(".m3u.tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    content = render_playlist(rotation.get("entries", []), rotation.get("commit", ""),
+                              station_settings()["crossfade_seconds"])
+    tmp = PLAYLIST.with_suffix(".control.m3u.tmp")
+    tmp.write_text(content, encoding="utf-8")
     tmp.replace(PLAYLIST)
 
 def read_temp_uploads():
@@ -3277,7 +3234,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response({
                 "version": "7.0",
                 "legacy": bool(settings.get("legacy", False)),
-                "crossfade_seconds": float(settings.get("crossfade_seconds", 5.0)),
+                "crossfade_seconds": normalize_crossfade(settings.get("crossfade_seconds")),
                 "custom_mix_enabled": bool(settings.get("custom_mix_enabled", False)),
                 "custom_mix_id": str(settings.get("custom_mix_id", "") or ""),
                 "active_playlist_name": active_playlist_name,
@@ -3654,7 +3611,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_auth(): return
             try:
                 body = self.read_body_json()
-                seconds = max(0.0, min(30.0, float(body.get("seconds", 5.0))))
+                seconds = normalize_crossfade(body.get("seconds"))
                 settings = station_settings()
                 settings["crossfade_seconds"] = seconds
                 write_json(SETTINGS, settings)

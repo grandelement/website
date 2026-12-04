@@ -1,0 +1,52 @@
+"""Canonical automation transition policy for both playlist writers."""
+import math
+from urllib.parse import quote
+
+DEFAULT_CROSSFADE = 8.0
+MAX_CROSSFADE = 30.0
+STATION_ID_CROSSFADE = 1.0
+
+
+def normalize_crossfade(value):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return DEFAULT_CROSSFADE
+    if not math.isfinite(value):
+        return DEFAULT_CROSSFADE
+    return max(0.0, min(MAX_CROSSFADE, value))
+
+
+def transition_seconds(outgoing, incoming, ordinary):
+    ordinary = normalize_crossfade(ordinary)
+    if outgoing.get('kind') == 'station_id' or incoming.get('kind') == 'station_id':
+        return min(STATION_ID_CROSSFADE, ordinary)
+    return ordinary
+
+
+def q(value):
+    return str(value).replace('\\', '\\\\').replace('"', '\\"')
+
+
+def raw_url(commit_sha, path):
+    return f'https://raw.githubusercontent.com/grandelement/website/{commit_sha}/{quote(path, safe="/")}'
+
+
+def render_playlist(entries, commit_sha, ordinary):
+    if not commit_sha or not entries:
+        raise RuntimeError('Rotation is not ready.')
+    lines = ['#EXTM3U']
+    for i, entry in enumerate(entries):
+        incoming = transition_seconds(entries[(i - 1) % len(entries)], entry, ordinary)
+        outgoing = transition_seconds(entry, entries[(i + 1) % len(entries)], ordinary)
+        fields = ['artist="Grand Element"']
+        for name, key in [('title','title'), ('album','album'), ('ge_kind','kind'), ('ge_slot','slot'), ('ge_path','path')]:
+            fields.append(f'{name}="{q(entry.get(key, ""))}"')
+        for key in ('ascap_work_id', 'ascap_title', 'ascap_status'):
+            if entry.get(key):
+                fields.append(f'{key}="{q(entry[key])}"')
+        fields.extend([f'liq_cross_duration="{outgoing:.1f}"', f'liq_fade_in="{incoming:.1f}"', f'liq_fade_out="{outgoing:.1f}"', 'liq_fade_in_type="sin"', 'liq_fade_out_type="sin"'])
+        path = entry.get('path', '')
+        source = path if entry.get('kind') == 'temp_upload' or path.startswith('/app/runtime/uploads/') else raw_url(commit_sha, path)
+        lines.append('annotate:' + ','.join(fields) + ':' + source)
+    return '\n'.join(lines) + '\n'

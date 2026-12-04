@@ -30,6 +30,7 @@ ENV GE_DATA_DIR=/app/data
 ENV PYTHONUNBUFFERED=1
 RUN mkdir -p /app/data && chown 1000:1000 /app/data
 
+COPY --chown=1000:1000 radio-backend/rotation_transitions.py /app/rotation_transitions.py
 COPY --chown=1000:1000 --chmod=0755 radio-backend/library-watcher.py /app/library-watcher.py
 COPY --chown=1000:1000 --chmod=0755 radio-backend/control-server.py /app/control-server.py
 COPY --chown=1000:1000 --chmod=0755 radio-backend/personal-preview.py /app/personal-preview.py

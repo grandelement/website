@@ -25,8 +25,9 @@ printf '1.0\n' > /app/runtime/direct.gain
 printf '1.0\n' > /app/runtime/master.gain
 
 ## Persistent station defaults. Existing /app/data settings survive website/backend rebuilds.
+GE_DEFAULT_CROSSFADE="$(PYTHONPATH=/app python3 -c 'from rotation_transitions import DEFAULT_CROSSFADE; print(DEFAULT_CROSSFADE)')" || exit 1
 if [ ! -f "$GE_DATA_DIR/settings.json" ]; then
-  printf '%s\n' '{"legacy": false, "crossfade_seconds": 5.0, "custom_mix_enabled": false, "custom_mix_id": ""}' > "$GE_DATA_DIR/settings.json"
+  printf '{"legacy": false, "crossfade_seconds": %s, "custom_mix_enabled": false, "custom_mix_id": ""}\n' "$GE_DEFAULT_CROSSFADE" > "$GE_DATA_DIR/settings.json"
 fi
 if [ ! -f "$GE_DATA_DIR/custom-playlists.json" ]; then
   if [ -f /app/default-playlists.json ]; then
@@ -90,7 +91,7 @@ end
 # Automation remains the always-running backbone and the private music-only cue.
 automation = playlist(id="radio", mode="normal", reload_mode="watch", prefetch=1, check_next=log_next, "/app/runtime/playlist.m3u")
 automation.on_track(log_song)
-automation = crossfade(duration=5., automation)
+automation = crossfade(duration=${GE_DEFAULT_CROSSFADE}, automation)
 automation = mksafe(automation)
 
 # Liquidsoap owns only the automation bed. The public /stream.mp3 mount is
