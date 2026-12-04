@@ -10,7 +10,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 from pathlib import Path
-from rotation_transitions import DEFAULT_CROSSFADE, normalize_crossfade, render_playlist, playback_mode, album_sort_key
+from rotation_transitions import DEFAULT_CROSSFADE, normalize_crossfade, render_playlist, playback_mode, album_sort_key, station_id_gaps
 
 REPO = "grandelement/website"
 REPO_URL = "https://github.com/grandelement/website.git"
@@ -436,35 +436,29 @@ def build_rotation(commit_sha, songs, clips, settings, music):
     recent_keys = load_recent_played()
     previous_tail = list(recent_keys[-8:])
 
+    gaps = iter(station_id_gaps(len(songs) * 12, rng)) if mode == "shuffle" and clips else iter(())
+    until_id = next(gaps, None)
     for pass_no in range(1, 13):
         pass_songs = sorted(songs, key=album_sort_key) if mode == "album" else guarded_shuffle(songs, rng, previous_tail, guard=min(8, max(1, len(songs)//4)))
-        pos = 0
-
-        while pos < len(pass_songs):
-            block_size = rng.randint(4, 6)
-            block = pass_songs[pos:pos + block_size]
-            pos += block_size
-
-            chosen_clip = None
-            if mode == "shuffle" and clips and len(block) >= 4:
-                choices = [c for c in clips if c["path"] != last_clip_path] or clips
-                chosen_clip = dict(rng.choice(choices))
-                last_clip_path = chosen_clip["path"]
-
-            for song in block:
-                slot_counter += 1
-                entry = dict(song)
-                entry["kind"] = "song"
-                entry["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
-                rotation.append({k: entry[k] for k in ("slot","kind","title","album","path","ascap_work_id","ascap_title","ascap_status") if k in entry})
-
-            if chosen_clip:
-                slot_counter += 1
-                chosen_clip["kind"] = "station_id"
-                chosen_clip["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
-                rotation.append({k: chosen_clip[k] for k in ("slot","kind","title","album","path")})
-
+        for song in pass_songs:
+            slot_counter += 1
+            entry = dict(song)
+            entry["kind"] = "song"
+            entry["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
+            rotation.append({k: entry[k] for k in ("slot","kind","title","album","path","ascap_work_id","ascap_title","ascap_status") if k in entry})
+            if until_id is not None:
+                until_id -= 1
+                if until_id == 0:
+                    choices = [c for c in clips if c["path"] != last_clip_path] or clips
+                    chosen_clip = dict(rng.choice(choices))
+                    last_clip_path = chosen_clip["path"]
+                    slot_counter += 1
+                    chosen_clip["kind"] = "station_id"
+                    chosen_clip["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
+                    rotation.append({k: chosen_clip[k] for k in ("slot","kind","title","album","path")})
+                    until_id = next(gaps, None)
         previous_tail = [song_key(x) for x in pass_songs[-min(8, len(pass_songs)):]]
+
 
     atomic_text(PLAYLIST, render_playlist(rotation, commit_sha, crossfade))
     atomic_json(ROTATION, {

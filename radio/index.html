@@ -2990,19 +2990,19 @@ async function switchToRadio2(reason='radio1_unavailable'){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
   try{
     const sent=Date.now();
-    let program=null;
+    let program=null,serverNow=null;
     try{
       const response=await fetch(RADIO2_PROGRAM,{cache:'no-store',signal:controller.signal});
       if(response.ok){
         const body=await response.json(),candidate=body?.program;
-        if(body?.ok&&radio2ProgramKind(candidate)&&Array.isArray(candidate.tracks)&&
+        if(body?.ok&&candidate?.format==='ge-radio-clock-v1'&&radio2ProgramKind(candidate)&&Array.isArray(candidate.tracks)&&
            candidate.tracks.length>=3&&candidate.tracks.every(radio2ValidTrack)&&
-           Number(candidate.cycle_duration_ms)>0&&Number.isFinite(Number(candidate.epoch_utc_ms)))program=candidate;
+           Number.isFinite(Number(candidate.cycle_duration_ms))&&Number(candidate.cycle_duration_ms)>0&&Number.isFinite(Number(candidate.epoch_utc_ms))){program=candidate;serverNow=Number(body.server_now_ms);}
       }
     }catch(error){console.warn('Radio 2 Cloudflare unavailable; checking static fallback',error)}
     if(!program)program=await preloadStaticRadio();
     if(!program)throw Error('Cloudflare Bangers / static backup clock unavailable');
-    const received=Date.now(),data={ok:true,program,server_now_ms:received};
+    const received=Date.now(),data={ok:true,program,server_now_ms:Number.isFinite(serverNow)?serverNow:(sent+received)/2};
     const kind=radio2ProgramKind(program);
     if(!data?.ok||program?.format!=='ge-radio-clock-v1'||!kind||
       !Array.isArray(program.tracks)||program.tracks.length<3||

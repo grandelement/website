@@ -7,9 +7,14 @@
   return 'dj:'+id;
  }
  function createControlSender(send,canSend,onError){
-  let pending={},inFlight=false;
-  function push(values){Object.assign(pending,values||{});}
+  let pending={},inFlight=false,airStartExpires=0;
+  function push(values){
+   Object.assign(pending,values||{});
+   if(values&&values.line_air===true){if(!canSend()){delete pending.line_air;airStartExpires=0;}else airStartExpires=Date.now()+10000;}
+   else if(values&&values.line_air===false)airStartExpires=0;
+  }
   async function flush(){
+   if(pending.line_air===true&&Date.now()>=airStartExpires)delete pending.line_air;
    if(inFlight||!canSend()||!Object.keys(pending).length)return false;
    inFlight=true;
    const values=pending;pending={};

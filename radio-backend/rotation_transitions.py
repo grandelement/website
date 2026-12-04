@@ -70,3 +70,16 @@ def album_sort_key(song):
     match = re.search(r'(?:^|[_ -])(\d{1,3})(?:[_ -])', name)
     track = int(match.group(1)) if match else 0
     return (rank, album, track, path.casefold())
+
+
+def station_id_gaps(total, rng):
+    """Partition a complete cyclic rotation into 4–6-song intervals."""
+    remaining = int(total)
+    while remaining:
+        choices = [n for n in (4, 5, 6) if remaining >= n and
+                   (remaining - n in (0, 4, 5, 6) or remaining - n >= 8)]
+        if not choices:
+            raise ValueError("Station ID rotation cannot be divided into 4–6-song intervals.")
+        size = rng.choice(choices)
+        yield size
+        remaining -= size
