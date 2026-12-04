@@ -284,17 +284,17 @@ test('one service worker caches essential art, startup code and catalog; not all
  assert.ok(managerVersion&&sw.includes(managerVersion),'Worker and downloader compatibility contract');
 });
 
-test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF persists',()=>{
+test('Sun EQ starts and recovers on iPhone and never stays OFF during playback',()=>{
  const js=readFileSync('radio/live-spectrum.js','utf8');
  const values=new Map();
- function start(){
+ function start(paused=false){
   const handlers={},button={attrs:{},setAttribute(k,v){this.attrs[k]=v}};
-  const audio={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
+  const audio={paused,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',getAttribute(){return this.currentSrc},addEventListener(k,v){handlers[k]=v}};
   let arms=0,state='suspended';
   const window={GEAudioGain:{arm(){arms++;state='running';return true},getStatus(){return {contextState:state,spectrumReady:true}},getSpectrumFrame(){return {bins:new Uint8Array(1024).fill(80),fftSize:2048,sampleRate:44100}}},addEventListener(k,v){handlers[k]=v}};
   const document={hidden:false,getElementById(id){return id==='player'?audio:id==='sunLabBtn'?button:null},addEventListener(k,v){handlers[k]=v}};
   runInNewContext(js,{window,document,navigator:{userAgent:'iPhone',platform:'iPhone',maxTouchPoints:1},location:{search:'',href:BASE,origin:'https://example.test'},localStorage:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)},setInterval:fn=>{handlers.timer=fn},performance:{now:()=>1000},URL,URLSearchParams});
-  return {eq:window.GELiveAudioEQ,button,handlers,arms:()=>arms,interrupt:()=>{state='interrupted'}};
+  return {eq:window.GELiveAudioEQ,button,handlers,audio,arms:()=>arms,interrupt:()=>{state='interrupted'}};
  }
  const first=start();
  assert.equal(first.eq.isEnabled(),true);
@@ -302,10 +302,45 @@ test('Sun EQ starts on iPhone, automatically recovers, and only explicit OFF per
  assert.equal(first.arms(),1);
  assert.equal(first.eq.read().length,256);
  first.interrupt();first.handlers.timer();assert.equal(first.arms(),2);
- first.eq.setEnabled(false);assert.equal(first.button.attrs['aria-pressed'],'false');first.interrupt();first.handlers.playing();
- assert.equal(first.arms(),2);assert.equal(first.eq.read(),null);
- const reopened=start();assert.equal(reopened.eq.isEnabled(),false);assert.equal(reopened.arms(),0);
- reopened.eq.setEnabled(true);assert.equal(reopened.eq.isEnabled(),true);assert.equal(reopened.arms(),1);
+ first.eq.setEnabled(false);assert.equal(first.button.attrs['aria-pressed'],'true');first.interrupt();first.handlers.playing();
+ assert.equal(first.arms(),3);assert.equal(first.eq.read().length,256);
+ first.audio.paused=true;first.eq.setEnabled(false);assert.equal(first.eq.isEnabled(),false);
+ const reopened=start(true);assert.equal(reopened.eq.isEnabled(),false);assert.equal(reopened.arms(),0);
+ reopened.audio.paused=false;reopened.handlers.playing();
+ assert.equal(reopened.eq.isEnabled(),true);assert.equal(reopened.arms(),1);assert.equal(reopened.eq.read().length,256);
+});
+test('Shared audio graph never attaches a suspended context; real playback and trusted tap recover one FFT',async()=>{
+ const js=readFileSync('radio/ge-gate-audio.js','utf8');
+ const mediaEvents={},docEvents={};let contexts=0,sources=0,permission=false;
+ const main={paused:false,ended:false,currentSrc:'https://example.test/ge-music/music/test.mp3',dataset:{},currentTime:1,duration:60,getAttribute(){return this.currentSrc},addEventListener(k,v){mediaEvents[k]=v}};
+ const gain=()=>({value:1,cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}});
+ const node=()=>({gain:gain(),frequency:{value:0},connect(){}});
+ class Context{
+  constructor(){contexts++;this.state='suspended';this.currentTime=1;this.sampleRate=16;this.destination={}}
+  resume(){if(!permission)return new Promise(()=>{});this.state='running';return Promise.resolve()}
+  createGain(){return node()}
+  createBiquadFilter(){return node()}
+  createConvolver(){return node()}
+  createBuffer(ch,length){return {getChannelData(){return new Float32Array(length)}}}
+  createMediaElementSource(el){assert.equal(el,main);assert.equal(this.state,'running');sources++;return node()}
+  createAnalyser(){return {...node(),frequencyBinCount:1024,getByteFrequencyData(a){a.fill(75)}}}
+ }
+ const navigator={userActivation:{isActive:false}};
+ const window={AudioContext:Context};
+ const document={hidden:false,getElementById(id){return id==='player'?main:null},addEventListener(k,v){docEvents[k]=v}};
+ runInNewContext(js,{window,document,navigator,location:{href:BASE,origin:'https://example.test'},URL,Float32Array,Uint8Array});
+ mediaEvents.playing();
+ assert.equal(contexts,1);assert.equal(sources,0);assert.equal(window.GEAudioGain.getStatus().active,false);
+ assert.equal(main.paused,false);
+ permission=true;navigator.userActivation.isActive=true;
+ docEvents.click({isTrusted:true,target:{closest(){return null}}});
+ // The AudioContext promise crosses the VM boundary. Flush the complete
+ // microtask queue before checking the source attachment, not just two turns.
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(sources,1);assert.equal(contexts,1);assert.equal(window.GEAudioGain.getStatus().spectrumReady,true);
+ assert.equal(window.GEAudioGain.getSpectrumFrame().bins[0],75);
+ mediaEvents.playing();docEvents.touchend({isTrusted:true,target:{closest(){return null}}});
+ assert.equal(sources,1);
 });
 test('Sun EQ release contains no old reconnect button and rays start inside the image radius',()=>{
  const js=readFileSync('radio/live-spectrum.js','utf8');
@@ -678,30 +713,43 @@ test('The original two MUSIC top rows are compact and footer icons retain existi
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
 });
 
-test('Blue Sun moves for four seconds then holds six; auto hide is opt-in',()=>{
+test('Blue Sun travels eight seconds each way, holds six, and keeps text hidden until arrival',()=>{
  const start=html.indexOf('(function createHUDController(){'),end=html.indexOf('// Smart bubble layout:',start);
  const source=html.slice(start,end);
  const classes=new Set(['view-player']);
  const classList={contains:x=>classes.has(x),add:(...x)=>x.forEach(v=>classes.add(v)),remove:(...x)=>x.forEach(v=>classes.delete(v))};
- const style={},dataset={},attrs={},events={},storage={};let motion=null,timers=[];
- const floating={style,dataset,animate:(frames,options)=>{motion={frames,options,cancel(){this.cancelled=true}};return motion}};
+ const style={},dataset={},attrs={},events={},storage={};let motion=null,timers=[],rectOverride=null,stops=0,reduced=false;
+ const floating={style,dataset,dispatchEvent(){stops++},getBoundingClientRect:()=>rectOverride||{left:parseFloat(style.left),top:parseFloat(style.top),width:parseFloat(style.width),height:parseFloat(style.height)},animate:(frames,options)=>{motion={frames,options,cancel(){this.cancelled=true}};return motion}};
  const normal={getBoundingClientRect:()=>({left:10,top:20,right:110,bottom:120,width:100,height:100})};
- const elements={geFloatingSun:floating,homeLink:normal,sunLabAutoHide:{setAttribute:(k,v)=>attrs[k]=v,addEventListener:(k,v)=>events[k]=v}};
+ const elements={geFloatingSun:floating,homeLink:normal,sunLabAutoHide:{setAttribute:(k,v)=>attrs[k]=v,addEventListener:(k,v)=>events[k]=v},hudTap:{addEventListener:(k,v)=>events[k]=v}};
  const doc={body:{classList},querySelector:()=>null};
  const window={GEMusicV5:{state:()=>({open:false})}};
  const localStorage={getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v};
  const delay=(f,ms)=>{const entry={f,ms};timers.push(entry);return entry};
  const cancel=t=>timers=timers.filter(v=>v!==t);
  const Observer=class{observe(){}};
- new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:false}),()=>style,delay,cancel,()=>{});
- const hud=window.GEHUD;
+ new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{});
+ const hud=window.GEHUD,tap=()=>events.pointerdown({preventDefault(){}});
  assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
- hud.hide();assert.equal(motion.options.duration,4000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
+ hud.hide();assert.equal(motion.options.duration,8000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
  motion.onfinish();assert.equal(style.left,'150px');assert.equal(timers.length,0);assert.equal(classes.has('sun-faded'),false);
- hud.show();hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
+ tap();assert.equal(dataset.returning,'1');assert.equal(motion.options.duration,8000);
+ assert.equal(motion.frames[0].left,'150px');assert.equal(motion.frames[1].left,'10px');
+ assert.equal(motion.frames[1].top,'20px');assert.equal(classes.has('hud-hidden'),true);
+ const returning=motion;tap();assert.equal(motion,returning);assert.equal(stops,1);
+ motion.onfinish();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);
+ hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
  hud.hide();assert.equal(timers.length,0);motion.onfinish();assert.equal(timers.length,1);assert.equal(timers[0].ms,6000);
  const fade=timers.shift();fade.f();assert.equal(classes.has('sun-faded'),true);
- hud.show();assert.equal(classes.has('hud-hidden'),false);assert.equal(classes.has('sun-faded'),false);
- hud.hide();hud.show();assert.equal(motion.cancelled,true);assert.equal(motion.onfinish,null);assert.equal(timers.length,0);
+ tap();assert.equal(classes.has('sun-faded'),false);assert.equal(classes.has('hud-hidden'),true);
+ motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
+ hud.hide();const outward=motion;rectOverride={left:80,top:185,width:100,height:100};tap();rectOverride=null;
+ assert.equal(outward.cancelled,true);assert.equal(motion.options.duration,4000);assert.equal(motion.frames[0].left,'80px');assert.equal(motion.frames[1].left,'10px');assert.equal(timers.length,0);
+ motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
+ hud.hide();motion.onfinish();rectOverride={left:200,top:300,width:160,height:160};tap();rectOverride=null;
+ assert.equal(motion.frames[0].width,'160px');assert.equal(motion.frames[1].width,'100px');assert.equal(style.transform,'translate3d(0px,0px,0) scale(1)');
+ motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
+ hud.hide();const canceled=motion;hud.show();assert.equal(canceled.cancelled,true);assert.equal(canceled.onfinish,null);assert.equal(timers.length,0);
  hud.setSunAutoHide(false);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'0');
+ reduced=true;hud.hide();assert.equal(style.left,'150px');tap();assert.equal(classes.has('hud-hidden'),false);assert.equal(dataset.returning,undefined);
 });

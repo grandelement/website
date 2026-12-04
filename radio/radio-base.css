@@ -1049,6 +1049,7 @@ body.view-player.portrait-player #liveStatus.show{
 }
 body.view-player.hud-hidden #geFloatingSun{display:block;opacity:1;pointer-events:auto}
 body.view-player.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}
+body.view-player.hud-hidden #geFloatingSun[data-returning='1']{pointer-events:none;cursor:default}
 body.view-ship #geFloatingSun{display:none!important;pointer-events:none!important}
 /* I AM owns the only visible Sun while its private stage is open.
    This overrides the high-z-index, six-second HUD floating Sun on all devices. */
