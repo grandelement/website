@@ -180,8 +180,8 @@ try{
    await radioFrame.evaluate(()=>window.GEHUD.hide());
    await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-hidden'),{timeout:5000});
    if(!reduced){
-    const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===8000));
-    assert(moving,'Sun actually animates over eight seconds');
+    const moving=await radioFrame.$eval('#geFloatingSun',sun=>sun.getAnimations().some(a=>a.effect.getTiming().duration===6000));
+    assert(moving,'Sun actually animates over six seconds');
    }
    await radioFrame.waitForFunction(()=>{
     const sun=document.getElementById('geFloatingSun'),r=sun.getBoundingClientRect();
@@ -197,10 +197,10 @@ try{
    else await radioFrame.click('#geFloatingSun');
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
-      const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===8000);
+      const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);
       return {returning:sun.dataset.returning,hidden:document.body.classList.contains('hud-hidden'),duration:a?.effect.getTiming().duration};
     });
-    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===8000,'Return must be animated without revealing text');
+    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text');
     await new Promise(resolve=>setTimeout(resolve,3000));
     assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')),true,'Text must remain hidden during travel');
    }

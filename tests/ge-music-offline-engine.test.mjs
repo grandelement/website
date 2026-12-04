@@ -713,7 +713,7 @@ test('The original two MUSIC top rows are compact and footer icons retain existi
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
 });
 
-test('Blue Sun travels eight seconds each way, holds six, and keeps text hidden until arrival',()=>{
+test('Blue Sun travels six seconds each way, holds six, and keeps text hidden until arrival',()=>{
  const start=html.indexOf('(function createHUDController(){'),end=html.indexOf('// Smart bubble layout:',start);
  const source=html.slice(start,end);
  const classes=new Set(['view-player']);
@@ -731,9 +731,9 @@ test('Blue Sun travels eight seconds each way, holds six, and keeps text hidden 
  new Function('$','window','document','localStorage','CONFIG','location','URLSearchParams','MutationObserver','innerWidth','innerHeight','matchMedia','getComputedStyle','setTimeout','clearTimeout','setInterval','Event','geSharedAlbumArrivalPending',source)(id=>elements[id],window,doc,localStorage,{HUD_KEY:'hud',HUD_IDLE_MS:1000},{search:''},URLSearchParams,Observer,400,800,()=>({matches:reduced}),()=>style,delay,cancel,()=>{},class{});
  const hud=window.GEHUD,tap=()=>events.pointerdown({preventDefault(){}});
  assert.equal(hud.getSunAutoHide(),false);assert.equal(attrs['aria-pressed'],'false');
- hud.hide();assert.equal(motion.options.duration,8000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
+ hud.hide();assert.equal(motion.options.duration,6000);assert.equal(motion.frames[1].left,'150px');assert.equal(motion.frames[1].top,'350px');
  motion.onfinish();assert.equal(style.left,'150px');assert.equal(timers.length,0);assert.equal(classes.has('sun-faded'),false);
- tap();assert.equal(dataset.returning,'1');assert.equal(motion.options.duration,8000);
+ tap();assert.equal(dataset.returning,'1');assert.equal(motion.options.duration,6000);
  assert.equal(motion.frames[0].left,'150px');assert.equal(motion.frames[1].left,'10px');
  assert.equal(motion.frames[1].top,'20px');assert.equal(classes.has('hud-hidden'),true);
  const returning=motion;tap();assert.equal(motion,returning);assert.equal(stops,1);
@@ -744,7 +744,7 @@ test('Blue Sun travels eight seconds each way, holds six, and keeps text hidden 
  tap();assert.equal(classes.has('sun-faded'),false);assert.equal(classes.has('hud-hidden'),true);
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
  hud.hide();const outward=motion;rectOverride={left:80,top:185,width:100,height:100};tap();rectOverride=null;
- assert.equal(outward.cancelled,true);assert.equal(motion.options.duration,4000);assert.equal(motion.frames[0].left,'80px');assert.equal(motion.frames[1].left,'10px');assert.equal(timers.length,0);
+ assert.equal(outward.cancelled,true);assert.equal(motion.options.duration,3000);assert.equal(motion.frames[0].left,'80px');assert.equal(motion.frames[1].left,'10px');assert.equal(timers.length,0);
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);
  hud.hide();motion.onfinish();rectOverride={left:200,top:300,width:160,height:160};tap();rectOverride=null;
  assert.equal(motion.frames[0].width,'160px');assert.equal(motion.frames[1].width,'100px');assert.equal(style.transform,'translate3d(0px,0px,0) scale(1)');

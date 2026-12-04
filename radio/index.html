@@ -5676,7 +5676,7 @@ window.addEventListener('click',event=>{
   let shipAutoEnabled=localStorage.getItem('GE_SHIP_AUTO_HIDE_V1')==='1';
   let lastActivity=Date.now();
   let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0;
-  const SUN_GRACE_MS=6000,SUN_CENTER_MS=8000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
+  const SUN_GRACE_MS=6000,SUN_CENTER_MS=6000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
   const sunAutoButton=$('sunLabAutoHide');
   let sunAutoHide=false,sunMotion=null,sunReturning=false;
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
@@ -5781,7 +5781,7 @@ window.addEventListener('click',event=>{
     const fullDistance=Math.hypot((innerWidth-home.width)/2-home.left,(innerHeight-home.height)/2-home.top);
     const remaining=Math.hypot(current.left+current.width/2-home.left-home.width/2,current.top+current.height/2-home.top-home.height/2);
     // If tapped during the outward journey, reverse at the current position
-    // instead of jumping to the center or imposing a full eight-second wait.
+    // instead of jumping to the center or imposing a full six-second wait.
     const duration=remaining<1&&Math.abs(current.width-home.width)<1&&Math.abs(current.height-home.height)<1?0:
       interrupted&&fullDistance>1?Math.max(150,SUN_CENTER_MS*Math.min(1,remaining/fullDistance)):SUN_CENTER_MS;
     clearTimeout(manualHideTimer);manualHideTimer=0;
