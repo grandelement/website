@@ -15,7 +15,7 @@ MUSIC = ROOT / "ge-music" / "music"
 CLIPS = ROOT / "ge-music" / "clips"
 RADIO_MANIFEST = ROOT / "radio" / "manifest.json"
 SHOP = ROOT / "support" / "catalog.json"
-AUDIO_EXTS = {".mp3", ".m4a", ".ogg", ".wav"}
+AUDIO_EXTS = {".mp3", ".m4a", ".aac", ".ogg", ".oga", ".wav", ".flac"}
 ORDER = ["Aether", "Fire", "Spirit", "Soul", "Love", "Intergy", "Sessions II",
          "Sessions I", "Live", "Trio", "Fundamental Groove", "Singles"]
 

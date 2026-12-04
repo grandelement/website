@@ -5,12 +5,13 @@
  const $=id=>document.getElementById(id);
  const host=$('brCatalogRouting'),tabs=$('brMusicSections');
  if(!host||!tabs)return;
- const modes=['songs','playlists','refresh','appearance','advanced'];
+ const modes=['songs','playlists','appearance','advanced'];
  let active=null;
  const select=$('brRouteAlbum'),nav=$('brRouteAlbumTabs');
  function showSection(next){
   if(next!==null&&!modes.includes(next))return;
   active=next;
+  if(next!=='songs')window.GE_BACKROOM_CLOSE_CUE_PREVIEW?.();
   for(const mode of modes){
    const panel=host.querySelector('[data-br-music-section-panel="'+mode+'"]');
    const btn=tabs.querySelector('[data-br-music-section="'+mode+'"]');

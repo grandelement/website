@@ -11,14 +11,16 @@ on:
       - ".github/scripts/build_ge_radio_clock.py"
       - ".github/scripts/sync_ge_music_catalog.py"
       - ".github/workflows/ge-radio-clock.yml"
+      - "radio/manifest.json"
+      - "scripts/build-radio-manifest.py"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: ge-radio-clock-manifest
-  cancel-in-progress: true
+  group: ge-radio-clock-manifest-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   manifest:
@@ -28,20 +30,31 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
       - name: Install ffprobe
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Validate and inventory every album for MUSIC and SHOP
-        run: python3 .github/scripts/sync_ge_music_catalog.py
-      - name: Refresh full-library song durations (no Radio schedule changes)
-        run: python3 .github/scripts/build_ge_radio_clock.py
-      - name: Commit manifest only if changed
+      - name: Publish one measured catalog from the latest branch
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
-          git add radio/manifest.json radio/track-durations.json support/catalog.json
-          if git diff --cached --quiet -- radio/manifest.json radio/track-durations.json support/catalog.json; then
-            echo "Music and shop catalogs unchanged."
-            exit 0
-          fi
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Refresh full GE Music and shop catalogs without changing Radio rotation"
-          git push
+          for attempt in 1 2 3; do
+            git fetch origin "$TARGET_BRANCH"
+            git reset --hard FETCH_HEAD
+            git lfs pull
+            python3 .github/scripts/sync_ge_music_catalog.py
+            python3 .github/scripts/build_ge_radio_clock.py
+            git add radio/manifest.json radio/track-durations.json support/catalog.json
+            if git diff --cached --quiet -- radio/manifest.json radio/track-durations.json support/catalog.json; then
+              echo "Music and shop catalogs unchanged."
+              exit 0
+            fi
+            git commit -m "Refresh full GE Music and shop catalogs without changing Radio rotation"
+            if git push origin "HEAD:$TARGET_BRANCH"; then exit 0; fi
+            echo "Branch advanced; regenerate from the latest files instead of pushing stale inventory."
+          done
+          echo "::error::Catalog publish failed after three non-destructive retries."
+          exit 1

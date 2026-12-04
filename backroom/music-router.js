@@ -15,6 +15,7 @@ if(!shared){document.getElementById('brRouteStatus').textContent='Playlist resol
 const DEST_KEYS={front:['frontAlbums'],store:['storeAlbums','storeSongPaths'],player:['playerSongPaths'],radio:['radioSongPaths']};
 let playlists=[],playlistRevision='',assignments={front:'',store:'',player:'',radio:''};
 let entries=[],names=[],view='all',loaded=false,busy=false,serverReady=false,expected=null,baseSignature='';
+let cuePreview=null,cueEnd=null;
 let flags={frontAlbums:new Set(),storeAlbums:new Set(),storeSongPaths:new Set(),playerSongPaths:new Set(),radioSongPaths:new Set()};
 const albumOf=path=>(String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
 const songOf=path=>{
@@ -32,6 +33,86 @@ const songOrder=(a,b)=>order(a.album,b.album)||
  (trackNumber(a.path)-trackNumber(b.path))||
  a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'});
 const status=message=>{$('brRouteStatus').textContent=String(message)};
+const RAW_GITHUB='https://raw.githubusercontent.com/grandelement/website/';
+function readCues(manifest,path){
+ const cues=manifest?.cueTracks?.[path];
+ if(!Array.isArray(cues)||cues.length<2||cues[0]?.start_ms!==0||
+   !cues.every((c,i)=>typeof c?.title==='string'&&c.title.trim()&&Number.isSafeInteger(c.start_ms)&&
+     c.start_ms>=0&&(i===0||c.start_ms>cues[i-1].start_ms)))return [];
+ return cues.map(c=>({title:c.title,start_ms:c.start_ms}));
+}
+async function readManifest(ref='main',allowPublished=false,expectedCount=null){
+ const urls=[RAW_GITHUB+encodeURIComponent(ref)+'/radio/manifest.json?fresh='+Date.now()];
+ if(allowPublished)urls.push('../radio/manifest.json?router='+Date.now());
+ const errors=[];
+ for(const url of urls){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+   if(!response.ok)throw Error('Manifest HTTP '+response.status);
+   const manifest=await response.json();
+   if(!Array.isArray(manifest.files)||!manifest.files.length)throw Error('Invalid music manifest.');
+   if(Number.isSafeInteger(expectedCount)&&manifest.files.length!==expectedCount)
+    throw Error('GitHub inventory has not reached the expected revision.');
+   return manifest;
+  }catch(error){errors.push(String(error.message||error));}
+  finally{clearTimeout(timer);}
+ }
+ throw Error(errors.join(' / ')||'Music manifest unavailable.');
+}
+function cueTime(ms){
+ const seconds=Math.floor(ms/1000);
+ return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0');
+}
+function closeCuePreview(){
+ const panel=$('brRouteCuePreview'),audio=$('brRouteCueAudio');
+ if(panel.hidden)return;
+ cuePreview=null;cueEnd=null;
+ audio.pause();audio.removeAttribute('src');audio.load();panel.hidden=true;
+}
+window.GE_BACKROOM_CLOSE_CUE_PREVIEW=closeCuePreview;
+function renderCuePreview(){
+ const audio=$('brRouteCueAudio'),buttons=$('brRouteCueButtons'),out=$('brRouteCueStatus');
+ if(!cuePreview)return;
+ const duration=Number(audio.duration)*1000,ready=Number.isFinite(duration)&&duration>cuePreview.cues.at(-1).start_ms;
+ buttons.replaceChildren();
+ for(const [index,cue] of cuePreview.cues.entries()){
+  const button=document.createElement('button');button.type='button';
+  const next=cuePreview.cues[index+1],end=next?.start_ms??(ready?Math.round(duration):null);
+  button.textContent=cue.title+' · '+cueTime(cue.start_ms)+' → '+(end===null?'END':cueTime(end));
+  button.disabled=!ready;
+  button.addEventListener('click',()=>{
+   cueEnd=end/1000;
+   try{audio.currentTime=cue.start_ms/1000;const playback=audio.play();
+    out.textContent='TESTING '+cue.title+' · '+cueTime(cue.start_ms)+' to '+cueTime(end);
+    Promise.resolve(playback).catch(error=>{cueEnd=null;out.textContent='PLAY FAILED · '+String(error.message||error)});
+   }catch(error){cueEnd=null;out.textContent='PLAY FAILED · '+String(error.message||error)}
+  });
+  buttons.append(button);
+ }
+ out.textContent=ready?'MASTER LOADED · '+cueTime(Math.round(duration))+' · Choose a cue to test.':
+  Number.isFinite(duration)?'INVALID CUES · Last cue must precede the end of the actual master.':'LOADING MASTER AUDIO METADATA…';
+}
+function openCuePreview(row){
+ closeCuePreview();cuePreview=row;cueEnd=null;
+ $('brRouteCueTitle').textContent=row.title+' · '+row.cues.length+' CUE MARKERS';
+ const panel=$('brRouteCuePreview'),audio=$('brRouteCueAudio');panel.hidden=false;
+ audio.src='../'+row.path.split('/').map(encodeURIComponent).join('/');
+ renderCuePreview();audio.load();
+ panel.scrollIntoView({block:'nearest'});
+}
+$('brRouteCueClose').addEventListener('click',closeCuePreview);
+$('brRouteCueAudio').addEventListener('loadedmetadata',renderCuePreview);
+$('brRouteCueAudio').addEventListener('error',()=>{
+ if(cuePreview)$('brRouteCueStatus').textContent='MASTER AUDIO UNAVAILABLE · The new recording may not have reached the website yet.';
+});
+$('brRouteCueAudio').addEventListener('timeupdate',()=>{
+ const audio=$('brRouteCueAudio');
+ if(cueEnd!==null&&audio.currentTime>=cueEnd){
+  const end=cueEnd;cueEnd=null;audio.pause();audio.currentTime=end;
+  $('brRouteCueStatus').textContent='CUE COMPLETE · '+cueTime(Math.round(end*1000));
+ }
+});
 const sorted=key=>[...flags[key]].sort();
 function resolved(){
  return shared.resolve({
@@ -152,7 +233,9 @@ function toggle(kind,value,aria){
  label.title=aria+' · '+value;
  const input=document.createElement('input');input.type='checkbox';input.checked=effective(kind).has(value);
  const destination=Object.keys(DEST_KEYS).find(d=>DEST_KEYS[d].includes(kind));
- input.disabled=!!assignments[destination];
+ const pendingCue=kind==='radioSongPaths'&&entries.some(row=>row.path===value&&row.cues?.length)&&!effective(kind).has(value);
+ input.disabled=!!assignments[destination]||pendingCue;
+ if(pendingCue)label.title='Private cue test available; on-air cue approval pending.';
  input.setAttribute('aria-label',aria+' '+value);
  input.addEventListener('change',()=>{if(input.checked)flags[kind].add(value);else flags[kind].delete(value);updateCount()});
  label.append(input);return label;
@@ -167,7 +250,10 @@ function albumGroupToggle(kind,album,songs,word){
  box.checked=checked===songs.length;box.indeterminate=checked>0&&checked<songs.length;
  box.setAttribute('aria-label',word+' for all songs on '+album);
  box.addEventListener('change',()=>{
-  for(const row of songs){if(box.checked)flags[kind].add(row.path);else flags[kind].delete(row.path);}
+  for(const row of songs){
+   if(box.checked){if(kind!=='radioSongPaths'||!row.cues?.length||flags[kind].has(row.path))flags[kind].add(row.path);}
+   else flags[kind].delete(row.path);
+  }
   render();
  });
  label.append(word+' ',box);return label;
@@ -204,6 +290,11 @@ function render(){
   if(view!=='front')for(const row of songs){
    const line=document.createElement('div');line.className='brRouteSong';line.style.gridTemplateColumns=grid;
    const label=document.createElement('span');label.className='brRouteName';label.textContent=row.title;label.title=row.path;
+   if(row.cues?.length){
+    const button=document.createElement('button');button.type='button';button.className='brRouteCueOpen';
+    button.textContent='TEST '+row.cues.length+' CUES';button.setAttribute('aria-label','Test cue markers for '+row.title);
+    button.addEventListener('click',()=>openCuePreview(row));label.append(button);
+   }
    line.append(label);
    for(const kind of cols)line.append(toggle(kind,row.path,kind==='radioSongPaths'?'Approve Radio Shuffle':kind==='playerSongPaths'?'Show in Music Player':'Show in Store'));
    group.append(line);
@@ -221,18 +312,15 @@ function setView(next){
  // Advanced station tools have their own panel, independent of catalog filters.
  render();
 }
-async function load(force=false){
- if(busy)return;
- if(changed()&&!force&&!confirm('Discard unsaved master checkboxes and refresh?'))return;
- busy=true;$('brRouteRefresh').disabled=true;$('brRouteRebuild').disabled=true;$('brRouteSave').disabled=true;
+async function load(force=false,freshManifest=null){
+ if(busy)return false;
+ if(changed()&&!force&&!confirm('Discard unsaved master checkboxes and refresh?'))return false;
+ busy=true;$('brRouteRefresh').disabled=true;$('brRouteSave').disabled=true;
  status('READING MASTER MUSIC MANIFEST…');
  try{
-  const response=await fetch('../radio/manifest.json?router='+Date.now(),{cache:'no-store'});
-  if(!response.ok)throw Error('Manifest HTTP '+response.status);
-  const manifest=await response.json();
-  if(!Array.isArray(manifest.files))throw Error('Invalid music manifest.');
+  const manifest=freshManifest||await readManifest('main',true);
   entries=[...new Set(manifest.files.filter(path=>typeof path==='string'&&SONG.test(path)&&!path.includes('..')))]
-   .map(path=>({path,album:albumOf(path),title:songOf(path)}))
+   .map(path=>({path,album:albumOf(path),title:songOf(path),cues:readCues(manifest,path)}))
    .sort(songOrder);
   if(!entries.length)throw Error('No committed song files. Settings were not changed.');
   names=[...new Set(entries.map(row=>row.album))].sort(order);
@@ -268,8 +356,9 @@ async function load(force=false){
   }
   useRecord(record);loaded=true;render();
   if(serverReady)status('READY · '+entries.length+' MUSIC FILES · ONE PUBLISHED MASTER.');
- }catch(error){loaded=false;status('NOT LOADED · '+String(error.message||error))}
- finally{busy=false;$('brRouteRefresh').disabled=false;$('brRouteRebuild').disabled=false;updateCount()}
+  return true;
+ }catch(error){status('NOT LOADED · '+String(error.message||error));return false}
+ finally{busy=false;$('brRouteRefresh').disabled=false;updateCount()}
 }
 async function saveCheckedPlaylist(){
  if(busy)return;
@@ -362,6 +451,8 @@ async function save(){
   storeSongPaths:[...now.storeSongPaths],playerSongPaths:[...now.playerSongPaths],
   radioSongPaths,assignments:{...assignments}};
  if(!routing.radioSongPaths.length){status('NOT SAVED · Retain at least one RADIO track.');return;}
+ const pendingCues=entries.filter(row=>row.cues?.length&&routing.radioSongPaths.includes(row.path)&&!oldRadio.includes(row.path));
+ if(pendingCues.length){status('NOT SAVED · '+pendingCues.map(row=>row.title).join(', ')+' · Test the master cues first; independent on-air cue playback is not verified. Other Radio selections remain unchanged.');return;}
  if(!confirm('PUBLISH FRONT / STORE / PLAYER / RADIO CHECKBOXES?\n\nThis changes public music routing and the website Radio rotation in one GitHub commit. It does not change payments or the separate legacy BLITZ DJ queue.'))return;
  busy=true;$('brRouteSave').disabled=true;status('SAVING ALL MUSIC DESTINATIONS…');
  try{
@@ -376,19 +467,23 @@ async function save(){
  }catch(error){status('NOT SAVED · '+String(error.message||error))}
  finally{busy=false;updateCount()}
 }
-async function rebuild(){
+async function refreshCatalog(){
  if(busy)return;
- if(changed()&&!confirm('Discard unsaved routing changes before rebuilding the manifest?'))return;
- if(!confirm('REBUILD THE MUSIC MANIFEST FROM THE FILES IN GITHUB?\n\nThis will not change audio files, playlists, purchases or the live DJ program.'))return;
- busy=true;$('brRouteRebuild').disabled=true;status('SCANNING GITHUB MUSIC FILES…');
+ if(changed()&&!confirm('Discard unsaved master checkboxes and refresh?'))return;
+ busy=true;$('brRouteRefresh').disabled=true;$('brRouteSave').disabled=true;
+ status('SCANNING GITHUB MUSIC FILES…');
  try{
+  // One owner action scans the actual repository, rebuilds only if necessary,
+  // then reads the exact resulting GitHub revision, never stale Pages HTML.
   const result=await ownerApi('POST',{action:'rebuild_manifest'});
+  const manifest=await readManifest(result.commit||'main',false,Number(result.count));
+  closeCuePreview();
   busy=false;
-  await load(true);
-  status('MANIFEST '+(result.unchanged?'CURRENT':'REBUILT')+' · '+result.count+' FILES'+
-   (result.commit?' · '+result.commit.slice(0,12):'')+' · If GitHub Pages still shows the older list, press REFRESH again.');
- }catch(error){status('MANIFEST NOT REBUILT · '+String(error.message||error))}
- finally{busy=false;$('brRouteRebuild').disabled=false}
+  if(await load(true,manifest)&&serverReady)
+   status('GITHUB CATALOG '+(result.unchanged?'CURRENT':'UPDATED')+' · '+entries.length+' MUSIC FILES'+
+    (result.commit?' · '+result.commit.slice(0,12):'')+' · READY');
+ }catch(error){status('REFRESH FAILED · '+String(error.message||error)+' · Existing choices retained.')}
+ finally{busy=false;$('brRouteRefresh').disabled=false;updateCount()}
 }
 // Existing station and playlist controls are mounted in their dedicated panels.
 // Public Player settings remain in WEBSITE.
@@ -449,15 +544,15 @@ $('brRouteEditPlaylists').addEventListener('click',()=>{
   if(editor){editor.open=true;editor.scrollIntoView({block:'start',behavior:'smooth'});}
   else status('The shared GitHub playlist editor could not be found. Refresh Back Room.');
 });
-$('brRouteRefresh').addEventListener('click',()=>void load());
+$('brRouteRefresh').addEventListener('click',()=>void refreshCatalog());
 $('brRouteSave').addEventListener('click',()=>void save());
-$('brRouteRebuild').addEventListener('click',()=>void rebuild());
 $('brRouteSearch').addEventListener('input',render);
 $('brRouteAlbum').addEventListener('change',render);
 root.querySelectorAll('[data-route-view]').forEach(button=>button.addEventListener('click',()=>setView(button.dataset.routeView)));
 const prior=window.GE_BACKROOM_TAB_SELECTED;
 window.GE_BACKROOM_TAB_SELECTED=tab=>{
  prior?.(tab);
+ if(tab!=='radio')closeCuePreview();
  if(tab==='radio'&&token()&&(!loaded||!changed()))void load(true);
 };
 window.GE_BACKROOM_ROUTER_LOAD=()=>{if(token()&&!loaded)void load()};

@@ -715,8 +715,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261123-album-order-playlist-save-v1">
-<link rel="stylesheet" href="./owner-unified-ui.css?v=20261128-radio55-nav">
+<link rel="stylesheet" href="./music-router.css?v=20261204-catalog-cues">
+<link rel="stylesheet" href="./owner-unified-ui.css?v=20261204-catalog-cues">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261130-gear-finance-hidden">
 </head>
@@ -1035,7 +1035,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <nav id="brMusicSections" class="brMusicSectionTabs" role="tablist" aria-label="Choose Music section">
       <button type="button" role="tab" id="brMusicSectionSongs" data-br-music-section="songs" aria-selected="false" aria-controls="brRouteSongSection">CATALOG</button>
       <button type="button" role="tab" id="brMusicSectionPlaylists" data-br-music-section="playlists" aria-selected="false" aria-controls="brRoutePlaylistSection">PLAYLISTS</button>
-      <button type="button" role="tab" id="brMusicSectionRefresh" data-br-music-section="refresh" aria-selected="false" aria-controls="brRouteRefreshSection">REFRESH</button>
       <button type="button" role="tab" id="brMusicSectionAppearance" data-br-music-section="appearance" aria-selected="false" aria-controls="brRouteAppearanceSection">APPEARANCE</button>
       <button type="button" role="tab" id="brMusicSectionAdvanced" data-br-music-section="advanced" aria-selected="false" aria-controls="brRouteAdvancedSection">ADVANCED / BLITZ</button>
     </nav>
@@ -1097,18 +1096,21 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <select id="brRouteAlbum" aria-label="Filter songs by album"><option value="">ALL ALBUMS</option></select>
       <output id="brRouteCounts"></output>
     </div>
+    <div class="brRouteActions">
+      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
+      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
+    </div>
+    <section id="brRouteCuePreview" aria-label="Master recording cue test" hidden>
+      <div class="brRouteCueHeader"><strong id="brRouteCueTitle"></strong><button type="button" id="brRouteCueClose">CLOSE</button></div>
+      <p class="brRouteHelp">Audition individual sections of the same original recording. This is a private test, not a Radio broadcast.</p>
+      <audio id="brRouteCueAudio" controls preload="metadata" playsinline></audio>
+      <div id="brRouteCueButtons"></div>
+      <p id="brRouteCueStatus" role="status" aria-live="polite"></p>
+    </section>
     <nav id="brRouteAlbumTabs" class="brRouteAlbumTabs" aria-label="Jump to an album" role="group"></nav>
     <div id="brRouteMatrix" class="brRouteMatrix" data-view="all">
       <div id="brRouteStickyHead" class="brRouteStickyHead" aria-hidden="true"></div>
       <div id="brRouteSongList"></div>
-    </div>
-    </div>
-    <div id="brRouteRefreshSection" data-br-music-section-panel="refresh" role="tabpanel" aria-labelledby="brMusicSectionRefresh" hidden>
-      <p class="brRouteHelp">Refresh published selections, or rebuild the music manifest after adding files.</p>
-    <div class="brRouteActions">
-      <button type="button" id="brRouteRefresh">REFRESH</button>
-      <button type="button" id="brRouteRebuild">UPDATE MANIFEST</button>
-      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
     </div>
     </div>
     <div id="brRouteAppearanceSection" data-br-music-section-panel="appearance" role="tabpanel" aria-labelledby="brMusicSectionAppearance" hidden>
@@ -6071,8 +6073,8 @@ $('gatePassword').focus();
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
-<script src="./music-router.js?v=20261128-radio55-nav"></script>
-<script src="./music-section-nav.js?v=20261128-radio55-nav"></script>
+<script src="./music-router.js?v=20261204-catalog-cues"></script>
+<script src="./music-section-nav.js?v=20261204-catalog-cues"></script>
 <script src="./save-center.js?v=20261130-gear-finance-hidden"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
