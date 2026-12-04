@@ -262,7 +262,7 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  assert.deepEqual(harness.frames[3].levels,[0,0,0]);
  assert.ok(harness.frames[3].history.some(frame=>frame.levels[0]===.8));
  assert.match(radio,/const on=sunEnabledModes\.size>0;/);
- assert.match(radio,/if\(!on\)for\(const key of mode==='spectrum'\?\['spectrum','rainbow'\]:\[mode\]\)\{const layer=sunRenderLayers.get\(key\);if\(layer\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(key\);\}\}/);
+ assert.match(radio,/if\(!on&&!sunEnabledModes\.has\(mode\)\)for\(const key of mode==='spectrum'\?\['spectrum','rainbow'\]:\[mode\]\)\{const layer=sunRenderLayers.get\(key\);if\(layer\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(key\);\}\}/);
 });
 
 test('ordinary online listening prefers downloaded recordings; explicit reload replaces only the selected canonical file',()=>{

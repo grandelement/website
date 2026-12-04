@@ -186,8 +186,10 @@ html.ge-site-ui #btnMusic::before{content:'♫ ';font-size:1.1em}
 /* Pinch zoom is optional on the physics universe, but never degrades the
    game interactions; visitors can toggle it in the language/accessibility menu. */
 html.ge-site-ui.ge-access-zoom:not(:has(body.game-mode-active)),
-html.ge-site-ui.ge-access-zoom body:not(.game-mode-active){
- touch-action:pinch-zoom!important;
+html.ge-site-ui.ge-access-zoom body:not(.game-mode-active),
+html.ge-radio-ui.ge-access-zoom,
+html.ge-radio-ui.ge-access-zoom body{
+ touch-action:pan-x pan-y pinch-zoom!important;
 }
 html.ge-site-ui.ge-access-zoom body:not(.game-mode-active) :is(#fx,#fxFront,#planets,.planet,#sunWrap,#siteBackground,#gameBackground){
  touch-action:pinch-zoom!important;

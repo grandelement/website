@@ -6,7 +6,7 @@ const music=await read('../radio/ge-music-v5.js');
 const radio=await read('../radio/index.html');
 const backroom=await read('../backroom/index.html');
 new Script(music,{filename:'ge-music-v5.js'});
-assert.match(radio,/ge-music-v5\.js\?v=20261124-album-layout-v771/);
+assert.match(radio,/ge-music-v5\.js\?v=[a-z0-9-]+/i,'Radio loads the maintained versioned Music module');
 assert.match(backroom,/<option value="planets-touch">PLANETS TOUCHING<\/option>/);
 assert.match(backroom,/<option value="planets-gap">PLANETS WITH GAP<\/option>/);
 assert.match(music,/universe\.dataset\.mode=albumUniverseMode/);
