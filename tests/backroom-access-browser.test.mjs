@@ -145,6 +145,16 @@ try{
  assert.equal(await page.$eval('#brPlaylistSave',el=>el.getBoundingClientRect().height>0),true);
  await page.click('#brMusicSectionSongs');
  assert.equal(await page.$eval('#brPlaylistPicker',el=>el.hidden),true);
+ assert.equal(await page.$eval('#brGeneralPublicAccess',el=>el.getBoundingClientRect().height),0,'Unrelated public settings must not show beneath Music');
+ await page.waitForFunction(()=>document.querySelectorAll('#brRouteSongList .brPlaylistAlbumGroup').length>0);
+ const routeRows=await page.evaluate(()=>[...document.querySelectorAll('#brRouteSongList .brPlaylistAlbumHead')].map(row=>{
+   const box=row.querySelector('input'),rr=row.getBoundingClientRect(),br=box.getBoundingClientRect();
+   return {count:row.querySelectorAll('input').length,right:rr.right-br.right,height:rr.height};
+ }));
+ assert.ok(routeRows.length>1&&routeRows.every(row=>row.count===1&&row.right<24&&row.height<=40),'Catalog rows must match Playlist geometry');
+ assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumSongs')].every(body=>body.hidden)),'Catalog albums start collapsed');
+ await page.click('#brRouteViews [data-route-view="player"]');
+ assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumHead')].every(row=>row.querySelectorAll('input').length===1)),'Player routing uses one checkbox column');
  assert.equal(await page.$eval('#brContextRow #brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
  await page.click('#brMusicSectionAdvanced');
  assert.equal(await page.$eval('#brContextRow',el=>el.hidden),true);

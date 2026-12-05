@@ -56,7 +56,7 @@ const critical={
  originalBlitz:back.includes("geDJApi('/control/playlists'"),
  cssFileLoaded:back.includes('save-center.css'),
  jsFileLoaded:back.includes('save-center.js'),
- newStyleScoped:css.includes('#backroomMain #backroomTabs > #brTopSave') && css.includes('grid-template-columns:repeat(7,minmax(0,1fr))') && back.includes("const primaryTabs=['website','radio','gear','finance','access','fans']")
+ newStyleScoped:css.includes('#backroomMain #brTopSave') && css.includes('--br-button-height:33px') && css.includes('#brCategoryRow,#brSubcategoryRow') && back.includes("access:{label:'ACCESS',tabs:['access','fans']}")
 };
 const result={reports,critical};
 console.log('GE SITE CSS / BUTTON AUDIT',JSON.stringify(result,null,2));
