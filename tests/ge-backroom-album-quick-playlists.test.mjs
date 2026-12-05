@@ -136,3 +136,15 @@ failRead=true;
 assert.equal(await vctx.reload(),false);assert.equal(vctx.playlists.length,1);assert.equal(chooser.hidden,false);
 assert.equal(visibilityWrites,1);
 console.log('PASS: visibility save uses owner readback, keeps playlist ID and track order, preserves draft/chooser and retains registry during read failure');
+
+// Execute the canonical draft order helper, including unavailable duration data.
+const sortA=backroom.indexOf('  function orderPlaylistDraft('),sortB=backroom.indexOf('  async function arrangePlaylist(',sortA);
+const sortDraft=new Function(backroom.slice(sortA,sortB)+';return orderPlaylistDraft')();
+const mix=[{track_path:'b',album:'A',track_title:'Beta'},{track_path:'c',album:'A',track_title:'Gamma',_excluded:true},{track_path:'a',album:'B',track_title:'Alpha'}];
+assert.deepEqual(sortDraft(mix,'album',new Map([['a',0],['b',1],['c',2]])).map(t=>t.track_path),['a','b','c']);
+assert.deepEqual(sortDraft(mix,'title',new Map()).map(t=>t.track_path),['a','b','c']);
+assert.deepEqual(sortDraft(mix,'duration-desc',new Map(),new Map([['a',100],['b',200]])).map(t=>t.track_path),['b','a','c']);
+assert.deepEqual(sortDraft(mix,'variety',new Map()).map(t=>t.album),['A','B','A']);
+assert.equal(mix[1]._excluded,true);assert.equal(mix[0].track_path,'b');
+assert.match(backroom,/id="brPlaylistEdit"/);assert.doesNotMatch(backroom,/id="brMusicSongView"/);
+console.log('PASS: one EDIT mode, arrangement commands preserve draft membership and unknown durations');

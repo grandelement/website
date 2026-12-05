@@ -53,10 +53,16 @@
 #brRouteAssignmentOptions>summary{min-height:30px;padding:4px 3px;cursor:pointer;font-size:12px;font-weight:750;color:#b9daef}
 #brPlaylistSongs{margin:0;border:0;padding:0;background:transparent}
 
-.brPlaylistFilterRow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr);gap:3px;margin:3px 0;align-items:stretch}
+.brPlaylistFilterRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px;margin:3px 0;align-items:stretch}
+.brPlaylistFilterRow:has(#brArrangeScope:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,1fr)}
+.brPlaylistFilterRow>[hidden]{display:none}
+#backroomMain #brPlaylistEdit[aria-pressed=true]{background:#7252b2;border-color:#d4beff}
+.brArrangeSong{background:#0b304a}
+.brArrangeExcluded .brSongCaption{opacity:.6}
+#backroomMain .brTrackDragHandle{flex:0 0 36px;min-height:30px;min-width:36px;font-size:20px;line-height:1;padding:0;color:#b6eeff;background:#103f5b;border:1px solid #4a9ac6;border-radius:4px;touch-action:none;cursor:grab;user-select:none}
 #backroomMain .brPlaylistFilterRow :is(input,select){width:100%;min-width:0;min-height:33px;padding:2px 4px;margin:0}
-.brPlaylistViewMode,#brPlaylistSongFilters{display:flex;align-items:stretch;min-width:0;margin:0}
-.brPlaylistFilterRow #brMusicSongView{height:auto}
+.brPlaylistFilterRow #brPlaylistSongFilters:not([hidden]){display:flex;align-items:stretch;min-width:0;margin:0}
+
 
 .brPlaylistSongList{min-height:0;overflow:visible;padding:0;border:0}
 .brPlaylistAlbumGroup{margin:0;border:0;border-bottom:1px solid #315776;border-radius:0;padding:0;background:transparent}

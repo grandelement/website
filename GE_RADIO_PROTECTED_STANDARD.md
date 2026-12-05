@@ -107,3 +107,6 @@ Only change the subsystem requested, with the smallest diff possible. Before edi
 - The last pre-V7.1 interface checkpoint was `fd2b9fda16ed`; it is a comparison/rollback reference, not permission to revert newer Vault work.
 - If a regression is discovered, fix the broken UI behavior with a targeted commit. Do not reset the entire repository, replace the playlist registry, delete access codes or overwrite parallel-thread work.
 - Require this CI check for pull requests in GitHub repository Rulesets/branch protection to hard-block merges. Automated checks alone do NOT prevent direct pushes to main until this setting is enabled by a repository administrator.
+
+### Playlist EDIT mode — owner revision
+Use a contextual EDIT button to switch the same playlist workspace into a flat ordered mix, with right-side inclusion checks and drag/keyboard handles. Keep unchecked draft rows available for rechecking; ALL SONGS exposes additional catalog choices. Explicit arrangement commands change the existing unsaved draft only. Use measured duration data and catalog order; BPM, key and meter require verified music analysis and must not be invented. Retain the same save function and exact checked-song order.

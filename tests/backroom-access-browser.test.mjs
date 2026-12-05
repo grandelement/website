@@ -143,6 +143,14 @@ try{
  await page.click('#brMusicSectionPlaylists');
  await page.waitForFunction(()=>document.querySelector('#brContextRow #brPlaylistName')?.getBoundingClientRect().height>0);
  assert.equal(await page.$eval('#brPlaylistSave',el=>el.getBoundingClientRect().height>0),true);
+ await page.click('#brPlaylistEdit');
+ assert.equal(await page.$eval('#brPlaylistEdit',el=>el.getAttribute('aria-pressed')),'true');
+ assert.equal(await page.$eval('#brArrangeSort',el=>el.hidden),false);
+ assert.equal(await page.$eval('#brPlaylistSongFilters',el=>el.getBoundingClientRect().height),0);
+ await page.click('#brPlaylistEdit');
+ assert.equal(await page.$eval('#brArrangeSort',el=>el.hidden),true);
+ assert.equal(await page.$eval('#brPlaylistEdit',el=>el.getAttribute('aria-pressed')),'false');
+
  // iOS Safari zooms focused fields smaller than 16 CSS px. Verify the
  // actual computed field size, not merely a CSS declaration, at minimum scale.
  const oldScale=await page.evaluate(()=>document.documentElement.style.getPropertyValue('--scale'));

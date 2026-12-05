@@ -678,7 +678,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261205-input-focus">
+<link rel="stylesheet" href="./music-router.css?v=20261205-playlist-edit">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-input-focus">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
@@ -1131,6 +1131,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <div class="brPlaylistPrimary">
     <button type="button" id="brPlaylistsNew">NEW</button>
     <button type="button" id="brPlaylistOpenList" aria-label="Load saved playlists" aria-controls="brPlaylistChoices">LOAD</button>
+    <button type="button" id="brPlaylistEdit" aria-pressed="false" aria-controls="brAllSongsChoices">EDIT</button>
     <button type="button" class="primary" id="brPlaylistSave">SAVE</button>
   </div>
   <div id="brPlaylistChoices" role="group" aria-label="Check saved playlists and load them together" hidden
@@ -1143,7 +1144,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <div class="backroomInlineStatus" id="brPlaylistStatus" role="status" aria-live="polite">Loading GitHub playlists…</div>
 <details id="brPlaylistSongs" open><summary id="brPlaylistSongsSummary" class="brVisuallyHidden">SONGS · 0 CHECKED</summary>
 <div class="brPlaylistFilterRow"><input id="brAllSongsSearch" type="search" placeholder="Search songs" aria-label="Search the full music checklist">
-<label class="brPlaylistViewMode"><span class="brVisuallyHidden">VIEW SONGS</span><select id="brMusicSongView"><option value="all">ALBUMS</option><option value="playlist">ARRANGE</option></select></label>
+<select id="brArrangeScope" aria-label="Songs to display in edit mode" hidden><option value="mix">MIX</option><option value="all">ALL SONGS</option></select>
+<select id="brArrangeSort" aria-label="Rearrange playlist" hidden>
+<option value="">ARRANGE BY</option><option value="album">ALBUM ORDER</option><option value="title">TITLE A–Z</option><option value="duration">SHORTEST FIRST</option><option value="duration-desc">LONGEST FIRST</option><option value="variety">MIX ALBUMS</option><option value="shuffle">SHUFFLE</option><option disabled>BPM / KEY / METER — NOT ANALYZED</option>
+</select>
 <div id="brPlaylistSongFilters">
   <select id="brAllSongsAlbum" aria-label="Filter songs by album" title="Choose an album to view" >
     <option value="">ALL ALBUMS</option>
@@ -3403,6 +3407,7 @@ $('screenOpacityUp').onclick=()=>{const v=editorVisual();v.panelOpacity=Math.min
 const backroomVaultManagers=(()=>{
   let initialized=false,playlists=[],catalog=[],playlistTracks=[],playlistEditingId='',playlistLocked=false;
   let playlistChoiceIds=new Set(),playlistReadGeneration=0,playlistVisibilityBusy=false;
+  let playlistArrange=false,arrangeDurationMap=null;
   let accessSelectedPlaylistIds=new Set();
   let playlistLoaded=false,accessLoaded=false,codeRows=[],selectedViewPlaylistId='';
   let accessLastReadError=''; // Never present a failed Vault read as an empty record set.
@@ -3578,6 +3583,68 @@ const backroomVaultManagers=(()=>{
   }
   // Independent playlist draft. Album disclosure state survives each checkbox change.
   const expandedPlaylistAlbums=new Set();
+  function setPlaylistArrange(on,render=true){
+    playlistArrange=!!on;
+    const button=$('brPlaylistEdit');
+    button.setAttribute('aria-pressed',String(playlistArrange));
+    button.title=playlistArrange?'Return to album selection':'Edit song order and selection';
+    $('brArrangeScope').hidden=!playlistArrange;
+    $('brArrangeSort').hidden=!playlistArrange;
+    $('brPlaylistSongFilters').hidden=playlistArrange;
+    $('brAllSongsAlbum').value='';
+    if(!playlistArrange)$('brArrangeScope').value='mix';
+    $('brPlaylistSongs').open=true;
+    if(render)renderAllSongs();
+  }
+  // Sorting changes only this draft; SAVE continues to use the original publisher.
+  function orderPlaylistDraft(tracks,mode,albumOrder,durations=new Map(),random=Math.random){
+    const rows=[...tracks];
+    const path=t=>String(t.track_path||'');
+    const title=t=>String(t.track_title||path(t).split('/').pop()||'').replace(/^.*?_\d+[-_]?|^.*? \d+[- ]/,'');
+    if(mode==='album')rows.sort((a,b)=>(albumOrder.get(path(a))??Infinity)-(albumOrder.get(path(b))??Infinity));
+    else if(mode==='title')rows.sort((a,b)=>title(a).localeCompare(title(b),undefined,{numeric:true,sensitivity:'base'}));
+    else if(mode==='duration'||mode==='duration-desc')rows.sort((a,b)=>{
+      const x=durations.get(path(a)),y=durations.get(path(b));
+      if(x===undefined)return y===undefined?0:1;
+      if(y===undefined)return -1;
+      return mode==='duration'?x-y:y-x;
+    });
+    else if(mode==='shuffle')for(let i=rows.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[rows[i],rows[j]]=[rows[j],rows[i]];}
+    else if(mode==='variety'){
+      const groups=new Map();
+      for(const row of rows){const key=row.album||'Other';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+      const result=[];
+      let previous=null;
+      while(result.length<rows.length){
+        const choices=[...groups].filter(([,items])=>items.length).sort((a,b)=>b[1].length-a[1].length);
+        const choice=choices.find(([key])=>key!==previous)||choices[0];
+        result.push(choice[1].shift());previous=choice[0];
+      }
+      return result;
+    }
+    return rows;
+  }
+  async function arrangePlaylist(mode){
+    if(!playlistArrange||!playlistTracks.length)return;
+    const before=playlistTracks;
+    const signature=JSON.stringify(before);
+    const id=playlistEditingId,name=$('brPlaylistName').value;
+    const menu=$('brArrangeSort');menu.disabled=true;
+    try{
+      if(mode.startsWith('duration')&&!arrangeDurationMap){
+        const response=await fetch('../radio/track-durations.json',{cache:'no-store'});
+        if(!response.ok)throw Error('Song durations unavailable');
+        const data=await response.json();
+        if(data.format!=='ge-radio-track-durations-v1'||!Array.isArray(data.tracks))throw Error('Invalid song durations');
+        arrangeDurationMap=new Map(data.tracks.filter(t=>Number.isFinite(t.duration_ms)&&t.duration_ms>0&&typeof t.path==='string').map(t=>[t.path,t.duration_ms]));
+      }
+      if(!playlistArrange||playlistEditingId!==id||$('brPlaylistName').value!==name||JSON.stringify(playlistTracks)!==signature)return;
+      playlistTracks=orderPlaylistDraft(playlistTracks,mode,new Map(catalog.map((song,i)=>[song.track_path,i])),arrangeDurationMap||new Map());
+      renderTrackList();renderDJAlbumChoices();
+      playlistStatus('PLAYLIST ORDER CHANGED · Press SAVE to keep this order in GitHub.');
+    }catch(error){playlistStatus('ARRANGE FAILED · '+String(error.message||error));}
+    finally{menu.disabled=false}
+  }
   function renderAllSongs(){
     const host=$('brAllSongsChoices'),search=$('brAllSongsSearch');
     if(!host||!search)return;
@@ -3592,11 +3659,12 @@ const backroomVaultManagers=(()=>{
     const selected=playlistTracks.filter(t=>!t._excluded).map(t=>String(t.track_path));
     const active=new Set(selected);
     $('brPlaylistSongsSummary').textContent='SONGS · '+active.size+' CHECKED';
-    const view=$('brMusicSongView').value;
-    if(view!=='all')matches=matches.filter(song=>active.has(String(song.track_path)));
+    const view=playlistArrange?'playlist':'all';
+    const draftPaths=new Set(playlistTracks.map(t=>String(t.track_path)));
+    if(playlistArrange&&$('brArrangeScope').value!=='all')matches=matches.filter(song=>draftPaths.has(String(song.track_path)));
     const allByPath=new Map(catalog.map(song=>[String(song.track_path),song]));
     const matching=new Set(matches.map(song=>song.track_path));
-    const checked=selected.map(path=>allByPath.get(path)).filter(song=>song&&matching.has(song.track_path));
+    const checked=playlistTracks.map(t=>allByPath.get(String(t.track_path))||t).filter(song=>matching.has(song.track_path));
     const grouped=new Map();
     for(const song of matches){
       const album=song.album||'Other';
@@ -3608,7 +3676,7 @@ const backroomVaultManagers=(()=>{
     host.replaceChildren();
     const summary=create('div',active.size+' CHECKED · '+matches.length+' SHOWN · '+catalog.length+' TOTAL','sub');
     summary.style.cssText='padding:2px 3px;font-size:12px;font-weight:750';
-    if(view!=='all'||q||albumChoice)host.appendChild(summary);
+    if(q||albumChoice)host.appendChild(summary);
     const heading=(caption)=>{
       const el=create('div',caption,'sub');el.style.cssText='padding:9px 4px 5px;color:#92dfff;font-weight:850;border-bottom:1px solid #315776';
       host.appendChild(el);
@@ -3643,21 +3711,26 @@ const backroomVaultManagers=(()=>{
       box.setAttribute('aria-label','Include '+song.track_title+' from '+song.album);
       box.addEventListener('change',()=>{
         const offset=host.scrollTop;
-        playlistTracks=playlistTracks.filter(t=>String(t.track_path)!==String(song.track_path));
-        if(box.checked)playlistTracks.push({...song});
+        if(playlistArrange){
+          const prior=playlistTracks.find(t=>String(t.track_path)===String(song.track_path));
+          if(prior)prior._excluded=!box.checked;
+          else if(box.checked)playlistTracks.push({...song,_excluded:false});
+        }else{
+          playlistTracks=playlistTracks.filter(t=>String(t.track_path)!==String(song.track_path));
+          if(box.checked)playlistTracks.push({...song});
+        }
         refreshAt(offset);
       });
       const caption=create('span',(song.track_title||song.track_path)+(selectedRow?' · '+(song.album||''):''),'brSongCaption');
       label.append(caption,box);
       if(selectedRow){
         label.dataset.selectedTrack=String(song.track_path);
-        label.style.cssText+=';background:#0b304a;border:1px solid #356480;border-radius:6px;margin-bottom:4px;transition:background .12s';
+        label.classList.add('brArrangeSong');
+        label.classList.toggle('brArrangeExcluded',!box.checked);
         const grip=create('button','⠿','brTrackDragHandle');
         grip.type='button';grip.title='Drag this song to a new position';
         grip.setAttribute('aria-label','Drag '+(song.track_title||'song')+' to reorder');
-        grip.style.cssText='flex:0 0 41px;min-height:39px;min-width:41px;font-size:22px;'+
-          'color:#b6eeff;background:#103f5b;border:1px solid #4a9ac6;'+
-          'border-radius:7px;touch-action:none;cursor:grab;user-select:none';
+        grip.title='Drag to rearrange; arrow keys also move songs';
         let drag=null;
         grip.addEventListener('pointerdown',event=>{
           if(event.button!==0)return;
@@ -3677,12 +3750,13 @@ const backroomVaultManagers=(()=>{
             if(event.clientY>=rect.top&&event.clientY<=rect.bottom){
               selectedHost.insertBefore(label,
                 event.clientY<rect.top+rect.height/2?row:row.nextSibling);
+              try{grip.setPointerCapture(event.pointerId)}catch(_e){}
               break;
             }
           }
-          const bounds=host.getBoundingClientRect();
-          if(event.clientY<bounds.top+45)host.scrollTop-=21;
-          else if(event.clientY>bounds.bottom-45)host.scrollTop+=21;
+          const top=$('backroomMain').querySelector('header').getBoundingClientRect().bottom;
+          if(event.clientY<top+40)window.scrollBy(0,-18);
+          else if(event.clientY>window.innerHeight-40)window.scrollBy(0,18);
         });
         const finish=event=>{
           if(!drag||drag.id!==event.pointerId)return;
@@ -3706,9 +3780,14 @@ const backroomVaultManagers=(()=>{
       }else target.appendChild(label);
     };
     if(view!=='all'&&checked.length){
-      heading('CHECKED SONGS · '+checked.length+' SONGS · DRAG TO ARRANGE');
+      heading(active.size+' CHECKED · '+checked.length+' IN MIX');
       host.appendChild(selectedHost);
       for(const song of checked)appendSong(song,true);
+    }
+    if(playlistArrange&&$('brArrangeScope').value==='all'){
+      const remaining=matches.filter(song=>!draftPaths.has(String(song.track_path)));
+      if(remaining.length)heading('AVAILABLE SONGS');
+      for(const song of remaining)appendSong(song,false,host);
     }
     if(view==='all'){
       const master=create('label','','brPlaylistAlbumHead brPlaylistMaster');
@@ -4014,7 +4093,7 @@ const backroomVaultManagers=(()=>{
     // Loading means showing the playlist's checked songs first, not retaining
     // an old search or midway scroll position from a previous playlist.
     $('brAllSongsSearch').value='';
-    $('brAllSongsAlbum').value='';$('brMusicSongView').value='all';
+    $('brAllSongsAlbum').value='';setPlaylistArrange(false,false);
     expandedPlaylistAlbums.clear();
     hidePlaylistChoices();
     renderPlaylistChooser();renderTrackList();renderDJAlbumChoices();
@@ -5641,7 +5720,12 @@ const backroomVaultManagers=(()=>{
         accessSongOptions();assignedSongsUI();
       });
       $('brAccessSongView').addEventListener('change',()=>{accessSongOptions();assignedSongsUI();});
-      $('brMusicSongView').addEventListener('change',renderAllSongs);
+      $('brPlaylistEdit').addEventListener('click',()=>setPlaylistArrange(!playlistArrange));
+      $('brArrangeScope').addEventListener('change',renderAllSongs);
+      $('brArrangeSort').addEventListener('change',async event=>{
+        const mode=event.target.value;event.target.value='';
+        if(mode)await arrangePlaylist(mode);
+      });
       $('brAccessSaveAsPlaylist').addEventListener('click',()=>void saveAccessSelectionAsPlaylist());
       codeMaster.addEventListener('change',()=>void toggleMaster());
       $('brAccessCopy').addEventListener('click',async()=>{
