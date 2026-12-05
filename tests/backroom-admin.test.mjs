@@ -19,7 +19,7 @@ for(const [i,s]of inlineScripts.entries()){
   new Script(s[2],{filename:'backroom-inline-'+i+'.js'});
 }
 const tabs=['website','welcome','about','universe','hiddentext','gear','finance','games','radio','playlists','access','fans','moon','gate','scores','presets'];
-const dj=read('radio/ge-dj.html');
+const dj=read('radio-backend/dj.html');
 const radio=read('radio/index.html');
 const sw=read('radio/sw.js');
 for(const tab of tabs){

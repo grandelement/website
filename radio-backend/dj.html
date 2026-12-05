@@ -1,5 +1,16 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>GE DJ</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>GE DJ</title>
+<script>
+(function(){
+ // The old iMac Safari cannot parse optional chaining in the full 760KB DJ app.
+ // Route classic desktop Safari to the compatible iMac console before parsing it.
+ // ?full=1 permits a deliberate override.
+ var ua=navigator.userAgent||"",m=/Version\/(\d+)(?:\.(\d+))?/.exec(ua);
+ var oldMac=/Macintosh/.test(ua)&&/Safari\//.test(ua)&&!/Chrome|CriOS|Chromium|Edg|Firefox/.test(ua)&&!(navigator.maxTouchPoints>0);
+ if(oldMac&&m&&Number(m[1])<14&&!/(?:\?|&)full=1(?:&|$)/.test(location.search))
+  location.replace("https://grandelement.com/dj/imac.html");
+})();
+</script>
 <style>
 :root{--bg:#05070a;--card:#0b1016;--line:#293540;--text:#f3f7fa;--muted:#91a0ad;--accent:#55d8c1;--blue:#58a5ff;--red:#ff6178;--gold:#ffc765;--ctlW:116px}
 *{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,Helvetica,sans-serif;overscroll-behavior:none}body{padding:10px 10px 95px}.wrap{max-width:820px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}.brand{font-size:20px;font-weight:950;letter-spacing:.08em}.statusPill{border:1px solid var(--line);border-radius:999px;padding:7px 9px;font-size:8px;font-weight:900;color:var(--accent)}
@@ -19,7 +30,7 @@
 #mixerSheet .studioNode.self .lamp{background:#55d8c1;box-shadow:0 0 9px #55d8c1}
 #mixerSheet .studioNode.offline{opacity:.62;cursor:not-allowed}
 #mixerSheet #studioExtra{display:flex;gap:6px;flex-wrap:wrap}
-.card{background:linear-gradient(180deg,#0d131a,#080b10);border:1px solid var(--line);border-radius:14px;padding:10px;margin:7px 0}.label{font-size:8px;color:var(--muted);letter-spacing:.12em;font-weight:900}.now{display:flex;align-items:end;justify-content:space-between;gap:8px}.nowTitle{font-size:22px;font-weight:950;line-height:1.05;margin-top:4px}.nowMeta{font-size:10px;color:#c6d0da;margin-top:3px}.queue{display:grid;gap:4px;margin-top:6px}.qrow{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;border:1px solid #28333e;background:#080c11;border-radius:10px;padding:5px 6px;min-height:58px}.qnum{font-size:11px;font-weight:900;text-align:center;color:var(--gold)}.qtitle{font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qmeta{font-size:8px;color:var(--muted);margin-top:1px}.qbtns{display:grid;grid-template-columns:repeat(3,40px);gap:3px}.qbtns button{appearance:none;border:1px solid #384756;background:#121923;color:#fff;border-radius:8px;min-height:42px;font-size:13px;font-weight:950}.qbtns .replace{font-size:7px;padding:0 4px}.cross{display:grid;grid-template-columns:auto 1fr auto;gap:7px;align-items:center;border-top:1px solid #26323d;margin-top:7px;padding-top:7px}.crossVal{font-size:18px;font-weight:950;min-width:44px}.cross input{width:100%;height:42px}.perm{appearance:none;border:1px solid #4b8f7e;background:#14382f;color:#fff;border-radius:9px;min-height:43px;padding:5px 9px;font-size:7px;font-weight:950}.saveStatus{grid-column:1/-1;font-size:8px;color:var(--accent);min-height:11px}
+.card{background:linear-gradient(180deg,#0d131a,#080b10);border:1px solid var(--line);border-radius:14px;padding:10px;margin:7px 0}.label{font-size:8px;color:var(--muted);letter-spacing:.12em;font-weight:900}.now{display:flex;align-items:end;justify-content:space-between;gap:8px}.nowTitle{font-size:22px;font-weight:950;line-height:1.05;margin-top:4px}.nowMeta{font-size:10px;color:#c6d0da;margin-top:3px}.queue{display:grid;gap:4px;margin-top:6px}.qrow{display:grid;grid-template-columns:24px 1fr auto;gap:6px;align-items:center;border:1px solid #28333e;background:#080c11;border-radius:10px;padding:5px 6px;min-height:58px}.qnum{font-size:11px;font-weight:900;text-align:center;color:var(--gold)}.qtitle{font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qmeta{font-size:8px;color:var(--muted);margin-top:1px}.qbtns{display:grid;grid-template-columns:repeat(3,40px);gap:3px}.qbtns button{appearance:none;border:1px solid #384756;background:#121923;color:#fff;border-radius:8px;min-height:42px;font-size:13px;font-weight:950}.qbtns .replace{font-size:7px;padding:0 4px}.perm{appearance:none;border:1px solid #4b8f7e;background:#14382f;color:#fff;border-radius:9px;min-height:43px;padding:5px 9px;font-size:7px;font-weight:950}.saveStatus{grid-column:1/-1;font-size:8px;color:var(--accent);min-height:11px}
 .sheet{position:fixed;z-index:50;left:0;right:0;bottom:calc(72px + env(safe-area-inset-bottom));max-height:70vh;background:rgba(7,10,14,.99);border-top:1px solid #3a4855;border-radius:16px 16px 0 0;padding:10px;transform:translateY(120%);transition:transform .18s ease;overflow:auto}.sheet.show{transform:translateY(0)}.sheetIn{max-width:820px;margin:auto}.sheetHead{display:flex;justify-content:space-between;align-items:center;gap:8px}.sheetTitle{font-size:17px;font-weight:950}.sheetHead button{min-height:42px;border:1px solid #3c4956;background:#121923;color:white;border-radius:9px;padding:0 12px;font-weight:950}.note{font-size:9px;color:var(--muted);line-height:1.4}.monitorLine{margin-top:9px;border:1px solid #2d3944;border-radius:11px;padding:9px;background:#070b10}.monitorLine b{font-size:11px}.monitorLine strong{display:block;font-size:13px;margin-top:3px}.monitorLine.warn{border-color:#795340}.sourceBtn{width:100%;min-height:50px;border:1px solid #40505e;background:#121a22;color:white;border-radius:10px;font-weight:950;margin-top:8px}.meter{height:17px;border:1px solid #34404b;background:#020304;border-radius:999px;overflow:hidden;margin-top:7px}.meter>div{height:100%;width:0;background:linear-gradient(90deg,#55d8c1,#ffd067,#ff667c)}
 .ctlRack{display:flex;gap:9px;overflow-x:auto;padding:8px 1px 10px;touch-action:pan-x}.ctl{flex:0 0 var(--ctlW);border:1px solid #2d3944;border-radius:12px;padding:7px;text-align:center;background:#070b10}.ctl b{font-size:9px;line-height:1.05;display:block;min-height:22px}.faderWrap{width:100%;height:175px;position:relative;touch-action:none}.faderRail{position:absolute;left:50%;top:10px;bottom:10px;width:30px;transform:translateX(-50%);border-radius:999px;background:#1a242d;border:1px solid #465765}.faderFill{position:absolute;left:50%;bottom:10px;width:30px;transform:translateX(-50%);border-radius:999px;background:var(--accent);pointer-events:none}.faderThumb{position:absolute;left:50%;width:78px;height:62px;transform:translate(-50%,50%);border-radius:19px;background:#edf2f5;border:4px solid #1b242c;box-shadow:0 2px 12px rgba(0,0,0,.5);pointer-events:none}.faderVal{font-size:12px;font-weight:950;margin-top:3px}.spacing{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.spacing input{width:100%;height:38px}.spacing span{font-size:8px;font-weight:900}
 .dock{position:fixed;z-index:60;left:0;right:0;bottom:0;background:rgba(5,7,10,.98);backdrop-filter:blur(12px);border-top:1px solid #293541;padding:7px max(7px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}.dockin{max-width:820px;margin:auto;display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.dock button{appearance:none;border:1px solid #394754;background:#111820;color:white;border-radius:10px;min-height:58px;font-size:8px;font-weight:950;line-height:1.05}.dock button.active{background:#12304c;border-color:var(--blue)}.dock .mic.active{background:#17392f;border-color:var(--accent)}.dock .studio{border-color:var(--accent)}
@@ -268,7 +279,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
 @media(max-width:560px){#mixerSheet .mixerGrid{grid-template-columns:repeat(var(--mixer-cols,4),minmax(52px,1fr))!important}}
 
 /* Private GE fan/music analytics */
-.sectionActions{display:flex;gap:5px;align-items:center}
+
 #analyticsModal .modalBox{width:min(1040px,100%);max-height:94vh;--analytics-scale:1}
 .analyticsControls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .analyticsControls select,.analyticsControls button,.analyticsControls input{min-height:38px;border:1px solid #3a4855;background:#111820;color:#fff;border-radius:8px;padding:0 8px;font-size:clamp(8px,calc(9px * var(--analytics-scale)),14px);font-weight:900;min-width:0}
@@ -281,6 +292,23 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
 .analyticsStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:7px 0}
 .analyticsStat{border:1px solid #2d3b47;background:#071018;border-radius:9px;padding:7px;min-width:0}
 .analyticsStat b{display:block;font-size:calc(18px * var(--analytics-scale));overflow-wrap:anywhere}.analyticsStat span{font-size:calc(7px * var(--analytics-scale));color:var(--muted);font-weight:900;overflow-wrap:anywhere}
+/* Analytics tiles become touch/keyboard accessible without changing the stored Vault records. */
+#analyticsStats .analyticsStatButton{cursor:pointer;-webkit-tap-highlight-color:rgba(92,211,197,.3);touch-action:manipulation;min-height:62px}
+#analyticsStats .analyticsStatButton:hover,#analyticsStats .analyticsStatButton:focus-visible{border-color:#69d8cb;background:#102733;outline:1px solid #69d8cb}
+#analyticsStats .analyticsStatButton.selected{border-color:#69d8cb;background:#12372f;box-shadow:inset 0 0 0 1px #69d8cb}
+.analyticsMetricDetail:empty{display:none}
+.analyticsMetricDetail{border:1px solid #3e7785;border-radius:10px;background:#07141e;padding:10px;margin:10px 0}
+.analyticsMetricHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.analyticsMetricHead h3{font-size:calc(12px * var(--analytics-scale));line-height:1.2;margin:0}
+.analyticsMetricClear{border:1px solid #59818e;border-radius:7px;background:#112432;color:#e7f7ff;font-size:calc(9px * var(--analytics-scale));font-weight:900;padding:7px 9px;min-height:34px;cursor:pointer}
+.analyticsMetricNote{font-size:calc(9px * var(--analytics-scale));color:#b4cbd4;margin:7px 0;line-height:1.4}
+.analyticsMetricList{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:340px;overscroll-behavior:contain}
+.analyticsMetricItem{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;width:100%;padding:8px;border:1px solid #334b5a;background:#091a24;color:#e9f5fa;border-radius:7px;font:inherit;cursor:pointer}
+.analyticsMetricItem:focus-visible,.analyticsMetricItem:hover{border-color:#60d5c6;outline-color:#60d5c6}
+.analyticsMetricItem b{font-size:calc(10px * var(--analytics-scale));overflow-wrap:anywhere}
+.analyticsMetricItem span{display:block;margin-top:2px;font-size:calc(8px * var(--analytics-scale));color:#aabfcc;overflow-wrap:anywhere}
+.analyticsMetricAmount{font-size:calc(9px * var(--analytics-scale));color:#6cddcd;font-weight:900;white-space:nowrap}
+@media(max-width:560px){.analyticsMetricDetail{padding:7px}.analyticsMetricItem{min-height:44px}}
 .analyticsSection{margin-top:9px;border-top:1px solid #283642;padding-top:7px}.analyticsSection h3{margin:0 0 5px;font-size:calc(11px * var(--analytics-scale))}.analyticsSection .note{font-size:calc(8px * var(--analytics-scale))}
 .analyticsChips{display:flex;flex-wrap:wrap;gap:4px}.analyticsChip{border:1px solid #31404d;background:#091017;border-radius:999px;padding:4px 6px;font-size:calc(8px * var(--analytics-scale));overflow-wrap:anywhere}
 .analyticsTableWrap{overflow:auto;border:1px solid #27343f;border-radius:8px}.analyticsTable{width:100%;border-collapse:collapse;font-size:calc(8px * var(--analytics-scale));table-layout:auto}
@@ -2838,14 +2866,6 @@ html.geDayMode #deviceChannelSheet .deviceChannelDiag{
 
 /* V91.1 containment: action groups wrap before leaving the visible console. */
 .sectionHead{min-width:0!important;max-width:100%!important;flex-wrap:wrap!important}
-.sectionActions{
-  min-width:0!important;
-  max-width:100%!important;
-  display:flex!important;
-  flex-wrap:wrap!important;
-  gap:5px!important;
-}
-.sectionActions button{min-width:0!important;max-width:100%!important}
 .nowTransport,.qrow,.qbtns,.radioHealthHead,.radioHealthActions,
 .sourceSelect,.lineControlGrid,.deviceChannelButtons,.playlistActions{
   min-width:0!important;
@@ -5480,59 +5500,19 @@ body.geAuthenticated #geDisplayZoomBar{
 }
 #geDisplayZoomBar .geChannelStatus::-webkit-scrollbar{display:none!important}
 
-/* V145 Crossfade belongs in the COMING UP action row, immediately before RESHUFFLE. */
-.sectionHead{align-items:center!important}
-.sectionActions{
-  display:flex!important;
-  align-items:center!important;
-  justify-content:flex-end!important;
-  gap:4px!important;
-  flex-wrap:nowrap!important;
-  min-width:0!important;
-}
-.cross.crossInline{
-  display:grid!important;
-  grid-template-columns:auto minmax(72px,120px) auto auto!important;
-  align-items:center!important;
-  gap:4px!important;
-  border:0!important;
-  margin:0!important;
-  padding:0!important;
-  min-width:0!important;
-}
-.cross.crossInline .label{
-  font-size:7px!important;
-  white-space:nowrap!important;
-}
-.cross.crossInline input{
-  width:100%!important;
-  min-width:72px!important;
-  height:28px!important;
-  margin:0!important;
-}
-.cross.crossInline .crossVal{
-  min-width:32px!important;
-  font-size:10px!important;
-  line-height:1!important;
-  white-space:nowrap!important;
-}
-.cross.crossInline .perm{
-  min-height:30px!important;
-  height:30px!important;
-  padding:0 6px!important;
-  font-size:8px!important;
-}
-.cross.crossInline .saveStatus{
-  display:none!important;
-}
-@media(max-width:700px){
-  .sectionHead{display:block!important}
-  .sectionActions{margin-top:5px!important;overflow-x:auto!important;scrollbar-width:none!important}
-  .sectionActions::-webkit-scrollbar{display:none!important}
-  .cross.crossInline{grid-template-columns:auto 82px auto!important;flex:0 0 auto!important}
-  .cross.crossInline .perm{display:none!important}
-}
-
+/* One responsive queue-control layout. Crossfade is independent of the action grid. */
+.sectionHead{display:grid!important;grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important;gap:8px!important;width:100%!important}
+.sectionActions{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))!important;align-items:stretch!important;gap:6px!important;width:100%!important;min-width:0!important;max-width:100%!important}
+.sectionActions>button{width:100%!important;min-width:0!important;max-width:100%!important;min-height:44px!important;height:auto!important;padding:5px 4px!important;white-space:normal!important;overflow-wrap:normal!important;line-height:1.15!important}
+.crossfadeControl{display:grid;grid-template-columns:minmax(0,1fr) 44px 68px 44px;align-items:center;gap:6px;min-width:0;width:100%;padding:7px;border:1px solid var(--line);border-radius:10px}
+.crossfadeControl>.label{font-size:12px!important;letter-spacing:0!important;overflow-wrap:normal}
+.crossfadeControl>.crossfadeStep{appearance:none;display:flex;align-items:center;justify-content:center;min-width:0;width:44px;height:44px;min-height:44px;border:1px solid #526c80;border-radius:8px;background:#152838;color:#fff;font-size:25px!important;font-weight:900;padding:0;line-height:1!important;touch-action:manipulation}
+.crossfadeControl>.crossfadeStep:disabled{opacity:.42}
+.crossfadeControl>.crossVal{font-size:20px!important;font-weight:900;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.crossfadeControl>#crossStatus{grid-column:1/-1;font-size:11px!important;line-height:1.25;color:var(--muted);overflow-wrap:anywhere;min-height:14px}
+html.geDayMode .crossfadeControl>.crossfadeStep{background:#e5edf5;color:#142e40;border-color:#58758b}
+@media(max-width:700px){.sectionActions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+ 
 /* V146 desktop mixer geometry: every source is a normal mixer strip.
    Never stretch one COMPUTER/device channel to fill the entire console. */
 html.geFormatDesktop #mixerSheet:not(.fxFull) .mixerGrid{
@@ -6160,13 +6140,13 @@ html.geFormatPhone body.geEffectsOnly #effectsSheet .fxDockHead>#geUndo{
 }
 html.geFormatPhone body.geEffectsOnly #effectsSheet .fxEffectButtons{
  display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
- grid-template-rows:58px!important;gap:2px!important;min-height:58px!important;
+ grid-template-rows:auto!important;grid-auto-rows:minmax(44px,auto)!important;gap:4px!important;min-height:44px!important;
 }
 html.geFormatPhone body.geEffectsOnly #effectsSheet .fxEffectButtons button{
  display:flex!important;align-items:center!important;justify-content:center!important;
- height:58px!important;min-height:58px!important;max-height:58px!important;
- padding:1px!important;margin:0!important;min-width:0!important;
- font-size:clamp(8px,2.05vw,12px)!important;line-height:1.05!important;
+ height:44px!important;min-height:44px!important;max-height:none!important;
+ padding:3px!important;margin:0!important;min-width:0!important;
+ font-size:clamp(10px,2.6vw,13px)!important;line-height:1.05!important;
  letter-spacing:0!important;white-space:normal!important;overflow-wrap:anywhere!important;
 }
 html.geFormatPhone body.geEffectsOnly #effectsSheet .fxDelayDetail{
@@ -6306,30 +6286,30 @@ html.geFormatPhone body.geWorkspaceSplitThree #mixerSheet .mixerSecondRow,html.g
 
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail{
  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
- grid-template-rows:40px 64px!important;grid-auto-flow:row!important;
+ grid-template-rows:36px 44px!important;grid-auto-flow:row!important;
  gap:5px!important;width:100%!important;min-width:0!important;
- height:109px!important;min-height:109px!important;max-height:109px!important;
+ height:85px!important;min-height:85px!important;max-height:85px!important;
  padding:0 5px!important;align-items:stretch!important;overflow:visible!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail>.fxPresetSelectWrap{
  grid-column:1 / -1!important;grid-row:1!important;width:100%!important;
- min-width:0!important;height:40px!important;display:block!important;
+ min-width:0!important;height:36px!important;display:block!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail>.fxPresetSelectWrap select{
- width:100%!important;height:40px!important;min-height:40px!important;
- font-size:15px!important;padding:0 10px!important;
+ width:100%!important;height:36px!important;min-height:36px!important;
+ font-size:14px!important;padding:0 8px!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail>.fxCustomSlots{
  display:grid!important;grid-column:1 / -1!important;grid-row:2!important;
  grid-template-columns:repeat(4,minmax(0,1fr))!important;
  gap:5px!important;width:100%!important;min-width:0!important;
- height:64px!important;min-height:64px!important;
+ height:44px!important;min-height:44px!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail>.fxCustomSlots>button{
  display:flex!important;align-items:center!important;justify-content:center!important;
  position:static!important;transform:none!important;writing-mode:horizontal-tb!important;
- width:100%!important;min-width:0!important;height:64px!important;min-height:64px!important;
- max-height:64px!important;font-size:22px!important;font-weight:900!important;
+ width:100%!important;min-width:0!important;height:44px!important;min-height:44px!important;
+ max-height:44px!important;font-size:17px!important;font-weight:900!important;
  padding:0!important;line-height:1!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail>.fxVideoDeviceRow,
@@ -6519,7 +6499,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxDockHe
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxLandscapeBody{
  display:flex!important;flex-direction:column!important;flex:1 1 auto!important;
  height:auto!important;min-height:0!important;width:100%!important;
- gap:4px!important;overflow:hidden!important;margin:0!important;padding:0!important;
+ gap:6px!important;overflow-x:hidden!important;overflow-y:auto!important;margin:0!important;padding:0 4px 4px!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxLeftRail{
  order:1!important;display:flex!important;flex:0 0 auto!important;
@@ -6531,13 +6511,13 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxCenter
  width:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail{
- order:3!important;flex:0 0 109px!important;align-self:stretch!important;
+ order:3!important;flex:0 0 85px!important;align-self:stretch!important;
  margin:0!important;
 }
-/* 4x larger type than the old 7-9px EQ labels. Center names/values over each fader. */
+/* Readable EQ names and values centered over each fader. */
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label,
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label span{
- font-size:clamp(25px,7vw,34px)!important;
+ font-size:clamp(15px,4.6vw,21px)!important;
  line-height:1.08!important;font-weight:950!important;
  color:#eff9ff!important;white-space:nowrap!important;
  overflow:visible!important;text-overflow:clip!important;
@@ -6570,29 +6550,29 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxLeftRa
  display:contents!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxRightRail{
- order:1!important;flex:0 0 109px!important;
- height:109px!important;min-height:109px!important;max-height:109px!important;
+ order:1!important;flex:0 0 85px!important;
+ height:85px!important;min-height:85px!important;max-height:85px!important;
  width:100%!important;align-self:stretch!important;
  grid-template-columns:repeat(4,minmax(0,1fr))!important;
- grid-template-rows:40px 64px!important;
+ grid-template-rows:36px 44px!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxDelayDetail{
  order:2!important;flex:0 0 auto!important;width:100%!important;margin:0!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxEffectButtons{
- order:3!important;flex:0 0 auto!important;width:100%!important;margin:0!important;
+ order:3!important;flex:0 0 auto!important;width:100%!important;margin:0!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxCenterRack{
- order:4!important;flex:1 1 auto!important;min-height:0!important;
+ order:4!important;flex:1 0 190px!important;min-height:190px!important;
 }
 /* Nine independent live faders: opaque native painting is hidden, not its input events.
-   The text remains behind a translucent, outlined moving thumb. */
+   The smaller text stays readable behind a solid, high-contrast moving thumb. */
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider{
  position:relative!important;isolation:isolate!important;overflow:hidden!important;
  --ge-fx-position:50%;
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualTrack{
- display:block!important;position:absolute!important;z-index:1!important;
+ display:block!important;position:absolute!important;z-index:6!important;
  top:5px!important;bottom:5px!important;left:4px!important;right:4px!important;
  border:1px solid rgba(176,214,236,.28)!important;border-radius:20px!important;
  background:rgba(18,40,56,.13)!important;pointer-events:none!important;
@@ -6601,10 +6581,10 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
  position:absolute!important;z-index:3!important;left:50%!important;
  top:var(--ge-fx-position,50%)!important;
  transform:translate(-50%,-50%)!important;
- width:clamp(28px,8.5vw,38px)!important;height:clamp(28px,8.5vw,38px)!important;
+ width:clamp(18px,6vw,32px)!important;height:clamp(18px,6vw,32px)!important;
  border-radius:50%!important;
- background:rgba(222,238,248,.10)!important;
- border:2px solid rgba(226,242,255,.78)!important;
+ background:#eef4f6!important;
+ border:2px solid #25323c!important;
  box-shadow:0 0 0 1px rgba(0,0,0,.24)!important;
  pointer-events:none!important;
 }
@@ -6619,7 +6599,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label,
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider label span{
- font-size:clamp(23px,6.8vw,32px)!important;line-height:1.03!important;
+ font-size:clamp(15px,4.6vw,21px)!important;line-height:1.03!important;
  font-weight:950!important;opacity:1!important;white-space:nowrap!important;
 }
 /* Real iOS touch slider remains on top and interactive, but no opaque browser track or dot. */
@@ -6647,7 +6627,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider:not(.fxSecondaryControl)>.geFxBackdropText{
  display:flex!important;position:absolute!important;top:50%!important;left:50%!important;
  z-index:3!important;flex-direction:row!important;justify-content:center!important;
- align-items:center!important;gap:12px!important;
+ align-items:center!important;gap:7px!important;
  width:max-content!important;max-width:none!important;height:40px!important;
  transform:translate(-50%,-50%) rotate(90deg)!important;
  padding:0!important;margin:0!important;white-space:nowrap!important;
@@ -6656,7 +6636,7 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 }
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxBackdropText>span{
  display:inline!important;position:static!important;
- font-size:clamp(25px,7.3vw,35px)!important;line-height:1!important;
+ font-size:clamp(15px,4.6vw,21px)!important;line-height:1!important;
  font-weight:950!important;letter-spacing:-.03em!important;
  color:inherit!important;white-space:nowrap!important;
  overflow:visible!important;opacity:1!important;
@@ -6674,60 +6654,49 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxVisualTrack{
  background:rgba(14,35,49,.12)!important;
 }
-html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{
- background:rgba(221,241,252,.07)!important;border:2px solid rgba(218,239,251,.78)!important;
-}
 
 /* v171 - iPhone 11 RADIO in one screen, with the live status at the bottom. */
-html.geFormatPhone body:not(.geWorkspaceActive) .wrap{width:100%!important;max-width:none!important;gap:3px!important;padding:0 5px 3px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.top{height:30px!important;min-height:30px!important;margin:0!important;align-items:center!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.top .brand{font-size:21px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.card{margin:2px 0!important;padding:6px!important;border-radius:9px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .nowTitle{font-size:21px!important;line-height:1.08!important;margin-top:2px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .nowMeta{font-size:11px!important;margin-top:2px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .nowPlaylist{font-size:10px!important;margin-top:2px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .wrap{width:100%!important;max-width:none!important;gap:6px!important;padding:0 6px 6px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.top{height:auto!important;min-height:38px!important;margin:0!important;align-items:center!important;flex-wrap:wrap!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.top .brand{font-size:18px!important;min-width:0!important;overflow-wrap:anywhere!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .wrap>.card{margin:0!important;padding:9px!important;border-radius:10px!important;min-width:0!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .nowTitle{font-size:19px!important;line-height:1.2!important;margin-top:3px!important;overflow-wrap:anywhere!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .nowMeta{font-size:13px!important;line-height:1.35!important;margin-top:3px!important;overflow-wrap:anywhere!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .nowPlaylist{font-size:12px!important;margin-top:4px!important;overflow-wrap:anywhere!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .nowRadioStatus{display:none!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport{margin-top:5px!important;gap:4px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport button,
-html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport .skipNow{height:39px!important;min-height:39px!important;max-height:39px!important;gap:0!important;padding:1px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport .skipNow{height:48px!important;min-height:48px!important;max-height:48px!important;gap:2px!important;padding:3px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport button b{font-size:17px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .nowTransport button span{font-size:10px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .songProgress{height:7px!important;margin-top:5px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .songTime{font-size:10px!important;margin-top:1px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .sectionHead{display:block!important;margin-bottom:3px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .sectionHead>.label{font-size:12px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .sectionActions{display:grid!important;grid-template-columns:36fr 16fr 17fr 11fr 20fr!important;width:100%!important;gap:3px!important;margin-top:3px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .sectionActions .cross{display:grid!important;grid-template-columns:auto minmax(0,1fr) auto!important;gap:2px!important;margin:0!important;padding:0!important;border:0!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .cross .label{font-size:8px!important;letter-spacing:0!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .crossVal{font-size:9px!important;min-width:25px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .cross input{min-width:0!important;width:100%!important;height:26px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .sectionActions button{height:30px!important;min-height:30px!important;width:100%!important;min-width:0!important;padding:1px!important;font-size:clamp(8px,2.1vw,10px)!important;line-height:1.05!important;white-space:normal!important;border-radius:5px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) #saveCross{display:none!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .sectionHead>.label{font-size:13px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .queue{gap:3px!important;margin-top:3px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .qrow{display:grid!important;grid-template-columns:18px minmax(0,1fr) auto!important;grid-template-areas:"num title actions"!important;align-items:center!important;column-gap:5px!important;row-gap:0!important;height:49px!important;min-height:49px!important;max-height:49px!important;padding:3px 5px!important;overflow:hidden!important;border-radius:7px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qrow{display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;grid-template-areas:"num title" "num actions"!important;align-items:center!important;gap:5px!important;height:auto!important;min-height:0!important;max-height:none!important;padding:7px!important;overflow:hidden!important;border-radius:8px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .qnum{grid-area:num!important;font-size:13px!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .qrow>div:nth-child(2){grid-area:title!important;min-width:0!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .qtitle{font-size:clamp(11px,3.1vw,13px)!important;line-height:1.1!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .qmeta{font-size:10px!important;line-height:1.1!important;margin-top:2px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .qbtns{grid-area:actions!important;display:grid!important;grid-template-columns:34px 34px 72px!important;gap:3px!important;width:auto!important;justify-self:end!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qtitle{font-size:14px!important;line-height:1.25!important;white-space:normal!important;overflow-wrap:anywhere!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qmeta{font-size:12px!important;line-height:1.25!important;margin-top:2px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qbtns{grid-area:actions!important;display:grid!important;grid-template-columns:44px 44px minmax(0,1fr)!important;gap:5px!important;width:100%!important;justify-self:stretch!important}
 html.geFormatPhone body:not(.geWorkspaceActive) .qbtns button,
-html.geFormatPhone body:not(.geWorkspaceActive) .qbtns .replace{height:35px!important;min-height:35px!important;max-height:35px!important;width:100%!important;min-width:0!important;padding:0!important;font-size:18px!important;white-space:nowrap!important;border-radius:6px!important}
-html.geFormatPhone body:not(.geWorkspaceActive) .qbtns .replace{font-size:10px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qbtns .replace{height:44px!important;min-height:44px!important;max-height:44px!important;width:100%!important;min-width:0!important;padding:2px!important;font-size:18px!important;white-space:normal!important;border-radius:6px!important}
+html.geFormatPhone body:not(.geWorkspaceActive) .qbtns .replace{font-size:12px!important}
 /* Keep radio health with the fixed MIC meter, not as a third scrolling page card. */
 html.geFormatPhone .dockMeters{display:grid!important;grid-template-columns:1fr!important;gap:2px!important;margin:3px auto 0!important}
 html.geFormatPhone .dockMeterRow{grid-template-columns:31px minmax(0,1fr) 30px!important;gap:3px!important}
 html.geFormatPhone .dockMeterRow .hmeter{height:10px!important}
 html.geFormatPhone .dockMeterRow b,html.geFormatPhone .dockMeterRow span{font-size:10px!important}
 html.geFormatPhone .dock .radioHealth{position:relative!important;display:block!important;width:100%!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
-html.geFormatPhone .dock .radioHealthHead{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px!important;gap:5px!important;align-items:center!important;min-height:24px!important;height:24px!important}
+html.geFormatPhone .dock .radioHealthHead{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 48px!important;gap:5px!important;align-items:center!important;min-height:36px!important;height:auto!important}
 html.geFormatPhone .dock .radioHealthText{min-width:0!important}
 html.geFormatPhone .dock .radioHealthText>.label{display:none!important}
-html.geFormatPhone .dock .radioHealthState{font-size:10px!important;line-height:1!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+html.geFormatPhone .dock .radioHealthState{font-size:11px!important;line-height:1.2!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere!important}
 html.geFormatPhone .dock .radioHeaderMeter{min-width:0!important}
 html.geFormatPhone .dock .radioHeaderMeterLine{display:flex!important;justify-content:space-between!important}
 html.geFormatPhone .dock .radioHeaderMeterLine b,html.geFormatPhone .dock .radioHeaderMeterLine span{font-size:9px!important}
 html.geFormatPhone .dock .radioHeaderMeter .hmeter{height:8px!important;margin:1px 0 0!important}
-html.geFormatPhone .dock #statsToggle{height:23px!important;min-height:23px!important;min-width:42px!important;width:42px!important;padding:1px!important;font-size:9px!important}
+html.geFormatPhone .dock #statsToggle{height:36px!important;min-height:36px!important;min-width:48px!important;width:48px!important;padding:2px!important;font-size:10px!important}
 html.geFormatPhone .dock .radioStatsDrawer{position:absolute!important;bottom:calc(100% + 4px)!important;left:0!important;right:0!important;z-index:125!important;max-height:56dvh!important;overflow-y:auto!important;padding:0 6px!important;background:var(--card)!important;border:1px solid var(--line)!important;border-radius:8px!important}
 html.geFormatPhone .dock .radioHealth.statsOpen .radioStatsDrawer{padding:7px!important}
 /* iOS range stays interactive, but cannot cover the large permanent name/value. */
@@ -6740,7 +6709,6 @@ html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxContro
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>input.fxvf::-webkit-slider-runnable-track{background:transparent!important;border:0!important}
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>input.fxvf::-webkit-slider-thumb{background:transparent!important;border:0!important}
 html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider>.geFxBackdropText{display:flex!important;visibility:visible!important;z-index:5!important;opacity:1!important}
-html.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{z-index:6!important;background:rgba(220,240,250,.07)!important}
 /* Daytime contrast instead of solid black bars/backgrounds. */
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull,
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet,
@@ -6756,11 +6724,42 @@ html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="phaser"]>.geFxBackdropText{color:#693e99!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="delay"]>.geFxBackdropText{color:#8a5800!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider[data-fx-control="reverb"]>.geFxBackdropText{color:#923b6e!important}
-html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{background:rgba(255,255,255,.25)!important;border:2px solid #35546a!important}
+html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxControlGrid>.bigSlider .geFxVisualThumb{background:#35546a!important;border:2px solid #eef4f6!important}
 html.geDayMode.geFormatPhone body.geEffectsOnly #mixerSheet.fxFull #effectsSheet .fxEffectButtons button{color:#102938!important;background:#e0edf4!important;border-width:2px!important}
 
 
-/* GE Radio listener-wide source selector: safe, compact top-row controls. */
+/* STATION 2: permanent DJ-booth station tabs, no extra page-height row. */
+#geDisplayZoomBar .geStationTabs{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto!important;gap:3px!important;margin:0 5px!important;
+  height:34px!important;min-width:0!important
+}
+#geDisplayZoomBar .geStationTabs a{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-width:51px!important;min-height:32px!important;height:32px!important;
+  padding:2px 6px!important;border:1px solid #5d798b!important;border-radius:8px!important;
+  color:#d8e6f2!important;background:#17212c!important;text-decoration:none!important;
+  font-weight:950!important;font-size:10px!important;white-space:nowrap!important;line-height:1!important
+}
+#geDisplayZoomBar .geStationTabs a.current{
+  background:#17493f!important;color:#d4fff5!important;border-color:#55d8c1!important
+}
+html.geDayMode #geDisplayZoomBar .geStationTabs a{
+  background:#f4f9fc!important;color:#143147!important;border-color:#92adbd!important
+}
+html.geDayMode #geDisplayZoomBar .geStationTabs a.current{
+  background:#d7f4e8!important;color:#135240!important;border-color:#35aa8e!important
+}
+html.geFormatPhone #geDisplayZoomBar .geStationTabs{
+  height:30px!important;gap:2px!important;margin:0 4px!important
+}
+html.geFormatPhone #geDisplayZoomBar .geStationTabs a{
+  height:29px!important;min-height:29px!important;
+  min-width:45px!important;padding:1px 4px!important;font-size:9px!important
+}
+
+
+/* Shared GE Radio audience switch: small above existing mixer, no page scrolling. */
 .geClockRail{display:flex!important;align-items:center!important;gap:3px!important;margin:0 3px!important;max-width:260px!important;min-width:0!important}
 .geClockRail button{display:inline-flex!important;justify-content:center!important;align-items:center!important;min-height:30px!important;padding:2px 6px!important;font-size:10px!important;font-weight:950!important;border-radius:7px!important;border:1px solid #58788a!important;color:#c4deeb!important;background:#1c2d3c!important;white-space:nowrap!important}
 .geClockRail button.geStationOn{background:#185840!important;color:#effffb!important;border-color:#55d8c1!important}
@@ -6771,19 +6770,40 @@ html.geFormatPhone .geClockRail #geStationStatus{font-size:7px!important;max-wid
 html.geDayMode .geClockRail button{background:#e6f0f5!important;color:#194052!important}
 html.geDayMode .geClockRail button.geStationOn{background:#c5f0dc!important;color:#15513c!important}
 
-</style></head><body>
+.geChannelBubble.geDevicePlaceholder[data-imac-google]{pointer-events:auto!important;cursor:pointer!important}.geChannelBubble.geDevicePlaceholder{display:inline-flex!important;opacity:.43!important;border:1px dashed #52606c!important;background:#0a1017!important;color:#aab3bd!important;cursor:default!important;pointer-events:none!important}.geChannelBubble.geDevicePlaceholder i{background:#59636d!important;box-shadow:none!important}
+.geChannelBubble.geImacShortcut{display:inline-flex!important;border:1px solid #45617b!important;background:#102031!important;color:#d7e7f2!important;opacity:1!important;cursor:pointer!important}.geChannelBubble.geImacShortcut i{background:#6893bb!important}
+
+/* Playlist CLOSE belongs in the header, not at the scrollable bottom. */
+#playlistModal .modalBox>.modalHead{
+  position:sticky!important;top:0!important;z-index:30!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:start!important;gap:10px!important;
+  background:#0a1018!important;padding-top:max(8px,env(safe-area-inset-top))!important;
+}
+#playlistModal .modalBox>.modalHead>div{min-width:0!important;grid-column:1!important}
+#playlistModal .modalBox>.modalHead>#playlistClose{
+  grid-column:2!important;grid-row:1!important;justify-self:end!important;
+  align-self:start!important;position:relative!important;
+  inset:auto!important;margin:0!important;min-height:39px!important;
+  white-space:nowrap!important;flex-shrink:0!important
+}
+
+</style><style id="ge-release-studio-access-style">
+a.geReleaseLink{display:inline-flex;align-items:center;justify-content:center;min-height:34px;border-radius:9px;border:1px solid #69caab;background:#0d4538;color:#effff9;text-decoration:none;font:900 10px Arial,Helvetica,sans-serif;padding:6px 10px;white-space:nowrap}
+</style>
+</head><body>
 <div class="geDisplayZoomBar" id="geDisplayZoomBar" aria-label="DJ device and layout controls">
  <div class="geConnectionRail">
   <div class="geHostGroup" aria-label="GE host connection"><b>HOST</b><div class="studioConnections"><button class="studioNode offline" id="studioHome" type="button" disabled><i class="lamp"></i><span>HOME</span></button><button class="studioNode offline" id="studioRemote" type="button" disabled><i class="lamp"></i><span>CLOUD</span></button><span id="studioExtra"></span></div></div>
-  <div class="geClockRail" id="geClockRail" aria-label="Listener radio selection"><button type="button" id="geStationBlitz" aria-label="Switch GE Clock listeners to Blitz Radio">BLITZ</button><button type="button" id="geStationGE" aria-label="Switch GE Clock listeners to GE Radio">GE RADIO</button><span id="geStationStatus" role="status">GE CLOCK CONNECTING</span></div><div class="geChannelStatus" id="geChannelStatus" aria-label="GE device connections"><span id="geKnownDevices" class="geKnownDevices" aria-label="Known devices"></span></div>
+  <div class="geChannelStatus" id="geChannelStatus" aria-label="GE device connections"><span id="geKnownDevices" class="geKnownDevices" aria-label="Known devices"></span></div>
   <button type="button" id="geAddChannel" class="geUtilityAction geTopAddChannel" aria-label="Add mixer track or channel">＋ ADD</button>
  </div>
  <div class="geScaleControls" id="geScaleControls"><button type="button" id="geLayoutBtn" class="geUtilityAction" aria-label="Choose device layout">LAYOUT</button><button type="button" id="geArrange" class="geUtilityAction" aria-label="Arrange controls">ARRANGE</button><button type="button" id="geUndo" class="geUtilityAction" aria-label="Undo last console adjustment" disabled>↶ UNDO</button><button type="button" id="gePlayer" class="geUtilityAction geDesktopOnly" aria-label="Open DJ player window">PLAYER</button></div>
 </div>
-<div class="lock" id="lock"><div class="login"><h1>GE DJ</h1><div class="note">Live radio control. Enter once on this device; Studio and DJ pass the session to each other when opened from either surface.</div><input id="password" type="password" autocomplete="current-password" placeholder="DJ password"><button id="enter">ENTER DJ BOOTH</button><div class="loginStatus" id="loginStatus"></div></div></div>
-<div class="modal geLayoutModal" id="geLayoutModal" aria-hidden="true"><div class="modalBox"><div class="modalHead"><b>CHOOSE THIS DEVICE LAYOUT</b><button id="geLayoutClose" type="button">CLOSE</button></div><div class="note" id="geLayoutDetected">AUTO-DETECTED DEVICE</div><div class="geLayoutChoices"><button type="button" data-ge-layout="iphone5"><b>iPHONE 5</b><span>SMALLEST / COMPACT</span></button><button type="button" data-ge-layout="iphone"><b>iPHONE</b><span>STANDARD PHONE</span></button><button type="button" data-ge-layout="ipad"><b>iPAD</b><span>TABLET CONSOLE</span></button><button type="button" data-ge-layout="desktop"><b>COMPUTER</b><span>FULL CONSOLE</span></button></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE DJ · BLITZ</h1><div class="note">Sign in to the original live DJ Booth. Your direct BLITZ DJ password is required once per trusted device.</div><input id="password" type="password" autocomplete="current-password" placeholder="DJ password"><button id="enter" type="button">ENTER DJ BOOTH</button><div class="loginStatus" id="loginStatus" role="status" aria-live="polite"></div></div></div>
+<div class="modal geLayoutModal" id="geLayoutModal" aria-hidden="true"><div class="modalBox"><div class="modalHead"><b>CHOOSE THIS DEVICE LAYOUT</b><button id="geLayoutClose" type="button">CLOSE</button></div><div class="note" id="geLayoutDetected">AUTO-DETECTED DEVICE</div><div class="geLayoutChoices"><button type="button" data-ge-layout="iphone5"><b>iPHONE 5</b><span>SMALLEST / COMPACT</span></button><button type="button" data-ge-layout="iphone"><b>iPHONE</b><span>STANDARD PHONE</span></button><button type="button" data-ge-layout="ipad"><b>iPAD</b><span>TABLET CONSOLE</span></button><button type="button" data-ge-layout="desktop"><b>COMPUTER</b><span>FULL CONSOLE</span></button><button type="button" data-ge-layout="imac"><b>iMAC STUDIO</b><span>ABLETON · FOCUSRITE · SONG DRAFTS</span></button></div></div></div>
 <div class="wrap">
-  <div class="top"><div class="brand">GE DJ <span style="color:var(--accent)" id="geDjBuildLabel">v172</span></div><div class="statusPill" id="statusPill">CONNECTING</div></div>
+  <div class="top"><div class="brand">GE DJ <span style="color:var(--accent)" id="geDjBuildLabel">v176</span></div><div class="statusPill" id="statusPill">CONNECTING</div></div>
   <div class="card radioHealth statsCollapsed" id="radioHealth">
     <div class="radioHealthHead"><div class="radioHealthText"><div class="label">RADIO STATUS</div><div class="radioHealthState" id="diagSummary">CHECKING RADIO…</div></div><div class="radioHeaderMeter"><div class="radioHeaderMeterLine"><b>RADIO</b><span id="topRadioDb">-60</span></div><div class="hmeter"><div class="hmeterFill" id="topRadioMeter"></div></div></div><button id="statsToggle" type="button" aria-expanded="false">STATS</button></div>
     <div class="radioStatsDrawer" id="radioStatsDrawer" aria-hidden="true">
@@ -6805,11 +6825,11 @@ html.geDayMode .geClockRail button.geStationOn{background:#c5f0dc!important;colo
         <div class="hmeter"><div class="hmeterFill" id="diagRadioMeter"></div></div>
         <div class="radioHealthDetails" id="diagDetails">Waiting for status data.</div>
       </div>
-      <div class="radioHealthActions"><button id="copyDiagnostics">COPY STATS</button><button id="uxReportBtn">UX REPORT</button><button class="reconnect" id="reconnectRadio">RECONNECT RADIO</button><button id="refreshDiagnostics">REFRESH STATS</button><button class="reload" id="reloadConsole">RELOAD DJ CONSOLE</button></div>
+      <div class="radioHealthActions"><button id="copyDiagnostics">COPY STATS</button><button id="uxReportBtn">UX REPORT</button><button class="reconnect" id="reconnectRadio">RECONNECT RADIO</button><button id="refreshDiagnostics">REFRESH STATS</button><a class="geReleaseLink" href="./release-studio.html" title="Upload private song masters and album artwork from the studio">RELEASE MUSIC ＋</a><button class="reload" id="reloadConsole">RELOAD DJ CONSOLE</button></div>
     </div>
   </div>
   <div class="card nowCard"><div class="label">NOW PLAYING</div><div class="nowMain"><div><div class="nowTitle" id="nowTitle">Grand Element Radio</div><div class="nowMeta" id="nowMeta">Loading…</div><div class="nowPlaylist" id="nowPlaylist">PLAYLIST · Normal Rotation</div><div class="nowRadioStatus"><b>RADIO</b><div class="hmeter"><div class="hmeterFill" id="dockRadioMeter"></div></div><span id="dockRadioDb">OFF</span></div></div></div><div class="nowTransport"><button id="fadeOutNow" class="fadeOutNow" aria-label="Fade music out over 20 seconds"><b>↘</b><span>FADE OUT</span></button><button id="fadeInNow" class="fadeInNow" aria-label="Fade music in over 20 seconds"><b>↗</b><span>FADE IN</span></button><button id="stopMusicNow" class="stopMusicNow" aria-label="Stop music"><b>■</b><span>STOP</span></button><button class="skipNow" id="skipNow" aria-label="Skip current track"><b>▶▶</b><span>SKIP</span></button></div><div class="songProgress"><div class="songProgressFill" id="songProgress"></div></div><div class="songTime"><span id="songElapsed">0:00</span><span id="songDuration">--:--</span></div></div>
-  <div class="card"><div class="sectionHead"><div class="label">COMING UP</div><div class="sectionActions"><div class="cross crossInline"><span class="label">CROSSFADE</span><input id="crossfade" type="range" min="0" max="30" step="0.5" value="5"><b class="crossVal" id="crossVal">5.0s</b><button class="perm" id="saveCross">SAVE</button><span class="saveStatus" id="crossStatus"></span></div><button class="miniAction" id="reshuffleQueue">RESHUFFLE</button><button class="miniAction" id="djFilesOpen">DJ FILES</button><button class="miniAction" id="analyticsOpen">FANS</button><button class="miniAction" id="playlistOpen">PLAYLISTS</button></div></div><div class="queue" id="queue"></div></div>
+  <div class="card"><div class="sectionHead"><div class="label">COMING UP</div><div class="crossfadeControl"><span class="label">CROSSFADE</span><button type="button" class="crossfadeStep" id="crossDown" aria-label="Decrease crossfade by one second">↓</button><output class="crossVal" id="crossVal" aria-live="polite">8.0 s</output><button type="button" class="crossfadeStep" id="crossUp" aria-label="Increase crossfade by one second">↑</button><span id="crossStatus" role="status">WAITING FOR RADIO SETTINGS</span></div><div class="sectionActions"><button class="miniAction" id="reshuffleQueue">RESHUFFLE</button><button class="miniAction" id="djFilesOpen">DJ FILES</button><button class="miniAction" id="analyticsOpen">FANS</button><button class="miniAction" id="playlistOpen">PLAYLISTS</button></div></div><div class="queue" id="queue"></div></div>
 </div>
 <audio id="radioAudio" preload="none" playsinline crossorigin="anonymous"></audio>
 <div class="dock"><div class="dockin"><button id="dockRadio"><span class="dockLabel">RADIO</span></button><button class="cue" id="dockCue"><span class="dockLabel">MONITOR</span></button><button class="mic" id="dockMic"><span class="dockLabel">MIC</span></button><button id="dockMixer"><span class="dockLabel">MIXER</span></button><button id="dockFx"><span class="dockLabel">EFFECTS</span></button><button id="dockVideo" type="button"><span class="dockLabel">VIDEO</span></button></div><div class="dockMeters"><div class="dockMeterRow"><b>MIC</b><div class="hmeter"><div class="hmeterFill" id="dockMicMeter"></div></div><span id="dockMicDb">-60</span></div></div></div>
@@ -6822,7 +6842,7 @@ html.geDayMode .geClockRail button.geStationOn{background:#c5f0dc!important;colo
 <div class="lineInputManager"><div class="lineSectionTitle">SAVED INPUTS</div><div class="lineSavedInputs" id="lineSavedInputs"><div class="note">No saved inputs yet.</div></div><div class="lineAddDevice"><input id="lineProfileName" type="text" maxlength="40" placeholder="NAME INPUT — e.g. ABLETON"><button type="button" id="lineProfileAdd">SAVE INPUT</button></div><div class="note" id="lineProfileStatus">MICROPHONE IS BLOCKED FROM LINE.</div></div></div></div><div class="lineRemoteControls" id="lineRemoteControls" hidden><div class="lineRemoteCard"><div class="lineRemoteHead"><b>HOME / LAPTOP</b><span id="lineRemoteLinkState">OFFLINE</span></div><strong id="lineRemoteSource">NO SOURCE CONNECTED</strong><div class="note" id="lineRemoteHelp">Choose Ableton or YouTube on the HOME laptop once. This device then controls that COMPUTER channel.</div>
 <div class="lineAudioDiag remote" id="lineRemoteDiag"><div class="lineAudioDiagHead"><b>HOME AUDIO CHECK</b></div><div class="lineAudioDiagText" id="lineRemoteDiagText">Waiting for HOME diagnostics…</div></div>
 </div></div><div class="lineControlGrid"><button class="cueBtn" id="lineCue">MONITOR</button><button class="airBtn" id="lineAir">ON AIR</button><button class="sourceBtn" id="lineFxOpen">EFFECTS</button></div><div class="note lineFileName" id="lineName">No file loaded.</div></div></div>
-<div class="sheet" id="deviceChannelSheet"><div class="sheetIn"><div class="sheetHead"><div><div class="label">DEVICE CHANNEL</div><div class="sheetTitle" id="deviceChannelTitle">DEVICE</div></div><button data-close="deviceChannelSheet">CLOSE</button></div><div class="deviceChannelStatusCard"><div class="deviceChannelPresence"><i id="deviceChannelLamp"></i><div><b id="deviceChannelConnection">OFFLINE</b><small id="deviceChannelBoardName">NOT CONNECTED</small></div></div><div class="deviceSignalHead"><b>AUDIO INPUT</b><span id="deviceChannelMeterRead">0%</span></div><div class="hmeter"><div class="hmeterFill" id="deviceChannelMeter"></div></div><div class="deviceVideoSignal"><div class="deviceVideoState"><b>VIDEO SIGNAL</b><span id="deviceChannelVideoState">NO VIDEO INPUT</span></div><div class="hmeter"><div class="hmeterFill" id="deviceChannelVideoMeter"></div></div></div><div class="deviceVideoSourcePick" id="deviceVideoSourcePick" hidden><select id="deviceVideoDevice"><option value="">AUTO CAMERA</option></select><button type="button" id="deviceVideoRescan">RESCAN VIDEO</button></div><video id="deviceChannelLocalVideoPreview" autoplay muted playsinline hidden style="width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid #3e596b;border-radius:9px;background:#02070b"></video><img id="deviceChannelVideoPreview" alt="Remote device video preview" hidden><div class="deviceChannelDiag"><div class="lineSectionTitle">DEVICE CHECK</div><div class="note deviceChannelDiagText" id="deviceChannelDiagText">Waiting for device signal…</div></div></div><div class="deviceChannelMicLive" id="deviceChannelMicLive" hidden>MIC LIVE</div><div class="deviceChannelMic"><div class="lineSectionTitle">MICROPHONE</div><div class="note" id="deviceChannelMicState">MICROPHONE APP NOT LINKED.</div><div class="deviceChannelFader"><span>LEVEL</span><input id="deviceChannelLevel" type="range" min="0" max="150" value="100" disabled><b id="deviceChannelLevelRead">100%</b></div><div class="deviceChannelButtons"><button id="deviceChannelReady" disabled>MIC</button><button id="deviceChannelAir" disabled>VIDEO</button><button id="deviceChannelFlip" disabled>FLIP</button><button id="deviceChannelMute" disabled>MONITOR</button></div></div><button type="button" class="sourceBtn" id="deviceChannelLinkMic">CONNECT DEVICE</button><div class="note" id="deviceChannelPairState"></div><div class="note" id="deviceChannelHelp">The channel can be connected to GE DJ even when its microphone is not ready.</div></div></div>
+<div class="sheet" id="deviceChannelSheet"><div class="sheetIn"><div class="sheetHead"><div><div class="label">DEVICE CHANNEL</div><div class="sheetTitle" id="deviceChannelTitle">DEVICE</div></div><button data-close="deviceChannelSheet">CLOSE</button></div><div class="deviceChannelStatusCard"><div class="deviceChannelPresence"><i id="deviceChannelLamp"></i><div><b id="deviceChannelConnection">OFFLINE</b><small id="deviceChannelBoardName">NOT CONNECTED</small></div></div><div class="deviceSignalHead"><b>AUDIO INPUT</b><span id="deviceChannelMeterRead">0%</span></div><div class="hmeter"><div class="hmeterFill" id="deviceChannelMeter"></div></div><div class="deviceVideoSignal"><div class="deviceVideoState"><b>VIDEO SIGNAL</b><span id="deviceChannelVideoState">NO VIDEO INPUT</span></div><div class="hmeter"><div class="hmeterFill" id="deviceChannelVideoMeter"></div></div></div><div class="deviceVideoSourcePick" id="deviceVideoSourcePick" hidden><select id="deviceVideoDevice"><option value="">AUTO CAMERA</option></select><button type="button" id="deviceVideoRescan">RESCAN VIDEO</button></div><video id="deviceChannelLocalVideoPreview" autoplay muted playsinline hidden style="width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid #3e596b;border-radius:9px;background:#02070b"></video><img id="deviceChannelVideoPreview" alt="Remote device video preview" hidden><div class="deviceChannelDiag"><div class="lineSectionTitle">DEVICE CHECK</div><div class="note deviceChannelDiagText" id="deviceChannelDiagText">Waiting for device signal…</div></div></div><div class="deviceChannelMicLive" id="deviceChannelMicLive" hidden>MIC LIVE</div><div class="deviceChannelMic"><div class="lineSectionTitle">MICROPHONE</div><div class="note" id="deviceChannelMicState">MICROPHONE APP NOT LINKED.</div><div class="deviceChannelFader"><span>LEVEL</span><input id="deviceChannelLevel" type="range" min="0" max="150" value="100" disabled><b id="deviceChannelLevelRead">100%</b></div><div class="deviceChannelButtons"><button id="deviceChannelReady" disabled>MIC</button><button id="deviceChannelAir" disabled>VIDEO</button><button id="deviceChannelFlip" disabled>FLIP</button><button id="deviceChannelMute" disabled>MONITOR</button></div></div><button type="button" class="sourceBtn" id="deviceChannelLinkMic">CONNECT DEVICE</button><button type="button" id="geImacGoogleButton" class="sourceBtn" hidden>GOOGLE · iMAC DRIVE</button><div class="note" id="deviceChannelPairState"></div><div class="note" id="deviceChannelHelp">The channel can be connected to GE DJ even when its microphone is not ready.</div></div></div>
 <div class="sheet" id="mixerSheet"><div class="sheetIn"><div class="sheetHead mixerHeader"><div class="mixerTopRow"><div class="mixerChannelHost" id="mixerChannelHost"></div><div class="mixerHeadActions"><button id="mixerChannelsLabel" type="button" disabled>CHANNELS</button><button id="mixerChannelsBtn" type="button">＋ ADD</button><button class="geWorkspaceUndo" id="geUndoMixer" data-ge-undo type="button" aria-label="Undo last adjustment" disabled>↶ UNDO</button><button id="mixerPopoutBtn" type="button">POPOUT</button><button id="mixerCloseBtn" type="button">CLOSE</button></div></div><div class="mixerSecondRow"><div class="mixerScaleHost" id="mixerScaleHost"></div><div class="mixerLayoutBar"><button id="mixerFit">FIT</button><button id="mixerZoomOut" aria-label="Show fewer mixer strips">↓</button><input id="mixerZoom" type="range" min="20" max="100" step="20" value="20" aria-label="Mixer channel width"><button id="mixerZoomIn" aria-label="Show more mixer strips">↑</button><label class="mixerLock"><input id="mixerLayoutLock" type="checkbox">LOCK</label><div class="mixerZoomRead" id="mixerZoomRead">5 ACROSS</div></div></div></div><div class="mixerChannelPicker" id="mixerChannelPicker">
  <div class="mixerAddTitle">ADD CHANNEL</div>
  <div class="mixerAddChoices">   <button type="button" data-add-mixer-channel="aux">AUX</button>
@@ -6954,6 +6974,7 @@ html.geDayMode .geClockRail button.geStationOn{background:#c5f0dc!important;colo
   <div class="analyticsStatus" id="analyticsStatus"></div>
 <div class="analyticsTimezone">TIME REFERENCE · KANSAS CITY CENTRAL TIME · AMERICA/CHICAGO</div>
   <div class="analyticsStats" id="analyticsStats"></div>
+  <div class="analyticsMetricDetail" id="analyticsMetricDetail" role="region" aria-live="polite" aria-label="Selected analytics statistic details"></div>
   <div class="analyticsSection"><h3>ACTIVITY GROUPS</h3><div class="analyticsChips" id="analyticsGroups"></div></div>
   <div class="analyticsSection"><h3>WHERE THEY USED GE</h3><div class="analyticsChips" id="analyticsSurfaces"></div></div>
   <div class="analyticsSection"><h3>EVENT TYPES</h3><div class="analyticsChips" id="analyticsEventTypes"></div></div>
@@ -6961,7 +6982,7 @@ html.geDayMode .geClockRail button.geStationOn{background:#c5f0dc!important;colo
   <div class="analyticsSection"><h3>QR / CAMPAIGNS</h3><div class="analyticsChips" id="analyticsCampaigns"></div></div>
   <div class="analyticsSection"><h3>TOP LOCATIONS</h3><div class="analyticsChips" id="analyticsLocations"></div></div>
   <div class="analyticsSection"><h3>NETWORK / LANGUAGE / REFERRERS</h3><div class="analyticsChips" id="analyticsTechnology"></div></div>
-  <div class="analyticsSection"><h3>INDIVIDUAL FANS · TAP A ROW FOR FULL HISTORY</h3><div class="analyticsTableWrap"><table class="analyticsTable" data-analytics-table="fans"><thead><tr><th data-sort="display_name">NAME / FAN ID</th><th data-sort="last_seen_at">TIME</th><th data-sort="city">LOCATION</th><th data-sort="sessions">SESSIONS</th><th data-sort="events">EVENTS</th><th data-sort="unique_tracks">SONGS</th><th data-sort="listened_seconds">LISTENED</th><th data-sort="campaign">CAMPAIGN</th></tr></thead><tbody id="analyticsFans"></tbody></table></div><div class="fanDetail" id="analyticsFanDetail"></div></div>
+  <div class="analyticsSection"><h3 id="analyticsFansHeading">INDIVIDUAL FANS · TAP A ROW FOR FULL HISTORY</h3><div class="analyticsTableWrap"><table class="analyticsTable" data-analytics-table="fans"><thead><tr><th data-sort="display_name">NAME / FAN ID</th><th data-sort="last_seen_at">TIME</th><th data-sort="city">LOCATION</th><th data-sort="sessions">SESSIONS</th><th data-sort="events">EVENTS</th><th data-sort="unique_tracks">SONGS</th><th data-sort="listened_seconds">LISTENED</th><th data-sort="campaign">CAMPAIGN</th></tr></thead><tbody id="analyticsFans"></tbody></table></div><div class="fanDetail" id="analyticsFanDetail"></div></div>
   <div class="analyticsSection"><h3>FAN LISTENING</h3><div class="analyticsTableWrap"><table class="analyticsTable" data-analytics-table="music"><thead><tr><th data-sort="track_title">TRACK</th><th data-sort="album">ALBUM</th><th data-sort="performances">PLAYS</th><th data-sort="unique_listeners">LISTENERS</th><th data-sort="total_listened_seconds">LISTENED</th><th data-sort="average_listened_seconds">AVG</th><th data-sort="completed">COMPLETE</th><th data-sort="ascap_work_id">ASCAP WORK / STATUS</th></tr></thead><tbody id="analyticsMusic"></tbody></table></div></div>
   <div class="analyticsSection"><h3>STATION PERFORMANCE LOG · ASCAP SUPPORT</h3><div class="note">One server-side record is created for each Grand Element Radio song start. ASCAP Work ID and registration status are carried with matching registered songs.</div><div class="analyticsTableWrap"><table class="analyticsTable" data-analytics-table="station"><thead><tr><th data-sort="track_title">TRACK</th><th data-sort="album">ALBUM</th><th data-sort="performances">PERFORMANCES</th><th data-sort="last_played_at">TIME</th><th data-sort="ascap_work_id">ASCAP WORK / STATUS</th></tr></thead><tbody id="analyticsStation"></tbody></table></div></div>
   <div class="analyticsSection analyticsSearchSection"><h3>SEARCH / DATE / LOCATION</h3>
@@ -7022,7 +7043,7 @@ window.addEventListener('unhandledrejection',function(e){
  try{console.error('GE DJ PROMISE ERROR',e&&e.reason||e)}catch(_e){}
 });
 
-const API='https://radio.grandelement.blitz.cloud';const $=function(id){return document.getElementById(id)};const clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
+const API=location.origin;const $=function(id){return document.getElementById(id)};const clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
 const GE_TIME_ZONE='America/Chicago',GE_KC_LAT=39.0997,GE_KC_LON=-94.5786;
 function geCentralParts(date){
  const parts=new Intl.DateTimeFormat('en-US',{timeZone:GE_TIME_ZONE,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date||new Date()),o={};
@@ -7139,6 +7160,8 @@ function installTouchMixer(rootSelector,gridSelector){
 let syncTouchFaders=function(){};
 let key='',djTrustedId='',djTrustedToken='',status=null,library=[],targetSlot='',crossDirty=false,crossSaving=false,poller=0,radioMeterPoller=0,radioMeterBusy=false;
 try{djTrustedId=localStorage.getItem('geDjTrustedIdV1')||'';djTrustedToken=localStorage.getItem('geDjTrustedTokenV1')||''}catch(e){}
+// Prevent stale remote actions and microphone capture on initial DJ load.
+let geDjInitialSharedControlSeen=false,geDjBoardCommandsArmed=false;
 let geUxSessionId='',geUxFlushTimer=0,geUxStarting=false;
 let geUxPending={clicks:{},changes:{},transitions:{},backtracks:{},repeats:{},errors:{}};
 let geUxRecentViews=[],geUxLastClick={key:'',at:0,count:0,burst:false};
@@ -7166,7 +7189,7 @@ function syncGeFormatOrientation(){
 syncGeFormatOrientation();
 window.addEventListener('resize',function(){clearTimeout(syncGeFormatOrientation._t);syncGeFormatOrientation._t=setTimeout(syncGeFormatOrientation,120)});
 
-let radioToggleBusy=false,micAirToggleBusy=false,lineAirToggleBusy=false,applyingSharedLineAir=false;let lineInputPct=0,micInputPct=0;let liveStopping=false,liveLastError='',liveSentBytes=0,liveDroppedFrames=0;let ctx=null,radioMonitorOn=false,radioWarmStarted=false,radioPlaybackState='OFF',djLevelPct=0,djLevelDb=-60;
+let radioToggleBusy=false,micAirToggleBusy=false,lineAirToggleBusy=false,applyingSharedLineAir=false;let lineInputPct=0,micInputPct=0;let liveStopping=false,liveLastError='',liveSentBytes=0,liveDroppedFrames=0;let ctx=null,radioMonitorOn=false,radioUserRequestedOn=false,radioWarmStarted=false,radioPlaybackState='OFF',djLevelPct=0,djLevelDb=-60;
 let lastStatusPollAt=0,lastRadioMeterAt=0,lastRadioMeterData=null,radioReconnectCount=0;
 let radioEvents={play:0,pause:0,waiting:0,stalled:0,ended:0,error:0};
 let diagEvents=[],diagEpoch=performance.now(),diagLongTasks=0,diagLongestTask=0,diagEventLoopLag=0,diagLastFreeze=0;
@@ -7410,12 +7433,14 @@ async function loadPlaylists(){
   try{
     const r=await api('/control/playlists'),d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load playlists');
     playlists=Array.isArray(d.items)?d.items:[];renderSavedPlaylists();
-    const restored=await restoreBrowserBackupIfNeeded();
-    if(!restored)fetchPlaylistPack().catch(function(){cacheCurrentPlaylists()});
-    if(!d.vault_configured)setPlaylistStatus('VAULT NOT CONNECTED · LOCAL CACHE ONLY',true);
-    else if(d.vault_error)setPlaylistStatus('VAULT ERROR · '+d.vault_error,true);
-    else if(playlists.length)setPlaylistStatus('LOADED FROM VAULT · '+playlists.length+' PLAYLIST'+(playlists.length===1?'':'S'));
-    else setPlaylistStatus('VAULT CONNECTED · NO SAVED PLAYLISTS FOUND',true);
+    // Never silently restore an old browser backup into an empty GE Vault.
+    // Its empty playlist list is authoritative; local DJ backups remain
+    // available only for an explicitly requested restore/import.
+    if(d.vault_source&&playlists.length)fetchPlaylistPack().catch(function(){});
+    if(!d.vault_configured)setPlaylistStatus('VAULT OFFLINE · RADIO LOCAL COPY ONLY',true);
+    else if(d.vault_error)setPlaylistStatus('VAULT OFFLINE · '+d.vault_error+' · RADIO LOCAL COPY ONLY',true);
+    else if(playlists.length)setPlaylistStatus('VAULT · '+playlists.length+' PLAYLIST'+(playlists.length===1?'':'S'));
+    else setPlaylistStatus('VAULT CONNECTED · NO PLAYLISTS');
   }catch(e){playlists=[];renderSavedPlaylists();setPlaylistStatus(e.message||'Could not load playlists',true)}
 }
 function normalizedPlaylistName(v){return String(v||'').trim().replace(/\s+/g,' ').toLowerCase()}
@@ -7480,7 +7505,7 @@ async function savePlaylist(){
   if(!r.ok||!d.ok){setPlaylistStatus(d.error||'Save failed',true);return null}
   playlists=d.items||playlists;playlistEditId=String(d.playlist.id);playlistBaseName=d.playlist.name||name;playlistChooserIds=new Set([playlistEditId]);$('playlistName').value=playlistBaseName;renderSavedPlaylists();cacheCurrentPlaylists();fetchPlaylistPack().then(cachePlaylistPack).catch(function(){});
   if(d.vault_saved)setPlaylistStatus((saveId?'UPDATED · ':'SAVED NEW · ')+d.playlist.name+' · VAULT');
-  else setPlaylistStatus((saveId?'UPDATED LOCALLY · ':'SAVED LOCALLY · ')+d.playlist.name+' · VAULT NOT CONNECTED'+(d.vault_error?' · '+d.vault_error:''),true);
+  else setPlaylistStatus('RADIO LOCAL COPY ONLY · '+d.playlist.name+' · NOT SAVED IN VAULT'+(d.vault_error?' · '+d.vault_error:''),true);
   return d.playlist
 }
 async function deleteCheckedPlaylists(){
@@ -7640,7 +7665,22 @@ function headers(extra){
  if(djTrustedId&&djTrustedToken){h['X-GE-DJ-Device-ID']=djTrustedId;h['X-GE-DJ-Device-Token']=djTrustedToken}
  return h
 }
-function api(path,opt){opt=opt||{};opt.headers=headers(opt.headers);opt.cache='no-store';opt.mode='cors';return fetch(API+path,opt).then(function(r){if(!r.ok&&typeof geUxCount==='function')geUxCount('errors','API '+String(path).split('?')[0]+' · '+r.status);return r})}
+async function geDjBoundedFetch(url,opt){
+ opt=Object.assign({},opt||{});
+ const controller=typeof AbortController==='function'&&!opt.signal?new AbortController():null;
+ if(controller)opt.signal=controller.signal;
+ let timer;
+ try{
+  return await Promise.race([fetch(url,opt),new Promise(function(resolve,reject){
+   timer=setTimeout(function(){if(controller)controller.abort();reject(new Error('Connection timed out.'))},10000);
+  })]);
+ }finally{clearTimeout(timer)}
+}
+function api(path,opt){
+ opt=Object.assign({},opt||{});opt.headers=headers(opt.headers);opt.cache='no-store';opt.mode='cors';
+ const request=(path==='/control/status'||path==='/control/crossfade')?geDjBoundedFetch(API+path,opt):fetch(API+path,opt);
+ return request.then(function(r){if(!r.ok&&typeof geUxCount==='function')geUxCount('errors','API '+String(path).split('?')[0]+' · '+r.status);return r})
+}
 
 function geUxCount(bucket,name,amount){
  if(!geUxPending[bucket])return;
@@ -7785,27 +7825,83 @@ async function rememberDjDevice(){
   }
  }catch(e){}
 }
-async function verify(k){
- key=String(k||'');
- const r=await api('/control/status');if(!r.ok)throw new Error('Password was not accepted.');
- status=await r.json();
- if(key)await rememberDjDevice();
+// Original BLITZ authentication is authoritative for the live console.
+let geDjUnlocked=false,geDjRadioInitialized=false,geDjVerifyBusy=false,geDjRadioOnline=false,geDjRadioError='WAITING FOR BLITZ';
+function geDjOptional(name,work){
+ Promise.resolve().then(work).catch(function(e){console.warn('DJ '+name+':',e)});
+}
+function geDjFailure(message,status){
+ const e=new Error(message);e.status=status||0;return e;
+}
+function geDjRadioOffline(reason){
+ geDjRadioOnline=false;
+ geDjRadioError=String(reason||'WAITING FOR BLITZ').slice(0,180);
+ $('statusPill').textContent='RADIO OFFLINE';
+ if($('diagSummary'))$('diagSummary').textContent='RADIO OFFLINE';
+ if($('nowTitle'))$('nowTitle').textContent='RADIO OFFLINE';
+ if($('nowMeta'))$('nowMeta').textContent=geDjRadioError;
+ if($('diagServer'))$('diagServer').textContent=geDjRadioError;
+ if(crossDirty)$('crossStatus').textContent='PENDING · RADIO OFFLINE';
+}
+function geDjUnlock(){
+ if(geDjUnlocked)return;
+ geDjUnlocked=true;
  document.body.classList.add('geAuthenticated');
  $('lock').classList.add('hide');
- geVerifyRunningDjBuild().catch(function(){});
- maybeAskGeLayout();
- await loadDjPermanentState();await loadFxPresets().catch(function(e){console.warn('DJ FX preset load:',e)});
- render();warmDjSources().catch(function(e){console.warn('DJ source warm-up:',e)});
- await loadLibrary();await loadPlaylists();await refreshDevices();await loadDjInputProfile();updateLineSourceLabel();applyEmbedMode();startPoll();startRadioMeterPoll();startGeUxSession()
+ $('loginStatus').textContent='';
+ geDjRadioOffline();
+ gePlacePhoneRadioHealth();
+ geDjOptional('local layout',applyEmbedMode);
+ geDjOptional('local devices',refreshDevices);
+ geDjOptional('source label',updateLineSourceLabel);
+ geDjOptional('local mixer controls',syncDjMixerControls);
+ startPoll();
+}
+function geDjInitializeRadio(){
+ if(geDjRadioInitialized)return;
+ geDjRadioInitialized=true;
+ geDjOptional('build check',geVerifyRunningDjBuild);
+ geDjOptional('mixer settings',loadDjPermanentState);
+ geDjOptional('effects presets',loadFxPresets);
+ geDjOptional('music library',loadLibrary);
+ geDjOptional('playlists',loadPlaylists);
+ geDjOptional('source warm-up',warmDjSources);
+ geDjOptional('input profile',loadDjInputProfile);
+ geDjOptional('radio meter',startRadioMeterPoll);
+ geDjOptional('board heartbeat',startBoardHeartbeat);
+ geDjOptional('board meter bus',startBoardFastMeterBus);
+ geDjOptional('session telemetry',startGeUxSession);
+}
+async function verify(k){
+ if(geDjVerifyBusy)return false;
+ geDjVerifyBusy=true;
+ key=String(k||'');
+ try{
+  let r;
+  try{r=await api('/control/status')}
+  catch(e){throw geDjFailure('BLITZ connection unavailable. Credentials unchanged.',0)}
+  if(!r.ok)throw geDjFailure(r.status===401||r.status===403?'DJ code or device credentials rejected.':'BLITZ unavailable (HTTP '+r.status+'). Credentials unchanged.',r.status);
+  const data=await r.json().catch(function(){return null});
+  if(!data||typeof data!=='object'||!data.version)throw geDjFailure('Unexpected BLITZ control response. Credentials unchanged.',0);
+  status=data;
+  geDjUnlock();
+  geDjRadioOnline=true;geDjRadioError='';
+  geDjInitializeRadio();
+  geDjOptional('radio render',render);
+  if(key)geDjOptional('remember device',rememberDjDevice);
+  return true;
+ }finally{geDjVerifyBusy=false}
 }
 $('enter').onclick=async function(){
+ if(geDjVerifyBusy||$('enter').disabled)return;
+ $('enter').disabled=true;
  try{
-  $('loginStatus').textContent='CONNECTING…';
-  await ensureAudio();
-  await verify($('password').value);
-  if(!GE_IS_IPHONE5)await autoConnectDeviceMedia();
-  $('loginStatus').textContent=''
+  const password=$('password').value;
+  if(!password)throw Error('Enter the original DJ password.');
+  $('loginStatus').textContent='CONNECTING DIRECTLY TO BLITZ…';
+  await verify(password);$('password').value='';$('loginStatus').textContent='';
  }catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}
+ finally{$('enter').disabled=false}
 };
 $('password').addEventListener('keydown',function(e){if(e.key==='Enter')$('enter').click()});
 
@@ -7862,6 +7958,12 @@ function queueItems(){const a=[];if(status&&status.next&&status.next.slot)a.push
 function applySharedDjControls(){
  const shared=status&&status.dj_controls;if(!shared)return;
  const rev=Number(shared.revision||0);
+ // On cold start, do not replay a stale remote ON AIR command.
+ if(!geDjInitialSharedControlSeen){
+  geDjInitialSharedControlSeen=true;
+  djControlRevisionSeen=rev;
+  return;
+ }
  if(rev<=djControlRevisionSeen||document.body.classList.contains('geFaderDragging'))return;
  djControlRevisionSeen=rev;
  if(shared.mic_level!=null){settings.mic.level=Number(shared.mic_level);if($('mixMicLevel'))$('mixMicLevel').value=String(shared.mic_level);if($('mixMicRead'))$('mixMicRead').textContent=Math.round(Number(shared.mic_level))+'%';applyChannel('mic')}
@@ -7969,18 +8071,28 @@ function applyBoardFastMeters(items){
  }
  if(videoChanged){renderKnownDeviceMixer();renderBoardVideoWall()}
 }
+// Remote meter is a visual aid. Do not spend a Cloudflare invocation on every
+// 120ms animation tick. Local audio processing and on-air paths are unchanged.
+let geBoardMeterLastSentAt=0,geBoardMeterPauseUntil=0;
 async function pushBoardFastMeter(){
  if((!key&&!djTrustedId)||boardFastMeterBusy)return;
+ const now=Date.now();
+ const meterActive=!!(micAirOn||lineAirOn||radioMonitorOn||geTrackLive(micStream));
+ const minimumGap=document.hidden?30000:(meterActive?12000:30000);
+ if(now<geBoardMeterPauseUntil||now-geBoardMeterLastSentAt<minimumGap)return;
+ geBoardMeterLastSentAt=now;
  boardFastMeterBusy=true;
  try{
    const r=await api('/control/board/meter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board_id:GE_BOARD_ID,mic_peak:Number(micInputPct||0),mic_connected:geTrackLive(micStream)})});
+   if(!r.ok&&(r.status===429||r.status>=500))geBoardMeterPauseUntil=Date.now()+60000;
    if(r.ok){const d=await r.json().catch(function(){return {}});if(d&&d.ok)applyBoardFastMeters(d.items||[])}
- }catch(e){}finally{boardFastMeterBusy=false}
+ }catch(e){geBoardMeterPauseUntil=Date.now()+60000}
+ finally{boardFastMeterBusy=false}
 }
 function startBoardFastMeterBus(){
  if(boardFastMeterTimer)clearInterval(boardFastMeterTimer);
  pushBoardFastMeter();
- boardFastMeterTimer=setInterval(pushBoardFastMeter,120)
+ boardFastMeterTimer=setInterval(pushBoardFastMeter,1500)
 }
 async function geBoardHeartbeat(){
  if((!key&&!djTrustedId)||boardHeartbeatBusy)return;
@@ -7990,14 +8102,16 @@ async function geBoardHeartbeat(){
   const d=await r.json().catch(function(){return {}});
   if(r.ok&&d.ok){
    if(status)status.dj_boards=d.boards||status.dj_boards;
-   if(d.commands&&d.commands.length)await handleDjBoardCommands(d.commands)
+   // Discard stale remote commands queued before the DJ opened.
+   if(d.commands&&d.commands.length&&geDjBoardCommandsArmed)await handleDjBoardCommands(d.commands);
+   geDjBoardCommandsArmed=true;
   }
  }catch(e){}finally{boardHeartbeatBusy=false}
 }
 function startBoardHeartbeat(){
  clearInterval(boardHeartbeatTimer);
  geBoardHeartbeat();
- boardHeartbeatTimer=setInterval(geBoardHeartbeat,1000);
+ boardHeartbeatTimer=setInterval(geBoardHeartbeat,6000);
  if(boardWakeKeepAliveTimer)clearInterval(boardWakeKeepAliveTimer);
  requestBoardWakeLock();
  boardWakeKeepAliveTimer=setInterval(function(){
@@ -8057,7 +8171,7 @@ async function geVerifyRunningDjBuild(){
  if(badge&&d&&d.version&&d.build)badge.textContent='v'+d.version+' · '+d.build;
  }catch(e){console.warn('DJ build identity unavailable:',e)}
 }
-function render(){if(!status)return;gePlacePhoneRadioHealth();lastStatusPollAt=Date.now();$('statusPill').textContent='CONNECTED';renderStudioStatus();renderLineRoleUi();renderChannelStatusBubbles();renderKnownDeviceMixer();renderDeviceChannelSheet();renderGeAudioDiagnostics();applySharedDjControls();if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();setMeterLevel('mixLineMeter',h?Number(h.line_peak||0):0)};syncStopPlayButton();$('nowTitle').textContent=(status.now&&status.now.title)||'Grand Element Radio';$('nowMeta').textContent=((status.now&&status.now.album)||'')+' · '+((status.now&&status.now.artist)||'Grand Element');$('nowPlaylist').textContent='PLAYLIST · '+(status.active_playlist_name||'Normal Rotation');updateNowProgress();$('queue').innerHTML=queueItems().map(function(x,i){return '<div class="qrow" data-slot="'+esc(x.slot)+'"><div class="qnum">'+(i+1)+'</div><div><div class="qtitle">'+esc(x.title)+'</div><div class="qmeta">'+esc(x.album||'')+'</div></div><div class="qbtns"><button data-act="up">↑</button><button data-act="down">↓</button><button class="replace" data-act="replace">REPLACE</button></div></div>'}).join('')||'<div class="note">Queue loading.</div>';const cf=Number(status.crossfade_seconds==null?5:status.crossfade_seconds);if(!crossDirty&&!crossSaving){$('crossfade').value=cf;$('crossVal').textContent=cf.toFixed(1)+'s'}const b=status.broadcast||{};$('studioOwnerText').textContent=b.active&&b.owner==='studio'?'LIVE NOW':'return';setMeterLevel('mixStudioMeter',b.active&&b.owner==='studio'?Number(b.peak_pct||0):0);if(status.mixer){const direct=Math.round(Number(status.mixer.direct_level==null?1:status.mixer.direct_level)*100),master=Math.round(Number(status.mixer.master_level==null?1:status.mixer.master_level)*100),publicRadio=Math.round(Number(status.mixer.music_level==null?1:status.mixer.music_level)*100),mix=Math.round(Number(status.mixer.music_under_voice==null?.45:status.mixer.music_under_voice)*100);$('mixStudioLevel').value=direct;$('mixStudioRead').textContent=direct+'%';$('mixMasterLevel').value=master;$('mixMasterRead').textContent=master+'%';$('masterMixLevel').value=mix;$('masterMixRead').textContent=mix+'%';$('publicRadioMute').textContent=status.mixer.music_muted?'UNMUTE':'MUTE';$('mixRadioBed').max='125';$('mixRadioBed').value=publicRadio;$('mixRadioRead').textContent=publicRadio+'%';syncPublicRadioArm();requestAnimationFrame(syncTouchFaders)}if($('effectsSheet').classList.contains('show')||!$('mixAuxFx').classList.contains('auxHidden'))syncFx();updateLiveDiagnostics();renderRemoteDevices();updateRadioDiagnostics()}
+function render(){if(!status)return;gePlacePhoneRadioHealth();lastStatusPollAt=Date.now();$('statusPill').textContent=status.public_master&&status.public_master.ok?'CONNECTED':'RADIO OFFLINE';renderStudioStatus();renderLineRoleUi();renderChannelStatusBubbles();renderKnownDeviceMixer();renderDeviceChannelSheet();renderGeAudioDiagnostics();applySharedDjControls();if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();setMeterLevel('mixLineMeter',h?Number(h.line_peak||0):0)};syncStopPlayButton();$('nowTitle').textContent=(status.now&&status.now.title)||'Grand Element Radio';$('nowMeta').textContent=((status.now&&status.now.album)||'')+' · '+((status.now&&status.now.artist)||'Grand Element');$('nowPlaylist').textContent='PLAYLIST · '+(status.active_playlist_name||'Normal Rotation');updateNowProgress();$('queue').innerHTML=queueItems().map(function(x,i){return '<div class="qrow" data-slot="'+esc(x.slot)+'"><div class="qnum">'+(i+1)+'</div><div><div class="qtitle">'+esc(x.title)+'</div><div class="qmeta">'+esc(x.album||'')+'</div></div><div class="qbtns"><button data-act="up">↑</button><button data-act="down">↓</button><button class="replace" data-act="replace">REPLACE</button></div></div>'}).join('')||'<div class="note">Queue loading.</div>';syncCrossfadeFromRadio(status.crossfade_seconds);const b=status.broadcast||{};$('studioOwnerText').textContent=b.active&&b.owner==='studio'?'LIVE NOW':'return';setMeterLevel('mixStudioMeter',b.active&&b.owner==='studio'?Number(b.peak_pct||0):0);if(status.mixer){const direct=Math.round(Number(status.mixer.direct_level==null?1:status.mixer.direct_level)*100),master=Math.round(Number(status.mixer.master_level==null?1:status.mixer.master_level)*100),publicRadio=Math.round(Number(status.mixer.music_level==null?1:status.mixer.music_level)*100),mix=Math.round(Number(status.mixer.music_under_voice==null?.45:status.mixer.music_under_voice)*100);$('mixStudioLevel').value=direct;$('mixStudioRead').textContent=direct+'%';$('mixMasterLevel').value=master;$('mixMasterRead').textContent=master+'%';$('masterMixLevel').value=mix;$('masterMixRead').textContent=mix+'%';$('publicRadioMute').textContent=status.mixer.music_muted?'UNMUTE':'MUTE';$('mixRadioBed').max='125';$('mixRadioBed').value=publicRadio;$('mixRadioRead').textContent=publicRadio+'%';syncPublicRadioArm();requestAnimationFrame(syncTouchFaders)}if($('effectsSheet').classList.contains('show')||!$('mixAuxFx').classList.contains('auxHidden'))syncFx();updateLiveDiagnostics();renderRemoteDevices();updateRadioDiagnostics()}
 function updateLiveDiagnostics(){
  const e=$('micPathStatus');if(!e)return;
  const pm=status&&status.public_master||{},b=status&&status.broadcast||{};
@@ -8068,8 +8182,82 @@ function updateLiveDiagnostics(){
  e.textContent=local+' · '+link+' · '+server+' · '+master;
  e.classList.toggle('bad',!pm.ok||((micAirOn||liveActive)&&!b.active))
 }
-async function poll(){try{const r=await api('/control/status');if(r.ok){status=await r.json();render();if(!(status.dj_boards||[]).some(function(x){return x.id===GE_BOARD_ID&&x.online}))geBoardHeartbeat()}}catch(e){$('statusPill').textContent='OFFLINE';renderStudioStatus()}}function startPoll(){clearInterval(poller);poller=setInterval(poll,1200);poll();startBoardHeartbeat();startBoardFastMeterBus()}
-$('crossfade').addEventListener('pointerdown',function(){crossDirty=true});$('crossfade').addEventListener('input',function(){crossDirty=true;$('crossVal').textContent=Number($('crossfade').value).toFixed(1)+'s';$('crossStatus').textContent='READY TO SAVE'});async function saveCross(){if(crossSaving)return;crossSaving=true;const seconds=Number($('crossfade').value);$('crossStatus').textContent='SAVING…';try{const r=await api('/control/crossfade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:seconds})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Save failed');crossDirty=false;$('crossStatus').textContent=d.vault_configured?'SAVED · VAULT PERMANENT':'SAVED · LOCAL CACHE'}catch(e){$('crossStatus').textContent=e.message||'Save failed'}finally{crossSaving=false}}$('saveCross').onclick=saveCross;$('crossfade').addEventListener('change',saveCross);
+let geDjStatusPending=false;
+async function poll(){
+ if(!geDjUnlocked||geDjStatusPending)return;
+ geDjStatusPending=true;
+ try{
+  const r=await api('/control/status');
+  if(!r.ok){
+   const failure=await r.json().catch(function(){return {}});
+   if(r.status===401||r.status===403){
+    geDjRadioOffline('BLITZ AUTHORIZATION REQUIRED');
+    geDjUnlocked=false;clearInterval(poller);
+    document.body.classList.remove('geAuthenticated');$('lock').classList.remove('hide');
+    $('loginStatus').textContent='Sign in to BLITZ again. HTTP '+r.status+'.';
+   }else geDjRadioOffline('HTTP '+r.status+' · '+(failure.error||'Radio control unavailable.'));
+   return;
+  }
+  const data=await r.json().catch(function(){return null});
+  if(!data||typeof data!=='object'||!data.version){geDjRadioOffline('Unexpected radio control response.');return}
+  geDjRadioOnline=true;
+  geDjRadioError='';
+  status=data;
+  geDjInitializeRadio();
+  render();
+  if(!(status.dj_boards||[]).some(function(x){return x.id===GE_BOARD_ID&&x.online}))geDjOptional('board presence',geBoardHeartbeat);
+ }catch(e){geDjRadioOffline(e&&e.message||'Radio connection unavailable.')}
+ finally{geDjStatusPending=false}
+}
+function startPoll(){clearInterval(poller);poller=setInterval(poll,1200);poll()}
+// One crossfade value, one serialized save path. No slider or competing handlers.
+let crossSeconds=8,crossQueued=false,crossSaveTimer=0,crossRetryAfterPoll=false;
+function crossReadout(){
+ $('crossVal').textContent=crossSeconds.toFixed(1)+' s';
+ $('crossDown').disabled=crossSeconds<=0;
+ $('crossUp').disabled=crossSeconds>=30;
+}
+function scheduleCrossSave(){
+ clearTimeout(crossSaveTimer);
+ crossSaveTimer=setTimeout(function(){crossSaveTimer=0;saveCross()},300);
+}
+function changeCrossfade(step){
+ const next=Math.max(0,Math.min(30,Math.round((crossSeconds+step)*2)/2));
+ if(next===crossSeconds)return;
+ crossSeconds=next;crossDirty=true;crossQueued=true;crossRetryAfterPoll=false;crossReadout();
+ $('crossStatus').textContent=geDjRadioOnline?'SAVING…':'PENDING · RADIO OFFLINE';
+ if(geDjRadioOnline)scheduleCrossSave();
+}
+function syncCrossfadeFromRadio(value){
+ if(crossDirty){crossRetryAfterPoll=false;if(crossQueued&&!crossSaving&&!crossSaveTimer&&geDjRadioOnline)scheduleCrossSave();return}
+ if(crossSaving||value==null||!Number.isFinite(Number(value)))return;
+ crossSeconds=Math.max(0,Math.min(30,Number(value)));crossReadout();
+ $('crossStatus').textContent='SYNCED WITH RADIO';
+}
+async function saveCross(){
+ if(crossSaving||!crossDirty||!crossQueued||crossRetryAfterPoll||!geDjRadioOnline)return;
+ crossSaving=true;crossQueued=false;
+ const seconds=crossSeconds;
+ $('crossStatus').textContent='SAVING…';
+ try{
+  const r=await api('/control/crossfade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:seconds})});
+  const d=await r.json().catch(function(){return {}});
+  if(!r.ok||!d.ok)throw Error(d.error||'HTTP '+r.status);
+  if(seconds===crossSeconds){
+   crossDirty=false;crossQueued=false;crossRetryAfterPoll=false;
+   $('crossStatus').textContent='SAVED ON RADIO';
+  }else crossQueued=true;
+ }catch(e){
+  crossQueued=true;crossRetryAfterPoll=true;
+  $('crossStatus').textContent='PENDING · '+String(e.message||'Radio unavailable').slice(0,100);
+ }finally{
+  crossSaving=false;
+  if(crossQueued&&geDjRadioOnline&&!crossRetryAfterPoll)scheduleCrossSave();
+ }
+}
+$('crossDown').onclick=function(){changeCrossfade(-1)};
+$('crossUp').onclick=function(){changeCrossfade(1)};
+crossReadout();
 $('reshuffleQueue').onclick=function(){reshuffleQueue()};$('queue').onclick=async function(e){const b=e.target.closest('button[data-act]'),row=e.target.closest('.qrow');if(!b||!row)return;const act=b.dataset.act,slot=row.dataset.slot;if(act==='replace'){openPicker(slot,row.querySelector('.qtitle').textContent);return}const slots=queueItems().map(function(x){return x.slot}),i=slots.indexOf(slot),j=i+(act==='up'?-1:1);if(i<0||j<0||j>=slots.length)return;const tmp=slots[i];slots[i]=slots[j];slots[j]=tmp;const rr=await api('/control/reorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slots:slots})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok)alert(d.error||'Queue update failed');else setTimeout(poll,250)};
 async function loadLibrary(){try{const r=await api('/control/library'),d=await r.json();library=d.items||[];renderLibrary()}catch(e){library=[]}}function renderLibrary(){const q=$('search').value.trim().toLowerCase();$('library').innerHTML=library.filter(function(x){return x.kind==='song'||x.kind==='temp_upload'}).filter(function(x){return !q||(String(x.title)+' '+String(x.album)).toLowerCase().includes(q)}).slice(0,250).map(function(x){return '<button class="track" data-path="'+esc(x.path)+'"><b>'+esc(x.picker_title||x.title)+'</b><span>'+esc(x.album||'')+'</span></button>'}).join('')}function openPicker(slot,title){targetSlot=slot;$('replaceWhich').textContent='Replacing '+title;$('picker').classList.add('show');renderLibrary()}$('closePicker').onclick=function(){$('picker').classList.remove('show')};$('search').oninput=renderLibrary;$('library').onclick=async function(e){const b=e.target.closest('.track');if(!b||!targetSlot)return;const rr=await api('/control/replace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:targetSlot,path:b.dataset.path})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Replace failed');return}$('picker').classList.remove('show');setTimeout(poll,250)};$('upload').onchange=async function(e){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const rr=await api('/control/upload',{method:'POST',headers:{'Content-Type':'audio/mpeg','X-GE-File-Name':encodeURIComponent(f.name)},body:f});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Upload failed');return}await loadLibrary()};
 const PCM_WORKLET='class GEPCM extends AudioWorkletProcessor{constructor(){super();this.on=false;this.mode="lowband";this.lowN=960;this.fullN=3840;this.b=new Int16Array(this.fullN);this.p=0;this.dec=0;this.port.onmessage=e=>{const x=e.data||{};if(x.type==="on"){this.on=!!x.value;if(!this.on){this.p=0;this.dec=0}}else if(x.type==="mode"){this.mode=x.value==="full"?"full":"lowband";this.p=0;this.dec=0}}}q(s){s=Math.max(-1,Math.min(1,s||0));return s<0?Math.round(s*32768):Math.round(s*32767)}emit(){if(!this.p)return;const o=this.b.slice(0,this.p);this.port.postMessage(o.buffer,[o.buffer]);this.p=0}process(ins,outs){const x=ins[0]||[],o=outs[0]||[],l=x[0],r=x[1]||l;if(o[0]&&l)o[0].set(l);if(o[1]&&(r||l))o[1].set(r||l);if(!this.on||!l)return true;if(this.mode==="full"){for(let i=0;i<l.length;i++){this.b[this.p++]=this.q(l[i]);this.b[this.p++]=this.q(r?r[i]:l[i]);if(this.p>=this.fullN)this.emit()}}else{for(let i=0;i<l.length;i++){if((this.dec++&1)!==0)continue;const m=r?((l[i]||0)+(r[i]||0))*.5:(l[i]||0);this.b[this.p++]=this.q(m);if(this.p>=this.lowN)this.emit()}}return true}}registerProcessor("ge-pcm",GEPCM);'
@@ -8097,7 +8285,7 @@ async function pollRadioMeter(){
  }catch(e){updateRadioDiagnostics()}
  finally{radioMeterBusy=false}
 }
-function startRadioMeterPoll(){clearInterval(radioMeterPoller);pollRadioMeter();radioMeterPoller=setInterval(pollRadioMeter,1000)}
+function startRadioMeterPoll(){clearInterval(radioMeterPoller);pollRadioMeter();radioMeterPoller=setInterval(pollRadioMeter,15000)}
 async function warmRadio(){return true}
 function updateRadioButton(){
  const b=$('dockRadio');if(!b)return;
@@ -8116,11 +8304,27 @@ function freshRadioUrl(){
 function setGeAudioSession(type){
  try{if(navigator.audioSession&&'type' in navigator.audioSession){navigator.audioSession.type=type;diagEvent('AUDIO SESSION',String(type))}}catch(e){diagEvent('AUDIO SESSION ERROR',String(e&&e.message||e))}
 }
-async function reassertGeOutputRoute(){
+async function reassertGeOutputRoute(options){
  const micTrack=micStream&&micStream.getAudioTracks&&micStream.getAudioTracks()[0];
- setGeAudioSession(micTrack&&micTrack.readyState==='live'?'play-and-record':'playback');
+ const forcePlayback=!!(options&&options.forcePlayback);
+ setGeAudioSession(!forcePlayback&&micTrack&&micTrack.readyState==='live'?'play-and-record':'playback');
  const a=$('radioAudio');
- if(a&&radioMonitorOn){a.muted=false;a.volume=clamp(radioCueLevel/100,0,1);try{await a.play()}catch(e){}}
+ // iOS may pause playback when the mic audio session changes. A PAUSE event
+ // must not overwrite the listener's explicit RADIO ON choice.
+ if(a&&radioUserRequestedOn){
+  a.muted=false;a.volume=clamp(radioCueLevel/100,0,1);
+  try{await a.play();radioMonitorOn=true;radioPlaybackState='PLAYING';updateRadioButton()}
+  catch(e){diagEvent('RADIO RESUME BLOCKED',String(e&&e.message||e));radioPlaybackState='PAUSED · TAP RADIO TO RESUME';updateRadioButton();updateRadioDiagnostics()}
+ }
+}
+function resumeGeRadioAfterMicStop(){
+ if(!radioUserRequestedOn)return;
+ [250,900].forEach(function(delay){
+  setTimeout(function(){
+   const a=$('radioAudio');if(!radioUserRequestedOn||!a||(!a.paused&&!a.ended))return;
+   reassertGeOutputRoute({forcePlayback:!micAirOn&&!micCueOn}).catch(function(e){diagEvent('RADIO MIC-STOP RESTORE ERROR',String(e&&e.message||e))})
+  },delay)
+ })
 }
 async function startFreshRadioMonitor(){
  const a=$('radioAudio');if(!a)return;
@@ -8131,7 +8335,7 @@ async function startFreshRadioMonitor(){
  try{a.removeAttribute('src');a.load()}catch(e){}
  a.src=freshRadioUrl();a.muted=false;a.volume=clamp(radioCueLevel/100,0,1);a.preload='auto';a.load();
  await a.play();
- radioMonitorOn=true;radioWarmStarted=true;radioPlaybackState='PLAYING';
+ radioMonitorOn=true;radioUserRequestedOn=true;radioWarmStarted=true;radioPlaybackState='PLAYING';
  updateRadioButton();updateRadioDiagnostics()
 }
 async function reconnectRadioMonitor(){
@@ -8150,12 +8354,12 @@ async function toggleRadio(){
      radioReconnectCount++;
      await startFreshRadioMonitor()
    }else{
-     a.pause();radioMonitorOn=false;radioPlaybackState='OFF';
+     radioUserRequestedOn=false;a.pause();radioMonitorOn=false;radioPlaybackState='OFF';
      setMeterLevel('radioMeter',0);setMeterLevel('dockRadioMeter',0);setMeterLevel('mixMasterRadioMeter',0);setMeterLevel('mixRadioAuxMeter',0);setMeterLevel('mixAuxMixMeter',0);
      updateRadioDiagnostics()
    }
  }catch(e){
-   radioMonitorOn=false;radioPlaybackState='ERROR';setMeterLevel('radioMeter',0);setMeterLevel('dockRadioMeter',0);setMeterLevel('mixMasterRadioMeter',0);updateRadioDiagnostics();throw e
+   radioUserRequestedOn=false;radioMonitorOn=false;radioPlaybackState='ERROR';setMeterLevel('radioMeter',0);setMeterLevel('dockRadioMeter',0);setMeterLevel('mixMasterRadioMeter',0);updateRadioDiagnostics();throw e
  }finally{radioToggleBusy=false;updateRadioButton();updateRadioDiagnostics()}
 }
 
@@ -8217,8 +8421,8 @@ function updateRadioDiagnostics(){
  const box=$('radioHealth');if(!box)return;
  const a=$('radioAudio'),pm=status&&status.public_master||{},b=status&&status.broadcast||{},rm=lastRadioMeterData||status&&status.radio_meter||{};
  const ahead=bufferAheadSeconds(a),micTrack=micStream&&micStream.getAudioTracks&&micStream.getAudioTracks()[0];
- const serverOk=!!pm.ok,playerOk=!!(a&&radioMonitorOn&&!a.paused&&a.readyState>=2);
- $('diagServer').textContent=serverOk?('OK'+(pm.status?' · HTTP '+pm.status:'')):('ERROR'+(pm.error?' · '+String(pm.error).slice(0,55):''));
+ const serverOk=geDjRadioOnline&&!!pm.ok,playerOk=!!(a&&radioMonitorOn&&!a.paused&&a.readyState>=2);
+ $('diagServer').textContent=!geDjRadioOnline?geDjRadioError:(serverOk?('OK'+(pm.status?' · HTTP '+pm.status:'')):('ERROR'+(pm.error?' · '+String(pm.error).slice(0,55):'')));
  $('diagPlayer').textContent=radioPlaybackState+(a&&a.paused?' · PAUSED':'');
  $('diagHls').textContent=(a?readyStateName(a.readyState)+' / '+networkStateName(a.networkState):'NO PLAYER');
  $('diagBuffer').textContent=ahead.toFixed(1)+' s';
@@ -8485,8 +8689,9 @@ async function stopMicOnAir(options){
    micStream=micSource=null;$('micOpen').textContent='OPEN MIC'
  }
  if($('micPathStatus'))$('micPathStatus').textContent=lineAirOn?'MIC OFF AIR · COMPUTER REMAINS ON AIR':'MIC READY · MIC OFF AIR';
- if(preserveMic)setGeAudioSession('play-and-record');else setGeAudioSession('playback');
- await reassertGeOutputRoute();
+ setGeAudioSession(micAirOn||micCueOn?'play-and-record':'playback');
+ await reassertGeOutputRoute({forcePlayback:!micAirOn&&!micCueOn});
+ resumeGeRadioAfterMicStop();
  updateAirButtons()
 }
 async function toggleMicOnAir(){
@@ -9983,13 +10188,35 @@ function boardNeedsSetup(row){
 }
 function renderKnownDeviceBubbles(){
  const host=$('geKnownDevices');if(!host)return;
- host.innerHTML=knownBoardViews().filter(function(v){return v.slotRank<4}).map(function(v){
-   const r=v.row,self=String(r.id||'')===String(GE_BOARD_ID),online=!!r.online,linked=online&&boardLogicalConnectedV134(r.id),air=!!r.mic_air;
-   const cls='geChannelBubble '+(linked?'connected ':'knownOffline ')+(self?'selfDevice ':'')+(air?'onAir ':'');
-   const state=!online?'OFFLINE':(linked?'CONNECTED':'DISCONNECTED');
-   const title=v.label+' · '+state+(self?' · THIS DEVICE':'')+' · TAP TO '+(linked?'DISCONNECT':'CONNECT / RECONNECT');
-   return '<button type="button" class="'+cls+'" data-board-device="'+esc(r.id||'')+'" aria-pressed="'+(linked?'true':'false')+'" title="'+esc(title)+'"><i></i><span>'+esc(v.label)+'</span></button>'
- }).join('')
+ /* Keep every device category visible even before the first pairing.
+    Only real board IDs receive connect/disconnect actions. */
+ const views=knownBoardViews();
+ const slots=[
+  {kind:'computer',label:'COMPUTER'},
+  {kind:'imac',label:'iMAC'},
+  {kind:'iphone',label:'iPHONE'},
+  {kind:'ipad',label:'iPAD'},
+  {kind:'iphone5',label:'iPHONE 5'}
+ ];
+ let html='';
+ function bubble(v){
+  const r=v.row,self=String(r.id||'')===String(GE_BOARD_ID),online=!!r.online,linked=online&&boardLogicalConnectedV134(r.id),air=!!r.mic_air;
+  const cls='geChannelBubble '+(linked?'connected ':'knownOffline ')+(self?'selfDevice ':'')+(air?'onAir ':'');
+  const state=!online?'OFFLINE':(linked?'CONNECTED':'AVAILABLE');
+  const title=v.label+' · '+state+(self?' · THIS DEVICE':'')+(v.slotKind==='computer'?' · OPEN iMAC CONTROLS':' · TAP TO '+(linked?'DISCONNECT':'CONNECT / RECONNECT'));
+  return '<button type="button" class="'+cls+'" data-board-device="'+esc(r.id||'')+'" aria-pressed="'+(linked?'true':'false')+'" title="'+esc(title)+'"><i></i><span>'+esc(v.label)+'</span></button>';
+ }
+ slots.forEach(function(slot){
+  if(slot.kind==='imac'){
+   html+='<button type="button" class="geChannelBubble geImacShortcut" data-imac-google="1" title="iMAC STUDIO · OPEN GOOGLE / STUDIO CONTROLS"><i></i><span>iMAC</span></button>';
+   return;
+  }
+  const matches=views.filter(function(v){return v.slotKind===slot.kind});
+  if(matches.length)matches.forEach(function(v){html+=bubble(v)});
+  else html+='<button type="button" class="geChannelBubble geDevicePlaceholder" '+'disabled aria-disabled="true"'+' title="'+esc(slot.label+' · NOT CONNECTED')+'"><i></i><span>'+esc(slot.label)+'</span></button>';
+ });
+ views.filter(function(v){return v.slotRank>=4}).forEach(function(v){html+=bubble(v)});
+ host.innerHTML=html;
 }
 function boardDisplayLabel(board){
  const v=knownBoardViews().find(function(x){return String(x.row.id||'')===String(board&&board.id||'')});
@@ -9999,6 +10226,7 @@ function renderBoardDeviceChannelSheet(board){
  renderCameraDevicePickerV121();
  if(!board)return;
  const id=String(board.id||''),self=id===String(GE_BOARD_ID),online=!!board.online;
+ const googleButton=$('geImacGoogleButton');if(googleButton)googleButton.hidden=boardSlotKind(board)!=='computer';
  const selfFast=boardFastMeters[id]||null;
  const audioConnected=self?geTrackLive(micStream):!!board.mic_connected;
  const audioPct=self?Number(micInputPct||0):(selfFast&&Number(selfFast.age||0)<1.2?Number(selfFast.mic_peak||0):Number(board.mic_peak||0));
@@ -11019,8 +11247,10 @@ document.addEventListener('visibilitychange',function(){
 });
 window.addEventListener('online',geBoardHeartbeat);
 window.addEventListener('pointerdown',requestBoardWakeLock,{once:true});
-$('geChannelStatus').onclick=function(e){
- const known=e.target.closest('[data-board-device]');if(known){toggleKnownBoardConnectionV134(known.dataset.boardDevice).catch(function(err){alert(err.message||err)});return}
+if($('geImacGoogleButton'))$('geImacGoogleButton').onclick=function(){window.location.href='https://grandelement.com/dj/imac.html?tab=google'};
+ $('geChannelStatus').onclick=function(e){
+ const imac=e.target.closest('[data-imac-google]');if(imac){window.location.href='https://grandelement.com/dj/imac.html?tab=google';return}
+  const known=e.target.closest('[data-board-device]');if(known){const board=boardById(known.dataset.boardDevice);if(board&&boardSlotKind(board)==='computer'){openBoardDeviceChannel(known.dataset.boardDevice);return}toggleKnownBoardConnectionV134(known.dataset.boardDevice).catch(function(err){alert(err.message||err)});return}
  const b=e.target.closest('[data-channel-bubble]');if(!b)return;geOpenBoardId='';toggleChannelConnection(b.dataset.channelBubble)
 };
 document.querySelectorAll('[data-ge-arrangement]').forEach(function(b){b.onclick=function(){applyGeArrangement(this.dataset.geArrangement,true)}});
@@ -11164,7 +11394,7 @@ document.addEventListener('change',function(e){
 window.addEventListener('error',function(){if(geUxSessionId)geUxCount('errors','JAVASCRIPT ERROR')});
 window.addEventListener('unhandledrejection',function(){if(geUxSessionId)geUxCount('errors','UNHANDLED PROMISE')});
 window.addEventListener('pagehide',function(){geUxFlush()});
-$('reconnectRadio').onclick=function(){reconnectRadioMonitor().catch(function(e){alert(e.message||e)})};
+$('reconnectRadio').onclick=function(){poll();reconnectRadioMonitor().catch(function(e){alert(e.message||e)})};
 $('statsToggle').onclick=function(){
   const box=$('radioHealth'),drawer=$('radioStatsDrawer'),open=!box.classList.contains('statsOpen');
   box.classList.toggle('statsOpen',open);box.classList.toggle('statsCollapsed',!open);
@@ -11360,7 +11590,7 @@ $('playlistOpen').onclick=function(){
 $('playlistClose').onclick=function(){$('playlistModal').classList.remove('show')};
 $('playlistSelect').onclick=function(){$('playlistChooser').classList.toggle('show');this.classList.toggle('selectOn',$('playlistChooser').classList.contains('show'));renderSavedPlaylists()};
 $('playlistChooserDone').onclick=function(){$('playlistChooser').classList.remove('show');$('playlistSelect').classList.remove('selectOn')};
-$('playlistLoad').onclick=function(){if(!playlistChooserIds.size){$('playlistChooser').classList.add('show');$('playlistSelect').classList.add('selectOn');renderSavedPlaylists();return setPlaylistStatus('SELECT A SAVED PLAYLIST, THEN TAP LOAD',true)}applyPlaylistChooserSelection();$('playlistChooser').classList.remove('show');$('playlistSelect').classList.remove('selectOn')};
+$('playlistLoad').onclick=async function(){const chooser=$('playlistChooser');if(!chooser.classList.contains('show')){chooser.classList.add('show');$('playlistSelect').classList.add('selectOn');chooser.scrollIntoView({block:'nearest',behavior:'smooth'});setPlaylistStatus('LOADING SAVED PLAYLISTS…');await loadPlaylists();renderSavedPlaylists();if(!playlists.length)return setPlaylistStatus('NO SAVED PLAYLISTS AVAILABLE · CHECK VAULT CONNECTION',true);return setPlaylistStatus('CHECK A SAVED PLAYLIST, THEN TAP LOAD')};if(!playlistChooserIds.size)return setPlaylistStatus('CHECK A SAVED PLAYLIST FIRST',true);applyPlaylistChooserSelection();chooser.classList.remove('show');$('playlistSelect').classList.remove('selectOn');};
 $('playlistChooserList').onchange=function(e){const c=e.target.closest('[data-playlist-choice]');if(!c)return;const id=String(c.dataset.playlistChoice);if(c.checked)playlistChooserIds.add(id);else playlistChooserIds.delete(id);renderSavedPlaylists();setPlaylistStatus(playlistChooserIds.size?('SELECTED · '+playlistChooserIds.size+' · TAP LOAD'):'SELECT A SAVED PLAYLIST')};
 $('playlistDeleteChecked').onclick=function(){deleteCheckedPlaylists().catch(function(e){setPlaylistStatus(e.message||e,true)})};
 $('playlistSave').onclick=function(){savePlaylist().catch(function(e){setPlaylistStatus(e.message||e,true)})};
@@ -11385,8 +11615,8 @@ syncTouchFaders();
 
 const GE_LAYOUT_PROFILE_KEY='geDjLayoutProfileV1';
 let geDisplayZoomScope='home',geDisplayZoomPct=100,geLayoutProfile='';
-function geDetectedLayoutProfile(){return GE_IS_IPHONE5?'iphone5':(GE_IS_IPHONE?'iphone':(GE_IS_IPAD?'ipad':'desktop'))}
-function geStoredLayoutProfile(){try{const p=String(localStorage.getItem(GE_LAYOUT_PROFILE_KEY)||'');return ['iphone5','iphone','ipad','desktop'].includes(p)?p:''}catch(e){return ''}}
+function geDetectedLayoutProfile(){return GE_IS_IPHONE5?'iphone5':(GE_IS_IPHONE?'iphone':(GE_IS_IPAD?'ipad':(GE_PHYSICAL_KIND==='mac'?'imac':'desktop')))}
+function geStoredLayoutProfile(){try{const p=String(localStorage.getItem(GE_LAYOUT_PROFILE_KEY)||'');return ['iphone5','iphone','ipad','desktop','imac'].includes(p)?p:''}catch(e){return ''}}
 function restoreGeChannelsToBar(){
  const bar=$('geDisplayZoomBar'),rail=bar&&bar.querySelector('.geConnectionRail'),channels=$('geChannelStatus'),host=rail&&rail.querySelector('.geHostGroup'),add=$('geAddChannel');
  if(rail&&channels&&channels.parentElement!==rail)rail.insertBefore(channels,add||null);
@@ -11475,7 +11705,7 @@ function installGeButtonFitter(){
  }
 }
 function applyGeLayoutProfile(profile,persist){
- profile=['iphone5','iphone','ipad','desktop'].includes(profile)?profile:geDetectedLayoutProfile();geLayoutProfile=profile;
+ profile=['iphone5','iphone','ipad','desktop','imac'].includes(profile)?profile:geDetectedLayoutProfile();geLayoutProfile=profile;
  ['geLayoutIphone5','geLayoutIphone','geLayoutIpad','geLayoutDesktop'].forEach(function(x){document.documentElement.classList.remove(x)});document.documentElement.classList.add(geProfileClass(profile));
  document.documentElement.style.setProperty('--ge-ui-scale','1');
  if(persist!==false)try{localStorage.setItem(GE_LAYOUT_PROFILE_KEY,profile)}catch(e){}
@@ -11493,7 +11723,7 @@ applyGeAutoTheme();
 (function initGeDeviceLayout(){
  applyGeLayoutProfile(geStoredLayoutProfile()||geDetectedLayoutProfile(),false);setGeDisplayScope('home');
  if($('geLayoutBtn'))$('geLayoutBtn').onclick=openGeLayoutChooser;if($('geLayoutClose'))$('geLayoutClose').onclick=closeGeLayoutChooser;
- document.querySelectorAll('[data-ge-layout]').forEach(function(b){b.onclick=function(){applyGeLayoutProfile(this.dataset.geLayout,true);closeGeLayoutChooser()}});
+ document.querySelectorAll('[data-ge-layout]').forEach(function(b){b.onclick=function(){var chosen=this.dataset.geLayout;applyGeLayoutProfile(chosen,true);closeGeLayoutChooser();if(chosen==='imac'&&window.GEImacStudio&&window.GEImacStudio.openSetup)window.GEImacStudio.openSetup()}});
  let resizeTimer=0;window.addEventListener('resize',function(){clearTimeout(resizeTimer);resizeTimer=setTimeout(function(){syncGeFormatOrientation();applyGeDisplayZoom()},180)});
  installGeButtonFitter()
 })();
@@ -11698,114 +11928,31 @@ if(new URLSearchParams(location.search).get('player')==='1')$('gePlayer').textCo
 document.addEventListener('pointerdown',function gePrimeDj(){
  if(key||djTrustedId)warmDjSources().catch(function(){});
  requestBoardWakeLock();
- if((key||djTrustedId)&&!GE_IS_IPHONE5&&!geTrackLive(micStream))autoConnectDeviceMedia().catch(function(){})
+ // Touching the page does not start microphone capture.
 },{once:true,capture:true});
+document.querySelectorAll('#geStationTabs a').forEach(function(link){
+ link.addEventListener('click',function(e){
+  if((typeof micAirOn!=='undefined'&&micAirOn)||(typeof lineAirOn!=='undefined'&&lineAirOn)||(typeof liveActive!=='undefined'&&liveActive)){
+   if(!confirm('Audio is LIVE from this DJ booth. Switching stations ends this device connection. Continue?'))e.preventDefault();
+  }
+ })
+});
 window.__GE_DJ_BOOT_OK=true;
+// Native BLITZ trusted-device storage remains on the original origin.
 if(djTrustedId&&djTrustedToken){
- verify('').then(function(){geBoardHeartbeat();if(!GE_IS_IPHONE5)return autoConnectDeviceMedia();return true}).catch(function(){
-  djTrustedId='';djTrustedToken='';try{localStorage.removeItem('geDjTrustedIdV1');localStorage.removeItem('geDjTrustedTokenV1')}catch(e){}
+ verify('').catch(function(e){
+  if(e&&(e.status===401||e.status===403)){
+   djTrustedId='';djTrustedToken='';try{localStorage.removeItem('geDjTrustedIdV1');localStorage.removeItem('geDjTrustedTokenV1')}catch(ignore){}
+  }
+  $('loginStatus').textContent=e.message||'BLITZ connection unavailable.';
  })
 }else{
- const saved=sessionStorage.getItem('geDjPassword')||localStorage.getItem('geDjPassword');
- if(saved)verify(saved).then(function(){geBoardHeartbeat();if(!GE_IS_IPHONE5)return autoConnectDeviceMedia();return true}).catch(function(){sessionStorage.removeItem('geDjPassword')})
+ let saved='';try{saved=sessionStorage.getItem('geDjPassword')||localStorage.getItem('geDjPassword')||''}catch(e){}
+ if(saved)verify(saved).catch(function(e){
+  if(e&&(e.status===401||e.status===403)){try{sessionStorage.removeItem('geDjPassword');localStorage.removeItem('geDjPassword')}catch(ignore){}}
+  $('loginStatus').textContent=e.message||'BLITZ connection unavailable.';
+ })
 }
-</script><script src="https://grandelement.com/radio/ge-switch.js?v=1"></script>
-
-<style>
-/* GE iMAC STUDIO MIXER v173 — UI for existing LINE bus only. */
-#mixImacStudio{border-color:#42718d}
-#mixImacStudio .mixBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#mixImacStudio .mixBtns button{min-width:0}
-#mixImacStudio .imacStudioNote{font-size:8px;color:#a0bdce;line-height:1.2;white-space:normal}
-#mixImacStudio .imacLive{background:#61202b;border-color:#f97086;color:#fff}
-</style>
-<script>
-(function(){
-  var $im=function(id){return document.getElementById(id)};
-  function macLocal(){return typeof GE_PHYSICAL_KIND!=='undefined'&&GE_PHYSICAL_KIND==='mac'&&GE_BOARD_ROLE==='home'}
-  function macHost(){
-    var rows=(typeof status!=='undefined'&&status&&status.dj_boards)||[];
-    return rows.filter(function(x){return x&&x.online&&x.role==='home'&&/imac|mac/i.test(String(x.label||'')+' '+String(x.device_name||'')+' '+String(x.device_kind||''))})
-      .sort(function(a,b){return Number(b.last_seen||0)-Number(a.last_seen||0)})[0]||null
-  }
-  function homeHosts(){
-    return ((typeof status!=='undefined'&&status&&status.dj_boards)||[]).filter(function(x){return x&&x.online&&x.role==='home'})
-  }
-  function update(){
-    var strip=$im('mixImacStudio');if(!strip)return;
-    var host=macHost(),local=macLocal(),check=$im('geAddImac');
-    var wanted=local||!!host||!!(check&&check.checked);
-    var hidden=strip.classList.contains('channelHidden');
-    strip.classList.toggle('channelHidden',!wanted);
-    var connected=local?hasAnyComputerSourceV125():!!(host&&host.line_connected);
-    var air=local?!!lineAirOn:!!(host&&host.line_air);
-    var inputName=local?String(localLineSourceName()||''):String(host&&host.line_source||'');
-    var peak=local?Number(lineInputPct||0):Number(host&&host.line_peak||0);
-    var allHosts=homeHosts(),multiple=allHosts.length>1;
-    var shared=(typeof status!=='undefined'&&status&&status.dj_controls)||{};
-    var level=Math.max(0,Math.min(150,Number(shared.line_level==null?settings.line.level:shared.line_level)||0));
-    if($im('imacStudioSource'))$im('imacStudioSource').textContent=connected?(inputName||'STUDIO AUDIO CONNECTED'):'FOCUSRITE / ABLETON · SELECT INPUT';
-    if($im('imacStudioNote'))$im('imacStudioNote').textContent=
-      !host&&!local?'iMAC OFFLINE · OPEN DJ ON iMAC':!connected?'iMAC CONNECTED · SELECT ABLETON LOOPBACK':multiple&&!local?'MULTIPLE HOME SOURCES · ACTIVATE ON iMAC':air?'iMAC LIVE · RADIO 1':'iMAC READY · OFF AIR';
-    var btn=$im('imacStudioAir');if(btn){btn.disabled=!connected||(multiple&&!local);btn.textContent=air?'TAKE OFF AIR':'PUT ON AIR';btn.classList.toggle('imacLive',air)}
-    var monitor=$im('imacStudioMonitor');if(monitor){monitor.hidden=!local;monitor.disabled=!connected;monitor.textContent=typeof lineCueOn!=='undefined'&&lineCueOn?'STOP MONITOR':'MONITOR'}
-    var dot=$im('imacStudioDot');if(dot){dot.classList.toggle('connected',connected);dot.classList.toggle('air',air)}
-    var slide=$im('imacStudioLevel');if(slide&&document.activeElement!==slide)slide.value=String(level);
-    if($im('imacStudioRead'))$im('imacStudioRead').textContent=Math.round(level)+'%';
-    if(typeof setMeterLevel==='function')setMeterLevel('imacStudioMeter',connected?peak:0);
-    if(check){var choose=document.querySelector('[data-add-mixer-channel="imac"]');if(choose){choose.classList.toggle('added',!!check.checked);choose.setAttribute('aria-pressed',check.checked?'true':'false')}}
-    if(hidden===wanted&&typeof refreshMixerLayout==='function')refreshMixerLayout()
-  }
-  function init(){
-    var grid=document.querySelector('#mixerSheet .mixerGrid');
-    var picker=$im('mixerChannelPicker');
-    var master=grid&&grid.querySelector('[data-channel-strip="master"]');
-    if(!grid||!picker||!master)return;
-    if(!$im('geAddImac')){
-      var pref=document.createElement('input');pref.id='geAddImac';pref.type='checkbox';pref.hidden=true;pref.setAttribute('data-device-channel','imac');
-      try{var saved=JSON.parse(localStorage.getItem('geDjVisibleChannelsV4')||'{}');pref.checked=!!saved.imac}catch(e){}
-      picker.appendChild(pref);
-    }
-    if(!picker.querySelector('[data-add-mixer-channel="imac"]')){
-      var add=document.createElement('button');add.type='button';add.textContent='iMAC STUDIO';add.setAttribute('data-add-mixer-channel','imac');
-      var choices=picker.querySelector('.mixerAddChoices');if(choices)choices.appendChild(add)
-    }
-    if(!$im('mixImacStudio')){
-      var strip=document.createElement('div');
-      strip.className='mixStrip channelHidden';strip.id='mixImacStudio';strip.setAttribute('data-channel-strip','imac');
-      strip.innerHTML='<h3><i class="stripStatusDot" id="imacStudioDot"></i>iMAC STUDIO</h3>'
-       +'<button type="button" class="mixSourceLabel" id="imacStudioSource">FOCUSRITE / ABLETON</button>'
-       +'<div class="hmeter"><div class="hmeterFill" id="imacStudioMeter"></div></div>'
-       +'<input class="vf" id="imacStudioLevel" type="range" min="0" max="150" value="100">'
-       +'<div class="mixRead" id="imacStudioRead">100%</div>'
-       +'<div class="mixBtns"><button type="button" id="imacStudioInputs">INPUTS</button><button type="button" id="imacStudioMonitor">MONITOR</button></div>'
-       +'<button type="button" class="trackStageBtn" id="imacStudioAir" disabled>OFF AIR</button>'
-       +'<small class="imacStudioNote" id="imacStudioNote">OPEN DJ ON iMAC</small>';
-      grid.insertBefore(strip,master)
-    }
-    function inputs(){if(typeof openComputerInputControlsV125==='function')openComputerInputControlsV125(1)}
-    $im('imacStudioSource').onclick=inputs;$im('imacStudioInputs').onclick=inputs;
-    $im('imacStudioAir').onclick=function(){
-      if(macLocal()){toggleLineOnAir().then(update).catch(function(e){alert(e.message||e)});return}
-      var h=macHost();if(!h||!h.line_connected||homeHosts().length!==1)return;
-      pushSharedDjControls({line_air:!h.line_air},true);
-      if($im('imacStudioNote'))$im('imacStudioNote').textContent='REQUESTING iMAC ON AIR…';
-      setTimeout(update,1100)
-    };
-    $im('imacStudioMonitor').onclick=function(){
-      if(!macLocal())return;
-      toggleCue('line').then(update).catch(function(e){alert(e.message||e)})
-    };
-    $im('imacStudioLevel').oninput=function(){$im('imacStudioRead').textContent=Math.round(Number(this.value))+'%'};
-    $im('imacStudioLevel').onchange=function(){
-      var n=Math.max(0,Math.min(150,Number(this.value)||0));
-      if(macLocal()){settings.line.level=n;applyChannel('line');saveSettings()}
-      pushSharedDjControls({line_level:n},true);update()
-    };
-    update();setInterval(update,1200)
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
-  else init()
-})();
-</script>
+</script><script src="https://grandelement.com/radio/ge-imac-studio.js?v=1"></script>
+<script src="https://grandelement.com/radio/ge-vault-drilldown.js?v=1"></script>
 </body></html>

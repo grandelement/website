@@ -27,8 +27,13 @@ h1{margin:0 0 8px;font-size:26px}.small{font-size:13px;color:#91a1ac;line-height
   var target=(legacy||!modernSyntax||!modernApis)?'/dj-lite/':'/dj-modern/';
   var state=document.getElementById('state');
   if(state)state.innerHTML=(target==='/dj-lite/'?'Older Safari detected · opening GE DJ LITE…':'Opening GE DJ…');
-  try{window.location.replace(target+'?auto=1&t='+(new Date().getTime()));}
-  catch(e){window.location.href=target;}
+  var suffix='?auto=1&t='+(new Date().getTime());
+  if(!legacy&&modernSyntax&&modernApis){
+    if(/(?:\?|&)embed=mixer(?:&|$)/.test(location.search))suffix+='&embed=mixer';
+    if(/(?:\?|&)player=1(?:&|$)/.test(location.search))suffix+='&player=1';
+  }
+  try{window.location.replace(target+suffix);}
+  catch(e){window.location.href=target+suffix;}
 })();
 </script>
 </body>

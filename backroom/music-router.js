@@ -445,7 +445,7 @@ window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED=async()=>{
  try{
   const result=await ownerApi('GET');
   if(!Array.isArray(result.playlists)||typeof result.playlistRevision!=='string')throw Error('Playlist registry unavailable');
-  playlists=result.playlists;playlistRevision=result.playlistRevision;render();
+  playlists=result.playlists;playlistRevision=result.playlistRevision;populatePlaylistChoices();render();
  }catch(error){status('PLAYLIST REGISTRY REFRESH FAILED · '+String(error.message||error));}
 };
 window.GE_BACKROOM_ROUTER_LOAD=()=>{if(token()&&!loaded)void load()};
