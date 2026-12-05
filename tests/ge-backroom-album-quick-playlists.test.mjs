@@ -96,3 +96,43 @@ assert.match(backroom,/albumBox\.indeterminate=count>0&&count<allAlbum\.length/)
 assert.match(backroom,/if\(next\)expandedPlaylistAlbums\.add\(album\);else expandedPlaylistAlbums\.delete\(album\)/);
 assert.doesNotMatch(router,/function saveCheckedPlaylist|function loadSavedPlaylistIntoCheckboxes/);
 console.log('PASS: chronological album and numbered song order, dedicated save/readback, collapsed album picker, no competing playlist editor');
+
+ 
+// Visibility is a metadata change, not a load, delete or a draft replacement.
+const vStart=backroom.indexOf('  async function updatePlaylistVisibility(');
+const vEnd=backroom.indexOf('  function renderPlaylistChooser()',vStart);
+const rStart=backroom.indexOf('  async function refreshPlaylists(');
+const rEnd=backroom.indexOf('  async function savePlaylist()',rStart);
+const source={id:'relax-fixture',name:'Relax',tracks:selected.map(track_path=>({track_path})),metadata_json:'{"public":false}'};
+let registry=[source],draft=['unsaved-song'],loads=0,draws=0,ownerReads=0,directReads=0,visibilityWrites=0,failRead=false;
+const chooser={hidden:false},choiceFields={brPlaylistChoices:chooser,brDJPlaylistStatus:{textContent:''}};
+const vctx=createContext({
+ console,Set,JSON,playlistVisibilityBusy:false,playlistReadGeneration:0,playlists:[source],
+ playlistEditingId:'',playlistLoaded:true,accessDJLoaded:true,accessDJError:'',
+ $:id=>choiceFields[id],authReady:()=>true,confirm:()=>true,playlistStatus:m=>{status=m},
+ playlistCopy:p=>({...p,public:JSON.parse(p.metadata_json).public}),
+ showPlaylistChoices:()=>{draws++},renderPlaylistChooser:()=>{draws++},
+ playlistHasUnsavedEdits:()=>true,editPlaylist:()=>{loads++;draft=[]},
+ renderPlaylistViewer:()=>{},renderCatalog:()=>{},renderDJAlbumChoices:()=>{},
+ accessPlaylistOptions:()=>{},renderAccessCodes:()=>{},applyDJAccessPlaylists:()=>{},window:{},
+ directGithubPlaylistRead:async()=>{directReads++;return {items:[]}},
+ githubPlaylistAction:async body=>{
+   if(body){visibilityWrites++;assert.equal(body.action,'save');assert.equal(body.playlist.id,source.id);
+     assert.deepEqual(Array.from(body.playlist.tracks,t=>t.track_path),selected);
+     registry=[{...source,metadata_json:JSON.stringify({public:body.playlist.public})}];
+     return {id:source.id,commit_sha:'visibility_commit'};
+   }
+   ownerReads++;if(failRead)throw Error('Owner read offline');return {items:registry};
+ }
+});
+new Script(backroom.slice(vStart,vEnd)+backroom.slice(rStart,rEnd)+'\nthis.changeVisibility=updatePlaylistVisibility;this.reload=refreshPlaylists;').runInContext(vctx);
+assert.equal(await vctx.changeVisibility(source.id,true),true);
+assert.equal(JSON.parse(vctx.playlists[0].metadata_json).public,true);
+assert.equal(vctx.playlists[0].id,source.id);assert.equal(vctx.playlists[0].tracks.length,selected.length);
+assert.equal(loads,0);assert.deepEqual(draft,['unsaved-song']);assert.equal(chooser.hidden,false);
+assert.ok(draws>0);assert.equal(ownerReads,1);assert.equal(directReads,0);
+assert.equal(await vctx.reload(),true);assert.equal(vctx.playlists.length,1);assert.equal(directReads,0);
+failRead=true;
+assert.equal(await vctx.reload(),false);assert.equal(vctx.playlists.length,1);assert.equal(chooser.hidden,false);
+assert.equal(visibilityWrites,1);
+console.log('PASS: visibility save uses owner readback, keeps playlist ID and track order, preserves draft/chooser and retains registry during read failure');

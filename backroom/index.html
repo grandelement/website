@@ -3402,7 +3402,7 @@ $('screenOpacityUp').onclick=()=>{const v=editorVisual();v.panelOpacity=Math.min
    public site configuration, drafts, presets, or localStorage. */
 const backroomVaultManagers=(()=>{
   let initialized=false,playlists=[],catalog=[],playlistTracks=[],playlistEditingId='',playlistLocked=false;
-  let playlistChoiceIds=new Set();
+  let playlistChoiceIds=new Set(),playlistReadGeneration=0,playlistVisibilityBusy=false;
   let accessSelectedPlaylistIds=new Set();
   let playlistLoaded=false,accessLoaded=false,codeRows=[],selectedViewPlaylistId='';
   let accessLastReadError=''; // Never present a failed Vault read as an empty record set.
@@ -3504,8 +3504,8 @@ const backroomVaultManagers=(()=>{
   // This is READ ONLY. Playlist edits still require the protected Publisher.
   async function directGithubPlaylistRead(){
     const locations=[
-      '../playlists/registry.json',
-      'https://raw.githubusercontent.com/grandelement/website/main/playlists/registry.json'
+      'https://raw.githubusercontent.com/grandelement/website/main/playlists/registry.json',
+      '../playlists/registry.json'
     ];
     const errors=[];
     for(const url of locations){
@@ -3940,39 +3940,14 @@ const backroomVaultManagers=(()=>{
       const publicLabel=document.createElement('label');
       publicLabel.style.cssText='display:flex;flex:0 0 auto;align-items:center;gap:4px;font-size:11px;font-weight:850;padding:5px 6px;color:#d4f2ff';
       const publicCheck=document.createElement('input');
-      publicCheck.type='checkbox';publicCheck.checked=!!playlistCopy(p).public;
+      publicCheck.type='checkbox';publicCheck.checked=!!playlistCopy(p).public;publicCheck.disabled=playlistVisibilityBusy;
       publicCheck.setAttribute('aria-label','Public in GE Music: '+p.name);
       const caption=document.createElement('span');caption.textContent='PUBLIC';
       publicLabel.append(publicCheck,caption);
       publicCheck.addEventListener('change',async()=>{
-        const next=publicCheck.checked,previous=!next;
-        if(!authReady()){
-          publicCheck.checked=previous;playlistStatus('BACK ROOM OWNER SIGN-IN REQUIRED');return;
-        }
-        if(next&&!confirm('Publish "'+p.name+'" to all GE Music listeners? This playlist name and songs will be publicly visible.')){
-          publicCheck.checked=previous;return;
-        }
-        const playlist=playlistCopy(p);
-        publicCheck.disabled=true;
-        playlistStatus('UPDATING GE PLAYLIST VISIBILITY · '+p.name+'…');
-        try{
-          const saved=await githubPlaylistAction({action:'save',playlist:{
-            id:playlist.id,name:playlist.name,tracks:playlist.tracks.map(t=>({
-              track_path:String(t.track_path||t.path||''),
-              track_title:String(t.track_title||t.title||''),
-              album:String(t.album||'')
-            })),public:next,active:playlist.active,locked:playlist.locked
-          }});
-          if(!saved?.commit_sha||!saved?.id)throw Error('GitHub did not confirm the visibility change');
-          if(!await refreshPlaylists())throw Error('Could not reload GitHub after saving');
-          const verify=playlists.find(x=>x.id===p.id);
-          if(!verify||playlistCopy(verify).public!==next)
-            throw Error('Saved visibility could not be verified');
-          playlistStatus('GE PLAYLIST '+p.name+' · '+(next?'PUBLIC':'CODE ONLY')+' · SAVED & VERIFIED');
-        }catch(error){
-          publicCheck.checked=previous;
-          playlistStatus('PUBLIC SETTING NOT VERIFIED · '+String(error.message||error));
-        }finally{publicCheck.disabled=false}
+        const next=publicCheck.checked;
+        publicCheck.checked=!!playlistCopy(p).public;
+        await updatePlaylistVisibility(p.id,next);
       });
       label.append(box,name);row.append(label,publicLabel);host.appendChild(row);
     }
@@ -3982,6 +3957,44 @@ const backroomVaultManagers=(()=>{
     host.appendChild(count);
     host.hidden=false;
     $('brPlaylistName').setAttribute('aria-expanded','true');
+  }
+  async function updatePlaylistVisibility(id,next){
+    if(playlistVisibilityBusy)return false;
+    const row=playlists.find(p=>p.id===id);
+    if(!row)return false;
+    if(!authReady()){playlistStatus('BACK ROOM OWNER SIGN-IN REQUIRED');return false;}
+    const playlist=playlistCopy(row);
+    if(playlist.public===next)return true;
+    if(next&&!confirm('Publish "'+playlist.name+'" to all GE Music listeners? This playlist name and songs will be publicly visible.'))return false;
+    playlistVisibilityBusy=true;
+    // Keep the existing chooser open and its load selections/draft intact.
+    if(!$('brPlaylistChoices').hidden)showPlaylistChoices();
+    const tracks=playlist.tracks.map(t=>({
+      track_path:String(t.track_path||t.path||''),
+      track_title:String(t.track_title||t.title||''),
+      album:String(t.album||'')
+    }));
+    playlistStatus('UPDATING GE PLAYLIST VISIBILITY · '+playlist.name+'…');
+    try{
+      const saved=await githubPlaylistAction({action:'save',playlist:{
+        id:playlist.id,name:playlist.name,tracks,public:next,active:playlist.active,locked:playlist.locked
+      }});
+      if(!saved?.commit_sha||saved.id!==id)throw Error('GitHub did not confirm the same playlist');
+      if(!await refreshPlaylists(true,true))throw Error('Commit confirmed; owner registry readback unavailable. Do not repeat the write.');
+      const verify=playlists.find(p=>p.id===id);
+      if(!verify||verify.name!==playlist.name||playlistCopy(verify).public!==next||
+        JSON.stringify((verify.tracks||[]).map(t=>String(t.track_path||t.path||'')))!==JSON.stringify(tracks.map(t=>t.track_path)))
+        throw Error('Readback mismatch; reload the owner registry before changing visibility again.');
+      window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED?.();
+      playlistStatus('GE PLAYLIST '+playlist.name+' · '+(next?'PUBLIC':'CODE ONLY')+' · SAVED & VERIFIED');
+      return true;
+    }catch(error){
+      playlistStatus('PUBLIC SETTING NOT VERIFIED · '+String(error.message||error));
+      return false;
+    }finally{
+      playlistVisibilityBusy=false;
+      if(!$('brPlaylistChoices').hidden)showPlaylistChoices();
+    }
   }
   function renderPlaylistChooser(){
     const sel=$('brPlaylistSelect');sel.replaceChildren();
@@ -4016,26 +4029,21 @@ const backroomVaultManagers=(()=>{
     return name!==prior.name||
       JSON.stringify(chosen)!==JSON.stringify((prior.tracks||[]).map(t=>String(t.track_path||'')));
   }
-  async function refreshPlaylists(preferPublisher=false){
-    const preserveEditor=playlistHasUnsavedEdits();
+  async function refreshPlaylists(preferPublisher=false,preserveView=false){
+    const generation=++playlistReadGeneration;
+    const preserveAtStart=playlistHasUnsavedEdits();
+    const openAtStart=!$('brPlaylistChoices').hidden;
     playlistStatus('LOADING GITHUB PLAYLISTS…');
     try{
-      let result,readSource='GITHUB · DIRECT READ';
-      try{
-        if(preferPublisher)throw Error('Publisher readback required after a playlist write');
-        result=await directGithubPlaylistRead();
-      }catch(directError){
-        // If GitHub Pages/CDN is unreachable, use the protected Publisher.
-        // Neither failure may alter the current Vault codes or saved playlists.
-        try{
-          result=await githubPlaylistAction();
-          readSource='GITHUB · OWNER PUBLISHER';
-        }catch(publisherError){
-          throw Error('GitHub playlist read unavailable · '+String(directError?.message||directError)+
-            ' · Publisher: '+String(publisherError?.message||publisherError));
-        }
-      }
+      // Signed-in owners always read the authoritative registry, never an old
+      // GitHub Pages deployment. A failed owner read retains the previous list.
+      const ownerRead=preferPublisher||authReady();
+      const result=ownerRead?await githubPlaylistAction():await directGithubPlaylistRead();
+      const readSource=ownerRead?'GITHUB · OWNER PUBLISHER':'GITHUB · DIRECT READ';
+      if(generation!==playlistReadGeneration)return false;
       if(!Array.isArray(result.items))throw Error('GitHub did not return a playlist list.');
+      const preserveEditor=preserveAtStart||playlistHasUnsavedEdits();
+      const keepView=preserveView||openAtStart||!$('brPlaylistChoices').hidden;
       const old=playlistEditingId;
       playlists=result.items.filter(p=>p&&typeof p.id==='string'&&typeof p.name==='string');
       playlistLoaded=true;
@@ -4043,7 +4051,7 @@ const backroomVaultManagers=(()=>{
       // The Access Codes editor displays the SAME GitHub playlists as Music.
       applyDJAccessPlaylists(playlists,'GITHUB · SHARED PLAYLIST MASTER');
       const found=playlists.find(p=>p.id===old)||playlists.find(p=>p.name.toLowerCase()==='bangers')||playlists[0];
-      if(preserveEditor)renderPlaylistChooser();
+      if(preserveEditor||keepView)renderPlaylistChooser();
       else editPlaylist(found?.id||'');
       renderPlaylistViewer();renderCatalog();renderDJAlbumChoices();accessPlaylistOptions();renderAccessCodes();
       const msg=readSource+' · '+playlists.length+' PLAYLIST'+(playlists.length===1?'':'S')+(preserveEditor?' · UNSAVED EDITS PRESERVED':'');
@@ -4051,6 +4059,7 @@ const backroomVaultManagers=(()=>{
         ' · BANGERS NOT FOUND IN SHARED LIBRARY':''));
       $('brDJPlaylistStatus').textContent=msg;return true;
     }catch(e){
+      if(generation!==playlistReadGeneration)return false;
       playlistLoaded=false;
       accessDJLoaded=false;
       accessDJError=String(e.message||e);
