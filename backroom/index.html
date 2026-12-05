@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Grand Element Back Room</title>
 <style>
-:root{color-scheme:dark;--scale:1.15;--bg:#020711;--panel:#071827;--line:#285579;--text:#eef9ff;--muted:#9cb5c7}
+:root{color-scheme:dark;--scale:1.15;--br-field-font:clamp(16px,calc(16px * var(--scale)),26px);--bg:#020711;--panel:#071827;--line:#285579;--text:#eef9ff;--muted:#9cb5c7}
 *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:radial-gradient(circle at 50% 0,#0c2a43,#020711 52%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:calc(16px * var(--scale));line-height:1.4}
-button,input,textarea,select{font:inherit}.hidden{display:none!important}
+button,input,textarea,select{font:inherit}
+/* Editable fields must never trigger iOS Safari's automatic focus zoom. Keep controls compact independently. */
+:is(input:not([type]),input[type=text],input[type=email],input[type=number],input[type=password],input[type=search],input[type=url],input[type=tel],input[type=date],input[type=datetime-local],select,textarea,[contenteditable=true]){font-size:var(--br-field-font)}
+.hidden{display:none!important}
 #lockScreen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#082641 0,#01050d 52%,#000 100%);padding:24px}
 .lockCard{width:min(92vw,420px);text-align:center}.blueSun{width:min(72vw,390px);aspect-ratio:1;margin:0 auto 12px;background:url('./backroom-sun.webp') center/contain no-repeat;filter:drop-shadow(0 0 22px rgba(30,158,255,.30));animation:sunBreath 3.8s ease-in-out infinite}@keyframes sunBreath{50%{transform:scale(1.018);filter:drop-shadow(0 0 28px rgba(40,175,255,.38)) brightness(1.04)}}
 .lockSub{margin-top:0;font-size:clamp(17px,4.8vw,22px);letter-spacing:.3em;color:#8edfff;font-weight:900}.lockCard label{display:block;text-align:left;margin-top:28px}.lockCard input{width:100%;margin-top:7px;padding:14px;border-radius:13px;border:1px solid #3977a4;background:#04111e;color:#fff}.lockCard button{width:100%;margin-top:10px;padding:14px;border-radius:13px;border:1px solid #7de1ff;background:#0d5f8d;color:#fff;font-weight:1000}.lockMsg{min-height:24px;margin-top:10px;color:#aadcf6;font-size:13px}
@@ -77,7 +80,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   section>p{font-size:calc(10px * var(--scale))}
   label{font-size:calc(10px * var(--scale))}
   button,.button{font-size:calc(11px * var(--scale));padding:8px 9px}
-  input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{font-size:calc(12px * var(--scale));padding:8px}
+  input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{padding:8px}
   .check{padding:8px}
 }
 .backroomTabs button:focus-visible,.backroomGroupToggle:focus-visible{outline:2px solid #9aeaff;outline-offset:2px}
@@ -223,9 +226,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomGroupContents>p{
   font-size:clamp(13px,calc(14px * var(--scale)),18px);
 }
-#backroomMain :is(input[type=text],input[type=email],input[type=number],input[type=password],input[type=search],select,textarea){
-  font-size:clamp(15px,calc(16px * var(--scale)),20px);
-}
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
   outline-offset:2px;
@@ -353,7 +353,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <style id="br-access-compact-ui">
 #brPanel-access .brAccessTop{display:grid;gap:8px;margin-bottom:10px}
 #brPanel-access .brAccessTop label{display:grid;gap:5px}
-#brPanel-access .brAccessTop input{width:100%;min-height:44px;font-size:17px}
+#brPanel-access .brAccessTop input{width:100%;min-height:44px}
 #brPanel-access .brAccessTopActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 #brPanel-access .brAccessTopActions button{min-height:42px}
 #brPanel-access #brAccessSelect{width:100%;min-height:85px}
@@ -395,7 +395,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 /* PLAYLISTS is a read-only display of the one permanent Vault record. */
 .brPlaylistViewSelector{display:block;margin:9px 0}
-.brPlaylistViewSelector select{width:100%;min-height:49px;font-size:calc(14px * var(--scale));font-weight:800}
+.brPlaylistViewSelector select{width:100%;min-height:49px;font-weight:800}
 .brPlaylistViewSongs{display:grid;gap:0;border-top:1px solid #2d516b;margin:9px 0 0}
 .brPlaylistViewSongs[hidden]{display:none!important}
 .brPlaylistViewSong{display:grid;grid-template-columns:2.25em minmax(0,1fr);gap:9px;padding:11px 7px;border-bottom:1px solid #234158;align-items:start}
@@ -476,7 +476,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brPanel-access .brAccessTop{display:none!important}
 #brPanel-access .brAccessSimpleBar{display:grid;gap:10px;margin:6px 0 14px}
 #brPanel-access .brAccessSimpleBar>label{font-weight:850}
-#brPanel-access .brAccessSimpleBar>#brAccessSelect{width:100%;height:50px!important;min-height:50px!important;font-size:calc(17px * var(--scale))}
+#brPanel-access .brAccessSimpleBar>#brAccessSelect{width:100%;height:50px!important;min-height:50px!important}
 #brPanel-access .brAccessSimpleButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #brPanel-access .brAccessSimpleButtons button{min-height:48px;font-size:calc(12px * var(--scale));padding:8px 3px;font-weight:900}
 #brPanel-access #brAccessDeletePrimary{border-color:#986071}
@@ -492,7 +492,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 /* Simplified Access Code UI: older controls remain mounted only for
    compatibility; remove them from the actual owner-facing screen. */
 #brPanel-access .brAccessSimpleBar>label{display:block;margin:0;font-size:14px}
-#brPanel-access .brAccessSimpleBar>label>input{display:block;width:100%;margin-top:5px;min-height:50px;font-size:18px}
+#brPanel-access .brAccessSimpleBar>label>input{display:block;width:100%;margin-top:5px;min-height:50px}
 #brPanel-access #brAccessNewPrimary,#brPanel-access #brAccessStatusPanel,
 #brPanel-access #brAccessWorkbenchMessage,#brPanel-access #brAccessEditorTitle,
 #brPanel-access #brAccessCustomHelp,
@@ -678,10 +678,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261205-unified-songs">
-<link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-unified-songs">
+<link rel="stylesheet" href="./music-router.css?v=20261205-input-focus">
+<link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-input-focus">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
-<link rel="stylesheet" href="./save-center.css?v=20261205-unified-songs">
+<link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
 </head>
 <body>
 <div id="lockScreen">
@@ -1290,7 +1290,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <label><span>SEARCH SONGS · CHECK INDIVIDUAL SONGS OR ENTIRE ALBUMS</span>
       <input id="brAccessSongSearch" type="search" placeholder="Find song or album"></label>
     <div class="brAccessSongTools">
-      <select id="brAccessAlbum" aria-label="Filter access-code songs by album" style="min-width:130px;flex:1 1 140px;max-width:100%;font-size:14px">
+      <select id="brAccessAlbum" aria-label="Filter access-code songs by album" style="min-width:130px;flex:1 1 140px;max-width:100%">
         <option value="">ALL ALBUMS</option>
       </select>
       <label class="check brAccessToggleAll"><input type="checkbox" id="brAccessSelectAll" aria-label="Select or unselect all shown songs"><span>SELECT ALL SHOWN</span></label>

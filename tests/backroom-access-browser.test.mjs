@@ -143,6 +143,27 @@ try{
  await page.click('#brMusicSectionPlaylists');
  await page.waitForFunction(()=>document.querySelector('#brContextRow #brPlaylistName')?.getBoundingClientRect().height>0);
  assert.equal(await page.$eval('#brPlaylistSave',el=>el.getBoundingClientRect().height>0),true);
+ // iOS Safari zooms focused fields smaller than 16 CSS px. Verify the
+ // actual computed field size, not merely a CSS declaration, at minimum scale.
+ const oldScale=await page.evaluate(()=>document.documentElement.style.getPropertyValue('--scale'));
+ await page.evaluate(()=>document.documentElement.style.setProperty('--scale','0.75'));
+ for(const width of [320,375,390,430,768,1280]){
+   await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:2});
+   const result=await page.evaluate(()=>{
+     const field=document.getElementById('brPlaylistName');field.focus({preventScroll:true});
+     const save=document.getElementById('brTopSave').getBoundingClientRect();
+     const nav=[...document.querySelectorAll('#brCategoryRow button')].map(e=>e.getBoundingClientRect());
+     const result={field:parseFloat(getComputedStyle(field).fontSize),
+       search:parseFloat(getComputedStyle(document.getElementById('brAllSongsSearch')).fontSize),
+       saveRight:save.right,navRight:Math.max(...nav.map(r=>r.right)),width:innerWidth};
+     field.blur();return result;
+   });
+   assert.ok(result.field>=16&&result.search>=16,'Text entry must retain the 16px floor at '+width);
+   assert.ok(result.saveRight<=result.width+1&&result.navRight<=result.width+1,'Focus must not push navigation outside the viewport at '+width);
+ }
+ await page.evaluate(value=>{if(value)document.documentElement.style.setProperty('--scale',value);else document.documentElement.style.removeProperty('--scale');},oldScale);
+ await page.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+
  await page.click('#brMusicSectionSongs');
  assert.equal(await page.$eval('#brPlaylistPicker',el=>el.hidden),true);
  assert.equal(await page.$eval('#brGeneralPublicAccess',el=>el.getBoundingClientRect().height),0,'Unrelated public settings must not show beneath Music');

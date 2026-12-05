@@ -45,7 +45,7 @@ This section governs future Home, Radio, MUSIC and Back Room control layout. It 
 ## Compact control deck — approved layout 2026-12-05
 
 - Three persistent rows: SAVE (green), five main categories WEB / MUSIC / ACCESS / STORE / SYSTEM (blue), active subcategories (purple). No headings between rows. The fourth row appears only for contextual record editing/search, including playlist name, NEW, LOAD, SAVE; local SAVE and global SAVE must share the original save handler.
-- Nominal 33px button height, 3px gaps, text baseline 12px with adaptive larger text where space allows. Preserve safe areas, zoom, keyboard access and readable labels. The active workspace gets all remaining screen space; scrolling is allowed when essential.
+- Nominal 33px button height, 3px gaps, text baseline 12px with adaptive larger text where space allows. Editable text/search fields and native selects use a separate shared 16 CSS px minimum at every text scale to avoid iOS Safari focus zoom. Do not disable accessibility pinch zoom or change navigation font sizing to achieve this. Preserve safe areas, zoom, keyboard access and readable labels. The active workspace gets all remaining screen space; scrolling is allowed when essential.
 
 ## Unified song-selection workspace — owner revision 2026-12-05
 
