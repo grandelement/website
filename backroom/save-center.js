@@ -96,7 +96,7 @@
    const albumLayout=window.GE_BACKROOM_MORE_TOOLS_DIRTY?.()===true;
    if(current==='website'&&!albumLayout)
      return trigger('brPublicPlayerSave','PUBLIC PLAYER PROFILE','GITHUB','brPublicPlayerStatus');
-   if(albumLayout||['welcome','about','universe','hiddentext','games','moon','gate'].includes(current)||(current==='radio'&&!window.GE_BACKROOM_ROUTER_DIRTY?.()&&window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY?.())){
+   if(albumLayout||['welcome','about','universe','hiddentext','games','moon','gate'].includes(current)||(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()!=='playlists'&&!window.GE_BACKROOM_ROUTER_DIRTY?.()&&window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY?.())){
      if(typeof window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS!=='function'){
        show('Website GitHub publisher did not initialize. Nothing saved.','error');return;
      }
@@ -117,11 +117,10 @@
      return;
    }
    if(current==='radio'){
-     if(window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
-     // The front/store/player/radio checkbox matrix is the default Radio job.
-     // The existing advanced disclosures explicitly select a different save.
-     if(window.GE_BACKROOM_RADIO_SECTION?.()==='playlists'&&$('brRadioPlaylistTools')?.open)
+     // The selected playlist editor always saves its own draft, not routing.
+     if(window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
        return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
+     if(window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
      if(window.GE_BACKROOM_RADIO_SECTION?.()==='advanced'&&$('brMusicRadioMaster')?.open)
        return trigger('brMasterSave','MASTER SONG APPROVALS','GITHUB','brMasterStatus');
      return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');

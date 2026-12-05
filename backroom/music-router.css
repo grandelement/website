@@ -52,34 +52,22 @@
 .brRouteAssignments label{display:flex;flex-direction:column;gap:4px;color:#bceafe;font-size:12px;font-weight:900;min-width:0}
 .brRouteAssignments select{min-height:45px;min-width:0;width:100%;font-size:clamp(12px,2.9vw,15px);background:#0b3047;color:#fff;border:1px solid #68aaca;border-radius:8px;padding:7px}
 .brRouteAssignments select:focus-visible{outline:2px solid #f5fcff;outline-offset:1px}
-.brRoutePlaylistTools{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:5px 0 10px}
-#brRouteEditPlaylists{min-height:43px;flex:0 0 auto;font-size:clamp(11px,2.9vw,13px);padding:6px}
 #brRoutePlaylistHint{margin:0!important;max-width:550px;min-width:0;font-size:11px!important}
 .brRouteBox:has(input:disabled){opacity:.7;cursor:default}
 .brRouteAlbumToggle:has(input:disabled){opacity:.7;cursor:default}
-@media(max-width:440px){.brRoutePlaylistTools{flex-wrap:wrap}#brRouteEditPlaylists{width:100%}}
 
-/* A single, owner-focused save/load path for the existing GitHub playlist registry. */
-.brRoutePlaylistQuick{
-  border:1px solid #437da0;border-radius:10px;padding:12px;margin:10px 0 12px;
-  background:#0a2639;display:grid;gap:8px;min-width:0;
-}
-.brRoutePlaylistQuick h3{margin:0;font-size:16px;color:#d2f1ff}
-.brRoutePlaylistQuick>p{margin:0}
-.brRoutePlaylistQuick label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:850;color:#c6ecff}
-.brRoutePlaylistQuick input,.brRoutePlaylistQuick select{
-  width:100%;max-width:100%;min-width:0;min-height:44px;
-  padding:8px;background:#071927;border:1px solid #5988a8;border-radius:7px;
-  color:#fff;font-size:14px;
-}
-.brRoutePlaylistQuick button{min-height:46px;padding:7px 12px;font-weight:850;font-size:13px}
-.brRouteQuickSave,.brRouteQuickLoad{
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,.9fr);
-  gap:8px;align-items:end;min-width:0;
-}
-#brRoutePlaylistStatus{font-size:12px;line-height:1.5;color:#e1f7ff;min-height:20px;overflow-wrap:anywhere}
-#brRoutePlaylistSelectionCount{font-weight:750}
-@media(max-width:570px){
-  .brRouteQuickSave,.brRouteQuickLoad{grid-template-columns:1fr}
-  .brRoutePlaylistQuick button{width:100%}
-}
+/* One dedicated playlist draft and a collapsed, touch-friendly song picker. */
+#brRouteAssignmentOptions{margin:8px 0;padding:8px;border:1px solid #37617b;border-radius:8px}
+#brRouteAssignmentOptions>summary{min-height:40px;padding:8px 0;cursor:pointer;font-weight:800}
+.brPlaylistPrimary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.brPlaylistPrimary button{min-height:48px;padding:6px;min-width:0;font-size:14px}
+#brPlaylistSongs{margin:12px 0;border:1px solid #5089ae;border-radius:10px;padding:8px;background:#0a2639}
+#brPlaylistSongs>summary{min-height:54px;padding:14px 8px;cursor:pointer;font-size:18px;font-weight:900;color:#d2f1ff}
+.brPlaylistSongList{max-height:60vh;min-height:120px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:6px;border:1px solid #315776;border-radius:8px}
+.brPlaylistAlbumGroup{margin:6px 0;border:1px solid #4b9ac3;border-radius:8px;overflow:hidden}
+.brPlaylistAlbumHead{display:flex;gap:9px;align-items:center;background:#0e3854;padding:6px 9px}
+.brPlaylistAlbumHead>input{width:24px;height:24px;min-width:24px;accent-color:#63d6ef}
+.brPlaylistAlbumExpand{flex:1;min-width:0;min-height:44px;text-align:left;overflow-wrap:anywhere;font-weight:850}
+.brPlaylistAlbumExpand::after{content:" +";float:right}
+.brPlaylistAlbumExpand[aria-expanded="true"]::after{content:" −"}
+.brPlaylistAlbumSongs[hidden]{display:none}

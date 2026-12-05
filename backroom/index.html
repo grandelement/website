@@ -653,9 +653,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brPanel-radio #brRadioStationStatus button{min-height:44px;padding:6px 4px;font-size:clamp(10px,2.7vw,13px);white-space:normal}
 #brPanel-radio #brRadioStationStatus .brRadioStationNote{font-size:12px;line-height:1.45;color:#bcd9e7}
 #brPanel-radio #brRadioStationStatus .brCompactStatus{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
-#brPanel-radio #brRadioPlaylistTools{margin:12px 0;border:1px solid #376987;border-radius:10px;padding:8px;background:#061b29}
-#brPanel-radio #brRadioPlaylistTools>summary{cursor:pointer;font-weight:900;font-size:14px;padding:8px}
-#brPanel-radio #brRadioPlaylistTools #brDJPlaylistEditor{padding:8px 0;max-width:100%;overflow:visible}
+#brPanel-radio #brRadioPlaylistMount #brDJPlaylistEditor{padding:8px 0;max-width:100%;overflow:visible}
 #brPanel-radio #brPlaylistPicker{z-index:22}
 </style>
 <style id="br-geography-style">
@@ -715,7 +713,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261204-catalog-cues">
+<link rel="stylesheet" href="./music-router.css?v=20261205-playlist-editor">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261204-catalog-cues">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261130-gear-finance-hidden">
@@ -1039,51 +1037,19 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <button type="button" role="tab" id="brMusicSectionAdvanced" data-br-music-section="advanced" aria-selected="false" aria-controls="brRouteAdvancedSection">ADVANCED / BLITZ</button>
     </nav>
     <div id="brRoutePlaylistSection" data-br-music-section-panel="playlists" role="tabpanel" aria-labelledby="brMusicSectionPlaylists" hidden>
+      <div id="brRadioPlaylistMount"></div>
+    </div>
+    <div id="brRouteSongSection" data-br-music-section-panel="songs" role="tabpanel" aria-labelledby="brMusicSectionSongs" hidden>
+    <p class="brRouteHelp">Choose songs for the website, store, player or Radio. RADIO checkboxes control the published station.</p>
+    <details id="brRouteAssignmentOptions"><summary>ASSIGN SAVED PLAYLISTS</summary>
     <div id="brRouteAssignments" class="brRouteAssignments" role="group" aria-label="Assign existing saved playlists to music destinations">
       <label>FRONT <select id="brRoutePlaylistFront" data-route-playlist="front" aria-label="Front album playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
       <label>STORE <select id="brRoutePlaylistStore" data-route-playlist="store" aria-label="Store music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
       <label>PLAYER <select id="brRoutePlaylistPlayer" data-route-playlist="player" aria-label="Music Player playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
       <label>RADIO <select id="brRoutePlaylistRadio" data-route-playlist="radio" aria-label="Radio approved music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
     </div>
-    <div class="brRoutePlaylistTools">
-      <button type="button" id="brRouteEditPlaylists">FULL PLAYLIST EDITOR</button>
-      <p id="brRoutePlaylistHint" class="brRouteHelp">Select an existing saved playlist in FRONT, STORE, PLAYER or RADIO to assign it. Choose CUSTOM for individual checkboxes.</p>
-    </div>
-    <section id="brRoutePlaylistQuick" class="brRoutePlaylistQuick" aria-label="Save or load checked songs as a reusable playlist">
-      <h3>SAVE OR LOAD A PLAYLIST</h3>
-      <p class="brRouteHelp">1. Check the songs you want. 2. Choose the checkbox column. 3. Give the playlist a name and save it.</p>
-      <label>SONGS FROM
-        <select id="brRoutePlaylistColumn" aria-label="Choose which checked songs to save or load">
-          <option value="radio">RADIO CHECKBOXES</option>
-          <option value="player">PLAYER CHECKBOXES</option>
-          <option value="store">STORE CHECKBOXES</option>
-        </select>
-      </label>
-      <div class="brRouteQuickSave">
-        <label>PLAYLIST NAME
-          <input type="text" id="brRoutePlaylistName" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Name your playlist">
-        </label>
-        <button type="button" id="brRouteSavePlaylist" class="primary">SAVE CHECKED SONGS AS PLAYLIST</button>
-      </div>
-      <div class="brRouteQuickLoad">
-        <label>SAVED PLAYLISTS
-          <select id="brRouteSavedPlaylist" aria-label="Choose a saved playlist to load into the selected checkbox column">
-            <option value="">CHOOSE SAVED PLAYLIST</option>
-          </select>
-        </label>
-        <button type="button" id="brRouteLoadPlaylist">LOAD INTO CHECKBOXES</button>
-      </div>
-      <p id="brRoutePlaylistSelectionCount" class="brRouteHelp">Loading song selections…</p>
-      <p id="brRoutePlaylistStatus" role="status" aria-live="polite">Saving creates a reusable GitHub playlist. Loading changes only the selected checkboxes until you publish routing changes.</p>
-    </section>
-  <details id="brRadioPlaylistTools">
-    <summary>EDIT RADIO WEBSITE PLAYLISTS · NO BLITZ REQUIRED</summary>
-    <p>Edit, reorder and SAVE playlists directly to GitHub here. No Blitz DJ or Blitz build minutes needed. This does not change the BLITZ live stream or Radio 2 clock until those programs are separately published. Check NOW PLAYING above before claiming the broadcast changed.</p>
-    <div id="brRadioPlaylistMount"></div>
-  </details>
-    </div>
-    <div id="brRouteSongSection" data-br-music-section-panel="songs" role="tabpanel" aria-labelledby="brMusicSectionSongs" hidden>
-    <p class="brRouteHelp">Choose songs for the website, store, player or Radio. RADIO checkboxes control the published station.</p>
+    <p id="brRoutePlaylistHint" class="brRouteHelp">Assign an existing playlist, or choose CUSTOM for individual routing.</p>
+    </details>
     <nav id="brRouteViews" role="group" aria-label="Music destinations">
       <button type="button" data-route-view="all" aria-pressed="true">ALL</button>
       <button type="button" data-route-view="front">FRONT</button>
@@ -1198,9 +1164,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <input id="brPlaylistName" type="text" maxlength="100" spellcheck="false" autocomplete="off"
     aria-controls="brPlaylistChoices" aria-expanded="false" aria-haspopup="listbox"
     placeholder="Type a name for this mix" style="display:block;width:100%;min-height:48px;font-size:17px">
-  <div class="brPlaylistPrimary" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0">
+  <div class="brPlaylistPrimary">
     <button type="button" class="primary" id="brPlaylistSave">SAVE</button>
-    <button type="button" id="brPlaylistOpenList" aria-label="Choose one or more saved GitHub playlists" aria-controls="brPlaylistChoices">PLAYLISTS ▾</button>
+    <button type="button" id="brPlaylistOpenList" aria-label="Load saved playlists" aria-controls="brPlaylistChoices">LOAD</button>
+    <button type="button" id="brPlaylistsNew">NEW</button>
   </div>
   <div id="brPlaylistChoices" role="group" aria-label="Check saved playlists and load them together" hidden
     style="position:absolute;top:100%;left:0;right:0;max-height:min(48vh,410px);overflow-y:auto;
@@ -1210,8 +1177,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </div>
 
 <div class="backroomInlineStatus" id="brPlaylistStatus" role="status" aria-live="polite">Loading GitHub playlists…</div>
+<details id="brPlaylistSongs"><summary id="brPlaylistSongsSummary">SONGS · 0 CHECKED</summary>
 <input id="brAllSongsSearch" type="search" placeholder="Search all songs" aria-label="Search the full music checklist" style="width:100%;min-height:43px;font-size:16px;margin:8px 0">
-<label><span>VIEW SONGS</span><select id="brMusicSongView"><option value="all">ALL SONGS</option><option value="checked">CHECKED SONGS</option><option value="playlist">PLAYLIST ORDER</option></select></label>
+<label><span>VIEW SONGS</span><select id="brMusicSongView"><option value="all">ALL ALBUMS / SONGS</option><option value="playlist">CHECKED SONGS · REORDER</option></select></label>
 <div id="brPlaylistSongFilters" style="display:flex;align-items:center;gap:5px;margin:3px 0 9px">
   <select id="brAllSongsAlbum" aria-label="Filter songs by album" title="Choose an album to view" style="flex:1;min-width:0;min-height:34px;padding:5px;font-size:13px">
     <option value="">ALL ALBUMS</option>
@@ -1219,10 +1187,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brPlaylistSelectAll" type="button" aria-label="Select all songs in every album" title="Check every song" style="flex:0 0 auto;padding:6px 8px;min-height:34px;font-size:12px">ALL</button>
   <button id="brPlaylistClearAll" type="button" aria-label="Clear all song selections" title="Uncheck every song" style="flex:0 0 auto;padding:6px 8px;min-height:34px;font-size:12px">CLEAR</button>
 </div>
-<div id="brAllSongsChoices" role="group" aria-label="Scroll through and check playlist songs" style="max-height:60vh;min-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:8px;border:1px solid #315776;border-radius:10px"></div>
+<div id="brAllSongsChoices" role="group" aria-label="Scroll through and check playlist songs" class="brPlaylistSongList"></div>
+</details>
 
 <div style="display:none !important" aria-hidden="true">
-<button type="button" id="brPlaylistLoad">LOAD</button><button type="button" id="brPlaylistDelete">DELETE</button><button type="button" id="brPlaylistsNew">NEW</button><select id="brPlaylistSelect"></select><input id="brPlaylistActive" type="checkbox" disabled>
+<button type="button" id="brPlaylistLoad">LOAD</button><button type="button" id="brPlaylistDelete">DELETE</button><select id="brPlaylistSelect"></select><input id="brPlaylistActive" type="checkbox" disabled>
 <div id="brDJAlbumChoices"></div><div id="brDJSongChoices"></div><input id="brPlaylistSearch" type="search"><select id="brSongSelect"></select><button type="button" id="brAddSong">ADD SONG</button><span id="brPlaylistTrackCount"></span><div id="brPlaylistTracks"></div>
 </div>
 </section>
@@ -3595,15 +3564,11 @@ const backroomVaultManagers=(()=>{
     let filename=parts[parts.length-1]||'';
     try{filename=decodeURIComponent(filename)}catch(_e){}
     filename=filename.replace(/\.(mp3|m4a|wav|ogg|flac)$/i,'').replace(/_/g,' ');
-    const albumDir=parts.find(x=>/Grand Element - \d{4}/.test(x))||'';
-    return{track_path:path,track_title:filename,album:albumDir.replace(/^Grand Element - \d{4} - /,'')};
+    const albumDir=parts[2]||'';
+    return{track_path:path,track_title:filename,album:albumDir.replace(/^Grand Element - (?:\d{4} - )?/,'')||'Other'};
   }
-  async function loadCatalog(){
-    try{
-      const r=await fetch('../radio/manifest.json',{cache:'no-store'});
-      if(!r.ok)throw Error('Music manifest unavailable');
-      const manifest=await r.json();
-      catalog=[...new Set((manifest.files||[]).filter(x=>/^ge-music\/music\//.test(x)&&/\.(mp3|m4a|wav|ogg|flac)$/i.test(x)))].map(parseTrack);
+  function applyPlaylistCatalog(files){
+      catalog=[...new Set(files.filter(x=>/^ge-music\/music\//.test(x)&&/\.(mp3|m4a|wav|ogg|flac)$/i.test(x)))].map(parseTrack);
       const albumFilter=$('brAllSongsAlbum');
       const albumSelected=albumFilter.value;
       albumFilter.replaceChildren(new Option('ALL ALBUMS',''));
@@ -3616,7 +3581,13 @@ const backroomVaultManagers=(()=>{
       for(const album of [...new Set(catalog.map(song=>song.album||'Other'))])
         accessAlbum.appendChild(new Option(album,album));
       accessAlbum.value=[...accessAlbum.options].some(opt=>opt.value===chosen)?chosen:'';
-      renderCatalog();renderAllSongs();accessSongOptions();assignedSongsUI();updateSourceAudit();/* Catalog loads separately; do not overwrite Vault status. */
+      renderCatalog();renderAllSongs();accessSongOptions();assignedSongsUI();updateSourceAudit();
+  }
+  window.GE_BACKROOM_PLAYLIST_CATALOG_UPDATED=applyPlaylistCatalog;
+  async function loadCatalog(){
+    try{
+      const manifest=await (window.GE_BACKROOM_READ_MUSIC_MANIFEST?.()||fetch('../radio/manifest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Music manifest unavailable');return r.json()}));
+      applyPlaylistCatalog(manifest.files||[]);
     }catch(err){status('brSongSelect','');playlistStatus('Track catalog unavailable: '+String(err.message||err));}
   }
   function renderCatalog(){
@@ -3626,7 +3597,8 @@ const backroomVaultManagers=(()=>{
     sel.appendChild(new Option(found.length?('CHOOSE SONG · '+found.length+' MATCHES'):'NO MATCHES',''));
     found.slice(0,125).forEach(x=>sel.appendChild(new Option(x.track_title+(x.album?' · '+x.album:''),x.track_path)));
   }
-  // One persistent, full-length song checklist; no arbitrary 125-item cutoff.
+  // Independent playlist draft. Album disclosure state survives each checkbox change.
+  const expandedPlaylistAlbums=new Set();
   function renderAllSongs(){
     const host=$('brAllSongsChoices'),search=$('brAllSongsSearch');
     if(!host||!search)return;
@@ -3640,14 +3612,14 @@ const backroomVaultManagers=(()=>{
       (String(song.track_title||'')+' '+String(song.album||'')).toLowerCase().includes(q));
     const selected=playlistTracks.filter(t=>!t._excluded).map(t=>String(t.track_path));
     const active=new Set(selected);
+    $('brPlaylistSongsSummary').textContent='SONGS · '+active.size+' CHECKED';
     const view=$('brMusicSongView').value;
     if(view!=='all')matches=matches.filter(song=>active.has(String(song.track_path)));
     const allByPath=new Map(catalog.map(song=>[String(song.track_path),song]));
     const matching=new Set(matches.map(song=>song.track_path));
     const checked=selected.map(path=>allByPath.get(path)).filter(song=>song&&matching.has(song.track_path));
-    const unchecked=matches.filter(song=>!active.has(String(song.track_path)));
     const grouped=new Map();
-    for(const song of unchecked){
+    for(const song of matches){
       const album=song.album||'Other';
       if(!grouped.has(album))grouped.set(album,[]);
       grouped.get(album).push(song);
@@ -3686,7 +3658,7 @@ const backroomVaultManagers=(()=>{
       host.scrollTop=scroll;
       playlistStatus('PLAYLIST ORDER CHANGED · Press SAVE to keep this order in GitHub.');
     };
-    const appendSong=(song,selectedRow=false)=>{
+    const appendSong=(song,selectedRow=false,target=host)=>{
       const label=create('label','','check');
       label.style.cssText='display:flex;align-items:center;gap:9px;padding:7px 6px;border-bottom:1px solid #27465e;cursor:pointer';
       const box=document.createElement('input');box.type='checkbox';box.checked=active.has(String(song.track_path));
@@ -3754,10 +3726,10 @@ const backroomVaultManagers=(()=>{
           applyCheckedOrder();
         });
         label.append(grip);selectedHost.appendChild(label);
-      }else host.appendChild(label);
+      }else target.appendChild(label);
     };
-    if(checked.length){
-      heading((view==='checked'?'CHECKED SONGS':'PLAYLIST ORDER')+' · '+checked.length+' SONGS · DRAG TO ARRANGE');
+    if(view!=='all'&&checked.length){
+      heading('CHECKED SONGS · '+checked.length+' SONGS · DRAG TO ARRANGE');
       host.appendChild(selectedHost);
       for(const song of checked)appendSong(song,true);
     }
@@ -3765,8 +3737,8 @@ const backroomVaultManagers=(()=>{
     if(view==='all')for(const album of albums){
       const allAlbum=catalog.filter(song=>(song.album||'Other')===album);
       const count=allAlbum.filter(song=>active.has(song.track_path)).length;
-      const label=create('label','','check');
-      label.style.cssText='display:flex;align-items:center;gap:10px;margin:8px 0 4px;background:#0e3854;border:1px solid #4b9ac3;font-weight:850;cursor:pointer';
+      const group=document.createElement('section');group.className='brPlaylistAlbumGroup';
+      const label=create('div','','brPlaylistAlbumHead');
       const albumBox=document.createElement('input');albumBox.type='checkbox';
       albumBox.checked=count===allAlbum.length&&allAlbum.length>0;
       albumBox.indeterminate=count>0&&count<allAlbum.length;
@@ -3774,16 +3746,26 @@ const backroomVaultManagers=(()=>{
       albumBox.addEventListener('change',()=>{
         const offset=host.scrollTop;
         const paths=new Set(allAlbum.map(song=>song.track_path));
-        playlistTracks=playlistTracks.filter(t=>!paths.has(String(t.track_path)));
         if(albumBox.checked){
-          for(const song of allAlbum)playlistTracks.push({...song});
-        }
+          // Adding an album does not reorder songs already in the draft.
+          const existing=new Set(playlistTracks.filter(t=>!t._excluded).map(t=>String(t.track_path)));
+          playlistTracks=playlistTracks.filter(t=>!t._excluded||!paths.has(String(t.track_path)));
+          for(const song of allAlbum)if(!existing.has(song.track_path))playlistTracks.push({...song});
+        }else playlistTracks=playlistTracks.filter(t=>!paths.has(String(t.track_path)));
         refreshAt(offset);
       });
-      const title=create('span',album+' · '+count+'/'+allAlbum.length+' SELECTED');
-      title.style.cssText='display:block;margin:0;overflow-wrap:anywhere';
-      label.append(albumBox,title);host.appendChild(label);
-      for(const song of (grouped.get(album)||[]))appendSong(song);
+      const title=create('button',album+' · '+count+'/'+allAlbum.length+' CHECKED','brPlaylistAlbumExpand');
+      title.type='button';
+      const songsHost=document.createElement('div');songsHost.className='brPlaylistAlbumSongs';
+      const open=expandedPlaylistAlbums.has(album)||!!q||!!albumChoice;
+      songsHost.hidden=!open;title.setAttribute('aria-expanded',String(open));
+      title.addEventListener('click',()=>{
+        const next=songsHost.hidden;songsHost.hidden=!next;
+        title.setAttribute('aria-expanded',String(next));
+        if(next)expandedPlaylistAlbums.add(album);else expandedPlaylistAlbums.delete(album);
+      });
+      label.append(albumBox,title);group.append(label,songsHost);host.append(group);
+      for(const song of (grouped.get(album)||[]))appendSong(song,false,songsHost);
     }
     if(!matches.length)host.appendChild(create('p','No songs match that search.','sub'));
   }
@@ -3913,6 +3895,7 @@ const backroomVaultManagers=(()=>{
       const desiredName=$('brPlaylistName').value.trim();
       if(chosen.length===1){
         editPlaylist(chosen[0].id);
+        $('brPlaylistSongs').open=true;
         playlistStatus('LOADED · '+chosen[0].name+' · '+(chosen[0].tracks||[]).length+' SONGS');
         return;
       }
@@ -3927,6 +3910,7 @@ const backroomVaultManagers=(()=>{
       if(merged.length>500){playlistStatus('COMBINED LIST HAS MORE THAN 500 SONGS · Remove some playlists before loading.');return;}
       editPlaylist('');
       playlistTracks=merged;
+      $('brPlaylistSongs').open=true;
       // Combined playlists are a new unsaved mix. Never overwrite the originals.
       const nameIsOld=playlists.some(p=>p.name.trim().toLowerCase()===desiredName.toLowerCase());
       $('brPlaylistName').value=nameIsOld?'':desiredName;
@@ -4023,6 +4007,8 @@ const backroomVaultManagers=(()=>{
     // Loading means showing the playlist's checked songs first, not retaining
     // an old search or midway scroll position from a previous playlist.
     $('brAllSongsSearch').value='';
+    $('brAllSongsAlbum').value='';$('brMusicSongView').value='all';
+    expandedPlaylistAlbums.clear();
     hidePlaylistChoices();
     renderPlaylistChooser();renderTrackList();renderDJAlbumChoices();
     $('brAllSongsChoices').scrollTop=0;
@@ -4084,7 +4070,8 @@ const backroomVaultManagers=(()=>{
   async function savePlaylist(){
     const name=$('brPlaylistName').value.trim(),tracks=playlistTracks.filter(t=>!t._excluded);
     if(!name){playlistStatus('ENTER A PLAYLIST NAME');return}
-    if(!tracks.length){playlistStatus('CHECK AT LEAST ONE SONG');return}
+    if(!tracks.length){$('brPlaylistSongs').open=true;playlistStatus('CHECK AT LEAST ONE SONG');return}
+    if(tracks.length>500){playlistStatus('MAXIMUM 500 SONGS PER PLAYLIST');return}
     if(!authReady()){needsPublisherLogin();playlistStatus('SIGN IN TO BACK ROOM TO SAVE IN GITHUB.');return;}
     const collision=playlists.find(p=>p.name.trim().toLowerCase()===name.toLowerCase());
     const selected=playlists.find(p=>p.id===playlistEditingId);
@@ -4126,6 +4113,7 @@ const backroomVaultManagers=(()=>{
         return;
       }
       selectedViewPlaylistId=saved;editPlaylist(saved);renderPlaylistViewer();
+      window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED?.(reloaded);
       playlistStatus('SAVED & VERIFIED IN GITHUB · '+name+' · '+tracks.length+' SONGS · COMMIT '+result.commit_sha.slice(0,12));
     }catch(e){playlistStatus('GITHUB SAVE FAILED · '+String(e.message||e)+'. DJ BOOTH UNCHANGED.')}
     finally{button.disabled=false}
@@ -4142,6 +4130,7 @@ const backroomVaultManagers=(()=>{
       playlistEditingId='';if(selectedViewPlaylistId===id)selectedViewPlaylistId='';
       editPlaylist('');
       const checked=await refreshPlaylists(true);
+      if(checked)window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED?.();
       renderPlaylistViewer();
       playlistStatus(checked?'DELETED FROM GITHUB PLAYLIST FILE · '+p.name:
         'GITHUB DELETE COMMITTED · PUBLISHER READBACK UNAVAILABLE · Do not delete again.');
@@ -5489,13 +5478,12 @@ const backroomVaultManagers=(()=>{
       });
       $('brVaultConnection').addEventListener('click',()=>void reconnectAllSources());
 
-      $('brPlaylistsNew').addEventListener('click',()=>editPlaylist(''));
-      // The iPhone does not reliably expose datalist choices on tap, so use
-      // a real, scrollable in-page menu. Tapping the name shows ALL saved names.
-      $('brPlaylistName').addEventListener('focus',()=>{
-        playlistChoiceIds=playlistEditingId?new Set([playlistEditingId]):new Set();
-        showPlaylistChoices();
+      $('brPlaylistsNew').addEventListener('click',()=>{
+        if(playlistHasUnsavedEdits()&&!confirm('Discard the current unsaved playlist draft?'))return;
+        editPlaylist('');$('brPlaylistSongs').open=false;
+        $('brPlaylistName').focus();playlistStatus('NEW PLAYLIST · Enter a name, open SONGS, check songs and SAVE.');
       });
+      // Name entry never opens a menu; LOAD alone opens saved playlists.
       $('brPlaylistOpenList').addEventListener('click',()=>{
         if(!$('brPlaylistChoices').hidden){hidePlaylistChoices();return;}
         playlistChoiceIds=playlistEditingId?new Set([playlistEditingId]):new Set();
@@ -5508,14 +5496,15 @@ const backroomVaultManagers=(()=>{
         const typed=$('brPlaylistName').value.trim().toLowerCase();
         const p=playlists.find(row=>row.name.trim().toLowerCase()===typed);
         $('brPlaylistDelete').disabled=!p||!!p.locked;
-        showPlaylistChoices(typed);
+        hidePlaylistChoices();
       });
       $('brPlaylistLoad').addEventListener('click',()=>{
         const typed=$('brPlaylistName').value.trim();
         const p=playlists.find(row=>row.name.trim().toLowerCase()===typed.toLowerCase());
         if(!p){playlistStatus('PLAYLIST NOT FOUND · Choose a saved name, or enter a new one to SAVE.');return;}
         hidePlaylistChoices();
-        editPlaylist(p.id);
+        if(playlistHasUnsavedEdits()&&!confirm('Discard the current unsaved playlist draft?'))return;
+        editPlaylist(p.id);$('brPlaylistSongs').open=true;
         playlistStatus('LOADED · '+p.name+' · '+(p.tracks||[]).length+' SONGS');
       });
       $('brPlaylistSelect').addEventListener('change',e=>editPlaylist(e.target.value));
@@ -5538,7 +5527,7 @@ const backroomVaultManagers=(()=>{
       $('brPlaylistDelete').addEventListener('click',()=>void deletePlaylist());
       $('brAccessMode').addEventListener('change',accessModeUI);
       $('brAccessOpenPlaylists').addEventListener('click',()=>{
-        document.querySelector('#backroomTabs button[data-tab="music"]')?.click();
+        $('brTabRadio')?.click();window.GE_BACKROOM_SHOW_RADIO_SECTION?.('playlists');
       });
       $('brAccessRefresh').addEventListener('click',()=>void reconnectAllSources());
       $('brAccessReconnect').addEventListener('click',()=>void reconnectAllSources());
@@ -6073,9 +6062,9 @@ $('gatePassword').focus();
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
-<script src="./music-router.js?v=20261204-catalog-refresh-safe"></script>
+<script src="./music-router.js?v=20261205-playlist-editor"></script>
 <script src="./music-section-nav.js?v=20261204-catalog-cues"></script>
-<script src="./save-center.js?v=20261130-gear-finance-hidden"></script>
+<script src="./save-center.js?v=20261205-playlist-editor"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

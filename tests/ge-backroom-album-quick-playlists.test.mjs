@@ -8,17 +8,15 @@ const css=await readFile(new URL('../backroom/music-router.css',import.meta.url)
 const manifest=JSON.parse(await readFile(new URL('../radio/manifest.json',import.meta.url),'utf8'));
 const publisher=await readFile(new URL('../backroom/publisher-worker.js',import.meta.url),'utf8');
 new Script(router,{filename:'music-router.js'});
-assert.match(backroom,/id="brRoutePlaylistName"/);
-assert.match(backroom,/id="brRoutePlaylistColumn"/);
-assert.match(backroom,/id="brRouteSavePlaylist"/);
-assert.match(backroom,/id="brRouteSavedPlaylist"/);
-assert.match(backroom,/id="brRouteLoadPlaylist"/);
-assert.match(backroom,/id="brRouteSave" class="primary" disabled/);
-assert.match(css,/brRoutePlaylistQuick/);
+assert.match(backroom,/id="brPlaylistName"/);
+assert.match(backroom,/id="brPlaylistSongs"><summary id="brPlaylistSongsSummary">SONGS/);
+assert.match(backroom,/id="brPlaylistSave"/);
+assert.match(backroom,/id="brPlaylistOpenList"/);
+assert.doesNotMatch(backroom,/id="brRoutePlaylistQuick"|id="brRoutePlaylistColumn"/);
+assert.match(css,/brPlaylistAlbumExpand/);
 assert.match(publisher,/if\(action==='save'\)/);
-assert.match(router,/API\+'\/manage\/github-playlists'/);
-assert.match(router,/playlistRevision=proof.commit_sha/);
-assert.match(router,/const proof=await playlistApi\('GET'\)/);
+assert.match(backroom,/async function githubPlaylistAction/);
+assert.match(backroom,/const reloaded=await refreshPlaylists\(true\)/);
 assert.match(router,/\.sort\(songOrder\)/);
 
 const required=(pattern,label)=>{
@@ -56,71 +54,38 @@ assert.deepEqual(triples,[
  'Fundamental Groove_03_Daydream.mp3'
 ]);
 
-// Exercise the actual save/load functions with an inert GitHub backend.
-// Do not update real GitHub or change any public music routing.
-const a=router.indexOf('async function saveCheckedPlaylist(){');
-const b=router.indexOf('async function save(){',a);
+// Execute the existing independent playlist save with an inert GitHub backend.
+const a=backroom.indexOf('  async function savePlaylist(){');
+const b=backroom.indexOf('  async function deletePlaylist(',a);
 assert.ok(a>0&&b>a);
-const actualFunctions=router.slice(a,b);
 const selected=ordered.filter(r=>r.album==='Intergy').slice(0,3).map(r=>r.path);
-const fields={
- brRoutePlaylistName:{value:'Album Sequence Test'},
- brRoutePlaylistColumn:{value:'radio'},
- brRouteSavedPlaylist:{value:''},
- brRouteSavePlaylist:{disabled:false}
-};
-const flags={radioSongPaths:new Set(selected),playerSongPaths:new Set(),storeSongPaths:new Set(),storeAlbums:new Set()};
-const assignments={radio:'',player:'',store:'',front:''};
-let status='',commitCalls=0,refetches=0,renderCount=0,countUpdates=0;
-let saved=null,registryRevision='old-registry-blob';
+const fields={brPlaylistName:{value:'Album Sequence Test'},brPlaylistSongs:{open:false},brPlaylistSave:{disabled:false}};
+let status='',writes=0,reads=0,saved=null;
 const ctx=createContext({
  console,Set,JSON,
- loaded:true,serverReady:true,busy:false,
- playlists:[],playlistRevision:registryRevision,entries:ordered,flags,assignments,
- COLUMN:{radio:'radioSongPaths',player:'playerSongPaths',store:'storeSongPaths'},
- $:id=>fields[id]||{value:''},
- albumOf:path=>(path.split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,''),
- effective:key=>new Set(flags[key]),
- changed:()=>false,
- render:()=>{renderCount++},
- updateCount:()=>{countUpdates++},
+ playlists:[],playlistTracks:selected.map(track_path=>({track_path,track_title:track_path,album:'Intergy'})),
+ playlistEditingId:'',selectedViewPlaylistId:'',
+ $:id=>fields[id],authReady:()=>true,confirm:()=>true,
  playlistStatus:message=>{status=message},
- selectedColumnSongs:()=>ordered.filter(r=>flags.radioSongPaths.has(r.path)).map(r=>r.path),
- populatePlaylistChoices:()=>{},
- confirm:()=>true,
- playlistApi:async(method,body)=>{
-  if(method==='POST'){
-   commitCalls++;
-   assert.equal(body.action,'save');
-   assert.equal(body.playlist.name,'Album Sequence Test');
-   assert.equal(body.playlist.public,false,'new playlist stays unlisted');
-   assert.deepEqual(Array.from(body.playlist.tracks,track=>track.track_path),selected);
-   saved={id:'playlist_mocknew1',name:body.playlist.name,
-     metadata_json:JSON.stringify({source:'ge-github',visibility:'unlisted'}),
-     tracks:body.playlist.tracks};
-   return {ok:true,id:saved.id,commit_sha:'commit_saved'};
-  }
-  refetches++;assert.equal(method,'GET');
-  return {ok:true,commit_sha:'blob_saved',items:[saved]};
+ editPlaylist:()=>{},renderPlaylistViewer:()=>{},renderTrackList:()=>{},renderDJAlbumChoices:()=>{},
+ window:{},
+ githubPlaylistAction:async body=>{
+  writes++;assert.equal(body.action,'save');assert.equal(body.playlist.public,false);
+  assert.deepEqual(Array.from(body.playlist.tracks,t=>t.track_path),selected);
+  saved={id:'playlist_fixture',name:body.playlist.name,metadata_json:JSON.stringify({public:false}),tracks:body.playlist.tracks};
+  return {id:saved.id,commit_sha:'commit_saved'};
+ },
+ refreshPlaylists:async preferPublisher=>{
+  reads++;assert.equal(preferPublisher,true);ctx.playlists=[saved];return true;
  }
 });
-new Script(actualFunctions+'\nthis.performSave=saveCheckedPlaylist;this.performLoad=loadSavedPlaylistIntoCheckboxes;').runInContext(ctx);
+new Script(backroom.slice(a,b)+'\nthis.performSave=savePlaylist;').runInContext(ctx);
 await ctx.performSave();
-assert.equal(commitCalls,1);
-assert.equal(refetches,1,'successful GitHub save must be verified with a fresh registry GET');
-assert.match(status,/PLAYLIST SAVED AND VERIFIED/);
-assert.equal(ctx.playlists[0].name,'Album Sequence Test');
-assert.equal(ctx.playlistRevision,'blob_saved');
-assert.equal(fields.brRouteSavedPlaylist.value,'playlist_mocknew1');
-assert.equal(flags.radioSongPaths.size,3,'playlist save leaves the original radio checkboxes unchanged');
-assert.equal(assignments.radio,'','playlist save does not assign public routing');
-assert.equal(countUpdates,1);
-fields.brRoutePlaylistColumn.value='player';
-ctx.performLoad();
-assert.equal(renderCount,1);
-assert.equal(flags.playerSongPaths.size,3,'saved playlist can be recalled into another destination');
-assert.equal(flags.radioSongPaths.size,3,'loading PLAYER does not erase the RADIO column');
-assert.equal(assignments.player,'','recalled selection is editable CUSTOM, not published automatically');
-assert.match(status,/LOADED "Album Sequence Test"/);
-assert.equal(commitCalls,1,'loading playlist does not write GitHub');
-console.log('PASS: chronological album and numbered track order, real Save/Load flow, registry readback, no implicit publishing');
+assert.equal(writes,1);assert.equal(reads,1);
+assert.match(status,/SAVED & VERIFIED IN GITHUB/);
+assert.equal(ctx.playlistEditingId,'playlist_fixture');
+assert.match(backroom,/expandedPlaylistAlbums\.has\(album\)/);
+assert.match(backroom,/albumBox\.indeterminate=count>0&&count<allAlbum\.length/);
+assert.match(backroom,/if\(next\)expandedPlaylistAlbums\.add\(album\);else expandedPlaylistAlbums\.delete\(album\)/);
+assert.doesNotMatch(router,/function saveCheckedPlaylist|function loadSavedPlaylistIntoCheckboxes/);
+console.log('PASS: chronological album and numbered song order, dedicated save/readback, collapsed album picker, no competing playlist editor');

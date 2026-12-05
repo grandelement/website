@@ -140,25 +140,6 @@ async function ownerApi(method,body){
  if(!response.ok||data.ok!==true)throw Error(data.error||'Publisher HTTP '+response.status);
  return data;
 }
-// Same GitHub playlist registry and owner session as the GE playlist editor.
-async function playlistApi(method,body){
- const secret=token();if(!secret)throw Error('Sign in to the private Back Room first.');
- const response=await fetch(API+'/manage/github-playlists',{
-  method,cache:'no-store',headers:{Authorization:'Bearer '+secret,...(body?{'Content-Type':'application/json'}:{})},
-  ...(body?{body:JSON.stringify(body)}:{})
- });
- const data=await response.json().catch(()=>({}));
- if(!response.ok||data.ok!==true)throw Error(data.error||'GitHub playlist HTTP '+response.status);
- return data;
-}
-const COLUMN={radio:'radioSongPaths',player:'playerSongPaths',store:'storeSongPaths'};
-const playlistStatus=message=>{$('brRoutePlaylistStatus').textContent=String(message)};
-function selectedColumnSongs(){
- const key=COLUMN[$('brRoutePlaylistColumn').value];
- if(!key)return [];
- const approved=effective(key);
- return entries.filter(row=>approved.has(row.path)).map(row=>row.path);
-}
 function useRecord(record){
  const paths=entries.map(row=>row.path);
  assignments=Object.fromEntries(['front','store','player','radio'].map(key=>[
@@ -191,14 +172,6 @@ function populatePlaylistChoices(){
    control.value=assignments[destination];
   }
  }
- const picker=$('brRouteSavedPlaylist'),prior=picker.value;
- picker.replaceChildren(new Option('CHOOSE SAVED PLAYLIST',''));
- for(const playlist of playlists){
-  if(!playlist?.id||!playlist?.name)continue;
-  const available=(playlist.songs||[]).filter(path=>entries.some(e=>e.path===path));
-  picker.add(new Option(String(playlist.name)+' · '+available.length+' SONGS',playlist.id));
- }
- picker.value=playlists.some(row=>row.id===prior)?prior:'';
 }
 function updatePlaylistHint(){
  const active=Object.entries(assignments).filter(([,id])=>!!id);
@@ -208,11 +181,6 @@ function updatePlaylistHint(){
   'CUSTOM controls selected. Choose a saved playlist to reuse its songs.';
 }
 function updateCount(preserveStatus=false){
- const picked=$('brRoutePlaylistColumn').value;
- const chosen=loaded?selectedColumnSongs().length:0;
- $('brRoutePlaylistSelectionCount').textContent=loaded?
-  chosen+' CHECKED '+picked.toUpperCase()+' SONGS · Name and save this list.':
-  'Loading song selections…';
  if(!loaded){
   $('brRouteCounts').textContent='SIGN IN TO LOAD THE MASTER CATALOG';
   $('brRouteSave').textContent='SAVE · SIGN IN REQUIRED';
@@ -306,7 +274,6 @@ function render(){
 }
 function setView(next){
  view=next;
- if(COLUMN[next])$('brRoutePlaylistColumn').value=next;
  $('brRouteMatrix').dataset.view=view;
  root.querySelectorAll('[data-route-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.routeView===view)));
  // Advanced station tools have their own panel, independent of catalog filters.
@@ -355,81 +322,12 @@ async function load(force=false,freshManifest=null){
   for(const album of names)select.add(new Option(album,album));
   select.value=names.includes(prior)?prior:'';
   window.GE_BACKROOM_MUSIC_CATALOG_READY?.();
+  window.GE_BACKROOM_PLAYLIST_CATALOG_UPDATED?.(entries.map(row=>row.path));
   useRecord(record);loaded=true;render();
   status(serverReady?'READY · '+entries.length+' MUSIC FILES · ONE PUBLISHED MASTER.':notice);
   return true;
  }catch(error){serverReady=false;status('NOT LOADED · '+String(error.message||error)+' · Existing choices retained.');return false}
  finally{busy=false;$('brRouteRefresh').disabled=false;updateCount(true)}
-}
-async function saveCheckedPlaylist(){
- if(busy)return;
- if(!loaded||!serverReady){
-  playlistStatus('NOT SAVED · Sign in and REFRESH the catalog first.');return;
- }
- const name=$('brRoutePlaylistName').value.trim(),songs=selectedColumnSongs();
- const column=$('brRoutePlaylistColumn').value.toUpperCase();
- if(!name||name.length>100){playlistStatus('ENTER A PLAYLIST NAME (1–100 CHARACTERS).');return}
- if(!songs.length){playlistStatus('CHECK AT LEAST ONE '+column+' SONG FIRST.');return}
- if(songs.length>500){playlistStatus('A PLAYLIST CAN CONTAIN UP TO 500 SONGS.');return}
- const existing=playlists.find(row=>row.name.trim().toLowerCase()===name.toLowerCase());
- if(existing&&!confirm('OVERWRITE SAVED PLAYLIST "'+existing.name+'" WITH '+songs.length+
-    ' CHECKED '+column+' SONGS?\n\nThis replaces its songs wherever the playlist is assigned. It does not change the live DJ queue.'))return;
- const control=$('brRouteSavePlaylist');
- busy=true;control.disabled=true;
- playlistStatus('SAVING '+songs.length+' CHECKED '+column+' SONGS TO GITHUB…');
- try{
-  const result=await playlistApi('POST',{action:'save',playlist:{
-   id:existing?.id||'',name,public:existing?.visibility==='published',
-   tracks:songs.map((track_path,position)=>({track_path,position}))
-  }});
-  if(!result.id||!result.commit_sha)throw Error('GitHub did not confirm the playlist commit.');
-  // Verify the saved rows from GitHub before reporting success.
-  const proof=await playlistApi('GET');
-  const saved=proof.items?.find(row=>row.id===result.id);
-  const verifiedSongs=(saved?.tracks||[]).map(row=>row.track_path);
-  if(!saved||JSON.stringify(verifiedSongs)!==JSON.stringify(songs))
-   throw Error('GitHub commit '+result.commit_sha.slice(0,12)+' exists, but the playlist readback differs. Inspect before retrying.');
-  if(!Array.isArray(proof.items)||!proof.commit_sha)
-   throw Error('Playlist write succeeded but the GitHub registry revision could not be verified.');
-  playlists=proof.items.map(row=>{
-   let metadata={};try{metadata=JSON.parse(row.metadata_json||'{}')}catch(_){}
-   return {id:String(row.id||''),name:String(row.name||''),
-    visibility:metadata.visibility||'unlisted',
-    songs:(row.tracks||[]).map(track=>track.track_path)};
-  });
-  playlistRevision=proof.commit_sha;
-  populatePlaylistChoices();
-  $('brRouteSavedPlaylist').value=result.id;
-  playlistStatus(existing?
-   'EXISTING PLAYLIST UPDATED AND VERIFIED · "'+saved.name+'" · '+songs.length+
-    ' SONGS · Destinations already assigned to it will use the updated songs after deployment. Live BLITZ is unchanged.':
-   'PLAYLIST SAVED AND VERIFIED · "'+saved.name+'" · '+songs.length+
-    ' SONGS · Select it under SAVED PLAYLISTS to reload. No public routing was changed.');
- }catch(error){playlistStatus('PLAYLIST NOT VERIFIED · '+String(error.message||error))}
- finally{busy=false;control.disabled=false;updateCount()}
-}
-function loadSavedPlaylistIntoCheckboxes(){
- if(busy||!loaded)return;
- const id=$('brRouteSavedPlaylist').value,playlist=playlists.find(row=>row.id===id);
- if(!playlist){playlistStatus('CHOOSE A SAVED PLAYLIST FIRST.');return;}
- const destination=$('brRoutePlaylistColumn').value,key=COLUMN[destination];
- if(!key)return;
- const available=new Set(entries.map(row=>row.path));
- const songs=playlist.songs||[],missing=songs.filter(path=>!available.has(path));
- if(!songs.length||missing.length){
-  playlistStatus('NOT LOADED · Playlist is empty or contains '+missing.length+
-   ' unavailable files. Repair it in FULL PLAYLIST EDITOR first.');return;
- }
- const current=effective(key);
- if(changed()&&(current.size!==songs.length||songs.some(path=>!current.has(path)))&&
-    !confirm('REPLACE THE CURRENT '+destination.toUpperCase()+
-      ' CHECKBOXES WITH "'+playlist.name+'"?\n\nOther unsaved destinations are preserved.'))return;
- flags[key]=new Set(songs);
- assignments[destination]=''; // CUSTOM enables further checkbox editing.
- if(destination==='store')flags.storeAlbums=new Set(songs.map(albumOf));
- render();
- playlistStatus('LOADED "'+playlist.name+'" · '+songs.length+' '+destination.toUpperCase()+
-  ' SONGS · Edit the checkboxes if needed; SAVE ROUTING CHANGES only to publish.');
 }
 async function save(){
  if(busy)return;
@@ -530,21 +428,6 @@ root.querySelectorAll('[data-route-playlist]').forEach(select=>select.addEventLi
  }
  render();
 }));
-$('brRoutePlaylistColumn').addEventListener('change',updateCount);
-$('brRouteSavedPlaylist').addEventListener('change',()=>{
- const chosen=playlists.find(row=>row.id===$('brRouteSavedPlaylist').value);
- if(!chosen)return;
- $('brRoutePlaylistName').value=chosen.name;
- playlistStatus('SELECTED "'+chosen.name+'". LOAD it into checkboxes to edit. SAVE the same name to update, with confirmation.');
-});
-$('brRouteSavePlaylist').addEventListener('click',()=>void saveCheckedPlaylist());
-$('brRouteLoadPlaylist').addEventListener('click',loadSavedPlaylistIntoCheckboxes);
-$('brRouteEditPlaylists').addEventListener('click',()=>{
-  window.GE_BACKROOM_SHOW_RADIO_SECTION?.('playlists');
-  const editor=document.getElementById('brRadioPlaylistTools');
-  if(editor){editor.open=true;editor.scrollIntoView({block:'start',behavior:'smooth'});}
-  else status('The shared GitHub playlist editor could not be found. Refresh Back Room.');
-});
 $('brRouteRefresh').addEventListener('click',()=>void refreshCatalog());
 $('brRouteSave').addEventListener('click',()=>void save());
 $('brRouteSearch').addEventListener('input',render);
@@ -555,6 +438,15 @@ window.GE_BACKROOM_TAB_SELECTED=tab=>{
  prior?.(tab);
  if(tab!=='radio')closeCuePreview();
  if(tab==='radio'&&token()&&(!loaded||!changed()))void load(true);
+};
+window.GE_BACKROOM_READ_MUSIC_MANIFEST=()=>readManifest('main',true);
+window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED=async()=>{
+ if(!loaded||busy||!token())return;
+ try{
+  const result=await ownerApi('GET');
+  if(!Array.isArray(result.playlists)||typeof result.playlistRevision!=='string')throw Error('Playlist registry unavailable');
+  playlists=result.playlists;playlistRevision=result.playlistRevision;render();
+ }catch(error){status('PLAYLIST REGISTRY REFRESH FAILED · '+String(error.message||error));}
 };
 window.GE_BACKROOM_ROUTER_LOAD=()=>{if(token()&&!loaded)void load()};
 window.GE_BACKROOM_ROUTER_DIRTY=changed;
