@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const assert=require('node:assert/strict');
 
 const read=path=>fs.readFileSync(path,'utf8');
-const htmlFiles=['index.html','backroom/index.html','radio/index.html','radio/ge-dj.html'];
+const htmlFiles=['index.html','backroom/index.html','radio/index.html','radio-backend/dj.html','radio/ge-dj.html'];
 const scripts=[
   'ge-vault-client.js','ge-dream.js','ge-device-view.js','ge-accessibility.js','modules/hidden-text-config.js',
   'radio/website-live.js','radio/ge-home-gate-stop.js',
@@ -31,7 +31,7 @@ for(const path of htmlFiles){
 const backroom=read('backroom/index.html');
 const home=read('index.html');
 const vault=read('ge-vault-client.js');
-const dj=read('radio/ge-dj.html');
+const dj=read('radio-backend/dj.html');
 const radio=read('radio/index.html');
 const siteSW=read('sw.js');
 const radioSW=read('radio/sw.js');
@@ -77,7 +77,13 @@ assert(home.includes('ge-merch-flying'),'Merchandise flyby animation hook missin
 assert(!home.includes('.workers.dev'),'Public homepage must not require a Cloudflare Worker URL');
 assert(vault.includes('GE_EVENT_BATCH_SIZE=25'),'Vault event batching missing');
 assert(vault.includes('geEventCooldownUntil'),'Vault outage circuit breaker missing');
-assert(dj.includes('ge-radio-sync.grandelement.workers.dev'),'DJ backend is still required; do not silently remove its bridge');
+assert(dj.includes('const API=location.origin;')&&dj.includes("api('/control/status')"),'Original native BLITZ backend remains authoritative');
+assert(!dj.includes('GE_DJ_CONTROL_BRIDGE'),'Do not restore competing proxy control');
+for(const alias of ['dj/index.html','radio/dj/index.html','radio/ge-dj.html']){
+ const redirect=read(alias);
+ assert.match(redirect,/url=https:\/\/radio\.grandelement\.blitz\.cloud\/dj\//);
+ assert(!redirect.includes('<iframe')&&!redirect.includes('function api('),'One native DJ console');
+}
 assert(dj.includes('geBoardMeterPauseUntil'),'DJ meter outage backoff missing');
 assert(dj.includes('document.hidden?30000:(meterActive?12000:30000)'),'DJ active/idle network pacing missing');
 assert(!dj.includes('setInterval(pushBoardFastMeter,120)'),'DJ remote meter still polls 8+ times each second');

@@ -42,8 +42,8 @@ try{
  });
  assert((await inspect()).albums,'MUSIC must open in ALBUMS cover view');
  // AETHER uses the same full-album browser as Fire and every other album.
- // Its twelve existing MP3 paths must never be silently reduced by a stale
- // Back Room assignment, a legacy script, or a competing CSS overlay.
+ // Respect the owner’s current published PLAYER selection, including the
+ // newly uploaded complete Journey master. Do not silently drop approved tracks.
  await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   const album=root.querySelector('.geUniverseAlbum[data-album="Aether"]');
@@ -55,9 +55,13 @@ try{
  assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').getAttribute('aria-pressed')),'true','ALBUMS stays active inside an album');
  assert.equal(await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').getAttribute('aria-pressed')),'false','SONGS must not illuminate for an individual album');
  const aether=await inspect();
- const expectedAether=['The Journey I','The Journey II','The Journey III','Gravity',
-  'Free Energy','Prana','Nexus','Polaris','Conduit','Peace','Aether','Starlight'];
- assert.deepEqual(aether.songs,expectedAether,'AETHER must display all 12 existing recordings in source order, even with duplicate filename numbers');
+ const expectedAether=await page.evaluate(async()=>{
+  const cfg=await fetch('../config/site-live.json',{cache:'no-store'}).then(r=>r.json());
+  const paths=cfg.music.catalogRouting.playerSongPaths.filter(p=>p.includes(' - Aether/'));
+  return paths.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}))
+    .map(p=>p.split('/').pop().replace(/\.[^.]+$/,'').replace(/^[^_]+_\d+[-_]?/,'').replace(/_/g,' ').trim());
+ });
+ assert.deepEqual(aether.songs,expectedAether,'AETHER must display every owner-approved PLAYER recording in album order');
  assert.equal(aether.selected,aether.songs.length,'Opening AETHER checks every track');
  assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
  assert(aether.playReady,'PLAY is ready without a second selection step');

@@ -12,6 +12,16 @@ try{
    await page.setViewport({width,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
    await page.goto('http://127.0.0.1:8765/radio/',{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>!!window.GEMusicV5?.open,{timeout:20000});
+   await page.waitForFunction(()=>document.body.classList.contains('view-player')&&!!window.GEHUD,{timeout:10000});
+   const dockOpacity=hidden=>{
+    const list=[...document.querySelectorAll('#bottomActions button,#geUtilityRow button,#geUtilityRow a')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible');
+    return list.length>=3&&list.every(e=>hidden?Number(getComputedStyle(e).opacity)<.01&&getComputedStyle(e).pointerEvents==='none':Number(getComputedStyle(e).opacity)>.99);
+   };
+   await page.evaluate(()=>document.body.classList.add('hud-hidden'));
+   await page.waitForFunction(dockOpacity,{timeout:5000},true);
+   await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
+   await page.waitForFunction(dockOpacity,{timeout:5000},false);
+   console.log('PASS '+width+'px: all painted dock controls follow the HUD fade');
    await page.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').click());
    await page.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Fire"]'));

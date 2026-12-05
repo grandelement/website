@@ -79,6 +79,8 @@
  };
  const selectedSave=()=>{
    const current=tab();
+   if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
+     return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
    if(current==='gear'){
      if(busy)return;
      if(typeof window.GE_BACKROOM_SAVE_GEAR!=='function'){show('GEAR publisher unavailable. Nothing saved.','error');return;}
@@ -117,9 +119,6 @@
      return;
    }
    if(current==='radio'){
-     // The selected playlist editor always saves its own draft, not routing.
-     if(window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
-       return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
      if(window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
      if(window.GE_BACKROOM_RADIO_SECTION?.()==='advanced'&&$('brMusicRadioMaster')?.open)
        return trigger('brMasterSave','MASTER SONG APPROVALS','GITHUB','brMasterStatus');

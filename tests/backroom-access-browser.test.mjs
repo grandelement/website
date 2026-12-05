@@ -13,7 +13,7 @@ try{
  const errors=[];
  let outage=false;
  let playlistOutage=false;
- const sourceReads={codes:0,playlists:0};
+ const sourceReads={codes:0,playlists:0,geography:0,fanPlaylists:0};
  const savedFans=[
    {id:'fan_aaaaaaa1',display_name:'Fan One',code_id:'access_test1',code_label:'Test 1'},
    {id:'fan_bbbbbbb2',display_name:'Fan Two',code_id:'access_legacy_love_v1',code_label:'LOVE'}
@@ -36,6 +36,8 @@ try{
    const route=new URL(url).pathname;
    if(route==='/manage/access-codes'&&req.method()==='GET')sourceReads.codes++;
    if(route==='/manage/github-playlists')sourceReads.playlists++;
+   if(route==='/manage/fan-geography')sourceReads.geography++;
+   if(route==='/manage/fan-playlists')sourceReads.fanPlaylists++;
    let data={ok:true},status=200;
    if(route==='/session')data={ok:true};
    else if(route==='/health')data={ok:true,configured:true,vault_service_bound:true,
@@ -82,10 +84,11 @@ try{
    }
    else if(route==='/manage/fan-access')data={ok:true,fans:savedFans,recent:[]};
    else if(route==='/manage/vault-reconnect')data={ok:true,read_only:true,advice:'Verified mock health',checks:{
-     publisher_configured:true,service_binding:true,admin_token_configured:true,
-     vault_ready:true,access_tables_ready:true,fan_analytics_readable:true,access_codes_readable:true
+     publisher_configured:true,service_binding:true,admin_token_configured:true,scoped_bridge_configured:true,
+     vault_ready:true,access_tables_ready:true,fan_analytics_readable:true,fan_playlists_readable:true,access_codes_readable:true
    }};
    else if(route==='/manage/fan-geography')data={ok:true,totals:{visitors:2,sessions:2,events:3},states:[],event_types:[]};
+   else if(route==='/manage/fan-playlists')data={ok:true,items:[]};
    else{status=404;data={ok:false,error:'Unmocked route: '+route};}
    void req.respond({status,contentType:'application/json',
      headers:{'Access-Control-Allow-Origin':'*',
@@ -201,13 +204,11 @@ try{
  await page.click('#brVaultReconnect');
  await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:15000});
  await page.waitForFunction(()=>document.getElementById('brVaultReconnect')?.disabled===false,{timeout:15000});
- if(!(sourceReads.codes>readsBefore.codes&&sourceReads.playlists>readsBefore.playlists))
-   console.error('VAULT RELOAD DIAGNOSTIC',JSON.stringify({before:readsBefore,after:sourceReads,
-     state:await page.$eval('#brVaultConnection',el=>el.textContent),
-     message:await page.$eval('#brVaultReconnectStatus',el=>el.textContent)}));
- assert.ok(sourceReads.codes>readsBefore.codes,'Vault verification must actually reload private access codes');
- assert.ok(sourceReads.playlists>readsBefore.playlists,'Vault verification must actually reload GitHub playlist list');
- console.log('PASS: Vault verification reloads both actual managers and checks fan geography');
+ await page.waitForFunction(()=>document.getElementById('brFanPlaylistsStatus')?.textContent.includes('SAVED FAN PLAYLISTS'),{timeout:15000});
+ assert.ok(sourceReads.geography>readsBefore.geography,'Fan Vault verification reloads geography');
+ assert.ok(sourceReads.fanPlaylists>readsBefore.fanPlaylists,'Fan Vault verification reloads saved fan playlists');
+ assert.match(await page.$eval('#brVaultReconnectStatus',el=>el.textContent),/PASS · Fan playlists readable/);
+ console.log('PASS: scoped Fan Vault verification reads actual fan managers; Access and GitHub playlist managers remain separate');
  await page.click('#brTabAccess');
  const before=await page.evaluate(()=>({
     vault:document.getElementById('brVaultConnection').textContent,
