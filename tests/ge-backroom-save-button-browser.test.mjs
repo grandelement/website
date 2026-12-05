@@ -69,30 +69,22 @@ try{
    document.getElementById('brSaveFanCode').addEventListener('click',()=>window.__calls.fan++);
  });
  await page.addScriptTag({content:center});
- const navState=await page.evaluate(()=>({
-   ids:[...document.querySelector('#backroomTabs').children].map(n=>n.id),
-   legacyHidden:document.getElementById('brLegacyTabMount')?.hidden,
-   text:document.getElementById('brTopSave')?.textContent,
-   fansRect:document.getElementById('brTabFans')?.getBoundingClientRect().toJSON(),
-   saveRect:document.getElementById('brTopSave')?.getBoundingClientRect().toJSON()
- }));
- assert.deepEqual(navState.ids,['brTabWebsite','brTabRadio','brTabGear','brTabFinance','brTabAccess','brTabFans','brTopSave'],
-   'The seven main controls preserve Website first and SAVE after FANS.');
- assert.equal(navState.legacyHidden,true);
- assert.equal(navState.text,'SAVE TO GITHUB');
- assert.equal(navState.fansRect.y,navState.saveRect.y);
- assert.ok(navState.saveRect.x>navState.fansRect.x,'SAVE must appear to the right of FANS.');
+ for(const width of [375,390,430,768,1280]){
+  await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:1});
+  const layout=await page.evaluate(()=>{
+    const save=document.getElementById('brTopSave'),r=save.getBoundingClientRect();
+    const categories=[...document.querySelectorAll('#brCategoryRow button')].map(e=>e.getBoundingClientRect().toJSON());
+    return {text:save.textContent,r:r.toJSON(),categories,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id,overflow:document.documentElement.scrollWidth>innerWidth};
+  });
+  assert.equal(layout.text,'SAVE TO GITHUB');assert.equal(layout.hit,'brTopSave');
+  assert.equal(layout.categories.length,5);assert.ok(layout.categories.every(r=>Math.abs(r.y-layout.categories[0].y)<1&&r.width>0));
+  assert.ok(layout.r.y<layout.categories[0].y);assert.ok(layout.r.height>=33);assert.equal(layout.overflow,false);
+  assert.equal(await page.$eval('#backroomMain > header',e=>getComputedStyle(e).position),'sticky');
+ }
  await page.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
- const mobile=await page.evaluate(()=>{
-   const save=document.getElementById('brTopSave'),fans=document.getElementById('brTabFans');
-   const sr=save.getBoundingClientRect(),fr=fans.getBoundingClientRect();
-   return {hit:document.elementFromPoint(sr.x+sr.width/2,sr.y+sr.height/2)?.id,
-     saveY:sr.y,fansY:fr.y,saveX:sr.x,fansX:fr.x,height:sr.height};
- });
- assert.equal(mobile.hit,'brTopSave','SAVE must not be covered by an old CSS overlay');
- assert.ok(mobile.saveY>mobile.fansY&&mobile.height>=54,'SAVE occupies the full row after FANS on a phone.');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.radio),1);
+ await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  await page.waitForFunction(()=>document.getElementById('brTopSave')?.textContent==='SAVE TO VAULT');
  await page.click('#brTopSave');
@@ -101,12 +93,14 @@ try{
  await page.evaluate(()=>document.getElementById('brFanActiveProfile').hidden=false);
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.fan),1);
+ await page.click('#brCategory-store');
  await page.click('#brTabGear');
  await page.click('#brTopSave');
  await page.waitForFunction(()=>window.__calls.gear===1&&!document.getElementById('brTopSave').disabled);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED · GEAR/);
  await page.click('#brPanel-gear [data-open-br="finance"]');
  assert.equal(await page.$eval('#brPanel-finance',e=>e.hidden),false);
+ await page.click('#brCategory-web');
  await page.click('#brTabWebsite');
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.profile),1);
@@ -127,5 +121,5 @@ try{
  await page.click('#brTopSave');
  await page.waitForFunction(()=>window.__calls.github===1);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED/);
- console.log('PASS: actual Back Room init places SAVE right of FANS on desktop and mobile; seven main controls; scoped Gear and hidden text save, AQUA navigation, More Tools and existing dispatch correct.');
+ console.log('PASS: compact fixed SAVE deck and one-row categories at five viewports; scoped Gear and hidden text save, AQUA navigation, More Tools and existing dispatch correct.');
 }finally{await browser.close()}

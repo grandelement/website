@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Grand Element Back Room</title>
 <style>
 :root{color-scheme:dark;--scale:1.15;--bg:#020711;--panel:#071827;--line:#285579;--text:#eef9ff;--muted:#9cb5c7}
@@ -244,18 +244,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 /* Compact GE Back Room owner controls: no wasted label/instruction rows.
    Buttons retain readable text but use only the height they need. */
-#backroomMain > header{
-  padding:5px 12px 8px;
-  margin-bottom:7px;
-}
-#backroomMain .brHeaderRow{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;
-  min-height:31px;
-}
-#backroomMain .brHeaderRow h1{
-  margin:0;font-size:clamp(15px,calc(16px * var(--scale)),19px);
-  line-height:1.1;letter-spacing:.025em;
-}
+
+
+
 #backroomMain #backroomToolbarSettings{
   position:relative;margin:0;flex:0 0 auto;
 }
@@ -319,16 +310,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   display:none;
 }
 @media(max-width:700px){
-  #backroomMain > header{margin:0 -14px 5px;padding:5px 10px 7px}
+
   #backroomMain .topControls > button,
   #backroomMain .topControls > button.publish{
     height:39px!important;min-height:39px!important;max-height:39px!important;
     font-size:clamp(12px,3.6vw,15.5px)!important;
   }
 }
-@media(max-width:330px){
-  #backroomMain .brHeaderRow h1{font-size:15px}
-}
+
 #brDJPlaylistFrame{display:block;width:100%;height:clamp(650px,82vh,1060px);border:1px solid #2b668a;border-radius:10px;background:#020711;margin:10px 0}
 .brDJPlaylistAlbums{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
 .brDJPlaylistAlbums button{min-height:38px}
@@ -384,9 +373,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brAccessShowAll[hidden]{display:none!important}
 .brSourceToolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(86px,23%);gap:9px;align-items:end}
 .brSourceToolbar label{margin:0;min-width:0}.brSourceToolbar select{width:100%;min-width:0;min-height:46px}
-.brSourceToolbar button,.brPlaylistPrimary button{min-height:46px!important;font-weight:850}
+.brSourceToolbar button{min-height:var(--br-button-height);font-weight:850}
 .brCompactStatus{font-size:calc(10px * var(--scale));margin:8px 0;color:#abd7e9;line-height:1.35}
-.brPlaylistPrimary{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:8px;margin:2px 0 10px}
+
 .brSourceDetails{border:1px solid #2b536d;border-radius:12px;margin:12px 0;background:#061a2b;padding:9px 12px}
 .brSourceDetails>summary{font-weight:900;font-size:calc(12px * var(--scale));cursor:pointer;padding:7px 2px;letter-spacing:.015em}
 .brSourceDetails[open]>summary{border-bottom:1px solid #234b68;margin-bottom:10px}
@@ -429,8 +418,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <style id="br-website-context-actions-20261026">
 /* WEBSITE buttons are only within the corresponding website tabs. */
-#backroomMain > header{padding-bottom:5px!important}
-#backroomMain > header .brHeaderRow{min-height:35px}
+
+
 #backroomMain .brWebsiteActionArea{margin:7px 0 11px}
 #backroomMain .brWebsiteActionArea .topControls{
  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
@@ -468,16 +457,16 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </style>
 <style id="br-sticky-music-playlists-20261026">
 /* Website-wide Draft/Publish actions were moved inside WEBSITE (WELCOME) tools. */
-#backroomMain > header{position:static!important;top:auto!important;margin-bottom:3px!important}
+
 #backroomMain .topControls{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important;margin:6px 0 12px!important}
 #backroomMain .topControls button{min-width:0;min-height:43px!important;white-space:normal!important;padding:8px 4px!important;font-size:clamp(12px,3vw,16px)!important;line-height:1.1!important}
 #brPanel-music > #brDJPlaylistEditor{margin-top:6px;padding:10px 12px!important;overflow:visible!important}
-#brPanel-music #brPlaylistPicker{z-index:22}
-#brPanel-music #brAllSongsSearch{display:block;width:100%;max-width:none;margin:7px 0 10px}
+
+
 #brPanel-music #brAllSongsChoices{scrollbar-width:thin}
 #brPanel-music #brAllSongsChoices label.check{margin:0;border-radius:0}
-#brPanel-music #brPlaylistChoices[hidden]{display:none!important}
-#brPanel-music #brPlaylistChoices button{font-size:15px!important}
+
+
 #brMusicRadioMaster{background:#051b2b;padding:10px;border:1px solid #2a5878;border-radius:10px}
 #brMusicRadioMaster > summary{cursor:pointer;font-size:13px;font-weight:850;color:#b3eaff}
 @media(min-width:750px){
@@ -567,13 +556,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 /* This specific override also defeats the older !important revealed-key panel rule. */
 #brPanel-access #brAccessOneTime:not([hidden]){display:none!important}
 </style><style id="br-access-single-screen-20261110">
-#backroomMain #brAccessViews:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
- gap:4px;margin:3px 0 5px;padding:0}
-#backroomMain #brAccessViews[hidden]{display:none!important}
-#backroomMain #brAccessViews button{min-width:0;min-height:33px;padding:4px 5px;
- font-size:clamp(12px,3.1vw,15px);font-weight:850;
- background:#071e2d;color:#cdefff;border:1px solid #376987;border-radius:7px}
-#backroomMain #brAccessViews button[aria-pressed="true"]{background:#125d80;border-color:#9adfff;color:#fff}
+
+
+
+
 #backroomMain #backroomTabPanels,#backroomMain .backroomTabPanel{width:100%!important;max-width:none!important;
  margin:0!important;padding:0!important;border:0!important;background:transparent!important;
  box-shadow:none!important}
@@ -610,15 +596,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </style>
 <style id="br-access-player-ux-20261110">
 /* ACCESS > CODES and FANS appear below its tab; RADIO is a separate main tab. */
-#backroomMain #brAccessViews:not([hidden]){
-  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  gap:7px!important;margin:8px 0 12px!important;padding:0 0 10px!important;
-  border-bottom:1px solid #295779!important;
-}
-#backroomMain #brAccessViews button{
-  min-height:46px!important;font-size:clamp(13px,3.8vw,17px)!important;
-  font-weight:900!important;white-space:nowrap;
-}
+
+
 /* Show public player profile and radio quick links. */
 #backroomMain #brGeneralPublicAccess{
   display:block!important;margin:0!important;padding:12px!important;
@@ -654,7 +633,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brPanel-radio #brRadioStationStatus .brRadioStationNote{font-size:12px;line-height:1.45;color:#bcd9e7}
 #brPanel-radio #brRadioStationStatus .brCompactStatus{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 #brPanel-radio #brRadioPlaylistMount #brDJPlaylistEditor{padding:8px 0;max-width:100%;overflow:visible}
-#brPanel-radio #brPlaylistPicker{z-index:22}
+
 </style>
 <style id="br-geography-style">
 #brGeoPanel .brGeoFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -671,7 +650,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 @media(max-width:380px){#brGeoPanel .brGeoFilters{grid-template-columns:1fr}}
 </style>
 <style id="br-owner-priority-navigation-20261114">
-#backroomMain #brAccessViews{display:none!important}
+
 #backroomMain #brMoreTools{
   margin:8px 0 14px;padding:0;border:1px solid #33617f;
   border-radius:12px;background:#061b2c;
@@ -683,21 +662,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 }
 #backroomMain #brMoreTools[open]>summary{border-bottom:1px solid #33617f}
 #backroomMain #brMoreTools[hidden]{display:none!important}
-#backroomMain .brMoreToolGroup{padding:12px 12px 7px}
-#backroomMain .brMoreToolGroup>strong{
-  display:block;margin-bottom:8px;font-size:13px;color:#9edfff;letter-spacing:.07em
-}
-#backroomMain .brMoreToolButtons{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
-}
-#backroomMain .brMoreToolButtons button{
-  display:flex;justify-content:center;align-items:center;
-  width:100%;min-height:48px!important;padding:9px 7px;
-  font-size:clamp(13px,3.2vw,16px);text-align:center;
-}
-#backroomMain .brMoreToolButtons button[aria-selected="true"]{
-  border-color:#8fe0ff;background:#145778;color:#fff;
-}
+
+
+
+
+
 /* On phones, use four large, readable targets in two rows, not tiny text. */
 @media(max-width:600px){
 }
@@ -713,10 +682,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261205-playlist-editor">
-<link rel="stylesheet" href="./owner-unified-ui.css?v=20261204-catalog-cues">
+<link rel="stylesheet" href="./music-router.css?v=20261205-compact-deck">
+<link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-compact-deck">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
-<link rel="stylesheet" href="./save-center.css?v=20261130-gear-finance-hidden">
+<link rel="stylesheet" href="./save-center.css?v=20261205-compact-deck">
 </head>
 <body>
 <div id="lockScreen">
@@ -1159,15 +1128,15 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </section>
 <section data-br-tab="playlists" id="brDJPlaylistEditor">
 <h2>GE PLAYLISTS</h2>
-<div id="brPlaylistPicker" style="position:relative;z-index:5">
-  <label for="brPlaylistName" style="display:block;margin-bottom:4px;font-weight:750">NAME THIS PLAYLIST</label>
+<div id="brPlaylistPicker">
+  <label for="brPlaylistName" class="brVisuallyHidden">NAME THIS PLAYLIST</label>
   <input id="brPlaylistName" type="text" maxlength="100" spellcheck="false" autocomplete="off"
     aria-controls="brPlaylistChoices" aria-expanded="false" aria-haspopup="listbox"
-    placeholder="Type a name for this mix" style="display:block;width:100%;min-height:48px;font-size:17px">
+    placeholder="Playlist name">
   <div class="brPlaylistPrimary">
-    <button type="button" class="primary" id="brPlaylistSave">SAVE</button>
-    <button type="button" id="brPlaylistOpenList" aria-label="Load saved playlists" aria-controls="brPlaylistChoices">LOAD</button>
     <button type="button" id="brPlaylistsNew">NEW</button>
+    <button type="button" id="brPlaylistOpenList" aria-label="Load saved playlists" aria-controls="brPlaylistChoices">LOAD</button>
+    <button type="button" class="primary" id="brPlaylistSave">SAVE</button>
   </div>
   <div id="brPlaylistChoices" role="group" aria-label="Check saved playlists and load them together" hidden
     style="position:absolute;top:100%;left:0;right:0;max-height:min(48vh,410px);overflow-y:auto;
@@ -1178,14 +1147,13 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <div class="backroomInlineStatus" id="brPlaylistStatus" role="status" aria-live="polite">Loading GitHub playlists…</div>
 <details id="brPlaylistSongs"><summary id="brPlaylistSongsSummary">SONGS · 0 CHECKED</summary>
-<input id="brAllSongsSearch" type="search" placeholder="Search all songs" aria-label="Search the full music checklist" style="width:100%;min-height:43px;font-size:16px;margin:8px 0">
-<label><span>VIEW SONGS</span><select id="brMusicSongView"><option value="all">ALL ALBUMS / SONGS</option><option value="playlist">CHECKED SONGS · REORDER</option></select></label>
-<div id="brPlaylistSongFilters" style="display:flex;align-items:center;gap:5px;margin:3px 0 9px">
-  <select id="brAllSongsAlbum" aria-label="Filter songs by album" title="Choose an album to view" style="flex:1;min-width:0;min-height:34px;padding:5px;font-size:13px">
+<div class="brPlaylistFilterRow"><input id="brAllSongsSearch" type="search" placeholder="Search songs" aria-label="Search the full music checklist">
+<label class="brPlaylistViewMode"><span class="brVisuallyHidden">VIEW SONGS</span><select id="brMusicSongView"><option value="all">ALL ALBUMS / SONGS</option><option value="playlist">CHECKED SONGS · REORDER</option></select></label>
+<div id="brPlaylistSongFilters">
+  <select id="brAllSongsAlbum" aria-label="Filter songs by album" title="Choose an album to view" >
     <option value="">ALL ALBUMS</option>
   </select>
-  <button id="brPlaylistSelectAll" type="button" aria-label="Select all songs in every album" title="Check every song" style="flex:0 0 auto;padding:6px 8px;min-height:34px;font-size:12px">ALL</button>
-  <button id="brPlaylistClearAll" type="button" aria-label="Clear all song selections" title="Uncheck every song" style="flex:0 0 auto;padding:6px 8px;min-height:34px;font-size:12px">CLEAR</button>
+</div>
 </div>
 <div id="brAllSongsChoices" role="group" aria-label="Scroll through and check playlist songs" class="brPlaylistSongList"></div>
 </details>
@@ -1473,59 +1441,67 @@ function installBackroomTabs(){
   const nav=$('backroomTabs'),tabButtons=[...nav.querySelectorAll('button[data-tab]:not([hidden])')];
   const categories=['website','welcome','about','universe','hiddentext','gear','finance','games','music','radio','moon','gate','access','fans','scores','presets'],panelCategories=[...categories,'playlists'],panels=new Map();
   const sections=[...document.querySelectorAll('#backroomMain > section[data-br-tab]')];
-  // The four owner jobs are always visible. Less-used pages live in one drawer.
-  const primaryTabs=['website','radio','gear','finance','access','fans'];
-  const secondaryGroups=[
-    {label:'WEBSITE',tabs:['welcome','about','universe','hiddentext']},
-    {label:'OTHER SETTINGS',tabs:['games','moon','gate','scores']}
-  ];
-  const secondaryCategories=secondaryGroups.flatMap(group=>group.tabs);
-  const websiteTools=document.createElement('div');websiteTools.id='brWebsiteTools';websiteTools.hidden=true;
-  const moreTools=document.createElement('details');moreTools.id='brMoreTools';
-  const moreSummary=document.createElement('summary');
-  moreSummary.textContent='MORE TOOLS';
-  moreTools.appendChild(moreSummary);
-  nav.setAttribute('aria-label','Main controls: Website, Radio, Gear, Finance, Access Codes, Fans, Save');
-  // Place only three primary editors plus the single SAVE control in the
-  // visible bar. Previously SAVE was stranded BEFORE the moved tab buttons.
-  // Move hidden legacy tabs out of the grid without deleting their handlers.
-  const legacyTabMount=document.createElement('div');
-  legacyTabMount.id='brLegacyTabMount';legacyTabMount.hidden=true;
-  legacyTabMount.setAttribute('aria-hidden','true');
-  for(const button of [...nav.querySelectorAll('button[data-tab][hidden]')]){
-    legacyTabMount.appendChild(button);
-  }
-  nav.insertAdjacentElement('beforebegin',legacyTabMount);
-  for(const tab of primaryTabs){
-    const button=tabButtons.find(item=>item.dataset.tab===tab);
-    if(button)nav.appendChild(button);
-  }
-  const topSave=$('brTopSave');
-  if(topSave)nav.appendChild(topSave);
-  for(const group of secondaryGroups){
-    const section=document.createElement('div');section.className='brMoreToolGroup';
-    const title=document.createElement('strong');title.textContent=group.label;
-    const buttons=document.createElement('nav');buttons.className='brMoreToolButtons';
-    buttons.setAttribute('role','tablist');buttons.setAttribute('aria-label',group.label);
-    for(const tab of group.tabs){
+  const groups={
+    web:{label:'WEB',tabs:['welcome','about','website','universe','hiddentext','gate']},
+    music:{label:'MUSIC',tabs:['radio']},
+    access:{label:'ACCESS',tabs:['access','fans']},
+    store:{label:'STORE',tabs:['gear','finance']},
+    system:{label:'SYSTEM',tabs:['games','moon','scores']}
+  };
+  const labels={website:'PLAYER',welcome:'HOME',about:'ABOUT',universe:'SPACE',hiddentext:'TEXT',gate:'GATE',gear:'GEAR',finance:'FINANCE',access:'CODES',fans:'FANS',games:'GAMES',moon:'MOON',scores:'SCORES'};
+  const categoryFor=tab=>Object.keys(groups).find(key=>groups[key].tabs.includes(tab))||'web';
+  const lastLeaf={web:'welcome',music:'radio',access:'access',store:'gear',system:'games'};
+  const primary=document.createElement('div');primary.id='brCategoryRow';primary.setAttribute('role','group');primary.setAttribute('aria-label','Main categories');
+  const secondary=document.createElement('div');secondary.id='brSubcategoryRow';
+  const legacyTabMount=document.createElement('div');legacyTabMount.id='brLegacyTabMount';legacyTabMount.hidden=true;legacyTabMount.setAttribute('aria-hidden','true');
+  for(const button of [...nav.querySelectorAll('button[data-tab][hidden]')])legacyTabMount.appendChild(button);
+  const categoryButtons=new Map(),subgroups=new Map();
+  for(const [key,group] of Object.entries(groups)){
+    const category=key==='music'?$('brTabRadio'):document.createElement('button');
+    category.type='button';category.dataset.brCategory=key;category.textContent=group.label;
+    if(key!=='music'){category.id='brCategory-'+key;category.addEventListener('click',()=>tabButtons.find(b=>b.dataset.tab===lastLeaf[key])?.click());}
+    primary.append(category);categoryButtons.set(key,category);
+    const sub=document.createElement('div');sub.className='brSubcategoryGroup';sub.dataset.brGroup=key;sub.setAttribute('role','tablist');sub.setAttribute('aria-label',group.label+' sections');sub.hidden=true;
+    if(key==='music'){
+      const musicTabs=$('brMusicSections');
+      if(musicTabs){$('brMusicSectionAdvanced').textContent='RADIO';$('brMusicSectionAppearance').textContent='DESIGN';$('brMusicSectionPlaylists').textContent='PLAYLIST';sub.append(musicTabs);}
+    }else for(const tab of group.tabs){
       const button=tabButtons.find(item=>item.dataset.tab===tab);
-      if(button)buttons.appendChild(button);
+      if(button){button.textContent=labels[tab];button.setAttribute('aria-label',tab==='hiddentext'?'Hidden text':tab==='universe'?'Universe':tab==='welcome'?'Welcome':tab==='website'?'Public player':labels[tab]);sub.append(button);}
     }
-    section.append(title,buttons);websiteTools.appendChild(section);
+    secondary.append(sub);subgroups.set(key,sub);
   }
-  nav.insertAdjacentElement('afterend',websiteTools);
-  websiteTools.insertAdjacentElement('afterend',moreTools);
-  const albumView=$('brAlbumUniverseSettings');if(albumView)moreTools.appendChild(albumView);
-  let accessView='access';
-  const accessSubnav=document.createElement('nav');
-  accessSubnav.id='brAccessViews';accessSubnav.setAttribute('aria-label','Access views');accessSubnav.hidden=true;
-  for(const [label,view] of [['CODES','access'],['FANS','fans']]){
-    const control=document.createElement('button');control.type='button';control.dataset.accessView=view;control.textContent=label;
-    control.addEventListener('click',()=>{accessView=view;activate(view)});accessSubnav.appendChild(control);
+  const header=$('backroomMain').querySelector(':scope > header');
+  const headerRow=header.querySelector('.brHeaderRow')||header.insertBefore(document.createElement('div'),header.firstChild);
+  headerRow.className='brHeaderRow';
+  const topSave=$('brTopSave');if(topSave)headerRow.append(topSave);
+  nav.replaceChildren(primary,secondary,legacyTabMount);nav.removeAttribute('role');nav.setAttribute('aria-label','Back Room control deck');
+  header.append(nav);
+  const contextual=document.createElement('div');contextual.id='brContextRow';contextual.hidden=true;header.append(contextual);
+  const picker=$('brPlaylistPicker');if(picker){contextual.append(picker);picker.hidden=true;}
+  const routeFilters=$('brRouteSearch')?.closest('.brRouteFilters');
+  if(routeFilters){const counts=$('brRouteCounts');if(counts)routeFilters.after(counts);contextual.append(routeFilters);routeFilters.hidden=true;}
+  const connection=document.createElement('details');connection.id='brConnectionDetails';
+  const connectionSummary=document.createElement('summary');connectionSummary.textContent='GE';connectionSummary.setAttribute('aria-label','GE Back Room connections');connectionSummary.title='Connections and status';
+  connection.append(connectionSummary);
+  for(const id of ['brVaultConnection','brGithubConnection','brVaultCounts']){const el=$(id);if(el)connection.append(el);}
+  headerRow.prepend(connection);
+  const moreTools=document.createElement('details');moreTools.id='brMoreTools';moreTools.hidden=true;
+  const moreSummary=document.createElement('summary');moreSummary.textContent='ALBUM DISPLAY';moreTools.append(moreSummary);
+  const albumView=$('brAlbumUniverseSettings');if(albumView)moreTools.append(albumView);
+  header.insertAdjacentElement('afterend',moreTools);
+  const panelHost=document.createElement('div');panelHost.id='backroomTabPanels';moreTools.insertAdjacentElement('afterend',panelHost);
+  let currentTab='radio';
+  function syncContext(){
+    const mode=window.GE_BACKROOM_RADIO_SECTION?.()||'songs';
+    const playlist=currentTab==='radio'&&mode==='playlists'&&!!picker;
+    const catalog=currentTab==='radio'&&mode==='songs'&&!!routeFilters;
+    if(picker)picker.hidden=!playlist;
+    if(routeFilters)routeFilters.hidden=!catalog;
+    contextual.hidden=!(playlist||catalog);
+    moreTools.hidden=!(currentTab==='website'||(currentTab==='radio'&&mode==='appearance'));
   }
-  // ACCESS subtabs belong directly BELOW main tabs and ABOVE all panel content.
-  moreTools.insertAdjacentElement('afterend',accessSubnav);
-  const panelHost=document.createElement('div');panelHost.id='backroomTabPanels';accessSubnav.insertAdjacentElement('afterend',panelHost);
+  window.GE_BACKROOM_UPDATE_CONTEXT_ROW=syncContext;
   // Every tab owns its own panel. The PLAYLISTS tab embeds the original DJ Booth controls.
   for(const category of panelCategories){
     const panel=document.createElement('div');panel.className='backroomTabPanel';panel.id='brPanel-'+category;
@@ -1568,7 +1544,7 @@ function installBackroomTabs(){
     for(const tab of ['about','universe','games']){
       const note=document.createElement('p');
       note.className='brWebsiteSaveHint';
-      note.textContent='TO PUBLISH CHANGES: press SAVE TO GITHUB beside FANS. No separate draft or publish screen is needed.';
+      note.textContent='TO PUBLISH CHANGES: press SAVE TO GITHUB in the top bar.';
       panels.get(tab)?.prepend(note);
     }
     const exportButton=$('exportGithubConfig');
@@ -1576,7 +1552,7 @@ function installBackroomTabs(){
     if(exportButton&&advancedMenu)advancedMenu.appendChild(exportButton);
     // About, Universe and Games use the same working draft. Save and publish
     // only in WELCOME, so there is one trustworthy set of publish buttons.
-    // The old status line lives above the nonsticky header. Mirror feedback
+    // The status line remains separate from the fixed control deck. Mirror feedback
     // beside these controls so save and publish results remain visible.
     if(websiteStatus){
       const displays=actionRows.map(area=>{
@@ -1617,29 +1593,24 @@ function installBackroomTabs(){
   function activate(tab,focus=false){
     if(tab==='playlists'||tab==='music')tab='radio';
     if(!panels.has(tab))tab='welcome';
-    if(tab==='fans'||tab==='access')accessView=tab;
-    // ACCESS must always open codes, never silently return to the prior FANS view.
+    currentTab=tab;
+    const group=categoryFor(tab);lastLeaf[group]=tab;
     const topTab=tab;
     const sharedPlaylistEditor=$('brDJPlaylistEditor');
     const playlistDestination=tab==='radio'?radioPlaylistMount:panels.get('music');
     if(sharedPlaylistEditor&&playlistDestination&&sharedPlaylistEditor.parentElement!==playlistDestination)
       playlistDestination.appendChild(sharedPlaylistEditor);
     for(const [name,panel]of panels){panel.hidden=name!==tab;}
-    accessSubnav.hidden=true;
-    for(const item of accessSubnav.querySelectorAll('button')){
-      item.setAttribute('aria-pressed',String(item.dataset.accessView===tab));
-    }
     if(tab==='finance')window.GE_BACKROOM_FINANCE_OPEN?.();
     if(tab==='scores')window.GE_BACKROOM_SHOW_SCORES?.();
     if(tab==='music')window.GE_BACKROOM_SHOW_MUSIC?.();
     if(tab==='radio'){window.GE_BACKROOM_MASTER_LOAD?.();window.GE_BACKROOM_RADIO_STATUS_CHECK?.();}
     if(tab==='website')window.GE_BACKROOM_SHOW_PLAYER_PROFILE?.();
     for(const button of tabButtons){const active=button.dataset.tab===topTab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;if(active&&focus)button.focus({preventScroll:true});}
-    const secondary=secondaryCategories.includes(tab);
-    websiteTools.hidden=!(tab==='website'||secondary);
-    moreTools.hidden=!(tab==='website'||secondary||tab==='radio');
+    for(const [key,control] of categoryButtons){control.setAttribute('aria-pressed',String(key===group));if(key==='music')control.tabIndex=0;}
+    for(const [key,sub] of subgroups)sub.hidden=key!==group;
     moreTools.open=false;
-    $('brTabWebsite')?.classList.toggle('brParentActive',secondary);
+    syncContext();
     try{sessionStorage.setItem('GE_BACKROOM_ACTIVE_TAB_V1',tab)}catch(_e){}
     window.GE_BACKROOM_TAB_SELECTED?.(tab);
   }
@@ -1647,7 +1618,7 @@ function installBackroomTabs(){
     btn.addEventListener('click',()=>activate(btn.dataset.tab));
     btn.addEventListener('keydown',e=>{
       if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
-      const choices=secondaryCategories.includes(btn.dataset.tab)?secondaryCategories:primaryTabs;
+      const choices=groups[categoryFor(btn.dataset.tab)].tabs;
       const at=choices.indexOf(btn.dataset.tab);if(at<0)return;
       e.preventDefault();
       const delta=e.key==='ArrowDown'?2:e.key==='ArrowUp'?-2:e.key==='ArrowRight'?1:-1;
@@ -1669,7 +1640,7 @@ function installBackroomTabs(){
   window.GE_BACKROOM_OPEN_ACCESS_VIEW=view=>{if(['radio','access','fans'].includes(view))activate(view)};
   for(const btn of document.querySelectorAll('[data-open-br]'))btn.addEventListener('click',()=>{
     activate(btn.dataset.openBr,true);
-    document.getElementById('backroomTabs')?.scrollIntoView({behavior:'smooth',block:'nearest'});
+    window.scrollTo({top:0,behavior:'smooth'});
   });
   // Each owner tab loads its private records only when selected.
   window.GE_BACKROOM_ON_TAB=(fn)=>{tabButtons.forEach(button=>button.addEventListener('click',()=>fn(button.dataset.tab)));};
@@ -3628,8 +3599,8 @@ const backroomVaultManagers=(()=>{
     const albums=[...new Set(matches.map(song=>song.album||'Other'))];
     host.replaceChildren();
     const summary=create('div',active.size+' CHECKED · '+matches.length+' SHOWN · '+catalog.length+' TOTAL','sub');
-    summary.style.cssText='padding:7px 4px 9px;font-weight:800';
-    host.appendChild(summary);
+    summary.style.cssText='padding:2px 3px;font-size:12px;font-weight:750';
+    if(view!=='all'||q||albumChoice)host.appendChild(summary);
     const heading=(caption)=>{
       const el=create('div',caption,'sub');el.style.cssText='padding:9px 4px 5px;color:#92dfff;font-weight:850;border-bottom:1px solid #315776';
       host.appendChild(el);
@@ -3660,7 +3631,7 @@ const backroomVaultManagers=(()=>{
     };
     const appendSong=(song,selectedRow=false,target=host)=>{
       const label=create('label','','check');
-      label.style.cssText='display:flex;align-items:center;gap:9px;padding:7px 6px;border-bottom:1px solid #27465e;cursor:pointer';
+      label.classList.add('brPlaylistSongRow');
       const box=document.createElement('input');box.type='checkbox';box.checked=active.has(String(song.track_path));
       box.setAttribute('aria-label','Include '+song.track_title+' from '+song.album);
       box.addEventListener('change',()=>{
@@ -3669,9 +3640,9 @@ const backroomVaultManagers=(()=>{
         if(box.checked)playlistTracks.push({...song});
         refreshAt(offset);
       });
-      const caption=create('span',(song.track_title||song.track_path)+' · '+(song.album||''));
+      const caption=create('span',(song.track_title||song.track_path)+(selectedRow?' · '+(song.album||''):''));
       caption.style.cssText='display:block;margin:0;overflow-wrap:anywhere;flex:1;min-width:0';
-      label.append(box,caption);
+      label.append(caption,box);
       if(selectedRow){
         label.dataset.selectedTrack=String(song.track_path);
         label.style.cssText+=';background:#0b304a;border:1px solid #356480;border-radius:6px;margin-bottom:4px;transition:background .12s';
@@ -3733,7 +3704,23 @@ const backroomVaultManagers=(()=>{
       host.appendChild(selectedHost);
       for(const song of checked)appendSong(song,true);
     }
-    if(view==='all')heading('ALL ALBUMS · CHECK AN ALBUM TO ADD EVERY SONG');
+    if(view==='all'){
+      const master=create('label','','brPlaylistAlbumHead brPlaylistMaster');
+      const title=create('span','ALL ALBUMS · '+active.size+'/'+catalog.length);
+      const box=document.createElement('input');box.type='checkbox';box.setAttribute('aria-label','Select or clear every song in the catalog');
+      const count=catalog.filter(song=>active.has(song.track_path)).length;
+      box.checked=catalog.length>0&&count===catalog.length;box.indeterminate=count>0&&count<catalog.length;box.disabled=!catalog.length;
+      box.addEventListener('change',()=>{
+        const paths=new Set(catalog.map(song=>song.track_path));
+        if(box.checked){
+          playlistTracks=playlistTracks.filter(t=>!t._excluded||!paths.has(String(t.track_path)));
+          const existing=new Set(playlistTracks.filter(t=>!t._excluded).map(t=>String(t.track_path)));
+          for(const song of catalog)if(!existing.has(song.track_path))playlistTracks.push({...song});
+        }else playlistTracks=playlistTracks.filter(t=>!paths.has(String(t.track_path)));
+        refreshAt(host.scrollTop);
+      });
+      master.append(title,box);host.append(master);
+    }
     if(view==='all')for(const album of albums){
       const allAlbum=catalog.filter(song=>(song.album||'Other')===album);
       const count=allAlbum.filter(song=>active.has(song.track_path)).length;
@@ -3764,7 +3751,8 @@ const backroomVaultManagers=(()=>{
         title.setAttribute('aria-expanded',String(next));
         if(next)expandedPlaylistAlbums.add(album);else expandedPlaylistAlbums.delete(album);
       });
-      label.append(albumBox,title);group.append(label,songsHost);host.append(group);
+      const hit=create('label','','brPlaylistAlbumCheck');hit.append(albumBox);
+      label.append(title,hit);group.append(label,songsHost);host.append(group);
       for(const song of (grouped.get(album)||[]))appendSong(song,false,songsHost);
     }
     if(!matches.length)host.appendChild(create('p','No songs match that search.','sub'));
@@ -5462,25 +5450,11 @@ const backroomVaultManagers=(()=>{
         $('brAllSongsChoices').scrollTop=0;
         renderAllSongs();
       });
-      $('brPlaylistClearAll').addEventListener('click',()=>{
-        playlistTracks=[];
-        renderTrackList();renderDJAlbumChoices();
-        $('brAllSongsChoices').scrollTop=0;
-        playlistStatus('ALL SONG CHECKMARKS CLEARED · Press SAVE to keep the change.');
-      });
-      $('brPlaylistSelectAll').addEventListener('click',()=>{
-        if(!catalog.length){playlistStatus('SONG CATALOG IS NOT LOADED');return;}
-        // Whole-catalog selection regardless of the current search or album filter.
-        playlistTracks=catalog.map(song=>({...song}));
-        renderTrackList();renderDJAlbumChoices();
-        $('brAllSongsChoices').scrollTop=0;
-        playlistStatus('ALL '+catalog.length+' SONGS CHECKED · Press SAVE to keep the change.');
-      });
       $('brVaultConnection').addEventListener('click',()=>void reconnectAllSources());
 
       $('brPlaylistsNew').addEventListener('click',()=>{
         if(playlistHasUnsavedEdits()&&!confirm('Discard the current unsaved playlist draft?'))return;
-        editPlaylist('');$('brPlaylistSongs').open=false;
+        expandedPlaylistAlbums.clear();editPlaylist('');$('brPlaylistSongs').open=true;renderAllSongs();
         $('brPlaylistName').focus();playlistStatus('NEW PLAYLIST · Enter a name, open SONGS, check songs and SAVE.');
       });
       // Name entry never opens a menu; LOAD alone opens saved playlists.
@@ -6052,7 +6026,7 @@ $('gatePassword').focus();
  $('brGeoRefresh').addEventListener('click',()=>void refresh());
  for(const id of selectors)$(id).addEventListener('change',()=>void refresh(id==='brGeoState'||id==='brGeoEvent'||id==='brGeoPage'));
  panel.querySelectorAll('[data-ge-geo-period]').forEach(b=>b.addEventListener('click',()=>{$('brGeoPeriod').value=b.dataset.geGeoPeriod;void refresh()}));
- document.querySelectorAll('#brTabFans,[data-tab="fans"],#brAccessViews [data-br-access-view="fans"]').forEach(b=>b.addEventListener('click',()=>{if(sessionStorage.getItem(tokenKey))void refresh()}));
+ document.querySelectorAll('#brTabFans').forEach(b=>b.addEventListener('click',()=>{if(sessionStorage.getItem(tokenKey))void refresh()}));
  if(sessionStorage.getItem(tokenKey))void refresh();
 })();
 </script>
@@ -6063,7 +6037,7 @@ $('gatePassword').focus();
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
 <script src="./music-router.js?v=20261205-playlist-registry"></script>
-<script src="./music-section-nav.js?v=20261204-catalog-cues"></script>
+<script src="./music-section-nav.js?v=20261205-compact-deck"></script>
 <script src="./save-center.js?v=20261205-playlist-save-focus"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>

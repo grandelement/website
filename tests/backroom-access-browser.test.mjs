@@ -120,28 +120,39 @@ try{
  }
  // Real browser regression for all six owner departments and the single SAVE.
  const initialNavigation=await page.evaluate(()=>({
-   main:[...document.querySelectorAll('#backroomTabs button[data-tab]:not([hidden])')].map(b=>b.textContent.trim()),
-   controls:[...document.querySelectorAll('#backroomTabs > button:not([hidden])')].map(b=>b.textContent.trim()),
-   saveVisible:getComputedStyle(document.getElementById('brTopSave')).display!=='none',
+   main:[...document.querySelectorAll('#brCategoryRow button')].map(b=>b.textContent.trim()),
+   saveVisible:document.getElementById('brTopSave').getBoundingClientRect().height>0,
+   label:document.getElementById('brTopSave').textContent,
    moreClosed:!document.getElementById('brMoreTools')?.open,
-   fansVisible:getComputedStyle(document.getElementById('brTabFans')).display!=='none'
+   fansVisible:document.getElementById('brTabFans').getBoundingClientRect().height>0
  }));
- assert.deepEqual(initialNavigation.main,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS'],
-   'Radio contains the consolidated Music editor; Access Codes and Fans are separate');
- assert.deepEqual(initialNavigation.controls,['WEBSITE','RADIO','GEAR','FINANCE','ACCESS CODES','FANS','SAVE TO VAULT'],
-   'One contextual SAVE must follow all six departments');
+ assert.deepEqual(initialNavigation.main,['WEB','MUSIC','ACCESS','STORE','SYSTEM']);
+ assert.equal(initialNavigation.label,'SAVE TO VAULT');
  assert.equal(initialNavigation.saveVisible,true);
- assert.equal(initialNavigation.moreClosed,true,'Secondary controls stay collapsed by default');
- assert.equal(initialNavigation.fansVisible,true,'Fans must be a direct main navigation button');
+ assert.equal(initialNavigation.moreClosed,true);
+ assert.equal(initialNavigation.fansVisible,true);
+ if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
  assert.equal(await page.$eval('#brPanel-fans',el=>el.hidden),false,'FANS opens its own screen');
+ if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,
    'ACCESS CODES must return to codes even after visiting FANS');
+ // The actual music workspace switches the fourth row without cloning record fields.
+ await page.click('#brTabRadio');
+ await page.click('#brMusicSectionPlaylists');
+ await page.waitForFunction(()=>document.querySelector('#brContextRow #brPlaylistName')?.getBoundingClientRect().height>0);
+ assert.equal(await page.$eval('#brPlaylistSave',el=>el.getBoundingClientRect().height>0),true);
+ await page.click('#brMusicSectionSongs');
+ assert.equal(await page.$eval('#brPlaylistPicker',el=>el.hidden),true);
+ assert.equal(await page.$eval('#brContextRow #brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
+ await page.click('#brMusicSectionAdvanced');
+ assert.equal(await page.$eval('#brContextRow',el=>el.hidden),true);
  // Verify the actual full application on a phone, tablet and desktop.
  for(const width of [390,768,1280]){
    await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:2});
-   await page.click('#brTabGear');
+   if(!(await page.$eval('#brTabGear',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-store');
+ await page.click('#brTabGear');
    assert.equal(await page.$eval('#brPanel-gear',el=>el.hidden),false);
    assert.equal(await page.$eval('#brMerchControls',el=>!!el.getBoundingClientRect().height),true);
    assert.equal(await page.$eval('#brTabGear',el=>el.getAttribute('aria-selected')),'true');
@@ -150,17 +161,22 @@ try{
    // Finance intentionally disables controls during its automatic read.
    await page.waitForFunction(()=>document.getElementById('brFinanceRefresh')?.disabled===false,{timeout:35000});
    assert.equal(await page.$eval('#brFinanceRefresh',el=>el.disabled),false);
-   await page.click('#brTabWebsite');
-   assert.equal(await page.$eval('#brWebsiteTools',el=>el.hidden),false);
-   await page.click('#brTabAbout');
+   if(!(await page.$eval('#brTabWebsite',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-web');
+ await page.click('#brTabWebsite');
+   assert.equal(await page.$eval('#brSubcategoryRow [data-br-group="web"]',el=>el.hidden),false);
+   if(!(await page.$eval('#brTabAbout',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-web');
+ await page.click('#brTabAbout');
    assert.equal(await page.$eval('#brPanel-about',el=>el.hidden),false);
    assert.equal(await page.$eval('#brAboutSections',el=>el.children.length),8);
-   await page.click('#brTabHiddentext');
+   if(!(await page.$eval('#brTabHiddentext',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-web');
+ await page.click('#brTabHiddentext');
    assert.equal(await page.$eval('#brPanel-hiddentext',el=>el.hidden),false);
-   await page.click('#brTabAccess');
+   if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
+ await page.click('#brTabAccess');
    assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false);
  }
  await page.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
+ if(!(await page.$eval('#brTabWebsite',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-web');
  await page.click('#brTabWebsite');
  await page.evaluate(()=>{
    window.__geMoreClicks=[];
@@ -180,9 +196,11 @@ try{
  if(!moreDiag.open)console.error('MORE TOOLS CLICK DIAGNOSTIC',JSON.stringify(moreDiag));
  assert.equal(moreDiag.open,true,'MORE TOOLS expands');
  assert.equal(await page.$eval('#brAlbumUniverseSettings',el=>el.closest('#brMoreTools')?.id),'brMoreTools','Album View belongs to More Tools');
+ if(!(await page.$eval('#brTabWelcome',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-web');
  await page.click('#brTabWelcome');
  assert.equal(await page.$eval('#brPanel-welcome',el=>el.hidden),false,'WELCOME opens website settings');
  assert.equal(await page.$eval('#brMoreTools',el=>el.open),false,'More Tools collapses after selection');
+ if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,'Main navigation works after More Tools');
  // The visible SAVE must reach the actual GitHub publisher action on website tabs.
@@ -197,8 +215,10 @@ try{
  await page.click('#brTopSave');
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('GITHUB VERIFIED'),{timeout:10000});
  assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),1);
+ if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
- console.log('PASS: six departments, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
+ console.log('PASS: five categories, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
+ if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
  const readsBefore={...sourceReads};
  await page.click('#brVaultReconnect');
@@ -209,6 +229,7 @@ try{
  assert.ok(sourceReads.fanPlaylists>readsBefore.fanPlaylists,'Fan Vault verification reloads saved fan playlists');
  assert.match(await page.$eval('#brVaultReconnectStatus',el=>el.textContent),/PASS · Fan playlists readable/);
  console.log('PASS: scoped Fan Vault verification reads actual fan managers; Access and GitHub playlist managers remain separate');
+ if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  const before=await page.evaluate(()=>({
     vault:document.getElementById('brVaultConnection').textContent,
@@ -256,6 +277,7 @@ try{
  // Exercise the actual visible FANS navigation, not a CSS-hidden button.
  assert.ok(await page.evaluate(()=>!!document.querySelector('[name="brAccessScope"][value="offline"]')),
    'Offline scope stays available in the existing code record');
+ if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
  await page.waitForFunction(()=>document.querySelector('#brCodeFansPanel')?.open===true&&
    document.getElementById('brCodeFanSelect')?.options?.length>=3,{timeout:15000});
@@ -293,6 +315,7 @@ try{
  console.log('PASS: ACCESS OFFLINE shortcut and Vault-backed FANS profile search/load/new/close stay isolated.');
  // A separate GitHub outage must NEVER label the private Vault as disconnected.
  playlistOutage=true;
+ if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  await page.waitForFunction(()=>document.getElementById('brVaultCounts')?.textContent?.includes('GITHUB PLAYLISTS: UNAVAILABLE'),{timeout:30000});
  assert.equal(await page.$eval('#brVaultConnection',el=>el.textContent),'VAULT · CONNECTED',

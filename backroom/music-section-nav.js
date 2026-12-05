@@ -18,9 +18,11 @@
    if(panel)panel.hidden=mode!==next;
    if(btn){btn.setAttribute('aria-selected',String(mode===next));btn.tabIndex=0}
   }
+  if(next==='playlists'&&$('brPlaylistSongs'))$('brPlaylistSongs').open=true;
+  window.GE_BACKROOM_UPDATE_CONTEXT_ROW?.();
  }
  tabs.querySelectorAll('[data-br-music-section]').forEach(btn=>{
-  btn.addEventListener('click',()=>showSection(active===btn.dataset.brMusicSection?null:btn.dataset.brMusicSection));
+  btn.addEventListener('click',()=>showSection(btn.dataset.brMusicSection));
   btn.addEventListener('keydown',event=>{
    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
    event.preventDefault();
@@ -60,6 +62,6 @@
  window.GE_BACKROOM_MUSIC_CATALOG_READY=populateAlbums;
  window.GE_BACKROOM_SHOW_RADIO_SECTION=showSection;
  window.GE_BACKROOM_RADIO_SECTION=()=>active;
- showSection(null);
+ showSection('songs');
  if(select.options.length>1)populateAlbums();
 })();

@@ -226,6 +226,7 @@ function albumGroupToggle(kind,album,songs,word){
  });
  label.append(word+' ',box);return label;
 }
+const expandedAlbums=new Set();
 function render(){
  const list=$('brRouteSongList'),header=$('brRouteStickyHead');
  list.replaceChildren();header.replaceChildren();
@@ -242,7 +243,14 @@ function render(){
   const group=document.createElement('section');group.className='brRouteAlbum';
   group.style.setProperty('--br-album-color',COLORS[album]||'#6da7c6');
   const head=document.createElement('div');head.className='brRouteAlbumHead';
-  const title=document.createElement('strong');title.textContent=album+' · '+songs.length+' SONGS';head.append(title);
+  const title=document.createElement(view==='front'?'strong':'button');title.textContent=album+' · '+songs.length;head.append(title);
+  const albumBody=document.createElement('div');albumBody.className='brRouteAlbumSongs';
+  if(view!=='front'){
+   title.type='button';title.className='brRouteAlbumExpand';
+   const opened=expandedAlbums.has(album)||!!term||!!albumFilter;
+   title.setAttribute('aria-expanded',String(opened));albumBody.hidden=!opened;
+   title.addEventListener('click',()=>{const open=albumBody.hidden;albumBody.hidden=!open;title.setAttribute('aria-expanded',String(open));if(open)expandedAlbums.add(album);else expandedAlbums.delete(album);});
+  }
   if(view==='all'||view==='front'){
    const c=document.createElement('div');c.className='brRouteAlbumToggle';
    c.append('FRONT ',toggle('frontAlbums',album,'Show album on front'));head.append(c);
@@ -265,8 +273,9 @@ function render(){
    }
    line.append(label);
    for(const kind of cols)line.append(toggle(kind,row.path,kind==='radioSongPaths'?'Approve Radio Shuffle':kind==='playerSongPaths'?'Show in Music Player':'Show in Store'));
-   group.append(line);
+   albumBody.append(line);
   }
+  if(view!=='front')group.append(albumBody);
   list.append(group);
  }
  if(!list.childElementCount)list.textContent='NO MATCHING SONGS';
