@@ -192,6 +192,9 @@ try{
    if(label==='phone'){
     await new Promise(resolve=>setTimeout(resolve,6300));
     assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'OFF remains visible past six-second hold');
+    const dock=await radioFrame.evaluate(()=>[...document.querySelectorAll('#bottomActions button,#geUtilityRow button,#geUtilityRow a')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible').map(e=>({id:e.id||'store',opacity:Number(getComputedStyle(e).opacity),pointer:getComputedStyle(e).pointerEvents})));
+    assert.ok(dock.length>=3,'actual dock controls are present');
+    assert.ok(dock.every(e=>e.opacity<.01&&e.pointer==='none'),'every painted bottom control must hide: '+JSON.stringify(dock));
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
    // A tap on the visible Sun itself must follow the same return as the background.
@@ -214,6 +217,7 @@ try{
    assert(Math.abs(restored.x-home.x)<2&&Math.abs(restored.y-home.y)<2,'Sun returns to its original location');
    assert.equal(restored.visibility,'visible','Sun is visible at arrival');
    await radioFrame.waitForFunction(()=>Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:500});
+   await radioFrame.waitForFunction(()=>[...document.querySelectorAll('#bottomActions button,#geUtilityRow button,#geUtilityRow a')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==='visible').every(e=>Number(getComputedStyle(e).opacity)>.99),{timeout:1000});
    await radioFrame.click('#sunLabBtn');
    await radioFrame.waitForSelector('#sunLabPanel.show #sunLabAutoHide',{visible:true});
    await radioFrame.click('#sunLabAutoHide');

@@ -88,15 +88,15 @@ body:not(.ge-live-video) #liveCameraLayer{pointer-events:none}
 body.hud-hidden #hudTap{display:block}
 .wrap{position:relative;z-index:2;min-height:100svh;display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.25svh,13px);padding:clamp(10px,2svh,24px) 18px clamp(18px,3svh,32px);text-align:center;max-width:900px;margin:0 auto;transition:opacity .25s ease}
 body.hud-hidden:not(.view-player) .wrap{opacity:0;pointer-events:none}
-/* Keep the Sun visible at its return position; fade only the HUD, including
-   the utility strip's children (its mobile layout is display:contents). */
-body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition:opacity var(--ge-hud-fade-duration,2s) ease}
-body.view-player.hud-hidden:not(.hud-revealing) :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){opacity:0!important}
-body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){pointer-events:none!important}
+/* Keep the Sun visible at its return position. Fade the actual utility
+   controls, not their layout wrappers: display:contents has no painted box. */
+body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){transition:opacity var(--ge-hud-fade-duration,2s) ease}
+body.view-player.hud-hidden:not(.hud-revealing) :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){opacity:0!important}
+body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){pointer-events:none!important}
 body.view-player.hud-hidden .wrap{pointer-events:none}
 body.view-player.hud-hidden #homeLink{visibility:hidden;pointer-events:none}
 @media(prefers-reduced-motion:reduce){
- body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),.wrap > #geDesktopUtilityStrip > *,#viewToggle){transition-duration:0s}
+ body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){transition-duration:0s}
 }
 header{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:clamp(12px,2.6svh,28px) 0 0;padding:0}
 .logo-wrap{width:min(234px,25.2vw);height:min(234px,25.2vw);border-radius:50%;overflow:visible;display:block;margin:0 auto 22px;box-shadow:0 0 0 2px rgba(255,255,255,.15) inset,0 8px 28px rgba(0,0,0,.6);position:relative;isolation:isolate}

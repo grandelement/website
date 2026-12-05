@@ -796,6 +796,10 @@ test('HUD fades only text and controls during the first and final two seconds of
  const base=readFileSync('radio/radio-base.css','utf8');
  assert.match(base,/body\.view-player :is\([^\n]+\)\{transition:opacity var\(--ge-hud-fade-duration,2s\) ease\}/);
  assert.match(base,/hud-hidden:not\(\.hud-revealing\)/);
+ for(const line of base.split('\n').filter(line=>line.includes('body.view-player')&&line.includes('var(--ge-hud-fade-duration')||line.includes('body.view-player.hud-hidden')&&line.includes('hudCombined')||line.includes('transition-duration:0s')&&line.includes('hudCombined'))){
+  assert.ok(line.includes('#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label)'),'fade actual utility controls even when wrappers are display:contents');
+ }
+ assert.doesNotMatch(base,/\.wrap > #geDesktopUtilityStrip > \*/);
  assert.doesNotMatch(base,/hud-hidden[^\n]*transition-duration:\.25s/);
  assert.match(base,/body\.view-player\.hud-hidden #homeLink\{visibility:hidden/);
  assert.match(base,/body\.hud-hidden:not\(\.view-player\) \.wrap/);
