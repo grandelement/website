@@ -3595,7 +3595,7 @@ let gePendingMainMusicDirection='';
 let gePlaylistQuickQueue=[],gePlaylistQuickLabels=[],gePlaylistQuickPath='',gePlaylistQuickName='',gePlaylistQuickIsCustom=false,gePlaylistQuickShareKind='song';
 function gePlaylistQuickDismiss(){
  const pane=$('gePlaylistQuickSongs'),button=$('gePlaylistQuickToggle');
- if(pane)pane.hidden=true;
+ if(pane&&!pane.hidden){pane.hidden=true;window.GEHUD?.menuClosed?.();}
  if(button)button.setAttribute('aria-expanded','false');
 }
 function gePlaylistQuickClear(){
@@ -3738,7 +3738,7 @@ function gePlaylistQuickSet(playlist,paths,details){
   }
   row.append(moves);list.append(row);
  });
- if(!details?.keepOpen)gePlaylistQuickDismiss();
+ if(!details?.keepOpen||$('geGate')?.classList.contains('open')||window.GEMusicV5?.state?.().open||($('geQuickSongPanel')&&!$('geQuickSongPanel').hidden))gePlaylistQuickDismiss();
  else{list.hidden=false;toggle.setAttribute('aria-expanded','true');}
  strip.hidden=!custom;
  syncSongPosition();
@@ -3787,7 +3787,10 @@ window.visualViewport?.addEventListener('resize',gePlaylistQuickMeasureRoom);
 $('gePlaylistQuickToggle')?.addEventListener('click',()=>{
  const list=$('gePlaylistQuickSongs'),button=$('gePlaylistQuickToggle');
  if(!list||!button)return;
- const open=list.hidden;list.hidden=!open;button.setAttribute('aria-expanded',String(open));
+ const open=list.hidden;
+ if(open&&window.GEHUD?.prepareSongMenu?.('playlist')===false)return;
+ if(!open){gePlaylistQuickDismiss();return;}
+ list.hidden=false;button.setAttribute('aria-expanded','true');
  if(open){gePlaylistQuickMeasureRoom();gePlaylistQuickUpdate();}
 });
 document.addEventListener('click',event=>{
@@ -3840,6 +3843,7 @@ function geInlineMusicSyncTransport(){
 }
 function geInlineMusicHide(){
   if(geInlineMusicPanel?.classList.contains('ge-gate-active'))return;
+  if(geInlineMusicPanel?.classList.contains('ge-open'))window.GEHUD?.menuClosed?.();
   if(geInlineMusicPanel)geInlineMusicPanel.inert=true;
   geInlineMusicPanel?.classList.remove('ge-open');
   geInlineMusicBackdrop?.classList.remove('ge-open');
@@ -3977,7 +3981,7 @@ function geInlineMusicInit(){
 function geInlineMusicShow(force=false){
   geInlineMusicInit();
   if(!force&&geInlineMusicPanel.classList.contains('ge-open'))return;
-  window.GEHUD?.show();
+  if(window.GEHUD?.prepareSongMenu?.('inline')===false)return;
   geInlineMusicBackdrop.classList.add('ge-open');
   geInlineMusicPanel.inert=false;
   geInlineMusicPanel.classList.add('ge-open');
@@ -5005,6 +5009,7 @@ geQuickSongBackdrop.hidden=true;
 // Keep the dialog outside the fixed, clipped Radio dashboard on iPhone.
 document.body.append(geQuickSongBackdrop,geQuickSongPanel);
 function geCloseQuickSongPanel(){
+  if(!geQuickSongPanel.hidden)window.GEHUD?.menuClosed?.();
   geQuickSongPanel.hidden=true;
   geQuickSongBackdrop.hidden=true;
   titleBtn.setAttribute('aria-expanded','false');
@@ -5012,6 +5017,7 @@ function geCloseQuickSongPanel(){
 let geQuickSongCatalogRetry=false;
 let geQuickSongCatalogAttempted=false;
 function geOpenQuickSongPanel(){
+  if(window.GEHUD?.prepareSongMenu?.('quick')===false)return;
   // Begin loading the protected playback engine before the listener taps a track.
   geInlineMusicInit();
   // Opening before asynchronous boot completes must not leave a permanently empty list.
@@ -5873,11 +5879,43 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     revealHUD();
   }
   function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(hideNow,120);}
+  function songMenuOpen(){
+    return !!(window.GEMusicV5?.state?.().open||
+      $('geInlineMusicPanel')?.classList.contains('ge-open')||
+      ($('geQuickSongPanel')&&!$('geQuickSongPanel').hidden)||
+      ($('gePlaylistQuickSongs')&&!$('gePlaylistQuickSongs').hidden));
+  }
+  function gateOpen(){return !!$('geGate')?.classList.contains('open');}
+  function closeSongMenus(except=''){
+    if(except!=='music')window.GEMusicV5?.close?.(false);
+    if(except!=='quick'&&$('geQuickSongPanel'))geCloseQuickSongPanel();
+    if(except!=='playlist')gePlaylistQuickDismiss();
+    if(except!=='inline'&&geInlineMusicPanel){
+      geInlineMusicPanel.classList.remove('ge-gate-active');
+      geInlineMusicHide();
+    }
+  }
+  function prepareSongMenu(kind){
+    if(gateOpen())return false;
+    closeSongMenus(kind);
+    // Cancel an in-flight idle Sun journey immediately when a user opens a picker.
+    // The automatic timer restarts only after the final menu closes.
+    revealHUD();
+    return true;
+  }
+  function menuClosed(){lastActivity=Date.now();}
+  function claimGate(){
+    closeSongMenus();
+    // Only the Gate owns the access animation. Stop the independent HUD flight.
+    clearTimeout(manualHideTimer);manualHideTimer=0;
+    clearSunFade();stopSunMotion();clearSunReturn();
+    lastActivity=Date.now();
+  }
   function hideNow(){
     if(geSharedAlbumArrivalPending)return;
     if(document.body.classList.contains('ge-eq-open'))return;
     if(Date.now()<rotationUntil||document.body.classList.contains('iam-studio-open'))return;
-    if(window.GEMusicV5?.state?.().open)return;
+    if(songMenuOpen()||gateOpen()){lastActivity=Date.now();return;}
     if(document.body.classList.contains('hud-hidden'))return;
     sunPinned=false;
     if(document.body.classList.contains('view-player')){
@@ -5941,11 +5979,12 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
 
   setInterval(()=>{
     if(document.body.classList.contains('iam-studio-open'))return;
+    if(songMenuOpen()||gateOpen()){lastActivity=Date.now();return;}
     const shouldAutoHide=document.body.classList.contains('view-ship')?shipAutoEnabled:autoEnabled;
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -9652,6 +9691,7 @@ Vector ${vector}. ${pair[1]}.`;
 
   function expireGate(){
     if(!gateEnabled()||authorized())return;
+    window.GEHUD?.claimGate?.();
     clearTimers();
     gs.active=true;gs.expired=true;gs.pausedAt=0;
     if(!gs.expireAt)gs.expireAt=Date.now();
@@ -9686,6 +9726,7 @@ Vector ${vector}. ${pair[1]}.`;
 
   function applyVisualStage(now=Date.now()){
     if(!gateEnabled()||authorized()||!gs.active)return;
+    if(!gate.classList.contains('open'))window.GEHUD?.claimGate?.();
     gate.classList.add('open','blurring');
     gate.setAttribute('aria-hidden','false');
     gate.style.setProperty('--ge-gate-blur-pulse',`${Math.max(.8,gateSeconds(GATE_CONFIG.blurPulseSeconds)||2.8)}s`);
@@ -9764,6 +9805,7 @@ Vector ${vector}. ${pair[1]}.`;
     // element/context without an iPhone user gesture.
     window.GEAudioGain?.setImmediate?.(1);
 
+    window.GEHUD?.claimGate?.();
     gate.classList.remove('waves','sun-moving','centered','unlocking','wrong');
     gate.classList.add('open','blurring');gate.setAttribute('aria-hidden','false');
     gate.style.setProperty('--ge-gate-blur-pulse',`${Math.max(.8,gateSeconds(GATE_CONFIG.blurPulseSeconds)||2.8)}s`);
@@ -9908,6 +9950,7 @@ Vector ${vector}. ${pair[1]}.`;
   function startVerifiedCodeExit(){
     const duration=Math.max(250,gateSeconds(GATE_CONFIG.unlockSeconds)*1000);
     if(closeTimer)clearTimeout(closeTimer);
+    window.GEHUD?.claimGate?.();
     gate.classList.remove('unlocking','wrong');
     gate.classList.add('open','centered');
     gate.setAttribute('aria-hidden','false');
@@ -10128,16 +10171,20 @@ Vector ${vector}. ${pair[1]}.`;
   }
 
   // Back dismisses the code overlay without leaving Radio or granting access.
-  $('geGateBack')?.addEventListener('click',()=>{
+  function dismissGateScreen(){
     syncListening();save(true);
     if(closeTimer){clearTimeout(closeTimer);closeTimer=0;}
     gate.classList.remove('open','blurring','waves','sun-moving','centered','unlocking','wrong');
     gate.setAttribute('aria-hidden','true');
     if(word)word.value='';
-  });
+    window.GEHUD?.menuClosed?.();
+  }
+  $('geGateBack')?.addEventListener('click',dismissGateScreen);
   enter?.addEventListener('click',unlock);
   $('geGateNextPreview')?.addEventListener('click',()=>{
     try{audio.pause();}catch(_e){}
+    // Explicit navigation only; the persisted listening limit and audio gate are unchanged.
+    dismissGateScreen();
     geOpenMusicSelection();
   });
   word?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();unlock();}});
@@ -10212,6 +10259,7 @@ Vector ${vector}. ${pair[1]}.`;
       // Always open on explicit CODE press, including an already-unlocked owner.
       // Previously this early-return made CODE appear broken after LOVE.
       window.GERadioSyncOfflineAccess?.();
+      window.GEHUD?.claimGate?.();
       if(sun)sun.src=absolute(CONFIG.LOGO_SRC);
       gate.classList.add('open','centered');
       gate.setAttribute('aria-hidden','false');
@@ -10539,7 +10587,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261129-unified-update"></script>
-<script defer src="./ge-music-v5.js?v=20261203-seamless-albums"></script>
+<script defer src="./ge-music-v5.js?v=20261206-menu-ownership"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{

@@ -31,6 +31,22 @@ try{
    await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#offlineLaunchBtn')).opacity)>.99,{timeout:5000});
    console.log('PASS '+width+'px: all painted dock controls, including OFFLINE READY, follow the HUD fade');
+   // An open quick song selector holds the same HUD as MUSIC.
+   await page.evaluate(()=>{window.GEHUD.show();document.querySelector('#titleBtn').click();});
+   await page.waitForFunction(()=>!document.querySelector('#geQuickSongPanel').hidden);
+   await page.evaluate(()=>window.GEHUD.hide());
+   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')),false);
+   await page.evaluate(()=>window.GEMusicV5.open());
+   assert.equal(await page.evaluate(()=>document.querySelector('#geQuickSongPanel').hidden),true);
+   await page.evaluate(()=>window.GEHUD.hide());
+   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')),false);
+   await page.evaluate(()=>window.GEGate.openCodeEntry());
+   assert.equal(await page.evaluate(()=>window.GEMusicV5.state().open),false);
+   assert.equal(await page.evaluate(()=>document.querySelector('#geGate').classList.contains('open')),true);
+   await page.evaluate(()=>window.GEMusicV5.open());
+   assert.equal(await page.evaluate(()=>window.GEMusicV5.state().open),false);
+   await page.evaluate(()=>document.querySelector('#geGateBack').click());
+
    await page.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').click());
    await page.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Fire"]'));

@@ -1919,6 +1919,7 @@ function testPurchasedPaths(){
 function openTestLibrary(){
  if(localStorage.getItem('GE_PLAYER_OWNER_DEMO_V1')!=='yes')return;
  if(!state.open){open();}
+ if(!state.open)return;
  state.view='test-purchases';state.arranging=false;state.term='';el('.search').value='';
  render();scroller.scrollTop=0;
 }
@@ -3255,6 +3256,7 @@ function showOfflineChoices(open){
 function openOffline(){
  if(!offlineResumeAfterAccess)offlineMessageHold=false;
  if(!state.open)open();
+ if(!state.open)return;
  // The ALBUMS universe has no bottom controls by design: jump to songs to
  // show the existing MUSIC footer and its inline OFFLINE strip.
  if(state.view==='albums')setView('browse-songs');
@@ -3467,6 +3469,7 @@ if(persistedOfflineState?.state==='ready'){
 let previousFocus=null,oldBodyOverflow='';
 function open(){
  if(state.open)return;
+ if(window.GEHUD?.prepareSongMenu?.('music')===false)return;
  // MUSIC opens at the ALBUMS universe. Unplayed selections are retained;
  // successfully submitted checked queues have already been cleared.
  state.view='albums';state.arranging=false;state.term='';
@@ -3497,16 +3500,19 @@ function open(){
  else{const cached=readCachedFanPlaylistRows();if(cached!==null)state.fanLists=cached;}
  render();scroller.scrollTop=0;root.querySelector('[data-tab="'+activeCategory()+'"]').focus();
 }
-function close(){
+function close(restoreFocus=true){
  if(!state.open)return;
  state.open=false;host.style.display='none';universe.classList.remove('isActive');document.body.classList.remove('ge-music-v5-open');
  document.body.style.overflow=oldBodyOverflow;
- button.setAttribute('aria-expanded','false');previousFocus?.focus?.();
+ button.setAttribute('aria-expanded','false');
+ window.GEHUD?.menuClosed?.();
+ if(restoreFocus!==false)previousFocus?.focus?.({preventScroll:true});
 }
 // Music's existing Code field is the only visual prompt for a protected
 // Music preview. The transport remains embedded and server-gated behind Radio.
 function openCodeEntry(){
  if(!state.open)open();
+ if(!state.open)return;
  if(!offlineChoices.hidden)showOfflineChoices(false);
  if(state.view==='albums')setView('browse-songs');
  const panel=el('.musicCodeTools');
