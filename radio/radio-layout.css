@@ -505,14 +505,12 @@ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > #sunLabB
 html.ge-radio-ui body:not(.view-player) #geUtilityRow{display:none!important}
 
 
-/* Higher specificity than the generic Radio utility buttons; readiness
-   must actually become visible after verification, not stay blue. */
+/* Offline readiness changes color only. HUD opacity belongs to radio-base.css. */
 html.ge-radio-ui body.view-player #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"],
 html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"]{
  background:#126c47!important;background-image:none!important;
  border:2px solid #a4ffd1!important;color:#fff!important;
  box-shadow:0 0 0 2px rgba(27,190,114,.45),0 0 14px rgba(25,223,126,.65)!important;
- opacity:1!important
 }
 html.ge-radio-ui body.view-player #geUtilityRow > #offlineLaunchBtn[data-ge-state="downloading"],
 html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="downloading"]{

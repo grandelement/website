@@ -21,7 +21,16 @@ try{
    await page.waitForFunction(dockOpacity,{timeout:5000},true);
    await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
    await page.waitForFunction(dockOpacity,{timeout:5000},false);
-   console.log('PASS '+width+'px: all painted dock controls follow the HUD fade');
+   // A late readiness event must never resurrect the OFFLINE icon.
+   await page.evaluate(()=>{
+    document.body.classList.add('hud-hidden');
+    window.dispatchEvent(new CustomEvent('ge-radio-offline-status',{detail:{state:'ready',percent:100}}));
+   });
+   await page.waitForFunction(()=>document.querySelector('#offlineLaunchBtn').dataset.geState==='ready');
+   await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#offlineLaunchBtn')).opacity)<.01&&getComputedStyle(document.querySelector('#offlineLaunchBtn')).pointerEvents==='none',{timeout:5000});
+   await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
+   await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#offlineLaunchBtn')).opacity)>.99,{timeout:5000});
+   console.log('PASS '+width+'px: all painted dock controls, including OFFLINE READY, follow the HUD fade');
    await page.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').click());
    await page.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Fire"]'));
