@@ -130,7 +130,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @keyframes geWebsiteRainbow{to{background-position:400% 0}}
 @media(prefers-reduced-motion:reduce){.header .geRepairWebsite[data-update-available="true"]:not(:disabled){animation:none;background-position:40% 0}}
 @media(max-width:820px){.window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geRepairWebsite{display:none!important}}
-@media(max-width:420px){.header .geRepairWebsite{padding:5px 4px!important;font-size:10px!important}.header .geCodeIdentity{max-width:42px!important}.header .geHeaderActions{gap:3px!important}}
+@media(max-width:420px){.header .geRepairWebsite{padding:5px 4px!important;font-size:10px!important}.header .geLiteShortcut{padding:5px 4px!important;font-size:10px!important}.header .geHeaderActions{gap:3px!important}}
 .geRepairStatus{margin:0;color:#dfbaff;font-size:12px;overflow-wrap:anywhere}
 .geRepairStatus[hidden]{display:none!important}
 .musicCodeTools label{color:#eddaff;font-size:11px;font-weight:900;letter-spacing:.035em;white-space:nowrap;flex:0 0 auto}
@@ -228,16 +228,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:420px){.albumBrowseRow .album{padding:6px 7px;gap:5px}.albumBrowseRow .album b{font-size:21px}.albumBrowseRow .album small{font-size:10px}.albumCollectionHeading .albumPicker{padding:8px 7px}.albumCollectionHeading .albumTitle{font-size:27px}}
 .playlistActionsBar{display:none!important}
 .geHeaderActions{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
-.geCodeIdentity{font-size:12px;font-weight:850;line-height:1.13;color:#fff;
-  min-width:0;max-width:128px;text-align:left;white-space:normal;
-  text-wrap:balance;overflow-wrap:break-word;letter-spacing:0}
+.geCodeIdentity{flex:0 0 100%;min-width:0;font-size:12px;font-weight:850;color:#fff;overflow-wrap:anywhere;white-space:normal;text-align:left}
 .geCodeIdentity[hidden]{display:none!important}
-.geCodeIdentity{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .header .brand{text-wrap:balance;overflow-wrap:normal}
 @media(max-width:420px){
  .header{gap:5px;padding:7px 8px}
  .geHeaderActions{gap:4px}
- .geCodeIdentity{max-width:79px;font-size:10px;line-height:1.12}
  .accessToggle{min-width:76px!important;font-size:10px!important;padding:5px 4px!important}
  .header .close{min-width:58px!important;padding:5px 5px!important;font-size:11px!important}
  .header .brand{font-size:11px!important;max-width:100px}
@@ -330,10 +326,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .header .brand{flex:0 0 auto;white-space:nowrap;max-width:none!important;
  font-size:clamp(20px,5.2vw,24px)!important;font-weight:950;line-height:1.05;letter-spacing:.065em}
 .geHeaderActions{flex:0 1 auto;margin-left:auto;gap:5px;justify-content:flex-end}
-.geCodeIdentity{min-width:0;max-width:115px;font-size:11px;line-height:1.15;
- white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
- -webkit-line-clamp:unset;display:block}
-.geCodeIdentity[hidden]{display:none!important}
+.header .geLiteShortcut{flex:0 0 auto;min-width:0!important;min-height:36px;padding:5px 7px!important;font-size:11px!important;white-space:nowrap;color:#fff;background:#123d5c;border-color:#96cae9}
 .header .accessToggle{min-width:82px!important;min-height:34px;
  padding:5px 7px!important;font-size:11px!important}
 .header .close{min-width:62px!important;min-height:34px;
@@ -344,12 +337,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .header{gap:4px;padding:6px 8px;min-height:51px}
  .header .brand{font-size:20px!important}
  .geHeaderActions{gap:4px}
- .geCodeIdentity{max-width:85px;font-size:10px}
  .header .accessToggle{min-width:76px!important;padding:5px 5px!important;font-size:10px!important}
  .header .close{min-width:57px!important;padding:5px 5px!important;font-size:10px!important}
 }
 @media(max-width:350px){
- .geCodeIdentity{max-width:65px;font-size:9px}
  .header .brand{font-size:18px!important}
  .header .accessToggle{min-width:70px!important}
  .header .close{min-width:52px!important}
@@ -911,7 +902,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  }
  .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .brand,
  .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .accessToggle,
- .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geCodeIdentity{display:none!important}
+ .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geLiteShortcut{display:none!important}
  .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geHeaderActions{pointer-events:none!important}
  .window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .close{
    display:flex!important;pointer-events:auto!important;width:56px!important;height:56px!important;
@@ -1564,11 +1555,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 <div class="backdrop"></div>
 <section class="window" role="dialog" aria-modal="true" aria-label="Grand Element music library">
- <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button type="button" class="geRepairWebsite" aria-label="Update website and saved music" title="Update website and saved music">UPDATE</button><button class="close" type="button">CLOSE</button></div></div>
+ <div class="header"><div class="brand" aria-label="Grand Element Music">MUSIC</div><div class="geHeaderActions"><button type="button" class="geLiteShortcut" aria-label="Open lightweight player">LITE</button><button type="button" class="musicOfflineLaunch" aria-label="Choose songs to download offline">OFFLINE</button><button type="button" class="accessToggle" aria-expanded="false">ACCESS CODE</button><button type="button" class="geRepairWebsite" aria-label="Update website and saved music" title="Update website and saved music">UPDATE</button><button class="close" type="button">CLOSE</button></div></div>
  <div class="albumDetailNav" aria-label="Album navigation"><button type="button" class="albumDetailBack">ALBUMS</button><button type="button" class="albumDetailSongs">SONGS</button><button type="button" class="albumDetailPlaylist">PLAYLIST</button></div>
  <div class="geBrowseTools" role="search" aria-label="Find songs and playlists"><input class="geBrowseSearch" type="search" placeholder="Search songs or playlists" aria-label="Search songs or playlists"><input class="gePlaylistNameInline" type="text" maxlength="100" autocomplete="off" placeholder="Playlist name" aria-label="Name playlist to save" hidden><button class="geBrowseSave" type="button" aria-label="Save selected songs as a playlist">SAVE</button></div>
  <div class="geBrowseMessage" role="status" aria-live="polite"></div>
- <div class="tools"><div class="musicCodeTools" hidden><label for="geMusicV5Code">ACCESS CODE</label><input id="geMusicV5Code" class="musicCodeInput" type="password" autocomplete="off" spellcheck="false" placeholder="Enter code" aria-label="GE Music access code"><button class="musicCodeUnlock" type="button">UNLOCK</button><button class="musicCodeClear" type="button" title="Clear active code" aria-label="Clear active Music code" hidden>×</button><div class="geRepairTools"><button class="geGetCode" type="button">GET CODE</button></div></div><p class="geRepairStatus" role="status" aria-live="polite" hidden></p><div class="musicCodeState" role="status" aria-live="polite" hidden></div><nav class="browse" aria-label="Music workspaces"><button type="button" data-tab="albums" aria-pressed="true">ALBUMS</button><button type="button" data-tab="songs" aria-pressed="false">SONGS</button><button type="button" data-tab="playlists" aria-pressed="false">PLAYLISTS</button></nav><input class="search" type="search" placeholder="Find a song, album, or playlist" aria-label="Search music or playlists">
+ <div class="tools"><div class="musicCodeTools" hidden><span class="geCodeIdentity" role="status" aria-live="polite" hidden></span><label for="geMusicV5Code">ACCESS CODE</label><input id="geMusicV5Code" class="musicCodeInput" type="password" autocomplete="off" spellcheck="false" placeholder="Enter code" aria-label="GE Music access code"><button class="musicCodeUnlock" type="button">UNLOCK</button><button class="musicCodeClear" type="button" title="Clear active code" aria-label="Clear active Music code" hidden>×</button><div class="geRepairTools"><button class="geGetCode" type="button">GET CODE</button></div></div><p class="geRepairStatus" role="status" aria-live="polite" hidden></p><div class="musicCodeState" role="status" aria-live="polite" hidden></div><nav class="browse" aria-label="Music workspaces"><button type="button" data-tab="albums" aria-pressed="true">ALBUMS</button><button type="button" data-tab="songs" aria-pressed="false">SONGS</button><button type="button" data-tab="playlists" aria-pressed="false">PLAYLISTS</button></nav><input class="search" type="search" placeholder="Find a song, album, or playlist" aria-label="Search music or playlists">
  <div class="playlistActionsBar" aria-label="Playlist saving controls"><button data-action="clear" type="button">CLEAR</button><button data-action="save" type="button">SAVE PLAYLIST</button></div><div class="filterRow"><select class="songFilter" aria-label="Choose album"><option value="albums">ALBUMS</option></select><label class="songSelectAll"><input class="selectAllSongs" type="checkbox" aria-label="Select all available songs">SELECT ALL</label><select class="playlistFilter" aria-label="Filter playlists" hidden><option value="user-playlists">USER PLAYLISTS</option><option value="ge-playlists">GE PLAYLISTS</option><option value="playlist-order">CHECKED SONGS · ARRANGE</option></select></div><div class="notice" role="status" aria-live="polite"></div></div>
  <div class="arrangeDock" aria-label="Arrange playlist workspace">
    <div class="arrangeTitle"><strong class="arrangeCount">ARRANGE</strong><span class="arrangeTitleActions"><button type="button" class="arrangeEdit" aria-pressed="false" aria-label="Edit playlist songs">EDIT</button><button type="button" class="arrangeDone" aria-label="Play this playlist in the Music player">PLAY</button></span></div>
@@ -2403,6 +2394,7 @@ function musicAccessStatus(){
  // only the exact credential this visitor entered in this browser session.
  // Neither the server's record label nor owner keys are used as a substitute.
  identity.textContent=access?String(access.displayName||'ACCESS ACTIVE').slice(0,80):'';
+ el('.accessToggle').title=access?'Access active: '+identity.textContent:'Enter access code';
  el('.musicCodeClear').hidden=!access;
 }
 function clearMusicAccess(){
@@ -3294,7 +3286,7 @@ function showOfflineChoices(open){
  const visible=Boolean(open);
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
- if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();fillOfflinePlaylists();}
+ if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();renderOfflinePlayerChoice();fillOfflinePlaylists();}
  else{resetOfflineSetup();el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){
@@ -3588,9 +3580,21 @@ root.querySelector('.backdrop').addEventListener('click',close);
 el('.close').textContent='BACK';
 el('.close').addEventListener('click',close);
 el('.gePlayerSunReturn').addEventListener('click',()=>{close();window.GEMusicV5Bridge?.showMainPlayer?.();});
-el('.geOfflineFullPlayer').addEventListener('click',()=>el('.gePlayerSunReturn').click());
-el('.geOfflineLitePlayer').addEventListener('click',()=>{
- if(offlineBusy||window.GEOfflineDownloads?.isBusy?.()){setOfflineMessage('Finish or stop the download before switching players.');return;}
+function renderOfflinePlayerChoice(){
+ const mode=window.GEOfflineDownloads?.playerMode?.()||'full';
+ el('.geOfflineFullPlayer').setAttribute('aria-pressed',String(mode==='full'));
+ el('.geOfflineLitePlayer').setAttribute('aria-pressed',String(mode==='lite'));
+}
+function chooseOfflinePlayer(mode){
+ const engine=window.GEOfflineDownloads;
+ if(offlineBusy||engine?.isBusy?.()){setOfflineMessage('Finish or stop the current download before changing the player choice.');return;}
+ if(!engine?.setPlayerMode?.(mode)){setOfflineMessage('Unable to save player choice. Reopen Radio and try again.');return;}
+ renderOfflinePlayerChoice();
+}
+el('.geOfflineFullPlayer').addEventListener('click',()=>chooseOfflinePlayer('full'));
+el('.geOfflineLitePlayer').addEventListener('click',()=>chooseOfflinePlayer('lite'));
+el('.geLiteShortcut').addEventListener('click',()=>{
+ if(offlineBusy||window.GEOfflineDownloads?.isBusy?.()){setOfflineMessage('Finish or stop the download before opening LITE.');return;}
  location.assign(new URL('./offline-lite.html',location.href).href);
 });
 el('.geBrowseSearch').addEventListener('input',event=>{

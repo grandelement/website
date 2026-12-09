@@ -162,6 +162,18 @@ try{
    assert.equal(after.url,before,'OFFLINE must not redirect');
    assert.deepEqual(after.playerChoices.map(b=>[b.label,b.pressed]),[['FULL PLAYER','true'],['LITE PLAYER','false']]);
    assert(after.playerChoices[0].top<after.playerChoices[1].top,'FULL PLAYER above LITE PLAYER');
+   const choiceTest=await page.evaluate(()=>{
+    const root=document.querySelector('#geMusicV5Host').shadowRoot;
+    const full=root.querySelector('.geOfflineFullPlayer'),lite=root.querySelector('.geOfflineLitePlayer');
+    const header=root.querySelector('.geLiteShortcut'),rect=header.getBoundingClientRect();
+    const before=location.href;
+    lite.click();
+    const chosen=lite.getAttribute('aria-pressed')==='true'&&full.getAttribute('aria-pressed')==='false';
+    const remembered=window.GEOfflineDownloads.playerMode()==='lite';
+    full.click();
+    return {chosen,remembered,restored:full.getAttribute('aria-pressed')==='true'&&lite.getAttribute('aria-pressed')==='false',unchanged:location.href===before&&!root.querySelector('.geOfflineChoices').hidden,headerVisible:rect.width>0&&rect.left>=0&&rect.right<=innerWidth+1};
+   });
+   assert(Object.values(choiceTest).every(Boolean),'OFFLINE mode choices do not navigate; LITE header stays visible: '+JSON.stringify(choiceTest));
    console.log('PASS '+width+'px: connected fit albums, pinch closeup, no Singles, mini OFFLINE dock and playable footer');
   }finally{await page.close()}
  }

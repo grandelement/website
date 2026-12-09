@@ -826,3 +826,22 @@ test('LITE uses the existing activated offline library with no recording network
  assert.match(sw,/'\.\/offline-lite\.html'/);
  assert.match(music,/class="geOfflineFullPlayer" aria-pressed="true">FULL PLAYER<\/button>[\s\S]*class="geOfflineLitePlayer" aria-pressed="false">LITE PLAYER/);
 });
+
+test('offline player preference is exclusive, persistent and independent of playback navigation',async()=>{
+ const h=makeHarness();h.succeedPrana();
+ assert.equal(h.engine.playerMode(),'full');
+ assert.equal(h.engine.setPlayerMode('lite'),true);
+ assert.equal(h.engine.playerMode(),'lite');
+ assert.equal(h.engine.setPlayerMode('invalid'),false);
+ assert.equal(h.engine.playerMode(),'lite');
+ await h.engine.save({mode:'checked',paths:[songs[0]]});
+ assert.equal(h.engine.playerMode(),'lite');
+ assert.ok(await h.engine.openSavedSong(songs[0]));
+ assert.equal(h.engine.setPlayerMode('full'),true);
+ assert.equal(h.engine.playerMode(),'full');
+ assert.ok(await h.engine.openSavedSong(songs[0]));
+ const lite=readFileSync('radio/offline-lite.html','utf8');
+ assert.match(lite,/id="fullPlayer" type="button"/);
+ assert.match(lite,/searchParams\.set\('ge_player','full'\)/);
+ assert.match(music,/class="geLiteShortcut"/);
+});

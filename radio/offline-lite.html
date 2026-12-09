@@ -6,7 +6,7 @@
 </style></head>
 <body><main id="GE_OFFLINE_LITE_V1">
 <img src="../ge-images/images/ge-logo-2.jpg" alt="Grand Element">
-<h1>GE LITE · OFFLINE</h1><a href="./">FULL PLAYER</a>
+<h1>GE LITE · OFFLINE</h1><button id="fullPlayer" type="button" aria-label="Open full player">FULL</button>
 <p id="status" role="status">Reading saved music on this device…</p>
 <p id="track" aria-live="polite">No song selected</p><p id="album"></p>
 <div id="transport"><button id="previous" type="button" disabled>PREVIOUS</button><button id="litePlay" type="button" disabled>PLAY</button><button id="next" type="button" disabled>NEXT</button></div>
@@ -14,12 +14,13 @@
 <label for="songs">SAVED SONGS</label><select id="songs" disabled><option>No saved songs</option></select>
 <audio id="liteAudio" playsinline preload="metadata"></audio>
 </main>
-<script src="./offline-manager.js?v=20261209-offline-lite" data-ge-playback-only></script>
+<script src="./offline-manager.js?v=20261209-player-choice" data-ge-playback-only></script>
 <script>
 (function(){
 'use strict';
 const byId=id=>document.getElementById(id),engine=window.GEOfflineDownloads,audio=byId('liteAudio'),select=byId('songs'),play=byId('litePlay'),seek=byId('seek'),status=byId('status');
 let tracks=[],position=-1,objectURL='',generation=0;
+byId('fullPlayer').addEventListener('click',()=>{audio.pause();const target=new URL('./',location.href);target.searchParams.set('ge_player','full');location.assign(target.href);});
 function title(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/_/g,' ');}
 function clock(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
 function update(){play.textContent=audio.paused?'PLAY':'PAUSE';const duration=Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}

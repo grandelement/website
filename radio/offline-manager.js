@@ -4,10 +4,11 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.12.09-offline-manager-v18-lite';
+const VERSION='2026.12.09-offline-manager-v19-player-choice';
 const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
+const PLAYER_MODE='GE_RADIO_OFFLINE_PLAYER_MODE_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
 const PENDING='GE_RADIO_OFFLINE_PENDING_V2';
 const STATUS='GE_RADIO_OFFLINE_STATUS_V2';
@@ -56,6 +57,13 @@ function pending(){
 function savePending(value){try{localStorage.setItem(PENDING,JSON.stringify(value))}catch(_){}}
 function clearPending(){try{localStorage.removeItem(PENDING)}catch(_){}}
 
+function playerMode(){
+ try{return localStorage.getItem(PLAYER_MODE)==='lite'?'lite':'full';}catch(_){return 'full';}
+}
+function setPlayerMode(mode){
+ if(busy||!['full','lite'].includes(mode))return false;
+ try{localStorage.setItem(PLAYER_MODE,mode);return true;}catch(_){return false;}
+}
 function plan(){
  try{return unique(JSON.parse(localStorage.getItem(PLAN)||'null')?.paths).filter(x=>safe(x,SONG))}catch(_){return []}
 }
@@ -65,7 +73,7 @@ function planMode(){
  }catch(_){return 'all'}
 }
 function setPlan(paths,mode='all'){
- try{localStorage.setItem(PLAN,JSON.stringify({type:'music',mode,paths:unique(paths).filter(x=>safe(x,SONG)),at:Date.now()}))}catch(_){}
+ try{localStorage.setItem(PLAN,JSON.stringify({type:'music',mode,player:playerMode(),paths:unique(paths).filter(x=>safe(x,SONG)),at:Date.now()}))}catch(_){}
 }
 function audioResponse(response){
  return !!response?.ok&&response.status===200&&
@@ -315,7 +323,7 @@ async function save({mode='all',paths=[],onProgress}={}){
   const priorMode=planMode();
   setPlan(chosen,mode==='update'?priorMode:mode);
   const previousPending=pending();
-  savePending({mode,paths:mode==='all'||mode==='update'?[]:chosen,
+  savePending({mode,player:playerMode(),paths:mode==='all'||mode==='update'?[]:chosen,
    tries:Math.min(5,Number(previousPending?.tries||0)+1),updatedAt:Date.now()});
   const withStations=mode==='all'||(mode==='update'&&priorMode==='all');
   const downloads=unique([...chosen,...(withStations?list.stations:[])]);
@@ -554,6 +562,20 @@ async function resume(){
  // Downloads require a fresh user choice, including UPDATE MISSING.
  return false;
 }
+// The saved choice applies to the next normal offline launch, not to the
+// act of choosing it. Explicit FULL navigation always takes precedence.
+async function openPreferredOfflinePlayer(){
+ if(playbackOnly||playerMode()!=='lite'||!active())return;
+ if(navigator.onLine!==false&&!window.GEOfflinePlaybackMode?.())return;
+ const current=new URL(location.href);
+ if(current.searchParams.get('ge_player')==='full')return;
+ try{
+  const target=new URL('./offline-lite.html',current.href);
+  const response=await caches.match(target.href,{ignoreSearch:true});
+  if(!response?.ok||!(await response.text()).includes('GE_OFFLINE_LITE_V1'))return;
+  location.replace(target.href);
+ }catch(_){/* Keep FULL usable if the lightweight shell is not yet installed. */}
+}
 function onReturn(){
  // iOS can suspend JS when switching apps. Reopening resumes missing files,
  // but never bypasses a new or expired code authorization.
@@ -566,10 +588,11 @@ try{
  window.addEventListener?.('online',onReturn);
  document?.addEventListener?.('visibilitychange',()=>{if(!document.hidden)onReturn()});
  if(document?.readyState==='complete')setTimeout(onReturn,0);
+ void openPreferredOfflinePlayer();
  }
 }catch(_){}
 window.GEOffline={isActive:active};
-window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
+window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,playerMode,setPlayerMode,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
  promptCode:()=>bridge().promptCode?.()};
 })();
