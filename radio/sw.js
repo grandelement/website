@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.09-offline-profiles-v54';
+const VERSION='2026.12.09-offline-profiles-v55';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const PROFILE_CACHE='ge-radio-offline-profile-v1';
@@ -110,7 +110,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.12.09-offline-manager-v18-profiles']
+  './offline-manager.js':['2026.12.09-offline-manager-v19-profiles']
  }[path];
  if(!markers)return true;
  try{const source=await response.clone().text();return markers.every(marker=>source.includes(marker))}
@@ -247,32 +247,38 @@ async function preferredProfile(){
 }
 async function validLiteAsset(path,response){
  if(!(await validAsset(path,response)))return false;
- if(path.endsWith('lite.html'))return (await response.clone().text()).includes('GE_RADIO_LITE_V1');
- if(path.endsWith('offline-playback-core.js'))return (await response.clone().text()).includes('GE_OFFLINE_PLAYBACK_CORE_V1');
+ if(path.endsWith('lite.html'))return (await response.clone().text()).includes('GE_RADIO_LITE_V2');
+ if(path.endsWith('offline-playback-core.js'))return (await response.clone().text()).includes('GE_OFFLINE_PLAYBACK_CORE_V2');
  return true;
 }
 async function liteStatus(){
  const result={type:'GE_RADIO_LITE_STATUS',version:VERSION,ready:false,missing:[]};
- for(const path of LITE_ASSETS)try{if(!(await validLiteAsset(path,await cached(requestURL(path)))))result.missing.push(path)}catch(_){result.missing.push(path)}
+ const cache=await caches.open(PROFILE_CACHE);
+ for(const path of LITE_ASSETS)try{if(!(await validLiteAsset(path,await cache.match(requestURL(path)))))result.missing.push(path)}catch(_){result.missing.push(path)}
  result.ready=result.missing.length===0;return result;
 }
 async function prepareLite(){
  const cache=await caches.open(PROFILE_CACHE);
  for(const path of LITE_ASSETS)try{
-  if(await validLiteAsset(path,await cached(requestURL(path))))continue;
-  if(self.navigator?.onLine===false)continue;
-  const response=await timeoutFetch(requestURL(path),{cache:'no-store'},15000);
+  if(await validLiteAsset(path,await cache.match(requestURL(path))))continue;
+  // Reuse already verified FULL assets without transferring them again.
+  // Keep the four minimal files durable across FULL shell cache cleanup.
+  let response=await cached(requestURL(path));
+  if(!(await validLiteAsset(path,response))){
+   if(self.navigator?.onLine===false)continue;
+   response=await timeoutFetch(requestURL(path),{cache:'no-store'},15000);
+  }
   if(await validLiteAsset(path,response))await cache.put(requestURL(path),response.clone());
  }catch(_){}
  return liteStatus();
 }
 async function savedLite(){
- const response=await cached(requestURL('./lite.html'));
+ const response=await (await caches.open(PROFILE_CACHE)).match(requestURL('./lite.html'));
  if(!(await validLiteAsset('./lite.html',response)))return new Response('Lite is not saved. Connect online and select OFFLINE > LITE.',{status:503,headers:{'content-type':'text/plain'}});
  return new Response(await response.text(),{status:200,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
 }
 async function savedProfile(){
- if(await preferredProfile()==='lite'){const lite=await savedLite();if(lite.ok)return lite;}
+ if(await preferredProfile()==='lite')return savedLite();
  return savedIndex();
 }
 async function navigation(request){
@@ -442,6 +448,13 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET')return;
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
+ // Lite's shared core is served only from its verified durable package.
+ if(url.pathname.endsWith('/radio/offline-playback-core.js')&&url.searchParams.has('ge_offline')){
+  event.respondWith((async()=>{
+   const saved=await (await caches.open(PROFILE_CACHE)).match(requestURL('./offline-playback-core.js'));
+   return await validLiteAsset('./offline-playback-core.js',saved)?saved:new Response('Offline core missing',{status:503});
+  })());return;
+ }
  // Release checks must never return a cached version or stale fallback.
  if(url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check')){
   event.respondWith(timeoutFetch(request,{cache:'no-store'},12000));return;

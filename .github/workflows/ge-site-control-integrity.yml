@@ -12,6 +12,7 @@ on:
       - 'ge-accessibility.js'
       - 'tests/ge-control-inventory.mjs'
       - 'tests/ge-radio-state-integrity.test.mjs'
+      - 'tests/ge-offline-profiles.test.mjs'
       - 'tests/ge-site-control-integrity.test.mjs'
       - '.github/workflows/ge-site-control-integrity.yml'
   push:
@@ -27,6 +28,7 @@ on:
       - 'ge-accessibility.js'
       - 'tests/ge-control-inventory.mjs'
       - 'tests/ge-radio-state-integrity.test.mjs'
+      - 'tests/ge-offline-profiles.test.mjs'
       - 'tests/ge-site-control-integrity.test.mjs'
       - '.github/workflows/ge-site-control-integrity.yml'
   workflow_dispatch:
@@ -49,6 +51,9 @@ jobs:
       - name: Verify playback mode and trusted language activation
         if: always()
         run: node --test tests/ge-radio-state-integrity.test.mjs tests/ge-radio-native-transition.test.mjs tests/ge-compact-routing-background.test.mjs tests/ge-blue-sun-touch.test.mjs
+      - name: Verify FULL and LITE offline profiles
+        if: always()
+        run: node --test tests/ge-offline-profiles.test.mjs
       - name: Retain control audit inventory
         if: always()
         uses: actions/upload-artifact@v4

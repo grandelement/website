@@ -42,6 +42,12 @@ function orderedSort(a,b){
   return trackDifference || a.localeCompare(b);
 }
 
+// Check the actual cached recording, not its filename, status or plan alone.
+async function recordingBlob(response){
+ if(!response?.ok||response.status!==200||/text\/|json|image\/|video\//i.test(response.headers.get('content-type')||''))return null;
+ const length=Number(response.headers.get('content-length')),blob=await response.blob();
+ return blob.size>128&&(!(length>0)||length===blob.size||!!response.headers.get('content-encoding'))?blob:null;
+}
 async function scan(){
   const songs=new Set();
   const stations=new Set();
@@ -64,10 +70,7 @@ async function scan(){
         if(!/^ge-music\/(?:music|clips)\//i.test(path)||!/\.(mp3|m4a|ogg|wav)$/i.test(path))continue;
         try{
           const response=await cache.match(request,{ignoreVary:true});
-          if(!response?.ok||response.status!==200||/text\/|json|image\/|video\//i.test(response.headers.get('content-type')||''))continue;
-          const length=Number(response.headers.get('content-length'));
-          const size=(await response.blob()).size;
-          if(size<=128||(length>0&&length!==size&&!response.headers.get('content-encoding')))continue;
+          if(!(await recordingBlob(response)))continue;
         }catch(_){continue;}
         parsed.search='';parsed.hash='';
 
@@ -96,19 +99,27 @@ function select(queue,current,direction,{shuffle=false,random=Math.random}={}){
  if(i<0)return queue[0];
  return queue[(i+(direction==='previous'?-1:direction==='next'?1:0)+queue.length)%queue.length];
 }
-async function read(url){
+async function read(url,{recording=false}={}){
  const target=new URL(url,location.href);if(target.origin!==location.origin)return null;
  target.search='';target.hash='';
  for(const name of await caches.keys())try{
   const response=await (await caches.open(name)).match(target.href,{ignoreSearch:true,ignoreVary:true});
-  if(response?.ok&&response.status===200)return response;
+  if(recording){const blob=await recordingBlob(response);if(blob)return blob;}
+  else if(response?.ok&&response.status===200)return response;
  }catch(_){}
  return null;
+}
+async function savedProfile(){
+ try{
+  const cache=await caches.open(CACHE),marker=await cache.match(new URL('./offline-profile-state',location.href).href);
+  const value=marker?.ok?await marker.text():'';
+  return ['full','lite'].includes(value)?value:'';
+ }catch(_){return ''}
 }
 async function commitProfile(profile){
  const cache=await caches.open(CACHE);
  await cache.put(new URL('./offline-profile-state',location.href).href,new Response(choice(profile),{headers:{'Content-Type':'text/plain'}}));
  return choice(profile);
 }
-window.GEOfflineCore={scan,select,read,active,preference,setPreference,commitProfile,ALBUM_ORDER,fileName,stripExtension,cleanAlbumName,isStationID,albumNameFromURL,parseTrack,albumRank,orderedSort,marker:'GE_OFFLINE_PLAYBACK_CORE_V1'};
+window.GEOfflineCore={scan,select,read,active,preference,setPreference,savedProfile,commitProfile,ALBUM_ORDER,fileName,stripExtension,cleanAlbumName,isStationID,albumNameFromURL,parseTrack,albumRank,orderedSort,marker:'GE_OFFLINE_PLAYBACK_CORE_V2'};
 })();
