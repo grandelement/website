@@ -1243,9 +1243,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.gePlaylistWorkspace > .selectionBar .selectionActions .buySelected{background:linear-gradient(120deg,#7a4b0e,#d7a43d,#8c570d)!important;color:white!important}
 .window.gePlaylistWorkspace > .selectionBar .selectionActions .playSelected{background:linear-gradient(115deg,#f6fcff,#c7eaff,#f6fcff)!important;color:#122d46!important}
 .window.gePlaylistWorkspace > .arrangeDock{display:none!important}
-/* Final Songs/Playlists layout: bottom dock always present. */
-.window.geSimpleSongBrowser:has(.albumBrowseHeading) > .selectionBar,
-.window.geSimpleSongBrowser > .selectionBar{display:flex!important;visibility:visible!important;opacity:1!important}
+/* Keep the bottom dock visible; its shared grid below owns the layout. */
+.window.geSimpleSongBrowser > .selectionBar{visibility:visible!important;opacity:1!important}
 .window.geSimpleSongBrowser .scroll .song,
 .window.geSimpleSongBrowser .scroll .songInfo,
 .window.geSimpleSongBrowser .scroll .songLabel{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
@@ -1432,9 +1431,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geAlbumDetailClean > .scroll .albumDetailTitle{display:block!important;visibility:visible!important;opacity:1!important;text-align:center!important;font-size:clamp(23px,6.5vw,34px)!important;font-weight:900!important;color:white!important}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle{width:100%!important;min-height:44px!important;margin:0!important;padding:4px 6px!important;background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer!important;touch-action:manipulation}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle:focus-visible{outline:2px solid #b9eeff!important;outline-offset:2px}
-/* OFFLINE is always findable. If locked{display:flex!important;flex-wrap:wrap!important;gap:5px!important;padding:4px 9px!important}
-
-
 /* All three MUSIC views: tabs first, compact search and commands in one row. */
 .window.geSimpleSongBrowser > .albumDetailNav{order:1!important;display:flex!important;flex-wrap:nowrap!important}
 .window.geSimpleSongBrowser > .geBrowseTools{order:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important;gap:4px!important;flex-wrap:nowrap!important;padding:4px 8px!important}

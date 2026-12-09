@@ -31,6 +31,13 @@ try{
    await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#offlineLaunchBtn')).opacity)>.99,{timeout:5000});
    console.log('PASS '+width+'px: all painted dock controls, including OFFLINE READY, follow the HUD fade');
+   const bg=await page.evaluate(()=>{
+    const option=document.querySelector('#geBgQuickOptions'),off=document.querySelector('#bgOff');
+    const initial=option.dataset.backgroundEnabled;option.click();const opened=option.dataset.backgroundEnabled;
+    off.click();const toggled=option.dataset.backgroundEnabled;
+    off.click();option.click();return {initial,opened,toggled,restored:option.dataset.backgroundEnabled};
+   });
+   assert(bg.initial===bg.opened&&bg.toggled!==bg.initial&&bg.restored===bg.initial,'Background indicator follows background visibility, not menu expansion: '+JSON.stringify(bg));
    // An open quick song selector holds the same HUD as MUSIC.
    await page.evaluate(()=>{window.GEHUD.show();document.querySelector('#titleBtn').click();});
    await page.waitForFunction(()=>!document.querySelector('#geQuickSongPanel').hidden);
@@ -68,6 +75,7 @@ try{
    assert.equal(ui.title,'Fire');assert.equal(ui.tab,'SONGS');
    assert(ui.delta<=3&&ui.inside&&ui.toolbarHits.every(Boolean),'Search/SAVE/LOAD/DELETE must be same row, tappable: '+JSON.stringify(ui));
    assert(ui.countHidden&&ui.sunVisible&&ui.sunHit,'Mini Sun must replace count and receive taps');
+   assert(Math.abs(ui.sun.x-width/2)<=2,'Mini Sun must be horizontally centered in album detail: '+JSON.stringify(ui.sun));
    assert(ui.offlineVisible&&ui.offlineHit,'OFFLINE must be available even when locked');
    await page.touchscreen.tap(ui.sun.x,ui.sun.y);
    await page.waitForFunction(()=>window.GEMusicV5?.state()?.open===false,{timeout:3000});
@@ -110,6 +118,14 @@ try{
      'Pinch back must restore the full compact album view: '+JSON.stringify(zoom));
    await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Fire"]').click());
    await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Fire');
+   await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
+   await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.window.geSimpleSongBrowser'));
+   const footerGeometry=await page.evaluate(()=>{
+    const root=document.querySelector('#geMusicV5Host').shadowRoot;
+    const footer=root.querySelector('.selectionBar'),sun=root.querySelector('.gePlayerSunReturn').getBoundingClientRect();
+    return {display:getComputedStyle(footer).display,x:sun.left+sun.width/2,width:innerWidth};
+   });
+   assert(footerGeometry.display==='grid'&&Math.abs(footerGeometry.x-footerGeometry.width/2)<=2,'SONGS Blue Sun must be horizontally centered: '+JSON.stringify(footerGeometry));
    const pos=await page.evaluate(()=>{
     const r=document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geOfflineDockToggle').getBoundingClientRect();
     return {x:r.x+r.width/2,y:r.y+r.height/2};
