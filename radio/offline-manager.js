@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.29-offline-manager-v17-update';
+const VERSION='2026.12.09-offline-manager-v19-profiles';
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -63,8 +63,9 @@ function planMode(){
   return ['all','checked','playlist'].includes(mode)?mode:'all';
  }catch(_){return 'all'}
 }
-function setPlan(paths,mode='all'){
- try{localStorage.setItem(PLAN,JSON.stringify({type:'music',mode,paths:unique(paths).filter(x=>safe(x,SONG)),at:Date.now()}))}catch(_){}
+function planProfile(){try{return JSON.parse(localStorage.getItem(PLAN)||'null')?.profile==='lite'?'lite':'full'}catch(_){return 'full'}}
+function setPlan(paths,mode='all',profile='full'){
+ try{localStorage.setItem(PLAN,JSON.stringify({type:'music',mode,profile,paths:unique(paths).filter(x=>safe(x,SONG)),at:Date.now()}))}catch(_){}
 }
 function audioResponse(response){
  return !!response?.ok&&response.status===200&&
@@ -106,7 +107,7 @@ function authorized(paths){
  const permitted=new Set(given);
  return paths.filter(x=>permitted.has(x));
 }
-async function shell({refresh=false}={}){
+async function shell({refresh=false,profile=planProfile()}={}){
  if(!navigator.serviceWorker)return {ready:false,missing:['Offline startup not supported']};
  try{
   let reg=await navigator.serviceWorker.getRegistration('./');
@@ -167,6 +168,19 @@ async function shell({refresh=false}={}){
     catch(_){settle({ready:false,missing:['Offline startup check failed']})}
    });
   }
+  if(profile==='lite'){
+   const status=await ask(refresh?'GE_RADIO_LITE_PREPARE':'GE_RADIO_LITE_STATUS',refresh?65000:15000);
+   if(status?.type!=='GE_RADIO_LITE_STATUS'||typeof status.version!=='string'||status.ready!==true)return {ready:false,missing:status?.missing||['Lite startup not verified']};
+   const bookmark=await ask('GE_RADIO_BOOKMARK_STATUS',6000,root.active);
+   if(bookmark?.type!=='GE_RADIO_BOOKMARK_STATUS'||bookmark.ready!==true||bookmark.target!==expectedScope)return {ready:false,missing:['Bare Radio bookmark not verified']};
+   const proof=new URL('./lite.html?ge_offline_boot_check=1',location.href);
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6000);
+   try{
+    const response=await fetch(proof.href,{cache:'no-store',signal:abort.signal});
+    const valid=response.ok&&response.headers.get('X-GE-Offline-Boot')===status.version&&(await response.text()).includes('GE_RADIO_LITE_V2');
+    return {ready:valid&&controlled()&&rootReady(),missing:valid?[]:['Saved Lite launch not verified']};
+   }finally{clearTimeout(timer)}
+  }
   let status=await ask('GE_RADIO_SHELL_STATUS',15000);
   // Repair verified application files once in the SAME download request;
   // never clear access, selection or media, and never pretend offline is ready.
@@ -200,7 +214,7 @@ async function shell({refresh=false}={}){
   return {ready:missing.length===0,missing};
  }catch(_){return {ready:false,missing:['Offline startup check failed']}}
 }
-async function inspect({onProgress}={}){
+async function inspect({onProgress,allowUncommitted=false}={}){
  const engine=await shell();
  const savedPlan=plan(),missing=[];
  let saved=0;
@@ -210,17 +224,23 @@ async function inspect({onProgress}={}){
   if(i%8===0)report(onProgress,{phase:'checking',percent:savedPlan.length?Math.floor((i+1)/savedPlan.length*100):0});
  }
  let stations=[],stationSaved=0;
- try{stations=(await catalog()).stations;
+ const profile=planProfile();
+ if(profile==='full')try{stations=(await catalog()).stations;
   for(const path of stations)if(await alreadySaved(address(path)))stationSaved++;
  }catch(_){}
- const requireStations=planMode()==='all';
+ const requireStations=profile==='full'&&planMode()==='all';
  const all=savedPlan.length>0&&saved===savedPlan.length&&
   (!requireStations||(stations.length>0&&stationSaved===stations.length));
  // Safari and installed Home Screen Radio each own their own Cache Storage.
  // Downloading and playback are allowed in either; never refuse Safari by platform.
- const ready=all&&engine.ready&&active();
+ let launchReady=true;
+ if(!allowUncommitted&&window.GEOfflineCore){
+  const savedProfile=await window.GEOfflineCore.savedProfile();
+  launchReady=profile==='lite'?savedProfile==='lite':savedProfile!=='lite';
+ }
+ const ready=all&&engine.ready&&active()&&launchReady;
  const result={ready,partial:!ready&&(saved>0||stationSaved>0),
-  engine:engine.ready,engineMissing:engine.missing,
+  engine:engine.ready&&launchReady,engineMissing:launchReady?engine.missing:['Offline launch preference not verified. Retry UPDATE MISSING.'],
   saved,total:savedPlan.length,missing,stations:stationSaved,stationTotal:stations.length,
   installed:installed(),percent:ready?100:(savedPlan.length?Math.floor(saved/savedPlan.length*95):0)};
  if(!busy)report(onProgress,{phase:'status',ready,partial:result.partial,percent:result.percent});
@@ -261,7 +281,8 @@ async function downloadAudio(path,cache,{force=false}={}){
  }
  throw last||Error('Download interrupted');
 }
-async function save({mode='all',paths=[],onProgress}={}){
+async function save({mode='all',paths=[],profile=planProfile(),onProgress}={}){
+ if(!['full','lite'].includes(profile))return {error:'selection',message:'Choose FULL or LITE.'};
  if(busy)return {error:'busy',message:'Download already running'};
  if(!['all','checked','playlist','update'].includes(mode))
   return {error:'selection',message:'Choose a valid download option.'};
@@ -275,13 +296,13 @@ async function save({mode='all',paths=[],onProgress}={}){
  const start=Date.now();
  try{
   report(onProgress,{phase:'preparing',percent:0,etaSeconds:null});
-  const engine=await shell({refresh:true});
+  const engine=await shell({refresh:true,profile});
   if(stopped)return {error:'stopped',message:'Stopped. Existing music is safe.'};
   if(!engine.ready)return {error:'engine',
    message:'Radio startup did not verify: '+String(engine.missing?.[0]||'Unknown file')+
     '. Reconnect, reopen Radio, and retry. Existing music is safe.'};
   const list=await catalog();
-  if(!list.stations.length)return {error:'catalog',message:'Station identification files are missing from the catalog.'};
+  if(profile==='full'&&!list.stations.length)return {error:'catalog',message:'Station identification files are missing from the catalog.'};
   const allowed=authorized(list.songs),allow=new Set(allowed),previous=plan();
   if(!allowed.length)return {error:'access',message:'Your access code does not include published songs.'};
   const chosen=mode==='all'?allowed:
@@ -312,11 +333,11 @@ async function save({mode='all',paths=[],onProgress}={}){
   // The plan describes only the current choice. Cached earlier music stays
   // untouched but must never be silently added to this request.
   const priorMode=planMode();
-  setPlan(chosen,mode==='update'?priorMode:mode);
+  const previousProfile=planProfile();setPlan(chosen,mode==='update'?priorMode:mode,profile);
   const previousPending=pending();
   savePending({mode,paths:mode==='all'||mode==='update'?[]:chosen,
    tries:Math.min(5,Number(previousPending?.tries||0)+1),updatedAt:Date.now()});
-  const withStations=mode==='all'||(mode==='update'&&priorMode==='all');
+  const withStations=profile==='full'&&(mode==='all'||(mode==='update'&&priorMode==='all'));
   const downloads=unique([...chosen,...(withStations?list.stations:[])]);
   const cache=await caches.open(AUDIO);
   const total=downloads.length;
@@ -339,11 +360,15 @@ async function save({mode='all',paths=[],onProgress}={}){
    try{await bridge().rescan?.()}catch(_){}
   }
   report(onProgress,{phase:'verifying',percent:99,etaSeconds:null});
-  const checked=await inspect();
+  const checked=await inspect({allowUncommitted:true});
+  if(checked.ready&&!stopped&&(profile==='lite'||previousProfile==='lite'||window.GEOfflineCore)){
+   try{await window.GEOfflineCore.commitProfile(profile)}
+   catch(_){checked.ready=false;checked.partial=true;checked.percent=Math.min(99,checked.percent);checked.engineMissing=['Offline launch preference could not be saved'];}
+  }
   const quota=failures.some(f=>/quota|storage|space|disk/i.test(f.error));
-  const result={...checked,mode,failures,stopped,completed,attempted:total,
+  const result={...checked,mode,profile,failures,stopped,completed,attempted:total,
    message:quota?'Device storage limit reached. Saved songs are safe. Free some space and use UPDATE MISSING.':
-    failures.length?failures.length+' file(s) failed: '+failures[0].path.split('/').pop()+' · '+failures[0].error:''
+    failures.length?failures.length+' file(s) failed: '+failures[0].path.split('/').pop()+' · '+failures[0].error:checked.ready?'':checked.engineMissing?.[0]||''
   };
   if(checked.ready||stopped||quota)clearPending();
   report(onProgress,{phase:'finished',percent:checked.ready?100:checked.percent,
@@ -551,7 +576,7 @@ try{
  if(document?.readyState==='complete')setTimeout(onReturn,0);
 }catch(_){}
 window.GEOffline={isActive:active};
-window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,listSaved,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
+window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,planProfile,active,installed,canDownload,listSaved,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
  promptCode:()=>bridge().promptCode?.()};
 })();

@@ -21,7 +21,11 @@ assert.match(html,/id="brRoutePlaylistSection"[^>]*data-br-music-section-panel="
 assert.match(html,/id="brRouteAlbumTabs"/);
 assert.match(musicUi,/function populateAlbums\(/);
 assert.match(musicUi,/select\.dispatchEvent\(new Event\('change'/);
-assert.match(musicUi,/panel\.hidden=mode!==next/);
+// Catalog and RADIO share one picker; all other panels are exclusive.
+assert.match(musicUi,/const picker=next==='songs'\|\|next==='advanced'/);
+assert.match(musicUi,/panel\.hidden=mode==='songs'\?!picker:mode!==next/);
+assert.match(musicUi,/if\(radioOnly\)window\.GE_BACKROOM_SET_ROUTE_VIEW\?\.\('radio'\)/);
+assert.equal((html.match(/id="brRouteSongList"/g)||[]).length,1);
 assert.match(html,/id="brGeoPage"/);
 assert.match(html,/fan-statistics-tabs\.js/);
 assert.match(html,/music-section-nav\.js/);

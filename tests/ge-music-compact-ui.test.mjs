@@ -62,12 +62,13 @@ try{
       delta:Math.max(...b.map(v=>v.y))-Math.min(...b.map(v=>v.y)),
       inside:b.every(v=>v.l>=-1&&v.r<=innerWidth+1),toolbarHits:toolbar.map(hit),
       countHidden:getComputedStyle(one('.checkedCount')).display==='none',
-      sun:box(sun),sunHit:hit(sun),sunVisible:sun.getBoundingClientRect().width>35,
+      sun:box(sun),footerCenter:box(one('.selectionBar')).x,sunHit:hit(sun),sunVisible:sun.getBoundingClientRect().width>35,
       offline:box(offline),offlineHit:hit(offline),offlineVisible:getComputedStyle(offline).display!=='none'};
    });
    assert.equal(ui.title,'Fire');assert.equal(ui.tab,'SONGS');
    assert(ui.delta<=3&&ui.inside&&ui.toolbarHits.every(Boolean),'Search/SAVE/LOAD/DELETE must be same row, tappable: '+JSON.stringify(ui));
    assert(ui.countHidden&&ui.sunVisible&&ui.sunHit,'Mini Sun must replace count and receive taps');
+   assert(Math.abs(ui.sun.x-ui.footerCenter)<=2,'Sun must be exactly centered: '+JSON.stringify(ui));
    assert(ui.offlineVisible&&ui.offlineHit,'OFFLINE must be available even when locked');
    await page.touchscreen.tap(ui.sun.x,ui.sun.y);
    await page.waitForFunction(()=>window.GEMusicV5?.state()?.open===false,{timeout:3000});

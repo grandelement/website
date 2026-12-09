@@ -120,7 +120,7 @@
    }
    if(current==='radio'){
      if(window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
-     if(window.GE_BACKROOM_RADIO_SECTION?.()==='advanced'&&$('brMusicRadioMaster')?.open)
+     if(window.GE_BACKROOM_RADIO_SECTION?.()==='appearance'&&$('brLegacyRadioTools')?.open&&$('brMusicRadioMaster')?.open)
        return trigger('brMasterSave','MASTER SONG APPROVALS','GITHUB','brMasterStatus');
      return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
    }

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020c18"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Grand Element Radio Lite</title>
+<style>*{box-sizing:border-box}html{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#020c18;color:#f5fbff}body{min-height:100vh;min-height:100dvh;margin:0;display:grid;place-items:center;padding:16px;position:relative}#background{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:.48}main{position:relative;width:min(100%,520px);border:1px solid #6b9dc0;border-radius:20px;background:#06182ce8;padding:clamp(12px,4vw,25px);text-align:center;display:grid;gap:12px}h1{font-size:clamp(18px,5vw,25px);margin:0}#title{font-size:clamp(18px,4.7vw,25px);margin:0;overflow-wrap:anywhere;min-height:2em}#album,#status{margin:0;color:#b9d8e9;font-size:14px}button,a,select{font:700 14px system-ui;color:#f5fbff;background:#123d62;border:1px solid #79b4d8;border-radius:10px;min-height:44px;padding:6px;min-width:0}button:disabled,select:disabled{opacity:.48}button[aria-pressed=true]{border:2px solid #35e5ad;background:#145b67}.transport{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}.transport button{min-height:70px;font-size:24px}.transport #play{background:#1565a1}.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}#songs,#seek{width:100%;max-width:100%}#time{font-variant-numeric:tabular-nums;font-size:12px;color:#c4e3fa}a{display:grid;place-items:center;text-decoration:none;background:#0d2b45}audio{display:none}@media(orientation:landscape) and (max-height:450px){body{padding:5px}main{gap:5px;padding:7px;max-width:620px}.transport button{min-height:48px}#title{min-height:1em;font-size:17px}h1{font-size:17px}.tools button,a,select{min-height:34px}}</style></head>
+<body data-ge-lite="GE_RADIO_LITE_V2"><img id="background" alt="" hidden><main>
+<h1>GRAND ELEMENT · LITE</h1><p id="status" role="status" aria-live="polite">Checking saved music…</p>
+<h2 id="title">Saved music</h2><p id="album"></p>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Song position" disabled><div id="time">0:00 / 0:00</div>
+<div class="transport"><button id="prev" disabled aria-label="Previous song">◀◀</button><button id="play" disabled aria-label="Play">▶</button><button id="next" disabled aria-label="Next song">▶▶</button></div>
+<select id="songs" aria-label="Saved songs" disabled></select><div class="tools"><button id="shuffle" aria-pressed="false">ALBUM ORDER</button><button id="picture">BACKGROUND</button></div>
+<a href="./index.html?ge_online=1">ONLINE RADIO</a><audio id="player" preload="metadata" playsinline></audio>
+</main><script src="./offline-playback-core.js?ge_offline=1"></script><script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id),core=window.GEOfflineCore,audio=$('player'),songs=$('songs'),seek=$('seek');
+const status=text=>$('status').textContent=text;
+let queue=[],current='',shuffle=false,bg=0,bgURL='',mediaURL='',ready=false,selection=0;
+const backgrounds=['31.gif','47.gif'];
+function format(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
+function reflect(){$('play').textContent=audio.paused?'▶':'Ⅱ';$('play').setAttribute('aria-label',audio.paused?'Play':'Pause');const d=Number(audio.duration)||0;seek.disabled=!d;seek.value=d?String(Math.round(audio.currentTime/d*1000)):'0';$('time').textContent=format(audio.currentTime)+' / '+format(d);}
+function requestPlay(){if(!ready||!mediaURL||$('play').disabled)return;try{const p=audio.play();if(p?.catch)p.catch(()=>{status('Tap PLAY to retry saved music.');reflect()})}catch(_){status('Saved music could not start. Tap PLAY to retry.')}}
+async function select(url,play=false){
+ if(!ready||!queue.includes(url))return false;
+ const run=++selection;$('play').disabled=true;status('Opening saved song…');
+ try{
+  // Read only verified local bytes. A Blob URL + media-src blob: prevents
+  // an HTTP audio request even if the worker disconnects during playback.
+  const blob=await core.read(url,{recording:true});
+  if(run!==selection)return false;
+  if(!blob){songs.value=current;status('Saved song unavailable. Select another song.');return false;}
+  const next=URL.createObjectURL(blob),prior=mediaURL;
+  audio.pause();audio.src=next;mediaURL=next;current=url;songs.value=url;
+  if(prior)URL.revokeObjectURL(prior);
+  const track=core.parseTrack(url);$('title').textContent=track.song;$('album').textContent=core.albumNameFromURL(url);
+  if(navigator.mediaSession&&typeof MediaMetadata==='function')try{navigator.mediaSession.metadata=new MediaMetadata({title:track.song,artist:'Grand Element',album:track.album})}catch(_){}
+  $('play').disabled=false;reflect();if(play)requestPlay();else status('OFFLINE · TAP PLAY');
+  return true;
+ }catch(_){if(run===selection){songs.value=current;status('Saved song could not open. Select another song.');}return false;}
+ finally{if(run===selection)$('play').disabled=!mediaURL;}
+}
+function move(direction){if(ready)select(core.select(queue,current,direction,{shuffle}),true)}
+$('prev').addEventListener('click',()=>move('previous'));$('next').addEventListener('click',()=>move('next'));
+$('play').addEventListener('click',()=>{if(!ready)return;if(audio.paused)requestPlay();else audio.pause()});
+songs.addEventListener('change',()=>select(songs.value,true));
+$('shuffle').addEventListener('click',()=>{shuffle=!shuffle;$('shuffle').setAttribute('aria-pressed',String(shuffle));$('shuffle').textContent=shuffle?'SHUFFLE':'ALBUM ORDER'});
+seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration))audio.currentTime=audio.duration*Number(seek.value)/1000});
+for(const event of ['timeupdate','durationchange','loadedmetadata','pause','playing'])audio.addEventListener(event,()=>{reflect();if(event==='pause'||event==='playing')status(audio.paused?'OFFLINE · TAP PLAY':'OFFLINE · PLAYING SAVED MUSIC')});
+audio.addEventListener('ended',()=>move('next'));audio.addEventListener('error',()=>{status('Saved song unavailable. Select another song.');reflect()});
+async function picture(){if(!core)return;const response=await core.read(new URL('../ge-images/img/'+backgrounds[bg++%2],location.href).href).catch(()=>null);if(!response)return;const next=URL.createObjectURL(await response.blob());if(bgURL)URL.revokeObjectURL(bgURL);bgURL=next;$('background').src=next;$('background').hidden=false}
+$('picture').addEventListener('click',()=>void picture());window.addEventListener('pagehide',event=>{audio.pause();if(!event.persisted){if(bgURL)URL.revokeObjectURL(bgURL);if(mediaURL)URL.revokeObjectURL(mediaURL)}});
+if(navigator.mediaSession)for(const [action,handler] of [['play',requestPlay],['pause',()=>audio.pause()],['previoustrack',()=>move('previous')],['nexttrack',()=>move('next')]])try{navigator.mediaSession.setActionHandler(action,handler)}catch(_){}
+(async()=>{
+ if(!core||!core.active()){status('No activated saved music. Open ONLINE RADIO to download.');return}
+ if(!navigator.serviceWorker?.controller?.scriptURL.endsWith('/radio/sw.js')){status('Offline worker not active. Reopen after preparing Lite online.');return}
+ queue=(await core.scan()).songs;if(!queue.length){status('No complete saved songs found.');return}
+ for(const url of queue){const option=document.createElement('option'),track=core.parseTrack(url);option.value=url;option.textContent=core.albumNameFromURL(url)+' · '+track.song;songs.append(option)}
+ ready=true;for(const id of ['prev','next','songs'])$(id).disabled=false;await select(queue[0]);void picture();
+})().catch(()=>status('Saved music could not be verified. No online playback started.'));
+})();
+</script></body></html>

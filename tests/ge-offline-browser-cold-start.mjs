@@ -162,6 +162,9 @@ try{
  const denied=await page.evaluate(()=>{
   const root=document.getElementById('geMusicV5Host').shadowRoot;
   root.querySelector('[data-ge-offline="all"]').click();
+  // Safari offers the existing install-or-browser choice before authorization.
+  const stay=root.querySelector('.geOfflineStaySafari');
+  if(stay&&stay.getClientRects().length>0)stay.click();
   return {status:root.querySelector('.geOfflineStatus').textContent,
    visible:root.querySelector('.geOfflineWorkspace').getBoundingClientRect().height>0,
    fullScreen:root.querySelector('.window').classList.contains('geOfflineOpen')};

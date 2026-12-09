@@ -13,7 +13,7 @@ const mainPages=[
   'modules/bk.html','qr/radio/index.html','radio-backend/dj-entry.html',
   'radio-backend/dj-lite.html','radio-backend/dj.html','radio-backend/live-dj.html',
   'radio/classic.html','radio/dj/index.html','radio/ge-clock.html','radio/ge-dj.html',
-  'radio/offline-home.html','radio/preview-merch-legacy.html',
+  'radio/offline-home.html','radio/lite.html','radio/preview-merch-legacy.html',
   'backroom/github-direct.html','backroom/high-scores.html',
   'backroom/music-upload.html','ge-images/img/manifest-creator.html',
   'radio/release-studio.html'

@@ -22,8 +22,8 @@ assert.match(radio,/id="playBtn"/,'Main PLAY preserved');
 assert.match(radio,/id="liveBtn"/,'Radio stream preserved');
 assert.match(music,/class="musicCodeTools"/,'MUSIC access code preserved');
 assert.match(worker,/const MEDIA_CACHE='ge-radio-media-v4'/,'Existing saved-song cache must not be deleted');
-assert.match(radio,/GE_RADIO_UI_BUILD_20261116_OFFLINE_DOCK_VIEWPORT_V10/);
-assert.match(worker,/GE_RADIO_UI_BUILD_20261116_OFFLINE_DOCK_VIEWPORT_V10/);
+const marker=/const UI_MARKER='([^']+)'/.exec(worker)?.[1];
+assert.ok(marker&&radio.includes(marker),'Worker and live Radio must agree on the verified shell marker');
 assert.match(worker,/\.\/offline-manager\.js/,'Offline manager cached in required Radio shell');
 assert.match(offline,/canDownload/,'Offline requires existing scoped permission');
 assert.match(offline,/ge-radio-media-v4/,'Existing audio storage remains canonical');
@@ -41,7 +41,7 @@ assert.match(music,/document\.getElementById\('offlineLaunchBtn'\)\?\.addEventLi
   'Front OFFLINE must open the one MUSIC offline workspace');
 assert.match(offline,/window\.GEOfflineDownloads=\{/,'One canonical download API');
 assert.doesNotMatch(offline,/surface\.innerHTML|geOfflineSurface/,'Download engine must not render a duplicate window');
-assert.match(worker,/'.\/offline-spectrum\.js'/,'Local spectrum engine cached as required shell');
+assert.doesNotMatch(worker,/'.\/offline-spectrum\.js'/,'Retired saved-frequency engine must not replace real audio analysis');
 assert.match(home,/index\.html\?ge_home=1/,'Home Screen launcher reopens saved player');
 
 assert.match(radio,/data-sun-mode="waterfall"/,'Original WATERFALL mode preserved');

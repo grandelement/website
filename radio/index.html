@@ -53,7 +53,8 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261209-sun-touch-v2" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261209-ship-layout-v3" data-ge-css="base">
+<script src="./offline-playback-core.js?v=20261209-lite-v2"></script>
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -820,7 +821,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <div id="geDesktopUtilityStrip">
   <div id="geBgQuickRow" role="group" aria-label="Background picture controls">
     <button id="geBgQuickPrev" type="button" aria-label="Previous background" title="Previous background"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-    <button id="geBgQuickOptions" type="button" aria-label="Background options" title="Background options" aria-controls="bgGroup" aria-expanded="false" aria-pressed="false"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+    <button id="geBgQuickOptions" type="button" aria-label="Background options" title="Background options" aria-controls="bgGroup" aria-expanded="false" data-background-enabled="true"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
     <button id="geBgQuickNext" type="button" aria-label="Next background" title="Next background"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
   </div>
   <section class="group" id="bgGroup">
@@ -982,7 +983,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>
 <script src="./iam-private-studio.js?v=20261029-iam-opt-in-v2"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261209-sun-touch-v2"></script>
+<script src="./ge-gate-audio.js?v=20261209-native-radio-fade"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
 <script>
 'use strict';
@@ -1088,7 +1089,7 @@ window.addEventListener('ge-gate-settings-ready',usePublishedGateTiming);
 
 const CORE_ALBUMS = Object.freeze(['Intergy','Love','Soul','Spirit','Fire','Aether']);
 const LEGACY_ALBUMS = Object.freeze(['Fundamental Groove','Trio','Live','Sessions I','Sessions II']);
-const ALBUM_ORDER = Object.freeze(['Fundamental Groove','Trio','Live','Sessions I','Sessions II','Intergy','Love','Soul','Spirit','Fire','Aether','Singles']);
+const ALBUM_ORDER=window.GEOfflineCore.ALBUM_ORDER;
 
 const $ = id => document.getElementById(id);
 const audio = $('player');
@@ -1128,40 +1129,7 @@ function setStatus(text){
 }
 function setPressed(button,on){ if(!button)return; const next=on?'true':'false'; if(button.getAttribute('aria-pressed')!==next)button.setAttribute('aria-pressed',next); }
 function absolute(path){ return new URL(path, location.href).href; }
-function fileName(url){ return decodeURIComponent(new URL(url, location.href).pathname.split('/').pop() || ''); }
-function stripExtension(name){ return String(name||'').replace(/\.[a-z0-9]+$/i,''); }
-function cleanAlbumName(name){ return String(name||'').replace(/^Grand Element\s*-\s*\d{4}\s*-\s*/i,'').trim(); }
-function isStationID(url){ return /\/clips\/.*GE(?:%20| )Station(?:%20| )Identification/i.test(String(url||'')); }
-function albumNameFromURL(url){
-  const decoded = decodeURI(String(url||''));
-  if(/\/Grand Element - Singles\//i.test(decoded)) return 'Singles';
-  const folder = decoded.match(/Grand Element - \d{4} - ([^/]+)\//i);
-  if(folder) return cleanAlbumName(folder[1]);
-  return parseTrack(url).album;
-}
-function parseTrack(url){
-  const base = stripExtension(fileName(url)).replace(/\+/g,' ');
-  if(/\/Grand Element - Singles\//i.test(decodeURI(String(url||'')))){
-    const single = base.match(/^Singles(?:[ _-]+(\d{1,3}))?[ _-]+(.+)$/i);
-    if(single) return {album:'Singles',track:single[1]?Number(single[1]):0,song:single[2].replace(/[_-]+/g,' ').trim()};
-  }
-  const match = base.match(/^(.*?)[ _-]+(\d{1,3})[ _-]+(.+)$/);
-  if(match){
-    return {album:cleanAlbumName(match[1].replace(/[_-]+/g,' ').trim()),track:Number(match[2]),song:match[3].replace(/[_-]+/g,' ').trim()};
-  }
-  return {album:'Grand Element',track:0,song:base.replace(/[_-]+/g,' ').trim() || 'Track'};
-}
-function albumRank(url){
-  const album = albumNameFromURL(url).toLowerCase();
-  const rank = ALBUM_ORDER.findIndex(item=>item.toLowerCase()===album);
-  return rank < 0 ? 999 : rank;
-}
-function orderedSort(a,b){
-  const albumDifference = albumRank(a)-albumRank(b);
-  if(albumDifference) return albumDifference;
-  const trackDifference = parseTrack(a).track-parseTrack(b).track;
-  return trackDifference || a.localeCompare(b);
-}
+const {fileName,stripExtension,cleanAlbumName,isStationID,albumNameFromURL,parseTrack,albumRank,orderedSort}=window.GEOfflineCore;
 function isCore(url){ return CORE_ALBUMS.some(name=>name.toLowerCase()===albumNameFromURL(url).toLowerCase()); }
 function isSingleFile(url){ return /\/Grand Element - Singles\//i.test(decodeURI(String(url||''))); }
 function isFeaturedSingle(url){
@@ -1944,54 +1912,10 @@ function discoverOfflineMediaFromCaches(){
   return offlineScanTask;
 }
 async function scanOfflineMedia(){
-  const songs=new Set();
-  const stations=new Set();
-  try{
-    const names=await caches.keys();
-    for(const name of names){
-      let cache;
-      try{ cache=await caches.open(name); }catch(_e){ continue; }
-      let keys=[];
-      try{ keys=await cache.keys(); }catch(_e){ continue; }
-
-      for(const request of keys){
-        let parsed;
-        try{ parsed=new URL(request.url); }catch(_e){ continue; }
-
-        // Cache Storage is shared only inside the same browser + origin.
-        if(parsed.origin!==location.origin) continue;
-
-        let path;try{path=decodeURIComponent(parsed.pathname).replace(/^\/+/, '');}catch(_){continue;}
-        if(!/^ge-music\/(?:music|clips)\//i.test(path)||!/\.(mp3|m4a|ogg|wav)$/i.test(path))continue;
-        try{
-          const response=await cache.match(request,{ignoreVary:true});
-          if(!response?.ok||response.status!==200||/text\/|json|image\/|video\//i.test(response.headers.get('content-type')||''))continue;
-          const length=Number(response.headers.get('content-length'));
-          const size=(await response.blob()).size;
-          if(size<=128||(length>0&&length!==size&&!response.headers.get('content-encoding')))continue;
-        }catch(_){continue;}
-        parsed.search='';parsed.hash='';
-
-        if(path.toLowerCase().startsWith('ge-music/clips/')){
-          if(/GE Station Identification/i.test(decodeURIComponent(request.url))){
-            stations.add(parsed.href);
-          }
-          continue;
-        }
-
-        if(!path.toLowerCase().startsWith('ge-music/music/')) continue;
-        // Include downloaded Singles in the offline catalog.
-        if(isStationID(request.url)) continue;
-        songs.add(parsed.href);
-      }
-    }
-  }catch(_e){}
-
-  offlineAvailability.songs=songs;
-  offlineAvailability.stations=stations;
-  offlineScanReady=true;
-  saveOfflineAvailability();
-  return {songs:[...songs].sort(orderedSort),stations:[...stations]};
+  const {songs,stations}=await window.GEOfflineCore.scan();
+  offlineAvailability.songs=new Set(songs);
+  offlineAvailability.stations=new Set(stations);
+  offlineScanReady=true;saveOfflineAvailability();return {songs,stations};
 }
 
 // Personal song selections do not affect the shared live Bangers station.
@@ -2948,15 +2872,24 @@ function startStaticRadio({deferPlay=false,userGesture=false}={}){
   }
  });
 }
-function radio2PlayCurrent({forceReload=false,userGesture=false}={}){
+// The master clock is used only when tuning in. An already selected master
+// recording advances only on its native ended event, never at a clock boundary.
+function radio2PlaybackSlot(advance=false){
+  if(radio2.kind!=='master'||radio2.index<0)return radio2Current();
+  const tracks=radio2.program?.tracks;
+  if(!tracks?.length)return null;
+  const index=advance?(radio2.index+1)%tracks.length:radio2.index;
+  return {track:tracks[index],index,seconds:advance?0:Math.max(0,Number(audio.currentTime)||0)};
+}
+function radio2PlayCurrent({forceReload=false,userGesture=false,advance=false}={}){
   if(!radio2.active||!state.live||!liveState.wantedPlayback||navigator.onLine===false||window.GEGate?.isExpiredLocked?.()||window.GEIAmStudio?.isRadioSuspended?.())return;
   if(radio2.retryTimer){clearTimeout(radio2.retryTimer);radio2.retryTimer=0;}
-  const slot=radio2Current();
+  const slot=radio2PlaybackSlot(advance);
   if(!slot||!radio2ValidTrack(slot.track)){
     setLiveStatus('RADIO 2 · UNAVAILABLE');return;
   }
   const url=new URL(slot.track.url,location.origin).href;
-  const changed=forceReload||!!audio.error||url!==radio2.url||radio2.index!==slot.index||audio.src!==url;
+  const changed=advance||forceReload||!!audio.error||url!==radio2.url||radio2.index!==slot.index||audio.src!==url;
   if(changed){
     invalidateRadio2Play();
     lastRadio2Time=NaN;observedRadio2Progress=false;liveState.signalReady=false;
@@ -2966,6 +2899,7 @@ function radio2PlayCurrent({forceReload=false,userGesture=false}={}){
     liveState.internalReset=true;
     try{audio.pause();}catch(_e){}
     delete audio.dataset.geRadioNativeNoCors;
+    if(radio2.kind==='master')audio.dataset.geRadioTransition='1';else delete audio.dataset.geRadioTransition;
     audio.autoplay=false;audio.preload='auto';audio.crossOrigin='anonymous';
     audio.muted=false;audio.defaultMuted=false;audio.volume=desiredPlaybackVolume(url);
     audio.src=url;
@@ -2975,15 +2909,17 @@ function radio2PlayCurrent({forceReload=false,userGesture=false}={}){
     const seek=()=>{
       if(!radio2.active||audio.src!==requestedURL)return;
       try{
-        const max=Math.max(0,Number(slot.track.duration_ms)/1000-.35);
-        audio.currentTime=Math.min(offsetSeconds,max);
+        // Master playback uses the real decoded duration, never trims its end.
+        const duration=Number(audio.duration);
+        const max=Number.isFinite(duration)&&duration>0?duration:Number(slot.track.duration_ms)/1000;
+        audio.currentTime=Math.min(offsetSeconds,Math.max(0,max));
       }catch(_e){}
     };
     if(audio.readyState>=1)seek();
     else audio.addEventListener('loadedmetadata',seek,{once:true});
-  }else if(!audio.paused&&observedRadio2Progress&&!audio.seeking&&audio.readyState>=1&&Math.abs((Number(audio.currentTime)||0)-slot.seconds)>7){
+  }else if(radio2.kind!=='master'&&!audio.paused&&observedRadio2Progress&&!audio.seeking&&audio.readyState>=1&&Math.abs((Number(audio.currentTime)||0)-slot.seconds)>7){
     // This is a synchronized radio clock, not a personal playlist.
-    try{audio.currentTime=Math.min(slot.seconds,Number(slot.track.duration_ms)/1000-.35);}catch(_e){}
+    try{audio.currentTime=Math.min(slot.seconds,Number(audio.duration)||Number(slot.track.duration_ms)/1000);}catch(_e){}
   }
   requestRadio2NativePlay(userGesture);
   // Metadata, prefetch and visual work follow the native play request.
@@ -3050,6 +2986,8 @@ async function switchToRadio2(reason='radio1_unavailable'){
   }
 }
 function resetRadio2(){
+  delete audio.dataset.geRadioTransition;
+  window.GEAudioGain?.syncTrackEnvelope?.();
   invalidateRadio2Play();
   clearRadioAlbumPreload();
   if(radio2.retryTimer)clearTimeout(radio2.retryTimer);
@@ -4507,36 +4445,34 @@ async function advanceFromEnded(){
   }
   await playURL(next.url,{record:next.record,backgroundChange:true});
 }
-function nextTrack(userAction=false){
-  if(offlinePlaybackMode()&&geInlineMusicActive){startSavedPlayer('next');return;}
-  if(geInlineMusicActive){geInlineMusicSend('next');return;}
-  if(userAction&&!offlinePlaybackMode()&&!geOwnerDemoEnabled()){
-    startPlayerPlaylist();return;
+// Every physical button, Ship proxy, gesture and Media Session action uses
+// the same navigation policy. A live station is not a personal queue.
+function trackNavigationBlock(){
+  if(state.live||state.livePreparing)return 'LIVE RADIO · song order is automatic';
+  if(offlinePlaybackMode()){
+    return window.GEOffline?.isActive?.()?'':'OFFLINE · no activated saved music';
   }
-  if(!geOwnerDemoEnabled()&&!(offlinePlaybackMode()&&window.GEOffline?.isActive?.())){
-    if(userAction)startMainMusicLibrary('next');
-    return; // Lock-screen actions use the same protected music queue.
-  }
-  if(state.live||state.livePreparing) exitLiveMode('LIVE ended. Manual playback selected.');
-  state.pendingAfterStation=null;
-  const next=state.shuffle?nextShuffle():{url:nextSequential(1),record:false};
-  playURL(next.url,{record:next.record,backgroundChange:true,userAction});
+  if(window.GEGate?.isExpiredLocked?.())return 'Access required';
+  if(window.GEIAmStudio?.isRadioSuspended?.())return 'Studio is active';
+  return '';
 }
-function previousTrack(userAction=false){
-  if(offlinePlaybackMode()&&geInlineMusicActive){startSavedPlayer('previous');return;}
-  if(geInlineMusicActive){geInlineMusicSend('previous');return;}
-  if(userAction&&!offlinePlaybackMode()&&!geOwnerDemoEnabled()){
-    startPlayerPlaylist();return;
-  }
-  if(!geOwnerDemoEnabled()&&!(offlinePlaybackMode()&&window.GEOffline?.isActive?.())){
-    if(userAction)startMainMusicLibrary('previous');
-    return;
-  }
-  if(state.live||state.livePreparing) exitLiveMode('LIVE ended. Manual playback selected.');
+function requestTrackNavigation(direction,userAction=false,notify=setStatus){
+  const blocked=trackNavigationBlock();
+  if(blocked){notify(blocked);return false;}
+  if(offlinePlaybackMode())return startSavedPlayer(direction);
+  if(geInlineMusicActive){geInlineMusicSend(direction);return true;}
+  if(userAction&&!geOwnerDemoEnabled())return startPlayerPlaylist();
+  if(!geOwnerDemoEnabled())return false;
   state.pendingAfterStation=null;
-  const url=state.shuffle?previousShuffle():nextSequential(-1);
-  if(url) playURL(url,{record:false,backgroundChange:true,userAction});
+  const previous=direction==='previous';
+  const next=previous?{url:state.shuffle?previousShuffle():nextSequential(-1),record:false}:
+    state.shuffle?nextShuffle():{url:nextSequential(1),record:false};
+  if(!next?.url){notify('No playable song available');return false;}
+  void playURL(next.url,{record:next.record,backgroundChange:true,userAction});
+  return true;
 }
+function nextTrack(userAction=false){return requestTrackNavigation('next',userAction);}
+function previousTrack(userAction=false){return requestTrackNavigation('previous',userAction);}
 
 
 async function loadMusicManifest(forceFresh=false){
@@ -4906,11 +4842,9 @@ function startSavedPlayer(direction='play'){
     if(!loaded){geOfflineChosenQueue=[];state.upNext=[];state.history=[];state.historyPos=-1;state.shufflePlayed.clear();}
     const saved=loaded?allowedCatalog():all;
     const catalog=saved.length?saved:all;
-    const index=catalog.findIndex(url=>canonicalSongPath(url)===selected);
+    const current=catalog.find(url=>canonicalSongPath(url)===selected)||'';
     const first=state.shuffle&&loaded?(direction==='previous'?previousShuffle():nextShuffle().url):
-      direction==='next'&&loaded?catalog[(index+1+catalog.length)%catalog.length]:
-      direction==='previous'&&loaded?catalog[(index-1+catalog.length)%catalog.length]:
-      state.shuffle?catalog[Math.floor(Math.random()*catalog.length)]:catalog[0];
+      window.GEOfflineCore.select(catalog,loaded?current:'',direction,{shuffle:state.shuffle});
     if(!first)return false;
     state.catalog=all;
     window.GEBackgrounds?.startOfflineBackgroundTwo?.();
@@ -5344,7 +5278,7 @@ setInterval(()=>{
     void switchToRadio2('radio1_stopped_advancing');
 },5000);
 audio.addEventListener('ended',()=>{
-  if(radio2.active){radio2PlayCurrent();return;}
+  if(radio2.active){radio2PlayCurrent({advance:radio2.kind==='master'});return;}
   if(state.live){reconnectLiveStream();return;}
   advanceFromEnded();
 });
@@ -5495,6 +5429,7 @@ window.addEventListener('online',()=>{
 // a control explicitly selecting personal music, navigation, Gate or STOP.
 // An automatic load cannot manufacture Safari's required user gesture.
 function recoverRadioGesture(event){
+  if(event.target?.closest?.('.ge-language-dialog'))return; // handled by the actual close action
   if(event.type==='touchend'&&window.GESunTouch?.multi())return;
   if(!event.isTrusted||!GE_STATIC_RADIO_PRIMARY||!state.live||!liveState.wantedPlayback||
      recentUserPause()||window.GEGate?.isExpiredLocked?.()||
@@ -5510,6 +5445,21 @@ function recoverRadioGesture(event){
   if(!radio2.active||!radio2.url)return;
   void requestRadioStart({userGesture:true});
 }
+// Called synchronously by the shared language dialog on a real dismissal.
+// Do not toggle a playing Radio, restart a stopped station, or unlock Gate.
+function radioLanguageActivationAllowed(trusted,offline,selected,wanted,pausedByUser,blocked,studio,personal,confirmed){
+  return trusted&&!offline&&selected&&wanted&&!pausedByUser&&!blocked&&!studio&&!personal&&!confirmed;
+}
+window.GERadioLanguageDismissed=event=>{
+  if(!radioLanguageActivationAllowed(event?.isTrusted===true,offlinePlaybackMode(),
+      !!(state.live||state.livePreparing),liveState.wantedPlayback,recentUserPause(),
+      !!window.GEGate?.isExpiredLocked?.(),!!window.GEIAmStudio?.isRadioSuspended?.(),
+      geInlineMusicActive,radioTransportConfirmed()))return false;
+  // The program is prefetched at boot. If the source is ready, play() is
+  // invoked in this SAME user gesture, not after a timer or fetch.
+  void requestRadioStart({userGesture:true});
+  return true;
+};
 window.addEventListener('click',recoverRadioGesture,{capture:true,passive:true});
 window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:true});
 
@@ -5537,6 +5487,12 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function reflect(){
     setPressed(buttons.off,bg.off); setPressed(buttons.per,bg.perSong); setPressed(buttons.shuffle,bg.shuffle); setPressed(buttons.auto,bg.auto);
+    const backgroundButton=$('geBgQuickOptions');
+    if(backgroundButton){
+      backgroundButton.dataset.backgroundEnabled=String(!bg.off);
+      backgroundButton.setAttribute('aria-label',bg.off?'Background options · OFF':'Background options · ON');
+      backgroundButton.title=bg.off?'Background OFF · options':'Background ON · options';
+    }
     document.body.classList.toggle('ge-bg-fit',bg.fit);
     document.body.classList.toggle('ge-bg-hidden',bg.off);
     if(buttons.fit){
@@ -5706,6 +5662,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     reloadFiles:async(files=null)=>{ await loadFiles(true,files); return bg.files.slice(); },
     resetDefaults
   };
+  reflect();
   loadFiles(false);
   window.addEventListener('offline',()=>{void loadFiles(false)});
   window.addEventListener('online',()=>{void loadFiles(false)});
@@ -10638,7 +10595,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261209-installed-update"></script>
-<script defer src="./ge-music-v5.js?v=20261209-installed-update"></script>
+<script defer src="./ge-music-v5.js?v=20261209-offline-profiles"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -10786,10 +10743,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   function syncControls(){
     const title=document.getElementById('titleBtn');
     document.getElementById('geSunTouchTrack').textContent=title?.textContent||'';
+    const radioSelected=state.live||state.livePreparing;
     const actual=document.getElementById('playBtn');
     const button=controls.querySelector('[data-sun-action="play"]');
-    const playing=actual?.getAttribute('aria-pressed')==='true';
-    button.textContent=playing?'Ⅱ':'▶';button.setAttribute('aria-label',playing?'Pause music':'Play music');
+    const playing=radioSelected?radioTransportConfirmed():actual?.getAttribute('aria-pressed')==='true';
+    button.textContent=playing?'Ⅱ':'▶';button.setAttribute('aria-label',radioSelected?(playing?'Stop Radio':'Start Radio'):(playing?'Pause music':'Play music'));
   }
   function showControls(){syncControls();controls.hidden=false;clearTimeout(controlTimer);controlTimer=setTimeout(hideControls,6000);}
   function showHelp(){
@@ -10828,16 +10786,17 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
       feedback(name==='backgroundNext'?'Next background':'Previous background');
     }
     if(name==='volumeUp'||name==='volumeDown')volume(name==='volumeUp'?.1:-.1);
-    if(name==='previous'||name==='next'||name==='play'){
-      document.getElementById(({previous:'prevBtn',next:'nextBtn',play:'playBtn'})[name])?.click();
-      if(name!=='play')setTimeout(()=>{if(active())feedback(document.getElementById('titleBtn')?.textContent||'');},200);
+    if(name==='previous'||name==='next'){
+      requestTrackNavigation(name,true,feedback);
+    }else if(name==='play'){
+      document.getElementById(state.live||state.livePreparing?'liveBtn':'playBtn')?.click();
     }
     if(!controls.hidden)showControls();
     window.GEHUD?.sunActivity();
   }
   controls.addEventListener('click',e=>{const button=e.target.closest('[data-sun-action]');if(button)action(button.dataset.sunAction);});
   new MutationObserver(()=>{if(!active())dismiss();else if(!controls.hidden)syncControls();}).observe(document.body,{attributes:true,attributeFilter:['class']});
-  for(const id of ['titleBtn','playBtn']){const el=document.getElementById(id);if(el)new MutationObserver(()=>{if(!controls.hidden)syncControls();}).observe(el,{attributes:true,attributeFilter:['aria-pressed'],childList:true,characterData:true,subtree:true});}
+  for(const id of ['titleBtn','playBtn','liveBtn']){const el=document.getElementById(id);if(el)new MutationObserver(()=>{if(!controls.hidden)syncControls();}).observe(el,{attributes:true,attributeFilter:['aria-pressed'],childList:true,characterData:true,subtree:true});}
   window.GESunTouch={centered,dismiss,multi:()=>!!gesture&&gesture.max>1};
   function surface(e){return e.target.closest?.('#hudTap,#geFloatingSun');}
   document.addEventListener('touchstart',e=>{
@@ -11175,7 +11134,6 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   const setOpen=open=>{
     document.body.classList.toggle('ge-bg-options-open',!!open);
     options.setAttribute('aria-expanded',String(!!open));
-    options.setAttribute('aria-pressed',String(!!open));
   };
   options.addEventListener('click',()=>{
     setOpen(!document.body.classList.contains('ge-bg-options-open'));
@@ -11187,10 +11145,10 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 })();
 </script>
-<script defer src="../ge-accessibility.js?v=20261203-qr-no-prompt"></script>
+<script defer src="../ge-accessibility.js?v=20261209-radio-language-activation"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261205-offline-hud" data-ge-css="layout">
+<link rel="stylesheet" href="./radio-layout.css?v=20261209-background-state" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261128-radio54-shared-effects" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">
@@ -11243,7 +11201,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261129-complete-recordings"></script>
+<script defer src="./offline-manager.js?v=20261209-lite-v2"></script>
 
 
 
