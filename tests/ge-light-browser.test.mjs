@@ -13,7 +13,7 @@ assert.ok(bytes<50000,'light first-load payload budget: 50 KB');
 assert.doesNotMatch(html,/<(?:script|iframe|canvas|video|audio|object|embed)\b/i);
 assert.doesNotMatch(html,/animation\s*:|transition\s*:|filter\s*:|@import\b|url\(/i);
 assert.equal((html.match(/<img\b/g)||[]).length,1);
-assert.match(full,/id="geLightLink" href="\.\/light\/"/);
+assert.doesNotMatch(full,/id="geLightLink"|href="\.\/light\/"|#geLightLink/,'GE LIGHT must not be a homepage control');
 assert.match(html,/href="\.\.\/radio\/"[\s\S]*href="\.\.\/"/);
 const server=createServer(async(req,res)=>{
  try{
