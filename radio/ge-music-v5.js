@@ -1478,7 +1478,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  max-height:min(38dvh,246px);overflow-y:auto;overflow-x:hidden;
  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 }
-.geOfflineChoices[hidden],.geOfflineLibrary[hidden],.geOfflineSetup[hidden]{display:none!important}
+.geOfflineChoices[hidden],.geOfflineLibrary[hidden],.geOfflineSetup[hidden],.geOfflineOpenLite[hidden]{display:none!important}
 .geOfflineSetup{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px;min-width:0}
 .geOfflineSetup p{grid-column:1/-1;margin:0;color:#e1f2ff;font:600 12px/1.3 system-ui}
 .geOfflineSetup button{min-height:40px;font-size:12px;padding:4px;white-space:normal}
@@ -1506,7 +1506,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineChoices:has(.geOfflineLibrary:not([hidden])) > :not(.geOfflineLibrary){display:none}
 .geOfflineLibraryHead{position:sticky;top:0;z-index:1;background:#08263e;padding:2px 0}
 
-.geOfflineChoices > button{min-width:0;min-height:47px;font-size:clamp(11px,3vw,14px);
+.geOfflineProfile{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.geOfflineProfile button{min-height:32px;padding:3px 6px;font-size:12px;line-height:1.1;background:#103c5d;border:1px solid #8dc9ec}
+.geOfflineProfile button[aria-pressed="true"]{background:#126eaa;border-color:#e4f9ff}
+.geOfflineChoices > button{min-width:0;min-height:43px;font-size:clamp(11px,3vw,14px);
  background:#103c5d;border:1px solid #8dc9ec}
 .geOfflineChoices > button[aria-pressed="true"]{background:#126eaa;border-color:#e4f9ff}
 .geOfflinePlaylistRow{grid-column:1/-1;display:flex;gap:8px;flex-direction:column;font-size:12px;color:#d8ecf9}
@@ -1589,6 +1592,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
   <progress class="geOfflineProgress" value="0" max="100" aria-label="Offline download progress"></progress>
   <div class="geOfflineChoices" id="geOfflineChoices" role="group" aria-label="Start an offline download" hidden>
+   <div class="geOfflineProfile" role="group" aria-label="Offline player type"><button type="button" data-ge-profile="full" aria-pressed="true">FULL</button><button type="button" data-ge-profile="lite" aria-pressed="false">LITE</button></div>
    <p class="geOfflineStorageContext"></p>
    <section class="geOfflineSetup" aria-label="iPhone offline setup" hidden>
     <p class="geOfflineSetupText" role="status">Install first. Download once.<br>Safari and Home Screen downloads are separate.</p>
@@ -1600,6 +1604,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
    <button type="button" data-ge-offline="playlist">PLAYLIST</button>
    <button type="button" data-ge-offline="update">UPDATE MISSING</button>
+   <button type="button" class="geOfflineOpenLite" hidden>OPEN LITE</button>
    <button type="button" class="geOfflineListBtn" aria-expanded="false">SAVED FILES</button>
    <button type="button" class="geOfflineRemoveAll">REMOVE ALL FILES</button>
    <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div><button type="button" class="geOfflineRefreshRecordings">REFRESH SAVED RECORDINGS</button></details></section>
@@ -3235,6 +3240,22 @@ const offlineStop=el('.geOfflineStop');
 const offlineProgress=el('.geOfflineProgress');
 const offlineToggle=el('.geOfflineDockToggle');
 const offlineChoices=el('.geOfflineChoices');
+let offlineProfile=window.GEOfflineCore?.preference?.()||'full';
+function syncOfflineProfile(){
+ for(const button of root.querySelectorAll('[data-ge-profile]')){
+  button.setAttribute('aria-pressed',String(button.dataset.geProfile===offlineProfile));
+  button.disabled=offlineBusy||!!window.GEOfflineDownloads?.isBusy?.();
+ }
+ el('.geOfflineOpenLite').hidden=!(offlineProfile==='lite'&&window.GEOfflineDownloads?.planProfile?.()==='lite'&&window.GEOfflineDownloads?.status?.().state==='ready');
+}
+for(const button of root.querySelectorAll('[data-ge-profile]'))button.addEventListener('click',()=>{
+ if(offlineBusy||window.GEOfflineDownloads?.isBusy?.())return;
+ offlineProfile=window.GEOfflineCore.setPreference(button.dataset.geProfile);syncOfflineProfile();
+});
+el('.geOfflineOpenLite').addEventListener('click',()=>{
+ if(!offlineBusy&&window.GEOfflineDownloads?.planProfile?.()==='lite'&&window.GEOfflineDownloads?.status?.().state==='ready')location.assign('./lite.html?ge_offline=1');
+});
+syncOfflineProfile();
 const offlineSetup=el('.geOfflineSetup');
 let safariChoiceAccepted=false,setupRequest=null;
 function appleMobile(nav=navigator){
@@ -3259,7 +3280,7 @@ el('.geOfflineSetupBack').addEventListener('click',()=>{
 });
 el('.geOfflineStaySafari').addEventListener('click',()=>{
  const request=setupRequest;safariChoiceAccepted=true;resetOfflineSetup();
- if(request)void offlineDownload(request.mode,request.paths);
+ if(request)void offlineDownload(request.mode,request.paths,request.profile);
 });
 function setOfflineMessage(message){
  offlineStatus.textContent=String(message);
@@ -3288,7 +3309,7 @@ function showOfflineChoices(open){
  const visible=Boolean(open);
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
- if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();fillOfflinePlaylists();}
+ if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();fillOfflinePlaylists();syncOfflineProfile();}
  else{resetOfflineSetup();el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){
@@ -3322,7 +3343,7 @@ async function offlineCheck(){
   if(offlineBusy||engine.isBusy()||offlineMessageHold)return;
   setOfflineProgress(result.ready?100:result.percent);
   setOfflineMessage(result.ready?'READY FOR AIRPLANE MODE':
-   result.partial?'PARTIAL · UPDATE MISSING':'NOT READY · TAP OFFLINE');
+   result.partial?'PARTIAL · UPDATE MISSING':'NOT READY · TAP OFFLINE');syncOfflineProfile();
  }catch(_){if(!offlineMessageHold)setOfflineMessage('NOT READY · RECONNECT TO REPAIR')}
 }
 function offlineProgressUpdate(event){
@@ -3332,7 +3353,7 @@ function offlineProgressUpdate(event){
  else if(event.phase==='verifying'||event.phase==='checking')setOfflineMessage('VERIFYING…');
  else if(event.phase==='error')setOfflineMessage(event.message||'DOWNLOAD INTERRUPTED');
 }
-async function offlineDownload(mode=offlineChoice,requestedPaths=null){
+async function offlineDownload(mode=offlineChoice,requestedPaths=null,profile=offlineProfile){
  if(offlineBusy||window.GEOfflineDownloads?.isBusy?.())return;
  const engine=window.GEOfflineDownloads;
  if(!engine){setOfflineMessage('OFFLINE UNAVAILABLE · RECONNECT');return}
@@ -3346,11 +3367,11 @@ async function offlineDownload(mode=offlineChoice,requestedPaths=null){
  }
  if(offlineMode()){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
  if(needsAppleSetup()){
-  setupRequest={mode,paths:[...paths]};offlineSetup.hidden=false;
+  setupRequest={mode,paths:[...paths],profile};offlineSetup.hidden=false;
   el('.geOfflineInstallFirst').focus({preventScroll:true});return;
  }
  if(!engine.canDownload()){
-  offlineResumeAfterAccess=true;offlinePendingRequest={mode,paths:[...paths]};offlineMessageHold=true;
+  offlineResumeAfterAccess=true;offlinePendingRequest={mode,paths:[...paths],profile};offlineMessageHold=true;
   setOfflineMessage('OFFLINE PERMISSION REQUIRED · ENTER CODE · '+(mode==='all'?'ALL MUSIC':mode==='update'?'UPDATE MISSING':paths.length+' SONGS QUEUED'));
   openCodeEntry();return;
  }
@@ -3360,7 +3381,7 @@ async function offlineDownload(mode=offlineChoice,requestedPaths=null){
  offlineStop.hidden=false;
  setOfflineProgress(0);setOfflineMessage('PREPARING…');
  try{
-  const result=await engine.save({mode,paths,onProgress:offlineProgressUpdate});
+  const result=await engine.save({mode,paths,profile,onProgress:offlineProgressUpdate});
   if(result.error)setOfflineMessage(result.message||'DOWNLOAD NOT READY');
   else{
    setOfflineProgress(result.ready?100:result.percent);
@@ -3368,7 +3389,7 @@ async function offlineDownload(mode=offlineChoice,requestedPaths=null){
     'PARTIAL · '+(result.message||'TAP OFFLINE → UPDATE MISSING'));
   }
  }catch(error){setOfflineMessage('DOWNLOAD INTERRUPTED · '+String(error?.message||error).slice(0,85))}
- finally{offlineBusy=false;offlineStop.hidden=true}
+ finally{offlineBusy=false;offlineStop.hidden=true;syncOfflineProfile();if(window.GEOfflineDownloads?.status?.().state==='ready'&&profile==='lite')showOfflineChoices(true)}
 }
 const offlineLibrary=el('.geOfflineLibrary');
 let inventoryBusy=false;
@@ -3510,7 +3531,7 @@ function resumeRequestedOffline(){
  if(!window.GEOfflineDownloads?.canDownload?.())return;
  const request=offlinePendingRequest;
  offlineResumeAfterAccess=false;offlinePendingRequest=null;
- void offlineDownload(request.mode,request.paths);
+ void offlineDownload(request.mode,request.paths,request.profile);
 }
 window.addEventListener('ge-access-experience-updated',resumeRequestedOffline);
 window.addEventListener('ge-vault-music-access-updated',resumeRequestedOffline);
