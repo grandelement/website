@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.05-hud-controls-v46';
+const VERSION='2026.12.09-installed-update-v47';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -238,16 +238,8 @@ async function rangeResponse(request,response){
 }
 async function navigation(request){
  const url=new URL(request.url),path=url.pathname;
- // Existing iPhone Home Screen icons sometimes launch offline-home.html.
- // Open the actual cached Radio player without a redirect or timer.
- // Installed offline-home launchers use the verified cached Radio first,
- // even if Safari falsely reports online. But ge_home=1 also links from the public website. Always
- // attempt the current GitHub Pages HTML when online instead of returning
- // a months-old offline shell on every homepage click.
- if(path.endsWith('/radio/offline-home.html')||(url.searchParams.has('ge_home')&&self.navigator?.onLine===false)){
-  const saved=await savedIndex(self.navigator?.onLine===false||path.endsWith('/radio/offline-home.html'));
-  if(saved.ok)return saved;
- }
+ // Every installed entry point checks the network when connected.
+ // The same verified cached Radio remains the offline fallback.
  if(!path.endsWith('/radio/')&&!path.endsWith('/radio/index.html')&&!path.endsWith('/radio/offline-home.html')){
   if(self.navigator?.onLine===false)return await cached(request)||new Response('Page not saved offline',{status:503});
   try{

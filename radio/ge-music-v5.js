@@ -1481,7 +1481,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
  max-height:min(38dvh,246px);overflow-y:auto;overflow-x:hidden;
  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 }
-.geOfflineChoices[hidden],.geOfflineLibrary[hidden]{display:none!important}
+.geOfflineChoices[hidden],.geOfflineLibrary[hidden],.geOfflineSetup[hidden]{display:none!important}
+.geOfflineSetup{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px;min-width:0}
+.geOfflineSetup p{grid-column:1/-1;margin:0;color:#e1f2ff;font:600 12px/1.3 system-ui}
+.geOfflineSetup button{min-height:40px;font-size:12px;padding:4px;white-space:normal}
+.geOfflineSetup button[hidden]{display:none!important}
+.geOfflineChoices:has(.geOfflineSetup:not([hidden])){max-height:min(55dvh,310px)}
+.geOfflineChoices:has(.geOfflineSetup:not([hidden])) > :not(.geOfflineSetup){display:none!important}
+.geOfflineStorageContext{grid-column:1/-1;color:#b5d3e4;font:600 11px/1.2 system-ui;margin:0}
+.geOfflineRefreshRecordings{min-height:36px;font-size:12px}
 .geOfflineLibrary{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .geOfflineLibraryHead,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
 .geOfflineLibraryHead strong,.geOfflineFileName{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -1584,13 +1592,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
   <progress class="geOfflineProgress" value="0" max="100" aria-label="Offline download progress"></progress>
   <div class="geOfflineChoices" id="geOfflineChoices" role="group" aria-label="Start an offline download" hidden>
+   <p class="geOfflineStorageContext"></p>
+   <section class="geOfflineSetup" aria-label="iPhone offline setup" hidden>
+    <p class="geOfflineSetupText" role="status">Install first. Download once.<br>Safari and Home Screen downloads are separate.</p>
+    <button type="button" class="geOfflineInstallFirst">INSTALL FIRST</button>
+    <button type="button" class="geOfflineStaySafari">CONTINUE IN SAFARI</button>
+    <button type="button" class="geOfflineSetupBack" hidden>BACK</button>
+   </section>
    <button type="button" data-ge-offline="all">ALL MUSIC</button>
    <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
    <button type="button" data-ge-offline="playlist">PLAYLIST</button>
    <button type="button" data-ge-offline="update">UPDATE MISSING</button>
    <button type="button" class="geOfflineListBtn" aria-expanded="false">SAVED FILES</button>
    <button type="button" class="geOfflineRemoveAll">REMOVE ALL FILES</button>
-   <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div></details></section>
+   <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div><button type="button" class="geOfflineRefreshRecordings">REFRESH SAVED RECORDINGS</button></details></section>
    <label class="geOfflinePlaylistRow" hidden>Choose playlist<select class="geOfflinePlaylist" aria-label="Playlist to download"></select></label>
   </div>
  </section>
@@ -3223,6 +3238,32 @@ const offlineStop=el('.geOfflineStop');
 const offlineProgress=el('.geOfflineProgress');
 const offlineToggle=el('.geOfflineDockToggle');
 const offlineChoices=el('.geOfflineChoices');
+const offlineSetup=el('.geOfflineSetup');
+let safariChoiceAccepted=false,setupRequest=null;
+function appleMobile(nav=navigator){
+ return /iPhone|iPad|iPod/i.test(nav.userAgent||'')||(nav.platform==='MacIntel'&&nav.maxTouchPoints>1);
+}
+function storageContext(){
+ const installed=window.GEOfflineDownloads?.installed?.()??(navigator.standalone===true||window.matchMedia?.('(display-mode: standalone)')?.matches===true);
+ return installed?'Home Screen app':appleMobile()?'Safari / browser':'This browser';
+}
+function needsAppleSetup(){return appleMobile()&&storageContext()!=='Home Screen app'&&!safariChoiceAccepted;}
+function resetOfflineSetup(){
+ setupRequest=null;offlineSetup.hidden=true;
+ el('.geOfflineSetupBack').hidden=true;el('.geOfflineInstallFirst').hidden=false;el('.geOfflineStaySafari').hidden=false;
+ el('.geOfflineSetupText').textContent='Install first. Download once. Safari and Home Screen downloads are separate.';
+}
+el('.geOfflineInstallFirst').addEventListener('click',()=>{
+ el('.geOfflineSetupText').textContent='In Safari: Share → Add to Home Screen → Open as Web App ON → Add. Open GE from your Home Screen, then download.';
+ el('.geOfflineInstallFirst').hidden=true;el('.geOfflineStaySafari').hidden=true;el('.geOfflineSetupBack').hidden=false;
+});
+el('.geOfflineSetupBack').addEventListener('click',()=>{
+ const request=setupRequest;resetOfflineSetup();if(request){setupRequest=request;offlineSetup.hidden=false;}
+});
+el('.geOfflineStaySafari').addEventListener('click',()=>{
+ const request=setupRequest;safariChoiceAccepted=true;resetOfflineSetup();
+ if(request)void offlineDownload(request.mode,request.paths);
+});
 function setOfflineMessage(message){
  offlineStatus.textContent=String(message);
  offlineStatus.title=String(message);
@@ -3250,8 +3291,8 @@ function showOfflineChoices(open){
  const visible=Boolean(open);
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
- if(visible)fillOfflinePlaylists();
- else{el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
+ if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();fillOfflinePlaylists();}
+ else{resetOfflineSetup();el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){
  if(!offlineResumeAfterAccess)offlineMessageHold=false;
@@ -3307,6 +3348,10 @@ async function offlineDownload(mode=offlineChoice,requestedPaths=null){
   return;
  }
  if(offlineMode()){setOfflineMessage('OFFLINE · SAVED MUSIC ONLY');return}
+ if(needsAppleSetup()){
+  setupRequest={mode,paths:[...paths]};offlineSetup.hidden=false;
+  el('.geOfflineInstallFirst').focus({preventScroll:true});return;
+ }
  if(!engine.canDownload()){
   offlineResumeAfterAccess=true;offlinePendingRequest={mode,paths:[...paths]};offlineMessageHold=true;
   setOfflineMessage('OFFLINE PERMISSION REQUIRED · ENTER CODE · '+(mode==='all'?'ALL MUSIC':mode==='update'?'UPDATE MISSING':paths.length+' SONGS QUEUED'));
@@ -3340,7 +3385,7 @@ async function refreshOfflineLibrary(){
   const list=el('.geOfflineFiles');list.replaceChildren();
   const size=files.reduce((n,f)=>n+f.bytes,0);
   el('.geOfflineFileCount').textContent=files.length+' recordings · '+(scan?.copies??files.length)+' copies · '+(size/1048576).toFixed(1)+' MB'+(scan?.unknown?' + unknown size':'');
-  if(!files.length)list.append(elem('p','geOfflineEmpty','No saved songs on this browser.'));
+  if(!files.length)list.append(elem('p','geOfflineEmpty',storageContext()==='Home Screen app'&&appleMobile()?'No songs saved in this app. Safari downloads are separate.':'No saved songs in '+storageContext()+'.'));
   for(const file of files){
    const row=elem('div','geOfflineFileRow');row.setAttribute('role','listitem');
    const track=file.station?{title:file.path.split('/').pop(),album:'Station identification'}:details(file.path);
@@ -3362,6 +3407,19 @@ async function refreshOfflineLibrary(){
  }catch(error){libraryMessage('Could not read saved files: '+String(error?.message||error));}
 }
 const storageDetails=el('.geOfflineDiagnostics');
+el('.geOfflineRefreshRecordings').addEventListener('click',async()=>{
+ const engine=window.GEOfflineDownloads;
+ if(!engine?.reloadSaved||inventoryBusy||engine.isBusy())return;
+ if(!engine.canDownload()){engine.promptCode?.();libraryMessage('Enter an OFFLINE-enabled code to refresh recordings.');return;}
+ if(!confirm('Refresh the existing saved recordings? This can use substantial data.'))return;
+ inventoryBusy=true;
+ try{
+  const result=await engine.reloadSaved({onProgress:event=>libraryMessage('REFRESHING RECORDINGS · '+Math.min(100,event.percent||0)+'%')});
+  libraryMessage(result.error||result.stopped||result.failures?.length||result.skipped?result.message||'Recording refresh incomplete.':'Saved recordings refreshed.');
+  await refreshOfflineLibrary();void offlineCheck();
+ }catch(error){libraryMessage(String(error?.message||error));}
+ finally{inventoryBusy=false;}
+});
 storageDetails.addEventListener('toggle',async()=>{
  if(!storageDetails.open)return;
  const body=el('.geOfflineDiagnosticsBody'),engine=window.GEOfflineDownloads;
@@ -3686,9 +3744,10 @@ el('.geGetCode').addEventListener('click',()=>{
   button.dataset.updateAvailable=String(state.available);
   button.disabled=state.busy;
   button.textContent=state.busy?'UPDATING…':'UPDATE';
-  button.title=state.available?'New production version available · update website and saved music':'Update website and saved music';
+  if(!state.busy&&!status.textContent){status.textContent='GE '+(state.current?state.current.slice(0,8):'version unknown');status.hidden=false;}
+  button.title=(state.available?'New GE version available · ':'Update GE · ')+(state.current?'Installed '+state.current.slice(0,8):'Installed version unknown')+' · saved music kept';
   button.setAttribute('aria-label',button.title);
-  if(update.completed())show('UPDATE COMPLETE · Website and saved music checked.');
+  if(update.completed())show('GE UPDATED · Saved music kept.');
  });
  button.addEventListener('click',()=>{if(update)void update.update(show);else show('Update controller unavailable. Reopen Radio online.')});
  update?.start();

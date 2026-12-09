@@ -6,7 +6,7 @@ test('rainbow only for a confirmed different production revision',async()=>{
  const a='a'.repeat(40),b='b'.repeat(40);let remote=a,online=true,last;
  const storage=new Map(),window={localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},addEventListener(){}};
  const navigator={get onLine(){return online}};
- vm.runInNewContext(readFileSync('radio/website-update.js','utf8'),{window,navigator,location:{href:'https://example.test/radio/'},URL,AbortController,setTimeout,clearTimeout,fetch:async()=>new Response(JSON.stringify({revision:remote}),{headers:{'content-type':'application/json'}})});
+ vm.runInNewContext(readFileSync('radio/website-update.js','utf8'),{window,navigator,document:{querySelector:()=>({content:a})},location:{href:'https://example.test/radio/'},URL,AbortController,setTimeout,clearTimeout,fetch:async()=>new Response(JSON.stringify({revision:remote}),{headers:{'content-type':'application/json'}})});
  const engine=window.GEWebsiteUpdate;engine.subscribe(s=>last=s);
  await engine.check();assert.equal(last.available,false);
  await engine.check();assert.equal(last.available,false);
@@ -24,11 +24,15 @@ test('update is production-based, preserves data and is included in the offline 
  assert.match(readFileSync('radio/sw.js','utf8'),/\.\/website-update\.js/);
 });
 
-test('the one UPDATE button refreshes saved music and the saved songs precede optional diagnostics',()=>{
+test('framework UPDATE preserves music; explicit recording refresh remains available in saved files',()=>{
  const update=readFileSync('radio/website-update.js','utf8');
  const music=readFileSync('radio/ge-music-v5.js','utf8');
- assert.match(update,/await engine\.reloadSaved\(/);
- assert.match(update,/music\.failures\?\.length\|\|music\.skipped/);
+ assert.doesNotMatch(update,/await engine\.reloadSaved\(/);
+ assert.match(music,/await engine\.reloadSaved\(/);
+ assert.match(music,/result\.failures\?\.length\|\|result\.skipped/);
+ assert.match(readFileSync('radio/index.html','utf8'),/name="ge-release-revision" content="\{\{ site\.github\.build_revision \}\}"/);
+ assert.match(music,/needsAppleSetup\(\)/);
+ assert.match(music,/Safari and Home Screen downloads are separate/);
  assert.doesNotMatch(music,/geOfflineReload|RELOAD SAVED/);
  assert.ok(music.indexOf('class="geOfflineFiles"')<music.indexOf('class="geOfflineDiagnostics"'));
  const inventory=music.slice(music.indexOf('async function refreshOfflineLibrary()'),music.indexOf('const storageDetails='));
