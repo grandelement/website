@@ -401,6 +401,7 @@ body.arrange-mode *{user-select:none;-webkit-user-select:none;-webkit-touch-call
  #reflectionBubble.open{display:block}
 }
 body.hud-hidden #hudTap{display:block;z-index:30000;touch-action:manipulation}
+body.view-player.hud-hidden #hudTap{touch-action:none}
 @media(orientation:landscape){
  #shipRightControls #shipHideControl{position:relative!important;inset:auto!important;right:auto!important;top:auto!important;width:100%!important;height:100%!important;min-height:0!important;z-index:auto!important;padding:0 4px!important;border-radius:14px!important;background:rgba(3,24,45,.18)!important}
 }
@@ -2597,3 +2598,14 @@ body.view-player:not(.iam-studio-open) #bottomActions > button{
   font-size:var(--ge-radio-secondary-font)!important;
   line-height:1.15!important;
 }
+
+/* Hidden Player touch controls; use existing Sun and player controllers. */
+#geSunTouchControls[hidden],#geSunTouchNotice[hidden]{display:none}
+#geSunTouchControls{position:fixed;z-index:32001;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,390px);max-height:calc(100dvh - 24px);overflow:auto;text-align:center;color:white;padding:10px;border-radius:18px;background:rgba(0,9,24,.84);box-sizing:border-box}
+#geSunTouchTrack{font-size:16px;overflow-wrap:anywhere;margin-bottom:8px}
+.ge-sun-touch-buttons{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.ge-sun-touch-buttons button,#geSunTouchHelp button{min-width:56px;min-height:56px;border-radius:999px;border:1px solid #8faac8;color:#fff;background:#142843;font-size:26px;padding:6px 12px;touch-action:manipulation}
+.ge-sun-touch-buttons [data-sun-action=play]{min-width:72px;min-height:72px;font-size:32px}
+.ge-sun-touch-secondary{margin-top:8px;gap:6px}.ge-sun-touch-secondary button{font-size:15px;min-height:44px;min-width:44px}
+#geSunTouchNotice{position:fixed;z-index:32002;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-width:90vw;color:#fff;background:rgba(0,9,24,.9);font-size:18px;padding:10px 16px;border-radius:14px;pointer-events:none;text-align:center}
+#geSunTouchHelp{color:#fff;background:#07182d;border:1px solid #8faac8;border-radius:18px;max-width:min(90vw,420px);max-height:84vh;overflow:auto;padding:18px;box-sizing:border-box;font-size:16px;line-height:1.45}#geSunTouchHelp::backdrop{background:rgba(0,0,0,.65)}#geSunTouchHelp h2{font-size:21px}#geSunTouchHelp label{display:block;margin:12px 0}#geSunTouchHelp button{display:block;width:100%;font-size:18px}

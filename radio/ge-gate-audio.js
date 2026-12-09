@@ -7,6 +7,9 @@
   let ctx=null,pendingContext=null,source=null,trackGain=null,master=null,wet=null,dry=null,hasReverb=false;
   let spectrumAnalyser=null,spectrumRaw=null,spectrumError='';
   let scheduled=null,blocked=false,lastError='',pendingResume=null;
+  let listenerOutput=null,listenerVolume=1;
+  const LISTENER_VOLUME_KEY='GE_LISTENER_VOLUME_V1';
+  try{const saved=localStorage.getItem(LISTENER_VOLUME_KEY);if(saved!==null&&Number.isFinite(Number(saved)))listenerVolume=Math.max(0,Math.min(1,Number(saved)));}catch(_){} 
   const clamp=value=>Math.max(0,Math.min(1,Number(value)||0));
   const gateLocked=()=>!!window.GEGate?.isExpiredLocked?.();
 
@@ -83,7 +86,9 @@
         pendingResume=null;
         const output=created.createGain();output.gain.value=1;
         const dryBus=created.createGain();dryBus.gain.value=1;
-        dryBus.connect(output);output.connect(created.destination);
+        // Listener volume is independent of the protected Gate fade and station envelope.
+        const listener=created.createGain();listener.gain.value=listenerVolume;
+        dryBus.connect(output);output.connect(listener);listener.connect(created.destination);
         let wetBus=null,reverbReady=false,reverbInput=null;
         try{
           const filter=created.createBiquadFilter();filter.type='lowpass';
@@ -121,7 +126,7 @@
           spectrumError=String(error?.message||error);
         }
         ctx=created;pendingContext=null;source=elementSource;trackGain=perTrack;master=output;dry=dryBus;
-        wet=wetBus;hasReverb=reverbReady;lastError='';
+        wet=wetBus;listenerOutput=listener;hasReverb=reverbReady;lastError='';
       }catch(error){
         lastError='Listener Web Audio unavailable: '+String(error?.message||error);
         return false;
@@ -288,7 +293,16 @@
       return {bins:spectrumRaw,fftSize:spectrumAnalyser.fftSize,sampleRate:ctx.sampleRate};
     }catch(error){spectrumError=String(error?.message||error);return null;}
   }
+  function setListenerVolume(value){
+    listenerVolume=clamp(value);
+    try{localStorage.setItem(LISTENER_VOLUME_KEY,String(listenerVolume));}catch(_){}
+    if(!listenerOutput||!ctx)return false;
+    listenerOutput.gain.setTargetAtTime(listenerVolume,ctx.currentTime,.025);
+    return true;
+  }
+  window.addEventListener('storage',event=>{if(event.key===LISTENER_VOLUME_KEY&&event.newValue!==null&&Number.isFinite(Number(event.newValue))){listenerVolume=clamp(event.newValue);if(listenerOutput&&ctx)listenerOutput.gain.setTargetAtTime(listenerVolume,ctx.currentTime,.025);}});
   window.GEAudioGain={
+    setListenerVolume,getListenerVolume:()=>listenerVolume,
     arm,scheduleGate,scheduleFade,syncProgress,setImmediate,resetReverb,stopAll,restore,
     getSpectrumFrame:spectrumFrame,
     getStatus:()=>({

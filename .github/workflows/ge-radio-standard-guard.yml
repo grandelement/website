@@ -47,6 +47,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Verify Blue Sun touch gestures
+        run: node --test tests/ge-blue-sun-touch.test.mjs
       - name: Verify Safari iPhone / desktop switching
         run: node tests/ge-safari-layout-mode.test.mjs
       - name: Enforce approved features and protected playlists

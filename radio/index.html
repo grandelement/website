@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261205-hud-controls" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261209-sun-touch-v2" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -469,6 +469,36 @@ document.addEventListener('DOMContentLoaded',function(){
 <div id="shade"></div>
 <div id="hudTap" title="Tap to show controls"></div>
 <div id="geFloatingSun" aria-hidden="true"><img id="geFloatingSunImg" alt=""></div>
+<div id="geSunTouchControls" hidden role="group" aria-label="Blue Sun playback controls">
+  <div id="geSunTouchTrack"></div>
+  <div class="ge-sun-touch-buttons">
+    <button type="button" data-sun-action="previous" aria-label="Previous song">|◀</button>
+    <button type="button" data-sun-action="play" aria-label="Play or pause">▶</button>
+    <button type="button" data-sun-action="next" aria-label="Next song">▶|</button>
+  </div>
+  <div class="ge-sun-touch-buttons ge-sun-touch-secondary">
+    <button type="button" data-sun-action="volumeDown" aria-label="Decrease player volume">−</button>
+    <button type="button" data-sun-action="volumeUp" aria-label="Increase player volume">+</button>
+    <button type="button" data-sun-action="effectPrevious" aria-label="Previous EQ effect">EQ −</button>
+    <button type="button" data-sun-action="effects" aria-label="Next EQ effect">EQ +</button>
+    <button type="button" data-sun-action="backgroundPrevious" aria-label="Previous background">BG −</button>
+    <button type="button" data-sun-action="backgroundNext" aria-label="Next background">BG +</button>
+    <button type="button" data-sun-action="help" aria-label="Gesture instructions">?</button>
+    <button type="button" data-sun-action="return">RETURN</button>
+  </div>
+</div>
+<div id="geSunTouchNotice" hidden role="status" aria-live="polite"></div>
+<dialog id="geSunTouchHelp" aria-labelledby="geSunTouchHelpTitle">
+  <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
+  <p>Tap with fingers together, not repeated taps.</p>
+  <p><b>1 finger:</b> Return to player. Drag the Sun to move it.</p>
+  <p><b>2 fingers:</b> Tap for controls. Swipe right / left for next / previous. Swipe up / down for player volume. Pinch to resize the Sun.</p>
+  <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
+  <p><b>4 fingers:</b> Show these instructions.</p>
+  <p>Device accessibility gestures may take priority. Use the large controls if needed; hardware buttons control device volume.</p>
+  <label><input type="checkbox" id="geSunTouchNoHelp"> Don't show this again automatically</label>
+  <button type="button" id="geSunTouchHelpClose">OK</button>
+</dialog>
 <button id="viewToggle" type="button">Ship View</button>
 <div id="shipStage" aria-hidden="true">
   <div id="shipWindowViewport" aria-hidden="true">
@@ -952,7 +982,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>
 <script src="./iam-private-studio.js?v=20261029-iam-opt-in-v2"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261203-root-eq"></script>
+<script src="./ge-gate-audio.js?v=20261209-sun-touch-v2"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
 <script>
 'use strict';
@@ -5465,6 +5495,7 @@ window.addEventListener('online',()=>{
 // a control explicitly selecting personal music, navigation, Gate or STOP.
 // An automatic load cannot manufacture Safari's required user gesture.
 function recoverRadioGesture(event){
+  if(event.type==='touchend'&&window.GESunTouch?.multi())return;
   if(!event.isTrusted||!GE_STATIC_RADIO_PRIMARY||!state.live||!liveState.wantedPlayback||
      recentUserPause()||window.GEGate?.isExpiredLocked?.()||
      window.GEIAmStudio?.isRadioSuspended?.()||geInlineMusicActive||
@@ -5807,6 +5838,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     const height=parseFloat(floatingSun.style.height)||floatingSun.offsetHeight;
     moveSun(sunBox((innerWidth-width)/2,(innerHeight-height)/2,width,height),SUN_CENTER_MS,()=>{
       if(document.body.classList.contains('hud-hidden')&&!sunPinned)scheduleSunFade(SUN_GRACE_MS);
+      if(document.body.classList.contains('hud-hidden'))window.GESunTouch?.centered();
     });
   }
   function returnFloatingSun(){
@@ -5871,6 +5903,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(manualHideTimer);manualHideTimer=0;
     sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     document.body.classList.remove('hud-hidden','sun-faded');
+    window.GESunTouch?.dismiss();
     syncHiddenSunEffects();
     lastActivity=Date.now();
   }
@@ -5978,8 +6011,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
 
   ['pointerdown','keydown'].forEach(name=>document.querySelector('.wrap')?.addEventListener(name,event=>{if(event.target?.closest?.('#hudCombined'))return;show();},{passive:true}));
   $('shipStage')?.addEventListener('pointerdown',event=>{if(event.target?.closest?.('#shipHideControl'))return;show();},{passive:true});
-  $('hudTap')?.addEventListener('pointerdown',event=>{event.preventDefault();returnFloatingSun();});
-  $('hudTap')?.addEventListener('touchend',event=>{event.preventDefault();returnFloatingSun();},{passive:false});
+  $('hudTap')?.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'&&document.body.classList.contains('view-player'))return;event.preventDefault();returnFloatingSun();});
+  $('hudTap')?.addEventListener('touchend',event=>{if(document.body.classList.contains('view-player'))return;event.preventDefault();returnFloatingSun();},{passive:false});
 
   setInterval(()=>{
     if(document.body.classList.contains('iam-studio-open'))return;
@@ -6477,6 +6510,20 @@ async function registerServiceWorker(){
     if(eq&&eq.isEnabled()!==(sunEnabledModes.size>0))eq.setEnabled(sunEnabledModes.size>0);
     syncSunEnabledUI();
   }
+  // Gesture switching selects an existing visual profile without editing it.
+  window.GECycleSunEffect=(direction=1)=>{
+    initializeSunEnabled();
+    const order=['spectrum','rainbow','aurora','glow','waterfall'];
+    const current=sunEnabledModes.size===1?([...sunEnabledModes][0]==='spectrum'?(sunSpectrumBlend>=50?'rainbow':'spectrum'):[...sunEnabledModes][0]):'';
+    const index=order.indexOf(current),step=direction<0?-1:1;
+    const next=order[index<0?(step<0?order.length-1:0):(index+step+order.length)%order.length];
+    recordSunUndo();
+    const target=isSpectrumMode(next)?'spectrum':next;
+    changeSunEnabled(target,true);
+    for(const mode of [...sunEnabledModes])if(mode!==target)changeSunEnabled(mode,false);
+    if(isSpectrumMode(next))setSunSpectrumBlend(next==='rainbow'?100:0);
+    return next==='spectrum'?'Spectrum — Water':next==='rainbow'?'Spectrum — Rainbow':modeLabel(next);
+  };
   function changeSunEnabled(mode,on){
     if(!validSunMode(mode))return;
     if(isSpectrumMode(mode))mode='spectrum';
@@ -10712,29 +10759,120 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     end();if(tapped)window.GEHUD?.returnSun();
   });
 
-  sun.addEventListener('touchstart',function(e){
-    if(sun.dataset.returning==='1')return;
-    window.GEHUD?.pinSun();
-    stop();
-    if(e.touches.length>=2){dragging=false;pinchDistance=dist(e.touches);pinchScale=scale;moved=true;activity();}
-    else if(e.touches.length===1){begin(e.touches[0].clientX,e.touches[0].clientY);}
-    if(e.cancelable)e.preventDefault();
-  },{passive:false});
-  sun.addEventListener('touchmove',function(e){
-    if(e.touches.length>=2){
-      var d=dist(e.touches);
-      if(pinchDistance>0){scale=clamp(pinchScale*(d/pinchDistance),.35,3.2);moved=true;apply();activity();}
-    }else if(e.touches.length===1){move(e.touches[0].clientX,e.touches[0].clientY);}
-    if(e.cancelable)e.preventDefault();
-  },{passive:false});
-  sun.addEventListener('touchend',function(e){
-    if(e.touches&&e.touches.length===1){begin(e.touches[0].clientX,e.touches[0].clientY);moved=true;return;}
-    const tapped=dragging&&!moved&&pinchDistance===0;
-    pinchDistance=0;end();if(e.cancelable)e.preventDefault();
-    if(tapped)window.GEHUD?.returnSun();
-  },{passive:false});
-
-  sun.addEventListener('touchcancel',function(){dragging=false;pinchDistance=0;stop();},{passive:true});
+  // All hidden Player touch gestures are interpreted once, at final release.
+  function classifyGesture(count,dx,dy,spread,elapsed){
+  const distance=Math.hypot(dx,dy);
+  if(count===2&&Math.abs(spread)>=24&&Math.abs(spread)>distance*0.85)return 'pinch';
+  if((count===2||count===3)&&distance>=36){
+    if(Math.abs(dx)>Math.abs(dy)*1.25)return count===2?(dx>0?'next':'previous'):(dx>0?'backgroundNext':'backgroundPrevious');
+    if(Math.abs(dy)>Math.abs(dx)*1.25)return count===2?(dy<0?'volumeUp':'volumeDown'):(dy<0?'effects':'effectPrevious');
+    return 'none';
+  }
+  if(distance<=16&&Math.abs(spread)<=18&&elapsed<=600){
+    return ({1:'return',2:'controls',3:'effects',4:'help'})[count]||'none';
+  }
+  return 'none';
+}
+  const controls=document.getElementById('geSunTouchControls'),help=document.getElementById('geSunTouchHelp');
+  const notice=document.getElementById('geSunTouchNotice'),skip=document.getElementById('geSunTouchNoHelp');
+  const touchCapable=()=>navigator.maxTouchPoints>0||'ontouchstart' in window;
+  const active=()=>document.body.classList.contains('hud-hidden')&&document.body.classList.contains('view-player')&&!document.body.classList.contains('iam-studio-open')&&sun.dataset.returning!=='1';
+  const HELP_KEY='GE_SUN_TOUCH_HELP_DISMISSED_V1';
+  let gesture=null,controlTimer=0,noticeTimer=0,helpSeen=false;
+  const center=t=>{let x=0,y=0;for(const p of t){x+=p.clientX;y+=p.clientY;}return {x:x/t.length,y:y/t.length};};
+  function hideControls(){clearTimeout(controlTimer);controls.hidden=true;}
+  function dismiss(){hideControls();clearTimeout(noticeTimer);notice.hidden=true;if(help.open)help.close();gesture=null;}
+  function feedback(message){notice.textContent=message;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{notice.hidden=true;},2000);}
+  function syncControls(){
+    const title=document.getElementById('titleBtn');
+    document.getElementById('geSunTouchTrack').textContent=title?.textContent||'';
+    const actual=document.getElementById('playBtn');
+    const button=controls.querySelector('[data-sun-action="play"]');
+    const playing=actual?.getAttribute('aria-pressed')==='true';
+    button.textContent=playing?'Ⅱ':'▶';button.setAttribute('aria-label',playing?'Pause music':'Play music');
+  }
+  function showControls(){syncControls();controls.hidden=false;clearTimeout(controlTimer);controlTimer=setTimeout(hideControls,6000);}
+  function showHelp(){
+    if(!active()||!touchCapable()||help.open)return;
+    hideControls();
+    try{skip.checked=localStorage.getItem(HELP_KEY)==='1';}catch(_){}
+    if(typeof help.showModal==='function')help.showModal();else help.setAttribute('open','');
+  }
+  function centered(){
+    if(!touchCapable()||!active()||helpSeen)return;helpSeen=true;
+    try{if(localStorage.getItem(HELP_KEY)==='1')return;}catch(_){}
+    showHelp();
+  }
+  document.getElementById('geSunTouchHelpClose').addEventListener('click',()=>{if(help.open&&help.close)help.close();else help.removeAttribute('open');});
+  skip.addEventListener('change',()=>{try{localStorage.setItem(HELP_KEY,skip.checked?'1':'0');}catch(_){}});
+  help.addEventListener('close',()=>{window.GEHUD?.sunActivity();});
+  function volume(delta){
+    const local=window.GEAudioGain,frame=document.querySelector('#geInlineMusicPanel iframe');
+    let other;try{other=frame?.contentWindow?.GEAudioGain;}catch(_){}
+    const engine=window.GEInlineMusic?.active?.()?other:local;
+    if(!engine?.setListenerVolume){feedback('Use device volume buttons');return;}
+    const value=clamp(engine.getListenerVolume()+delta,0,1);
+    const applied=engine.setListenerVolume(value);
+    if(engine!==local)local?.setListenerVolume?.(value);
+    if(engine!==other)other?.setListenerVolume?.(value);
+    feedback(applied?'Volume '+Math.round(value*100)+'%':'Use device volume buttons');
+  }
+  function action(name){
+    if(!active())return;
+    if(name==='return'){dismiss();window.GEHUD?.returnSun();return;}
+    if(name==='controls'){if(controls.hidden)showControls();else hideControls();return;}
+    if(name==='help'){showHelp();return;}
+    if(name==='effects'||name==='effectPrevious'){const label=window.GECycleSunEffect?.(name==='effectPrevious'?-1:1);if(label)feedback(label);}
+    if(name==='backgroundNext'||name==='backgroundPrevious'){
+      document.getElementById(name==='backgroundNext'?'bgNext':'bgPrev')?.click();
+      feedback(name==='backgroundNext'?'Next background':'Previous background');
+    }
+    if(name==='volumeUp'||name==='volumeDown')volume(name==='volumeUp'?.1:-.1);
+    if(name==='previous'||name==='next'||name==='play'){
+      document.getElementById(({previous:'prevBtn',next:'nextBtn',play:'playBtn'})[name])?.click();
+      if(name!=='play')setTimeout(()=>{if(active())feedback(document.getElementById('titleBtn')?.textContent||'');},200);
+    }
+    if(!controls.hidden)showControls();
+    window.GEHUD?.sunActivity();
+  }
+  controls.addEventListener('click',e=>{const button=e.target.closest('[data-sun-action]');if(button)action(button.dataset.sunAction);});
+  new MutationObserver(()=>{if(!active())dismiss();else if(!controls.hidden)syncControls();}).observe(document.body,{attributes:true,attributeFilter:['class']});
+  for(const id of ['titleBtn','playBtn']){const el=document.getElementById(id);if(el)new MutationObserver(()=>{if(!controls.hidden)syncControls();}).observe(el,{attributes:true,attributeFilter:['aria-pressed'],childList:true,characterData:true,subtree:true});}
+  window.GESunTouch={centered,dismiss,multi:()=>!!gesture&&gesture.max>1};
+  function surface(e){return e.target.closest?.('#hudTap,#geFloatingSun');}
+  document.addEventListener('touchstart',e=>{
+    if(!active()||help.open||(!gesture&&!surface(e)))return;
+    const t=e.touches;
+    if(!t.length)return;
+    if(!gesture){gesture={max:t.length,start:performance.now(),origin:center(t),last:center(t),spread:dist(t),lastSpread:dist(t),onSun:!!e.target.closest('#geFloatingSun'),pinch:false};if(gesture.onSun){window.GEHUD?.pinSun();stop();pinchScale=scale;if(t.length===1)begin(t[0].clientX,t[0].clientY);}}
+    else if(t.length>gesture.max){gesture.max=t.length;gesture.origin=center(t);gesture.last=gesture.origin;gesture.spread=gesture.lastSpread=dist(t);dragging=false;stop();pinchScale=scale;}
+    if(e.cancelable)e.preventDefault();e.stopPropagation();
+  },{capture:true,passive:false});
+  document.addEventListener('touchmove',e=>{
+    if(!gesture)return;const t=e.touches,g=gesture;
+    if(!active()){gesture=null;dragging=false;stop();return;}
+    if(t.length===g.max){g.last=center(t);g.lastSpread=dist(t);
+      if(g.max===1&&g.onSun)move(t[0].clientX,t[0].clientY);
+      if(g.max===2&&g.onSun&&g.spread>0){
+        const kind=classifyGesture(2,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
+        if(g.pinch||kind==='pinch'){g.pinch=true;scale=clamp(pinchScale*(g.lastSpread/g.spread),.35,3.2);apply();activity();}
+      }
+    }
+    if(e.cancelable)e.preventDefault();e.stopPropagation();
+  },{capture:true,passive:false});
+  document.addEventListener('touchend',e=>{
+    if(!gesture)return;const g=gesture;
+    if(e.cancelable)e.preventDefault();e.stopPropagation();
+    if(e.touches.length)return;
+    gesture=null;
+    if(!active()){dragging=false;stop();return;}
+    if(g.max===1&&g.onSun){const dragged=moved;end();if(dragged)return;}
+    if(g.pinch)return;
+    const kind=classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
+    if(kind==='pinch'&&g.onSun)return;
+    if(kind!=='none'&&kind!=='pinch')action(kind);
+  },{capture:true,passive:false});
+  document.addEventListener('touchcancel',()=>{if(gesture){gesture=null;dragging=false;stop();}},{capture:true,passive:true});
   sun.addEventListener('wheel',function(e){
     if(sun.dataset.returning==='1')return;
     scale=clamp(scale*(e.deltaY<0?1.08:.92),.35,3.2);moved=true;apply();activity();e.preventDefault();
