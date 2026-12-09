@@ -143,7 +143,7 @@
       }catch(error){lastError=String(error?.message||error);}
     }
     applyExistingGate();
-    syncStationEnvelope();
+    syncTrackEnvelope();
     return !!master;
   }
 
@@ -259,30 +259,33 @@
     }
   },true);
 
-  // Station IDs use an independent one-second edge envelope, not the Gate.
-  function stationEnvelope(time,duration){
-    if(!Number.isFinite(duration)||duration<=0)return 1;
-    const edge=Math.min(1,duration/2);
+  // Gate and listener volume remain independent of recording edges.
+  const RADIO_TRANSITION_SECONDS=8;
+  function trackEnvelope(time,duration,seconds){
+    if(!Number.isFinite(duration)||duration<=0||seconds<=0)return 1;
+    const edge=Math.min(seconds,duration/2);
     return Math.max(0,Math.min(1,time/edge,(duration-time)/edge));
   }
-  function syncStationEnvelope(){
+  function syncTrackEnvelope(){
     if(!ctx||!trackGain)return;
     const param=trackGain.gain,now=ctx.currentTime;
     const url=main.getAttribute('src')||main.currentSrc||'';
     const ident=/\/clips\/.*GE(?:%20| )Station(?:%20| )Identification/i.test(url);
+    const seconds=ident?1:main.dataset.geRadioTransition==='1'?RADIO_TRANSITION_SECONDS/2:0;
     const time=Math.max(0,Number(main.currentTime)||0),duration=Number(main.duration);
     param.cancelScheduledValues(now);
-    if(!ident||!Number.isFinite(duration)||duration<=0){param.setValueAtTime(1,now);return;}
-    const edge=Math.min(1,duration/2);
-    param.setValueAtTime(stationEnvelope(time,duration),now);
-    if(main.paused||main.ended||main.seeking)return;
+    if(seconds<=0){param.setValueAtTime(1,now);return;}
+    if(!Number.isFinite(duration)||duration<=0){param.setValueAtTime(0,now);return;}
+    const edge=Math.min(seconds,duration/2);
+    param.setValueAtTime(trackEnvelope(time,duration,seconds),now);
+    if(main.paused||main.ended||main.seeking||main.readyState<3)return;
     if(time<edge)param.linearRampToValueAtTime(1,now+edge-time);
     if(time<duration-edge)param.setValueAtTime(1,now+duration-edge-time);
     if(time<duration)param.linearRampToValueAtTime(0,now+duration-time);
   }
-  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended'])main.addEventListener(event,()=>{
+  for(const event of ['loadstart','loadedmetadata','durationchange','playing','pause','seeking','seeked','timeupdate','ended','waiting'])main.addEventListener(event,()=>{
     if(event==='playing'&&localSource())arm();
-    syncStationEnvelope();
+    syncTrackEnvelope();
   });
 
   function spectrumFrame(){
@@ -302,7 +305,7 @@
   }
   window.addEventListener('storage',event=>{if(event.key===LISTENER_VOLUME_KEY&&event.newValue!==null&&Number.isFinite(Number(event.newValue))){listenerVolume=clamp(event.newValue);if(listenerOutput&&ctx)listenerOutput.gain.setTargetAtTime(listenerVolume,ctx.currentTime,.025);}});
   window.GEAudioGain={
-    setListenerVolume,getListenerVolume:()=>listenerVolume,
+    setListenerVolume,getListenerVolume:()=>listenerVolume,syncTrackEnvelope,
     arm,scheduleGate,scheduleFade,syncProgress,setImmediate,resetReverb,stopAll,restore,
     getSpectrumFrame:spectrumFrame,
     getStatus:()=>({

@@ -268,7 +268,11 @@ function createUI(){
  for(const [id,name] of Object.entries(names)){
   const opt=A.createElement('option');opt.value=id;opt.textContent=name;opt.lang=id;combo.append(opt);
  }
- const close=()=>{
+ const close=(event)=>{
+  if(dialog.hidden)return;
+  // Give the existing Radio transport the real activation before hiding
+  // the dialog. Never start a second player or synthesize a user gesture.
+  if(radio&&!preview&&event?.isTrusted===true)window.GERadioLanguageDismissed?.(event);
   dialog.hidden=true;globe.setAttribute('aria-expanded','false');A.body.classList.remove('ge-language-open');
   try{localStorage.setItem(declinedKey,'1')}catch(_e){}
   const restore=lastFocus?.isConnected?lastFocus:find('#geLanguagePreference');
@@ -284,13 +288,13 @@ function createUI(){
   redraw();
   combo.focus();
  };
- globe.addEventListener('click',()=>dialog.hidden?open():close());
+ globe.addEventListener('click',event=>dialog.hidden?open():close(event));
  find('#geLangClose').addEventListener('click',close);
- find('#geLangSave').addEventListener('click',()=>{applyLanguage(combo.value,true);close()});
- find('#geLangKeep').addEventListener('click',()=>{applyLanguage('en',true);close()});
- dialog.addEventListener('mousedown',e=>{if(e.target===dialog)close()});
+ find('#geLangSave').addEventListener('click',event=>{close(event);applyLanguage(combo.value,true)});
+ find('#geLangKeep').addEventListener('click',event=>{close(event);applyLanguage('en',true)});
+ dialog.addEventListener('click',e=>{if(e.target===dialog)close(e)});
  dialog.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();close();return;}
+  if(e.key==='Escape'){e.preventDefault();close(e);return;}
   if(e.key!=='Tab')return;
   const focusable=[find('#geLangClose'),combo,find('#geLangKeep'),find('#geLangSave')];
   const idx=focusable.indexOf(A.activeElement);

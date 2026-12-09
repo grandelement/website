@@ -9,6 +9,9 @@ on:
       - 'vault/**'
       - 'config/site-live.json'
       - 'playlists/registry.json'
+      - 'ge-accessibility.js'
+      - 'tests/ge-control-inventory.mjs'
+      - 'tests/ge-radio-state-integrity.test.mjs'
       - 'tests/ge-site-control-integrity.test.mjs'
       - '.github/workflows/ge-site-control-integrity.yml'
   push:
@@ -21,6 +24,9 @@ on:
       - 'vault/**'
       - 'config/site-live.json'
       - 'playlists/registry.json'
+      - 'ge-accessibility.js'
+      - 'tests/ge-control-inventory.mjs'
+      - 'tests/ge-radio-state-integrity.test.mjs'
       - 'tests/ge-site-control-integrity.test.mjs'
       - '.github/workflows/ge-site-control-integrity.yml'
   workflow_dispatch:
@@ -37,3 +43,14 @@ jobs:
           node-version: '22'
       - name: Audit core page references, IDs, canonical tracks, and EQ permissions
         run: node tests/ge-site-control-integrity.test.mjs
+      - name: Inventory controls in core pages and linked scripts
+        run: node tests/ge-control-inventory.mjs
+      - name: Verify playback mode and trusted language activation
+        run: node --test tests/ge-radio-state-integrity.test.mjs tests/ge-radio-native-transition.test.mjs tests/ge-compact-routing-background.test.mjs tests/ge-blue-sun-touch.test.mjs
+      - name: Retain control audit inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ge-control-inventory
+          path: artifacts/ge-control-inventory.json
+          if-no-files-found: warn

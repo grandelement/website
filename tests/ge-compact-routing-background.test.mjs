@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const html=fs.readFileSync('backroom/index.html','utf8'),nav=fs.readFileSync('backroom/music-section-nav.js','utf8'),router=fs.readFileSync('backroom/music-router.js','utf8'),radio=fs.readFileSync('radio/index.html','utf8'),css=fs.readFileSync('radio/radio-layout.css','utf8');
+test('one compact catalog picker and dedicated Radio tab',()=>{assert.equal((html.match(/id="brRouteSongList"/g)||[]).length,1);assert.equal((html.match(/data-route-playlist=/g)||[]).length,4);assert.ok(!html.includes('id="brRouteAssignmentOptions"'));assert.ok(!html.includes('data-route-view="radio"'));assert.ok(html.indexOf('id="brRouteViews"')<html.indexOf('id="brRouteAssignmentRow"'));assert.ok(router.includes("label.hidden=label.querySelector('select')?.dataset.routePlaylist!==dest"));assert.ok(nav.includes("if(radioOnly)window.GE_BACKROOM_SET_ROUTE_VIEW?.('radio')"));});
+test('background light follows enabled state, independent of popup',()=>{assert.ok(radio.includes('backgroundButton.dataset.backgroundEnabled=String(!bg.off)'));assert.ok(!radio.includes("options.setAttribute('aria-pressed',String(!!open))"));assert.ok(css.includes('#geBgQuickOptions[data-background-enabled="true"]'));});

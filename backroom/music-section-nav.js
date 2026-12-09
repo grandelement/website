@@ -6,18 +6,26 @@
  const host=$('brCatalogRouting'),tabs=$('brMusicSections');
  if(!host||!tabs)return;
  const modes=['songs','playlists','appearance','advanced'];
- let active=null;
+ let active=null,catalogView='player';
  const select=$('brRouteAlbum'),nav=$('brRouteAlbumTabs');
  function showSection(next){
   if(next!==null&&!modes.includes(next))return;
+  const previous=active;
+  if(previous==='songs'&&next!=='songs')catalogView=window.GE_BACKROOM_ROUTE_VIEW?.()||'player';
   active=next;
-  if(next!=='songs')window.GE_BACKROOM_CLOSE_CUE_PREVIEW?.();
+  const picker=next==='songs'||next==='advanced';
+  if(!picker)window.GE_BACKROOM_CLOSE_CUE_PREVIEW?.();
   for(const mode of modes){
    const panel=host.querySelector('[data-br-music-section-panel="'+mode+'"]');
    const btn=tabs.querySelector('[data-br-music-section="'+mode+'"]');
-   if(panel)panel.hidden=mode!==next;
+   if(panel)panel.hidden=mode==='songs'?!picker:mode!==next;
    if(btn){btn.setAttribute('aria-selected',String(mode===next));btn.tabIndex=0}
   }
+  const radioOnly=next==='advanced';
+  $('brRouteSongSection').setAttribute('aria-labelledby',radioOnly?'brMusicSectionAdvanced':'brMusicSectionSongs');
+  $('brRouteViews').hidden=radioOnly;
+   if(radioOnly)window.GE_BACKROOM_SET_ROUTE_VIEW?.('radio');
+  else if(next==='songs'&&previous!=='songs')window.GE_BACKROOM_SET_ROUTE_VIEW?.(catalogView);
   if(next==='playlists'&&$('brPlaylistSongs'))$('brPlaylistSongs').open=true;
   window.GE_BACKROOM_UPDATE_CONTEXT_ROW?.();
  }
@@ -49,7 +57,7 @@
    btn.setAttribute('aria-label',value?'Show '+name+' album tracks':'Show all album tracks');
    btn.setAttribute('aria-pressed',String(select.value===value));
    btn.addEventListener('click',()=>{
-    showSection('songs');
+    if(active!=='advanced')showSection('songs');
     select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
     updateAlbumPressed();
     const matrix=$('brRouteMatrix');

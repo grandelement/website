@@ -678,7 +678,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261205-playlist-edit">
+<link rel="stylesheet" href="./music-router.css?v=20261209-compact-route-picker">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-input-focus">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
@@ -999,32 +999,29 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <button type="button" role="tab" id="brMusicSectionSongs" data-br-music-section="songs" aria-selected="false" aria-controls="brRouteSongSection">CATALOG</button>
       <button type="button" role="tab" id="brMusicSectionPlaylists" data-br-music-section="playlists" aria-selected="false" aria-controls="brRoutePlaylistSection">PLAYLISTS</button>
       <button type="button" role="tab" id="brMusicSectionAppearance" data-br-music-section="appearance" aria-selected="false" aria-controls="brRouteAppearanceSection">APPEARANCE</button>
-      <button type="button" role="tab" id="brMusicSectionAdvanced" data-br-music-section="advanced" aria-selected="false" aria-controls="brRouteAdvancedSection">ADVANCED / BLITZ</button>
+      <button type="button" role="tab" id="brMusicSectionAdvanced" data-br-music-section="advanced" aria-selected="false" aria-controls="brRouteSongSection">RADIO</button>
     </nav>
     <div id="brRoutePlaylistSection" data-br-music-section-panel="playlists" role="tabpanel" aria-labelledby="brMusicSectionPlaylists" hidden>
       <div id="brRadioPlaylistMount"></div>
     </div>
     <div id="brRouteSongSection" data-br-music-section-panel="songs" role="tabpanel" aria-labelledby="brMusicSectionSongs" hidden>
-    <details id="brRouteAssignmentOptions"><summary>ASSIGN / REFRESH</summary>
-    <div id="brRouteAssignments" class="brRouteAssignments" role="group" aria-label="Assign existing saved playlists to music destinations">
-      <label>FRONT <select id="brRoutePlaylistFront" data-route-playlist="front" aria-label="Front album playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>STORE <select id="brRoutePlaylistStore" data-route-playlist="store" aria-label="Store music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>PLAYER <select id="brRoutePlaylistPlayer" data-route-playlist="player" aria-label="Music Player playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>RADIO <select id="brRoutePlaylistRadio" data-route-playlist="radio" aria-label="Radio approved music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-    </div>
-    <p id="brRoutePlaylistHint" class="brRouteHelp">Assign an existing playlist, or choose CUSTOM for individual routing.</p>
-    <div class="brRouteActions">
-      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
-      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
-    </div>
-    </details>
     <nav id="brRouteViews" role="group" aria-label="Music destinations">
-      <button type="button" data-route-view="radio" aria-pressed="true">RADIO</button>
-      <button type="button" data-route-view="player">PLAYER</button>
+      <button type="button" data-route-view="player" aria-pressed="true">PLAYER</button>
       <button type="button" data-route-view="store">STORE</button>
       <button type="button" data-route-view="storeAlbums" aria-label="Store album visibility">ALBUMS</button>
       <button type="button" data-route-view="front">FRONT</button>
     </nav>
+    <div id="brRouteAssignmentRow">
+      <div id="brRouteAssignments" class="brRouteAssignments" role="group" aria-label="Assign existing saved playlists to music destinations">
+      <label><span class="brRouteDestinationLabel">FRONT</span><select id="brRoutePlaylistFront" data-route-playlist="front" aria-label="Front album playlist"><option value="">CUSTOM</option></select></label>
+      <label><span class="brRouteDestinationLabel">STORE</span><select id="brRoutePlaylistStore" data-route-playlist="store" aria-label="Store music playlist"><option value="">CUSTOM</option></select></label>
+      <label><span class="brRouteDestinationLabel">PLAYER</span><select id="brRoutePlaylistPlayer" data-route-playlist="player" aria-label="Music Player playlist"><option value="">CUSTOM</option></select></label>
+      <label><span class="brRouteDestinationLabel">RADIO</span><select id="brRoutePlaylistRadio" data-route-playlist="radio" aria-label="Radio approved music playlist"><option value="">CUSTOM</option></select></label>
+    </div>
+      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
+      <button type="button" id="brRouteSave" class="primary" hidden disabled>SAVE ROUTING CHANGES</button>
+    </div>
+    <p id="brRoutePlaylistHint" class="brVisuallyHidden" role="status" aria-live="polite"></p>
     <div class="brRouteFilters">
       <input id="brRouteSearch" type="search" placeholder="FIND SONG OR ALBUM" aria-label="Find song or album">
       <select id="brRouteAlbum" aria-label="Filter songs by album"><option value="">ALL ALBUMS</option></select>
@@ -1061,8 +1058,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     </select>
     <p id="brShuffleButtonStyleStatus" role="status" style="font-size:12px;margin:5px 0">Publish to apply globally. Playback order and radio settings are unchanged.</p>
   </section>
-    </div>
-    <div id="brRouteAdvancedSection" data-br-music-section-panel="advanced" role="tabpanel" aria-labelledby="brMusicSectionAdvanced" hidden>
+    <details id="brLegacyRadioTools"><summary>LEGACY STATION SETTINGS</summary>
       <section aria-label="Website radio playback mode">
         <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
         <select id="brRadioPlaybackMode"><option value="shuffle">SHUFFLE · STATION IDs</option><option value="album">ALBUM · CONSECUTIVE TRACKS</option></select>
@@ -1102,6 +1098,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <div id="brMasterSongs" role="group" aria-label="All songs; checked songs are approved for Radio and automatic Shuffle"></div>
   </section>
   </details>
+    </details>
     </div>
   </section>
 
@@ -1507,7 +1504,7 @@ function installBackroomTabs(){
   function syncContext(){
     const mode=window.GE_BACKROOM_RADIO_SECTION?.()||'songs';
     const playlist=currentTab==='radio'&&mode==='playlists'&&!!picker;
-    const catalog=currentTab==='radio'&&mode==='songs'&&!!routeFilters;
+    const catalog=currentTab==='radio'&&['songs','advanced'].includes(mode)&&!!routeFilters;
     if(picker)picker.hidden=!playlist;
     if(routeFilters)routeFilters.hidden=!catalog;
     contextual.hidden=!(playlist||catalog);
@@ -1597,8 +1594,9 @@ function installBackroomTabs(){
   // Keep the legacy playlist panel for compatibility; its working editor belongs to MUSIC.
   const musicPlaylistEditor=$('brDJPlaylistEditor');
   if(musicPlaylistEditor)panels.get('music')?.prepend(musicPlaylistEditor);
-  // Restore the single master-song approval editor to RADIO.
-  // Master approvals remain within the Radio advanced panel.
+  // The Radio tab uses the canonical catalog router. External station settings
+  // remain available in a collapsed DESIGN section, never in the song picker.
+  $('brLegacyRadioTools')?.addEventListener('toggle',()=>{if($('brLegacyRadioTools').open)window.GE_BACKROOM_RADIO_STATUS_CHECK?.();});
   // One playlist editor, mounted in RADIO or MUSIC depending on the selected view.
   // Never clone its controls or create a competing playlist store.
   const radioPlaylistMount=$('brRadioPlaylistMount');
@@ -1616,7 +1614,7 @@ function installBackroomTabs(){
     if(tab==='finance')window.GE_BACKROOM_FINANCE_OPEN?.();
     if(tab==='scores')window.GE_BACKROOM_SHOW_SCORES?.();
     if(tab==='music')window.GE_BACKROOM_SHOW_MUSIC?.();
-    if(tab==='radio'){window.GE_BACKROOM_MASTER_LOAD?.();window.GE_BACKROOM_RADIO_STATUS_CHECK?.();}
+    if(tab==='radio')window.GE_BACKROOM_MASTER_LOAD?.();
     if(tab==='website')window.GE_BACKROOM_SHOW_PLAYER_PROFILE?.();
     for(const button of tabButtons){const active=button.dataset.tab===topTab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;if(active&&focus)button.focus({preventScroll:true});}
     for(const [key,control] of categoryButtons){control.setAttribute('aria-pressed',String(key===group));if(key==='music')control.tabIndex=0;}
@@ -6135,9 +6133,9 @@ $('gatePassword').focus();
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
-<script src="./music-router.js?v=20261205-unified-songs"></script>
-<script src="./music-section-nav.js?v=20261205-unified-songs"></script>
-<script src="./save-center.js?v=20261205-playlist-save-focus"></script>
+<script src="./music-router.js?v=20261209-compact-route-picker"></script>
+<script src="./music-section-nav.js?v=20261209-compact-route-picker"></script>
+<script src="./save-center.js?v=20261209-compact-route-picker"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

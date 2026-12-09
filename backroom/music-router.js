@@ -14,7 +14,7 @@ const shared=window.GEMusicRouting;
 if(!shared){document.getElementById('brRouteStatus').textContent='Playlist resolver unavailable. Refresh Back Room.';return;}
 const DEST_KEYS={front:['frontAlbums'],store:['storeAlbums','storeSongPaths'],player:['playerSongPaths'],radio:['radioSongPaths']};
 let playlists=[],playlistRevision='',assignments={front:'',store:'',player:'',radio:''};
-let entries=[],names=[],view='radio',loaded=false,busy=false,serverReady=false,expected=null,baseSignature='';
+let entries=[],names=[],view='player',loaded=false,busy=false,serverReady=false,expected=null,baseSignature='';
 let cuePreview=null,cueEnd=null;
 let flags={frontAlbums:new Set(),storeAlbums:new Set(),storeSongPaths:new Set(),playerSongPaths:new Set(),radioSongPaths:new Set()};
 const albumOf=path=>(String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
@@ -159,7 +159,7 @@ function populatePlaylistChoices(){
  for(const destination of ['front','store','player','radio']){
   const control=root.querySelector('[data-route-playlist="'+destination+'"]');
   if(!control)continue;
-  control.replaceChildren(new Option('CUSTOM · CHECKBOXES',''));
+  control.replaceChildren(new Option('CUSTOM',''));
   control.add(new Option(destination==='front'?'ALL ALBUMS':'ALL SONGS','@all'));
   for(const playlist of playlists){
    if(!playlist?.id||!playlist?.name)continue;
@@ -174,11 +174,8 @@ function populatePlaylistChoices(){
  }
 }
 function updatePlaylistHint(){
- const active=Object.entries(assignments).filter(([,id])=>!!id);
- $('brRoutePlaylistHint').textContent=active.length?
-  active.map(([dest,id])=>dest.toUpperCase()+': '+(id==='@all'?'ALL SONGS':(playlists.find(p=>p.id===id)?.name||'MISSING PLAYLIST'))).join(' · ')+
-  ' · Checkboxes follow the selected playlist. Choose CUSTOM to edit manually.':
-  'CUSTOM controls selected. Choose a saved playlist to reuse its songs.';
+ const dest=view==='storeAlbums'?'store':view,id=assignments[dest];
+ $('brRoutePlaylistHint').textContent=id?'Playlist assigned: '+(id==='@all'?'ALL':(playlists.find(p=>p.id===id)?.name||'MISSING PLAYLIST'))+'. Choose CUSTOM to edit manually.':'CUSTOM · Choose individual songs or albums.';
 }
 function updateCount(preserveStatus=false){
  if(!loaded){
@@ -266,10 +263,14 @@ function setView(next){
  if(!viewFields[next])return;
  if(next!==view)expandedAlbums.clear();
  view=next;
+ const dest=view==='storeAlbums'?'store':view;
+ for(const label of root.querySelectorAll('#brRouteAssignments label'))label.hidden=label.querySelector('select')?.dataset.routePlaylist!==dest;
  $('brRouteMatrix').dataset.view=view;
  root.querySelectorAll('[data-route-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.routeView===view)));
  render();
 }
+window.GE_BACKROOM_SET_ROUTE_VIEW=setView;
+window.GE_BACKROOM_ROUTE_VIEW=()=>view;
 async function load(force=false,freshManifest=null){
  if(busy)return false;
  if(changed()&&!force&&!confirm('Discard unsaved master checkboxes and refresh?'))return false;
@@ -441,7 +442,7 @@ window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED=async()=>{
 };
 window.GE_BACKROOM_ROUTER_LOAD=()=>{if(token()&&!loaded)void load()};
 window.GE_BACKROOM_ROUTER_DIRTY=changed;
-setView('radio');
+setView('player');
 // The Back Room boot callback can execute before this deferred script mounts.
 // Loading here also restores RADIO directly after login on an already-active tab.
 if(token()&&!loaded)void load();

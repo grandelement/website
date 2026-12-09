@@ -1407,23 +1407,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .geSongTitleGlow{
   width:auto!important;max-width:100%!important;overflow:visible!important;
 }
-/* The seven existing footer controls always occupy one non-scrolling row.
-   Equal left/right groups center the Blue Sun, even on narrow phones. */
-.window.geSimpleSongBrowser > .selectionBar .checkedCount,.window.geAlbumDetailClean > .selectionBar .checkedCount,.window.gePlaylistWorkspace > .selectionBar .checkedCount{display:none!important}
+/* One seven-column Music footer. Sun is exactly column four. */
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .checkedCount,.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .quickPlaylistRow,.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .arrangeBtn{display:none!important}
 .window.geSimpleSongBrowser > .selectionBar .gePlayerSunReturn,.window.geAlbumDetailClean > .selectionBar .gePlayerSunReturn,.window.gePlaylistWorkspace > .selectionBar .gePlayerSunReturn{display:inline-flex!important;width:100%!important;min-width:0!important;max-width:44px!important;height:44px!important;min-height:44px!important;align-items:center!important;justify-content:center!important;margin:0!important;padding:2px!important;background:transparent!important;border:0!important;border-radius:50%!important;box-shadow:none!important;position:relative!important;z-index:5!important;pointer-events:auto!important;touch-action:manipulation!important}
 .window > .selectionBar .gePlayerSunReturn img{width:100%!important;height:auto!important;aspect-ratio:1;display:block!important;object-fit:cover!important;border-radius:50%!important;box-shadow:0 0 9px 2px rgba(54,174,255,.58)!important;pointer-events:none!important}
-.window.geSimpleSongBrowser > .selectionBar,.window.gePlaylistWorkspace > .selectionBar,.window.geAlbumDetailClean > .selectionBar{
- display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,2fr)!important;
- grid-template-areas:"select center actions";grid-template-rows:auto!important;align-items:center!important;gap:3px!important;
- box-sizing:border-box!important;min-width:0!important;padding:5px 5px max(5px,env(safe-area-inset-bottom))!important;
-}
-.window.geSimpleSongBrowser > .selectionBar .geSelectionTools,.window.gePlaylistWorkspace > .selectionBar .geSelectionTools,.window.geAlbumDetailClean > .selectionBar .geSelectionTools{grid-area:select;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;min-width:0!important;width:100%!important}
-.window.geSimpleSongBrowser > .selectionBar .selectionActions,.window.gePlaylistWorkspace > .selectionBar .selectionActions,.window.geAlbumDetailClean > .selectionBar .selectionActions{grid-area:actions;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:3px!important;min-width:0!important;width:100%!important;margin:0!important}
-.window > .selectionBar > .geFooterCenter{grid-area:center;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:3px;min-width:0}
-.window > .selectionBar > .geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1;justify-self:center;margin:0!important}
-.window > .selectionBar > .geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}
-.window > .selectionBar > .geFooterCenter > .shareSelected{grid-column:3;grid-row:1}
-.window > .selectionBar > .geFooterCenter .geFooterIcon{display:block;width:clamp(17px,5vw,23px);height:clamp(17px,5vw,23px);max-width:100%;flex:none;pointer-events:none}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-template-areas:none!important;grid-template-rows:auto!important;align-items:center!important;gap:3px!important;box-sizing:border-box!important;min-width:0!important;padding:5px 5px max(5px,env(safe-area-inset-bottom))!important}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar > :is(.geSelectionTools,.geFooterCenter,.selectionActions){display:contents!important}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .geOfflineDockToggle{grid-column:1;grid-row:1}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .shareSelected{grid-column:2;grid-row:1}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .geSelectionTools button:first-child{grid-column:3;grid-row:1}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .gePlayerSunReturn{grid-column:4;grid-row:1;justify-self:center}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .geSelectionTools button:last-child{grid-column:5;grid-row:1}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .buySelected{grid-column:6;grid-row:1}
+.window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar .playSelected{grid-column:7;grid-row:1}
+.window > .selectionBar .geFooterIcon{display:block;width:clamp(17px,5vw,23px);height:clamp(17px,5vw,23px);max-width:100%;flex:none;pointer-events:none}
 .window:is(.geSimpleSongBrowser,.gePlaylistWorkspace,.geAlbumDetailClean) > .selectionBar > :is(.geSelectionTools,.geFooterCenter,.selectionActions) > button:not(.gePlayerSunReturn):not(.arrangeBtn){
  display:inline-flex!important;justify-content:center;align-items:center;width:100%!important;min-width:0!important;max-width:100%!important;min-height:44px!important;height:44px!important;
  padding:2px 1px!important;margin:0!important;font-size:clamp(8px,2.4vw,12px)!important;line-height:1.05!important;letter-spacing:0!important;text-align:center;white-space:normal!important;overflow-wrap:normal;box-sizing:border-box
