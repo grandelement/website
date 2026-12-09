@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.09-control-integrity-v51';
+const VERSION='2026.12.09-control-integrity-v52';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -252,7 +252,13 @@ async function navigation(request){
   }catch(_){}
   return await cached(request)||new Response('Page not saved offline',{status:503});
  }
- if(self.navigator?.onLine===false)return savedIndex();
+ // An explicit legacy offline launcher must prefer the saved app even
+ // when Safari misreports connectivity. A first online visit can still repair.
+ if(self.navigator?.onLine===false||url.searchParams.has('ge_offline'))return savedIndex();
+ if(path.endsWith('/radio/offline-home.html')){
+  const saved=await savedIndex();
+  if(saved.ok)return saved;
+ }
  try{
   const onlineRequest=path.endsWith('/radio/offline-home.html')?requestURL('./index.html'):request;
   const fresh=await timeoutFetch(onlineRequest,{cache:'no-store'});

@@ -47,13 +47,18 @@ function makeRuntime({previous=[]}={}){
    this.port2={send(data){queueMicrotask(()=>first.onmessage?.({data}));}};
   }
  }
- const activeWorker={postMessage(message,[port]){
+ const origin='https://grandelement.com';
+ const activeWorker={state:'activated',scriptURL:origin+'/radio/sw.js',postMessage(message,[port]){
   port.send({type:'GE_RADIO_SHELL_STATUS',version:'test',ready:true,missing:[]});
  }};
- const registration={active:activeWorker,async update(){}};
+ const registration={scope:origin+'/radio/',active:activeWorker,async update(){}};
+ const rootWorker={state:'activated',scriptURL:origin+'/sw.js',postMessage(message,[port]){
+  port.send({type:'GE_RADIO_BOOKMARK_STATUS',ready:true,target:origin+'/radio/'});
+ }};
+ const rootRegistration={scope:origin+'/',active:rootWorker};
  const navigator={
   onLine:true,userAgent:'TestBrowser',platform:'test',
-  serviceWorker:{async getRegistration(){return registration;}}
+  serviceWorker:{controller:activeWorker,async getRegistration(path){return path===origin+'/radio'?rootRegistration:registration;}}
  };
  const window={
   matchMedia(){return {matches:false};},addEventListener(){},dispatchEvent(){},
@@ -63,6 +68,8 @@ function makeRuntime({previous=[]}={}){
  };
  const fetch=async url=>{
   const target=String(url);
+  if(new URL(target).searchParams.get('ge_offline_boot_check')==='1')
+   return new Response('<div id="shipStage"></div><audio id="player"></audio>',{headers:{'X-GE-Offline-Boot':'test'}});
   if(target.endsWith('/manifest.json'))
    return new Response(JSON.stringify({files:[...songs,station]}),{
     status:200,headers:{'Content-Type':'application/json'}});

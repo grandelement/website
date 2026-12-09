@@ -19,8 +19,8 @@ test('one worker verifies the startup shell and never deletes music',()=>{
  assert.ok(sw.indexOf('await Promise.all(REQUIRED.map')<sw.indexOf('await self.skipWaiting()'));
  assert.match(sw,/async function savedIndex/);
  assert.match(sw,/return new Response\(document,\{status:200,headers:/,'Saved navigation must not reuse network redirect metadata');
- assert.match(sw,/url\.searchParams\.has\('ge_home'\)&&self\.navigator\?\.onLine===false/,
-   'online homepage Radio links must use live network HTML, not a stale cached shell');
+ assert.match(sw,/self\.navigator\?\.onLine===false\|\|url\.searchParams\.has\('ge_offline'\)/,
+   'Offline and explicit cache-only navigation must not fetch live network HTML');
  assert.match(radio,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
    'Radio must update its stable worker URL without HTTP cache');
  assert.match(manager,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
@@ -244,7 +244,7 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  const SUN_RIPPLE_HISTORY_LIMIT=1200;
  const sunNum=(name,fallback)=>fallback;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
- const sunEQAura={offsetWidth:140};
+ const sunEQAura={offsetWidth:140,getBoundingClientRect:()=>({width:140,height:140})};
  const audio={paused:false,ended:false};
  const geInlineMusicActive=false,geInlineMusicPaused=false;
  const frames=[];

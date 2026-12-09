@@ -44,8 +44,10 @@ jobs:
       - name: Audit core page references, IDs, canonical tracks, and EQ permissions
         run: node tests/ge-site-control-integrity.test.mjs
       - name: Inventory controls in core pages and linked scripts
+        if: always()
         run: node tests/ge-control-inventory.mjs
       - name: Verify playback mode and trusted language activation
+        if: always()
         run: node --test tests/ge-radio-state-integrity.test.mjs tests/ge-radio-native-transition.test.mjs tests/ge-compact-routing-background.test.mjs tests/ge-blue-sun-touch.test.mjs
       - name: Retain control audit inventory
         if: always()

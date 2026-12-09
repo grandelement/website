@@ -42,7 +42,7 @@ const children=tabs.map(tab=>{
 }).join('');
 const document='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<style>'+legacyCss+'</style><style>'+css+'</style></head><body>'+
- '<main id="backroomMain"><header><div id="brCentralSaveStatus" hidden></div></header>'+
+ '<main id="backroomMain"><header><button id="brTopSave" type="button">SAVE TO GITHUB</button><div id="brCentralSaveStatus" hidden></div></header>'+
  nav+children+'</main></body></html>';
 const browser=await puppeteer.launch({
  executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,

@@ -326,7 +326,7 @@ test('Shared audio graph never attaches a suspended context; real playback and t
   createAnalyser(){return {...node(),frequencyBinCount:1024,getByteFrequencyData(a){a.fill(75)}}}
  }
  const navigator={userActivation:{isActive:false}};
- const window={AudioContext:Context};
+ const window={AudioContext:Context,addEventListener(){}};
  const document={hidden:false,getElementById(id){return id==='player'?main:null},addEventListener(k,v){docEvents[k]=v}};
  runInNewContext(js,{window,document,navigator,location:{href:BASE,origin:'https://example.test'},URL,Float32Array,Uint8Array});
  mediaEvents.playing();
@@ -446,7 +446,7 @@ test('five public presets including Water and Rainbow remain and Glow follows me
  assert.deepEqual([...html.matchAll(/data-sun-mode="([^"]+)"/g)].map(m=>m[1]),['spectrum','aurora','glow','waterfall']);
  const a=html.indexOf('  let glowEnvelope=0;'),b=html.indexOf('  function updateSunEQ(live)',a);
  const inner={style:{}},outer={style:{}},bins=new Uint8Array(256);
- const aura={style:{},querySelector:s=>s.includes('inner')?inner:outer};
+ const aura={style:{},getBoundingClientRect:()=>({width:140,height:140}),querySelector:s=>s.includes('inner')?inner:outer};
  const update=Function('sunEQAura','sunEQFog','eqData','sunNum','clamp','lerp','currentAudioEnergy',html.slice(a,b)+'return updateGlowSun;')(aura,{style:{}},bins,(k,v)=>v,(v,a,b)=>Math.max(a,Math.min(b,v)),(a,b,t)=>a+(b-a)*t,()=>.2);
  update(false,0);const quiet=outer.style.boxShadow;bins.fill(220,0,64);update(true,33);
  assert.notEqual(outer.style.boxShadow,quiet);const loud=outer.style.boxShadow;
@@ -487,7 +487,7 @@ test('Water profile remains exact and Rainbow has its own measured palette',()=>
  assert.match(html,/rainbow\?rainbowRippleColor/);
 });
 test('website station shuffle uses only approved songs and inserts measured GEIDs',()=>{
- const start=html.indexOf('function buildStaticRadioRotation('),end=html.indexOf('async function fetchStaticRadioMaster()',start);
+ const start=html.indexOf('function buildStaticRadioRotation('),end=html.indexOf('async function fetchStaticRadioMaster(',start);
  assert.ok(start>=0&&end>start);
  const build=new Function('CONFIG','radio2ValidTrack','orderedSort',html.slice(start,end)+'return buildStaticRadioRotation;')({STATION_ID_MIN_SONGS:4,STATION_ID_MAX_SONGS:6},()=>true,(a,b)=>a.localeCompare(b));
  const songs=Array.from({length:36},(_,i)=>({url:String(i).padStart(2,'0'),kind:'song'}));
@@ -605,9 +605,12 @@ test('original Radio utility buttons stay in their native grid; EQ has its own a
 
 test('shuffle exhausts the eligible cycle and station IDs have one-second edge envelopes',()=>{
  const gate=readFileSync('radio/ge-gate-audio.js','utf8');
- const a=gate.indexOf('  function stationEnvelope('),b=gate.indexOf('  function syncStationEnvelope(',a);
- const env=new Function(gate.slice(a,b)+'return stationEnvelope')();
- assert.deepEqual([env(0,10),env(.5,10),env(1,10),env(9,10),env(9.5,10),env(10,10)],[0,.5,1,1,.5,0]);
+ const a=gate.indexOf('  function trackEnvelope('),b=gate.indexOf('  function syncTrackEnvelope(',a);
+ assert.ok(a>=0&&b>a);
+ const env=new Function(gate.slice(a,b)+'return trackEnvelope')();
+ assert.deepEqual([0,.5,1,9,9.5,10].map(t=>env(t,10,1)),[0,.5,1,1,.5,0]);
+ assert.deepEqual([0,2,4,96,98,100].map(t=>env(t,100,4)),[0,.5,1,1,.5,0]);
+ assert.match(gate,/const seconds=ident\?1:main\.dataset\.geRadioTransition==='1'\?RADIO_TRANSITION_SECONDS\/2:0/);
  const start=html.indexOf('function pickWeightedShuffle('),end=html.indexOf('function normalizationUpcomingURLs(',start);
  const q=['a','b','c','d'],state={shuffle:true,shufflePlayed:new Set(['a','b','c']),upNext:[],currentURL:'c',recent:[]};
  const f=new Function('state','allowedCatalog','canonicalSongPath','isCore','isLegacy','songLoves','CONFIG','loveNormalize','parseTrack',html.slice(start,end)+'return {pickWeightedShuffle,fillShuffleLookahead}')(state,()=>q,x=>x,()=>true,()=>false,new Set(),{},x=>x,x=>({song:x}));
@@ -678,29 +681,21 @@ test('An individual album keeps ALBUMS active without changing its detail layout
  assert.ok(!music.includes('.window:has(.browse [data-tab="albums"][aria-pressed="true"])'));
 });
 
-test('The original OFFLINE and SHARE controls flank the Blue Sun in one footer group',()=>{
+test('Seven existing footer controls preserve actions and center the Blue Sun',()=>{
  const footer=music.slice(music.indexOf('<div class="geFooterCenter"'),music.indexOf('<div class="selectionActions">',music.indexOf('<div class="geFooterCenter"')));
  assert.ok(footer.includes('class="geOfflineDockToggle"'));
- assert.ok(footer.indexOf('class="geOfflineDockToggle"')<footer.indexOf('class="gePlayerSunReturn"'));
  assert.equal((music.match(/<button class="geOfflineDockToggle"/g)||[]).length,1);
  assert.ok(music.includes("el('.geFooterCenter').append(shareSelectedButton);"));
  assert.ok(music.includes("offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));"));
  assert.ok(music.includes("void window.GEShareMusicSelection?.(selected);"));
- assert.ok(music.includes('grid-template-areas:"select center actions"'));
- assert.ok(!music.includes('grid-template-areas:"select actions" "center center"'));
- assert.ok(music.includes('grid-template-columns:minmax(0,2fr) minmax(0,3fr) minmax(0,2fr)!important'));
- assert.ok(music.includes("el('.selectionBar').insertBefore(selectionTools,el('.geFooterCenter'));"));
- // Three nested groups each fit their allocated width at common phone sizes.
+ assert.ok(music.includes('grid-template-columns:repeat(7,minmax(0,1fr))!important'));
+ assert.ok(music.includes(' > :is(.geSelectionTools,.geFooterCenter,.selectionActions){display:contents!important}'));
+ for(const [selector,column] of [['.geOfflineDockToggle',1],['.shareSelected',2],['.geSelectionTools button:first-child',3],['.gePlayerSunReturn',4],['.geSelectionTools button:last-child',5],['.buySelected',6],['.playSelected',7]])assert.ok(music.includes(selector+'{grid-column:'+column+';grid-row:1'));
  for(const viewport of [320,375,390,430,768,1280]){
-  const available=viewport-10-6;
-  const outer=available*2/7,center=available*3/7;
-  assert.ok((outer-3)/2>=40);
-  assert.ok((center-6)/3>=40);
-  assert.ok(Math.abs(outer+3+center/2+5-viewport/2)<.00001);
+  const width=(viewport-10-18)/7;
+  assert.ok(width>=40);
+  assert.ok(Math.abs(5+3*(width+3)+width/2-viewport/2)<.00001);
  }
- assert.ok(music.includes('.geFooterCenter > .shareSelected{grid-column:3;grid-row:1}'));
- assert.ok(music.includes('.geFooterCenter > .geOfflineDockToggle{grid-column:1;grid-row:1}'));
- assert.ok(music.includes('.geFooterCenter > .gePlayerSunReturn{grid-column:2;grid-row:1'));
 });
 
 
@@ -712,7 +707,7 @@ test('The original two MUSIC top rows are compact and footer icons retain existi
  assert.ok(music.includes('.geBrowseTools{order:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important'));
  assert.ok(music.includes('height:36px!important;min-height:36px!important'));
  assert.ok(music.includes('min-height:40px;padding:6px 12px'));
- assert.ok(music.includes('grid-template-areas:"select center actions"'));
+ assert.ok(music.includes('grid-template-columns:repeat(7,minmax(0,1fr))!important'));
  assert.ok(music.includes('aria-label="Offline downloads"'));
  assert.ok(music.includes("shareSelectedButton.title='Share';"));
  assert.ok(music.includes("shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');"));
