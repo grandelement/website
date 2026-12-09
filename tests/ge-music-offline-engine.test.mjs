@@ -807,3 +807,22 @@ test('HUD fades only text and controls during the first and final two seconds of
  assert.match(html,/HUD_FADE_MS=2000/);
  assert.match(html,/const revealAt=duration-fadeDuration/);
 });
+
+test('LITE uses the existing activated offline library with no recording network requests',async()=>{
+ const h=makeHarness();h.succeedPrana();
+ assert.equal(await h.engine.openSavedSong(songs[0]),null);
+ await h.engine.save({mode:'checked',paths:[songs[0]]});
+ const before=h.count(songs[0]);h.setOnline(false);
+ const blob=await h.engine.openSavedSong(songs[0]);
+ assert.ok(blob&&blob.size===256);
+ assert.equal(h.count(songs[0]),before);
+ assert.equal(await h.engine.openSavedSong(songs[1]),null);
+ assert.equal(await h.engine.openSavedSong(station),null);
+ assert.equal((await h.engine.listSaved()).length,1);
+ const lite=readFileSync('radio/offline-lite.html','utf8');
+ assert.match(lite,/data-ge-playback-only/);
+ assert.match(lite,/engine\.openSavedSong/);
+ assert.doesNotMatch(lite,/live-spectrum|ge-gate-audio|fetch\(|\.save\(/);
+ assert.match(sw,/'\.\/offline-lite\.html'/);
+ assert.match(music,/class="geOfflineFullPlayer" aria-pressed="true">FULL PLAYER<\/button>[\s\S]*class="geOfflineLitePlayer" aria-pressed="false">LITE PLAYER/);
+});

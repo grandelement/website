@@ -146,7 +146,8 @@ try{
      const at=root.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
      return at===control||control.contains(at);
     });
-    return {offline:!!workspace&&getComputedStyle(workspace).display!=='none',
+    const playerChoices=[...choices.querySelectorAll('.geOfflinePlayerChoices button')].map(b=>({label:b.textContent,pressed:b.getAttribute('aria-pressed'),top:b.getBoundingClientRect().top}));
+    return {playerChoices,offline:!!workspace&&getComputedStyle(workspace).display!=='none',
      choices:!!choices&&!choices.hidden,footer:end.height>0,
      dockBeforeFooter:dock.top>=0&&dock.bottom<=end.top+3,
      optionsInFlow:options.top>=bar.bottom-2&&options.bottom<=dock.bottom+2,
@@ -159,6 +160,8 @@ try{
    assert(after.dockBeforeFooter&&after.optionsInFlow&&after.optionsInViewport&&after.actionsCount===4&&after.tappable,
      'All four OFFLINE actions must be below dock, above PLAY and touchable inside phone viewport: '+JSON.stringify(after));
    assert.equal(after.url,before,'OFFLINE must not redirect');
+   assert.deepEqual(after.playerChoices.map(b=>[b.label,b.pressed]),[['FULL PLAYER','true'],['LITE PLAYER','false']]);
+   assert(after.playerChoices[0].top<after.playerChoices[1].top,'FULL PLAYER above LITE PLAYER');
    console.log('PASS '+width+'px: connected fit albums, pinch closeup, no Singles, mini OFFLINE dock and playable footer');
   }finally{await page.close()}
  }

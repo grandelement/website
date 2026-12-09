@@ -4,7 +4,8 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.11.29-offline-manager-v17-update';
+const VERSION='2026.12.09-offline-manager-v18-lite';
+const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
 const ACTIVATED='GE_RADIO_OFFLINE_ACTIVATED_V1';
@@ -457,6 +458,21 @@ async function inspectDeviceStorage(){
  return {...scan,categories,...info};
 }
 async function listSaved(){return (await inspectStorage()).files}
+// The lightweight player reads only the existing authorized device library.
+// This never fetches music, creates a second media cache or grants access.
+async function openSavedSong(path){
+ if(!active()||!safe(path,SONG))return null;
+ for(const entry of await recordingEntries()){
+  if(entry.path!==path)continue;
+  try{
+   const response=await entry.cache.match(entry.request,{ignoreSearch:false,ignoreVary:true});
+   if(!audioResponse(response))continue;
+   const blob=await response.blob(),length=Number(response.headers.get('content-length'));
+   if(blob.size>128&&(!(length>0)||length===blob.size||response.headers.get('content-encoding')))return blob;
+  }catch(_){}
+ }
+ return null;
+}
 async function removeSaved(paths=null){
  if(busy)return {error:'busy',message:'Stop the current download first.'};
  busy=true;
@@ -544,14 +560,16 @@ function onReturn(){
  void syncStatus();
 }
 try{
+ if(!playbackOnly){
  window.addEventListener?.('pageshow',onReturn);
  window.addEventListener?.('focus',onReturn);
  window.addEventListener?.('online',onReturn);
  document?.addEventListener?.('visibilitychange',()=>{if(!document.hidden)onReturn()});
  if(document?.readyState==='complete')setTimeout(onReturn,0);
+ }
 }catch(_){}
 window.GEOffline={isActive:active};
-window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,listSaved,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
+window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
  promptCode:()=>bridge().promptCode?.()};
 })();

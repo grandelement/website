@@ -1474,7 +1474,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
  padding:8px;background:#08263e;border:2px solid #8cd9fd;border-radius:10px;
  box-shadow:0 4px 14px rgba(0,0,0,.45);
- max-height:min(38dvh,246px);overflow-y:auto;overflow-x:hidden;
+ max-height:min(46dvh,330px);overflow-y:auto;overflow-x:hidden;
  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
 }
 .geOfflineChoices[hidden],.geOfflineLibrary[hidden],.geOfflineSetup[hidden]{display:none!important}
@@ -1485,6 +1485,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineChoices:has(.geOfflineSetup:not([hidden])){max-height:min(55dvh,310px)}
 .geOfflineChoices:has(.geOfflineSetup:not([hidden])) > :not(.geOfflineSetup){display:none!important}
 .geOfflineStorageContext{grid-column:1/-1;color:#b5d3e4;font:600 11px/1.2 system-ui;margin:0}
+.geOfflinePlayerChoices{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:4px;min-width:0}
+.geOfflinePlayerChoices button{width:100%;min-height:36px;font-size:12px;padding:4px;background:#103c5d;border:1px solid #8dc9ec}
+.geOfflinePlayerChoices button[aria-pressed="true"]{background:#126eaa;border-color:#e4f9ff}
 .geOfflineRefreshRecordings{min-height:36px;font-size:12px}
 .geOfflineLibrary{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .geOfflineLibraryHead,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
@@ -1589,6 +1592,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <progress class="geOfflineProgress" value="0" max="100" aria-label="Offline download progress"></progress>
   <div class="geOfflineChoices" id="geOfflineChoices" role="group" aria-label="Start an offline download" hidden>
    <p class="geOfflineStorageContext"></p>
+   <div class="geOfflinePlayerChoices" role="group" aria-label="Offline player">
+    <button type="button" class="geOfflineFullPlayer" aria-pressed="true">FULL PLAYER</button>
+    <button type="button" class="geOfflineLitePlayer" aria-pressed="false">LITE PLAYER</button>
+   </div>
    <section class="geOfflineSetup" aria-label="iPhone offline setup" hidden>
     <p class="geOfflineSetupText" role="status">Install first. Download once.<br>Safari and Home Screen downloads are separate.</p>
     <button type="button" class="geOfflineInstallFirst">HOME SCREEN</button>
@@ -3581,6 +3588,11 @@ root.querySelector('.backdrop').addEventListener('click',close);
 el('.close').textContent='BACK';
 el('.close').addEventListener('click',close);
 el('.gePlayerSunReturn').addEventListener('click',()=>{close();window.GEMusicV5Bridge?.showMainPlayer?.();});
+el('.geOfflineFullPlayer').addEventListener('click',()=>el('.gePlayerSunReturn').click());
+el('.geOfflineLitePlayer').addEventListener('click',()=>{
+ if(offlineBusy||window.GEOfflineDownloads?.isBusy?.()){setOfflineMessage('Finish or stop the download before switching players.');return;}
+ location.assign(new URL('./offline-lite.html',location.href).href);
+});
 el('.geBrowseSearch').addEventListener('input',event=>{
  state.term=event.target.value;
  render();scroller.scrollTop=0;

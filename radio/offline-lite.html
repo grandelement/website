@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#061322"><title>GE LITE · Offline Music</title>
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./favicon.ico">
+<style>
+*{box-sizing:border-box}html{background:#061322;color:#eef8ff;font:16px system-ui,sans-serif;color-scheme:dark}body{margin:0;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}main{max-width:640px;margin:auto;display:grid;gap:14px;text-align:center}h1{font-size:22px;margin:0}img{width:72px;height:72px;object-fit:cover;border-radius:50%;margin:auto}a,button,select{min-height:48px;color:inherit;background:#153b59;border:1px solid #9cc9e5;border-radius:10px;font:inherit;padding:9px;text-decoration:none}a{display:grid;place-items:center}button:disabled,select:disabled{opacity:.5}#transport{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px}#litePlay{background:#d6edff;color:#07233b;font-weight:800}#track{font-size:24px;overflow-wrap:anywhere;margin:0}#album,#status,#time{margin:0;color:#d0e5f4;overflow-wrap:anywhere}select{width:100%;max-width:100%}input[type=range]{width:100%;min-height:36px}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+</style></head>
+<body><main id="GE_OFFLINE_LITE_V1">
+<img src="../ge-images/images/ge-logo-2.jpg" alt="Grand Element">
+<h1>GE LITE · OFFLINE</h1><a href="./">FULL PLAYER</a>
+<p id="status" role="status">Reading saved music on this device…</p>
+<p id="track" aria-live="polite">No song selected</p><p id="album"></p>
+<div id="transport"><button id="previous" type="button" disabled>PREVIOUS</button><button id="litePlay" type="button" disabled>PLAY</button><button id="next" type="button" disabled>NEXT</button></div>
+<input id="seek" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Playback position"><p id="time">0:00 / 0:00</p>
+<label for="songs">SAVED SONGS</label><select id="songs" disabled><option>No saved songs</option></select>
+<audio id="liteAudio" playsinline preload="metadata"></audio>
+</main>
+<script src="./offline-manager.js?v=20261209-offline-lite" data-ge-playback-only></script>
+<script>
+(function(){
+'use strict';
+const byId=id=>document.getElementById(id),engine=window.GEOfflineDownloads,audio=byId('liteAudio'),select=byId('songs'),play=byId('litePlay'),seek=byId('seek'),status=byId('status');
+let tracks=[],position=-1,objectURL='',generation=0;
+function title(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/_/g,' ');}
+function clock(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
+function update(){play.textContent=audio.paused?'PLAY':'PAUSE';const duration=Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}
+function controls(enabled){for(const id of ['previous','litePlay','next','songs'])byId(id).disabled=!enabled;}
+async function load(i,autoplay){
+ if(!tracks.length)return;
+ const token=++generation;position=(i+tracks.length)%tracks.length;const file=tracks[position];
+ audio.pause();play.disabled=true;select.value=String(position);
+ byId('track').textContent=title(file.path);byId('album').textContent=file.path.split('/').at(-2)||'';
+ status.textContent='Opening saved recording…';
+ try{
+  const blob=await engine.openSavedSong(file.path);if(token!==generation)return;
+  if(!blob){audio.removeAttribute('src');audio.load();if(objectURL){URL.revokeObjectURL(objectURL);objectURL='';}status.textContent='This recording is incomplete or unavailable. Choose another saved song.';return;}
+  if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(blob);audio.src=objectURL;audio.load();play.disabled=false;
+  status.textContent='Saved music · no internet needed';
+  if(autoplay){try{await audio.play();}catch(_){status.textContent='Tap PLAY to start the saved recording.';}}
+ }catch(_){if(token===generation)status.textContent='Cannot read this saved recording.';}
+}
+play.addEventListener('click',()=>{if(!audio.src)return;if(audio.paused)audio.play().catch(()=>{status.textContent='Unable to play this saved recording.';});else audio.pause();});
+byId('previous').addEventListener('click',()=>void load(position-1,true));
+byId('next').addEventListener('click',()=>void load(position+1,true));
+select.addEventListener('change',()=>void load(Number(select.value),!audio.paused));
+seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration))audio.currentTime=Number(seek.value);});
+for(const event of ['play','pause','timeupdate','durationchange','loadedmetadata'])audio.addEventListener(event,update);
+audio.addEventListener('ended',()=>void load(position+1,true));
+audio.addEventListener('error',()=>{status.textContent='This saved recording could not be decoded.';});
+window.addEventListener('pagehide',()=>{audio.pause();if(objectURL)URL.revokeObjectURL(objectURL);});
+(async()=>{
+ try{
+  if(!engine?.active()){status.textContent='No activated offline library on this installation. Use FULL PLAYER to download music once.';return;}
+  tracks=(await engine.listSaved()).filter(file=>!file.station);
+  if(!tracks.length){status.textContent='No saved songs on this installation. Open FULL PLAYER to download.';return;}
+  select.replaceChildren();tracks.forEach((file,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=title(file.path);select.appendChild(option);});
+  controls(true);await load(0,false);
+ }catch(_){status.textContent='Saved music could not be opened. Your downloaded files have not been changed.';}
+})();
+})();
+</script></body></html>
