@@ -1595,8 +1595,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <p class="geOfflineStorageContext"></p>
    <section class="geOfflineSetup" aria-label="iPhone offline setup" hidden>
     <p class="geOfflineSetupText" role="status">Install first. Download once.<br>Safari and Home Screen downloads are separate.</p>
-    <button type="button" class="geOfflineInstallFirst">INSTALL FIRST</button>
-    <button type="button" class="geOfflineStaySafari">CONTINUE IN SAFARI</button>
+    <button type="button" class="geOfflineInstallFirst">HOME SCREEN</button>
+    <button type="button" class="geOfflineStaySafari">SAFARI</button>
     <button type="button" class="geOfflineSetupBack" hidden>BACK</button>
    </section>
    <button type="button" data-ge-offline="all">ALL MUSIC</button>
