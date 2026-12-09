@@ -6,7 +6,7 @@
 <title>Grand Element Back Room</title>
 <style>
 :root{color-scheme:dark;--scale:1.15;--br-field-font:clamp(16px,calc(16px * var(--scale)),26px);--bg:#020711;--panel:#071827;--line:#285579;--text:#eef9ff;--muted:#9cb5c7}
-*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:radial-gradient(circle at 50% 0,#0c2a43,#020711 52%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:calc(16px * var(--scale));line-height:1.4}
+*{box-sizing:border-box;word-break:normal;overflow-wrap:normal;hyphens:none;-webkit-hyphens:none}html,body{min-height:100%;margin:0}body{background:radial-gradient(circle at 50% 0,#0c2a43,#020711 52%);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:calc(16px * var(--scale));line-height:1.4}
 button,input,textarea,select{font:inherit}
 /* Editable fields must never trigger iOS Safari's automatic focus zoom. Keep controls compact independently. */
 :is(input:not([type]),input[type=text],input[type=email],input[type=number],input[type=password],input[type=search],input[type=url],input[type=tel],input[type=date],input[type=datetime-local],select,textarea,[contenteditable=true]){font-size:var(--br-field-font)}
@@ -24,7 +24,7 @@ section{background:rgba(7,24,39,.9);border:1px solid rgba(115,205,255,.2);border
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{display:block;font-size:calc(12px * var(--scale));font-weight:850;color:#d7f0ff}label span{display:block;margin-bottom:5px}
 input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{width:100%;padding:10px;border:1px solid #28516d;border-radius:10px;background:#04111e;color:#fff}textarea{min-height:90px;resize:vertical}.check{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #21435c;border-radius:10px;background:#051521}.check input{width:21px;height:21px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.editScreen{background:#134664;border-color:#77d9ff}.rangeRow{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center}.rangeRow input{width:100%}
 .album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}
-#brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:anywhere}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}#brFinanceProducts{display:grid;gap:6px;margin:8px 0}#brFinanceProducts button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px}#brFinanceProducts button small{display:block;font-weight:400}#brFinanceProductFilter[hidden],#brFinanceClearProduct[hidden]{display:none!important}
+#brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:normal}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}#brFinanceProducts{display:grid;gap:6px;margin:8px 0}#brFinanceProducts button{text-align:left;white-space:normal;overflow-wrap:normal;min-height:44px}#brFinanceProducts button small{display:block;font-weight:400}#brFinanceProductFilter[hidden],#brFinanceClearProduct[hidden]{display:none!important}
 .brAboutSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.brAboutSections button{min-height:44px;white-space:normal}.brAboutSections button[aria-pressed=true]{background:#1481b3;border-color:#a3eaff}.brAboutCopyGroup[hidden],#brAboutCopyPanel[hidden],#brAboutIntroPanel[hidden]{display:none!important}.brAboutCopyGroup{display:grid;gap:12px}.brAboutCopyGroup label{display:grid;gap:5px}.brAboutCopyGroup textarea{min-height:100px}
 .aboutEditorShell{margin-top:10px;border:1px solid rgba(120,205,255,.28);border-radius:16px;overflow:hidden;background:#000}
 .aboutToolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:9px;background:#061522;border-bottom:1px solid rgba(120,205,255,.22)}
@@ -117,14 +117,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brMasterCount{font-size:calc(11px * var(--scale))}
 .brPlaylistTracks{display:grid;gap:7px;margin:9px 0;max-height:340px;overflow:auto}
 .brPlaylistTrack{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px;align-items:center;background:#041421;border:1px solid #27506a;border-radius:10px;padding:6px 8px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}.brPlaylistTrack.dragging{background:#15527a;border-color:#93dfff;outline:2px solid #73c5ed;cursor:grabbing}
-.brPlaylistTrack span{min-width:0;overflow-wrap:anywhere;font-size:calc(10px * var(--scale))}
+.brPlaylistTrack span{min-width:0;overflow-wrap:normal;font-size:calc(10px * var(--scale))}
 .brPlaylistTrack button{padding:6px 8px;min-width:31px}
 .backroomPermissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
 .backroomPermissions .check{min-width:0;padding:8px}
 .backroomPermissions span{margin:0;font-size:calc(10px * var(--scale))}
 .backroomCodeReveal{display:grid;gap:8px;background:#061b2b;border:1px solid #80dcff;border-radius:12px;padding:12px;margin:12px 0}
 .backroomCodeReveal[hidden]{display:none!important}
-.backroomCodeReveal output{font:900 calc(12px * var(--scale))/1.6 ui-monospace,monospace;overflow-wrap:anywhere;user-select:text}
+.backroomCodeReveal output{font:900 calc(12px * var(--scale))/1.6 ui-monospace,monospace;overflow-wrap:normal;user-select:text}
 .backroomCodeList{display:grid;gap:8px;margin-top:9px}
 .backroomCodeEntry{border:1px solid #24536b;border-radius:11px;padding:10px;background:#041522}
 .backroomCodeEntry strong{display:block;font-size:calc(12px * var(--scale))}
@@ -146,7 +146,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 .brAccessSongTools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:9px 0}.brAccessSongTools span{color:var(--muted)}.brAccessSongChecklist{max-height:300px;overflow:auto;border:1px solid #27506a;border-radius:10px;padding:7px}.brAccessAlbumGroup{border-bottom:1px solid #27506a;padding:6px 0}.brAccessAlbumGroup:last-child{border-bottom:0}.brAccessSongChoice{margin-left:15px!important}
 .brAccessAssignedSongs{display:grid;gap:6px;margin:8px 0}
 .brAccessAssignedSongs .brAccessSongRow{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#041421;border:1px solid #27506a;border-radius:9px;padding:6px}
-.brAccessAssignedSongs .brAccessSongRow span{overflow-wrap:anywhere;min-width:0;font-size:calc(10px * var(--scale))}
+.brAccessAssignedSongs .brAccessSongRow span{overflow-wrap:normal;min-width:0;font-size:calc(10px * var(--scale))}
 .brAccessAssignedSongs .brAccessSongRow button{flex:0 0 auto}
 @media(max-width:700px){.backroomPermissions{grid-template-columns:1fr}.brPlaylistTrack{grid-template-columns:minmax(0,1fr) repeat(3,31px)}.backroomQuickLinks button{padding:8px}}
 
@@ -191,7 +191,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomActionRow a{
   font-size:clamp(15px,calc(17px * var(--scale)),20px);
   line-height:1.15;
-  overflow-wrap:anywhere;
+  overflow-wrap:normal;
 }
 #backroomMain .editorBar button,
 #backroomMain .screenTextTools button,
@@ -296,7 +296,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   min-height:0;padding:9px 13px;border:1px solid #5bbee9;
   border-radius:10px;background:#041a2ef5;color:#e7f9ff;
   font-size:clamp(13px,calc(14px * var(--scale)),17px);
-  line-height:1.25;white-space:normal;overflow-wrap:anywhere;
+  line-height:1.25;white-space:normal;overflow-wrap:normal;
   box-shadow:0 9px 26px #0008;pointer-events:none;
 }
 #backroomMain #brPanel-welcome > section.brDirectSection,
@@ -400,7 +400,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 .brPlaylistViewSongs[hidden]{display:none!important}
 .brPlaylistViewSong{display:grid;grid-template-columns:2.25em minmax(0,1fr);gap:9px;padding:11px 7px;border-bottom:1px solid #234158;align-items:start}
 .brPlaylistViewSong .brTrackNumber{color:#84cde9;font-weight:800;font-variant-numeric:tabular-nums}
-.brPlaylistViewSong strong{display:block;font-size:calc(12px * var(--scale));overflow-wrap:anywhere}
+.brPlaylistViewSong strong{display:block;font-size:calc(12px * var(--scale));overflow-wrap:normal}
 .brPlaylistViewSong small{display:block;color:#9dbed1;margin-top:3px;font-size:calc(10px * var(--scale))}
 #brDJPlaylistSection{min-height:125px}
 #brPanel-playlists .brCompactStatus{margin:9px 0 4px}
@@ -514,7 +514,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   margin:0;font-size:12px;color:#bcdae9;line-height:1.4
 }
 #brPanel-access .brAccessSimpleBar #brAccessStatus{
-  display:block!important;white-space:normal;overflow-wrap:anywhere;
+  display:block!important;white-space:normal;overflow-wrap:normal;
 }
 #brPanel-access #brAccessEditor[hidden]{display:none!important}
 
@@ -550,8 +550,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brPanel-access .brAccessKeyActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:450px){#brPanel-access .brAccessKeyActions{grid-template-columns:1fr}}
 #brPanel-access .brAccessKeyActions button{font-size:calc(12px * var(--scale))}
-#brPanel-access #brAccessOneTime:not([hidden]){display:grid!important;gap:9px;position:relative;border:2px solid #5bdcff;border-radius:12px;background:#05263b;margin:12px 0;padding:15px;overflow-wrap:anywhere}
-#brPanel-access #brAccessCodeValue{user-select:all;-webkit-user-select:all;font-size:clamp(17px,4vw,27px);line-height:1.4;color:#f4feff;overflow-wrap:anywhere}
+#brPanel-access #brAccessOneTime:not([hidden]){display:grid!important;gap:9px;position:relative;border:2px solid #5bdcff;border-radius:12px;background:#05263b;margin:12px 0;padding:15px;overflow-wrap:normal}
+#brPanel-access #brAccessCodeValue{user-select:all;-webkit-user-select:all;font-size:clamp(17px,4vw,27px);line-height:1.4;color:#f4feff;overflow-wrap:normal}
 #brPanel-access #brAccessCopy{min-height:50px;font-weight:900}
 /* This specific override also defeats the older !important revealed-key panel rule. */
 #brPanel-access #brAccessOneTime:not([hidden]){display:none!important}
@@ -607,10 +607,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain #brGeneralPublicChecks label{
   min-height:45px!important;padding:8px 4px!important;
   justify-content:flex-start!important;font-size:clamp(11px,3.2vw,14px)!important;
-  overflow-wrap:anywhere;
+  overflow-wrap:normal;
 }
 #backroomMain #brGeneralPublicStatus{
-  font-size:13px!important;line-height:1.45!important;overflow-wrap:anywhere;
+  font-size:13px!important;line-height:1.45!important;overflow-wrap:normal;
 }
 @media(max-width:380px){
   #backroomMain #brGeneralPublicChecks{grid-template-columns:repeat(2,minmax(0,1fr))!important}
@@ -627,7 +627,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brPanel-radio #brRadioStationStatus .brRadioStationChecks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
 #brPanel-radio #brRadioStationStatus button{min-height:44px;padding:6px 4px;font-size:clamp(10px,2.7vw,13px);white-space:normal}
 #brPanel-radio #brRadioStationStatus .brRadioStationNote{font-size:12px;line-height:1.45;color:#bcd9e7}
-#brPanel-radio #brRadioStationStatus .brCompactStatus{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#brPanel-radio #brRadioStationStatus .brCompactStatus{font-size:13px;line-height:1.5;overflow-wrap:normal}
 
 
 </style>
@@ -676,10 +676,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brGeneralPublicAccess{display:none!important}
 #brPublicPlayerLoad,#brPublicPlayerSave{display:none!important}
 #backroomMain .topControls{display:none!important}
-#brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:anywhere}
+#brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:normal}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261205-playlist-edit">
-<link rel="stylesheet" href="./owner-unified-ui.css?v=20261205-input-focus">
+<link rel="stylesheet" href="./music-router.css?v=20261209-whole-words">
+<link rel="stylesheet" href="./owner-unified-ui.css?v=20261209-whole-words">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
 </head>
@@ -868,7 +868,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <p class="brMerchHelp">100% is normal. The hat is already 25% smaller than its original size.</p>
   <div class="brMerchSaveTools" style="display:grid;gap:8px;margin:14px 0;padding:12px;border:1px solid #417994;border-radius:10px;background:#061d2e">
     <button id="brMerchReload" type="button" style="min-height:44px">RELOAD SAVED GEAR</button>
-    <p id="brMerchSaveStatus" role="status" aria-live="polite" style="margin:0;font-size:13px;overflow-wrap:anywhere">
+    <p id="brMerchSaveStatus" role="status" aria-live="polite" style="margin:0;font-size:13px;overflow-wrap:normal">
       These controls save only floating shirt and hat settings. Live website changes appear after GitHub Pages deployment.
     </p>
   </div>
@@ -1146,7 +1146,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <div class="brPlaylistFilterRow"><input id="brAllSongsSearch" type="search" placeholder="Search songs" aria-label="Search the full music checklist">
 <select id="brArrangeScope" aria-label="Songs to display in edit mode" hidden><option value="mix">MIX</option><option value="all">ALL SONGS</option></select>
 <select id="brArrangeSort" aria-label="Rearrange playlist" hidden>
-<option value="">ARRANGE BY</option><option value="album">ALBUM ORDER</option><option value="title">TITLE A–Z</option><option value="duration">SHORTEST FIRST</option><option value="duration-desc">LONGEST FIRST</option><option value="variety">MIX ALBUMS</option><option value="shuffle">SHUFFLE</option><option disabled>BPM / KEY / METER — NOT ANALYZED</option>
+<option value="">ARRANGE BY</option><option value="album">ALBUM ORDER</option><option value="title">TITLE A–Z</option><option value="title-desc">TITLE Z–A</option><option value="duration">SHORTEST FIRST</option><option value="duration-desc">LONGEST FIRST</option><option value="variety">MIX ALBUMS</option><option value="shuffle">SHUFFLE</option><option disabled>BPM / KEY / METER — NOT ANALYZED</option>
 </select>
 <div id="brPlaylistSongFilters">
   <select id="brAllSongsAlbum" aria-label="Filter songs by album" title="Choose an album to view" >
@@ -1182,7 +1182,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <button type="button" id="brGeoRefresh" class="primary">REFRESH VAULT</button>
     </div>
     <button type="button" id="brVaultReconnect" style="width:100%;min-height:54px;background:#125b75;border:2px solid #70dcf4;color:white;font-weight:900;margin:8px 0">CHECK VAULT CONNECTIONS</button>
-    <div id="brVaultReconnectStatus" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px">Not checked yet.</div>
+    <div id="brVaultReconnectStatus" role="status" style="white-space:pre-wrap;overflow-wrap:normal;font-size:13px">Not checked yet.</div>
     <p id="brGeoStatus" role="status">Sign in, then tap REFRESH VAULT.</p>
     <div id="brGeoTotals" class="brGeoTotals"></div>
     <div id="brGeoStates" class="brGeoStates"></div>
@@ -3602,7 +3602,7 @@ const backroomVaultManagers=(()=>{
     const path=t=>String(t.track_path||'');
     const title=t=>String(t.track_title||path(t).split('/').pop()||'').replace(/^.*?_\d+[-_]?|^.*? \d+[- ]/,'');
     if(mode==='album')rows.sort((a,b)=>(albumOrder.get(path(a))??Infinity)-(albumOrder.get(path(b))??Infinity));
-    else if(mode==='title')rows.sort((a,b)=>title(a).localeCompare(title(b),undefined,{numeric:true,sensitivity:'base'}));
+    else if(mode==='title'||mode==='title-desc')rows.sort((a,b)=>(mode==='title-desc'?-1:1)*title(a).localeCompare(title(b),undefined,{numeric:true,sensitivity:'base'}));
     else if(mode==='duration'||mode==='duration-desc')rows.sort((a,b)=>{
       const x=durations.get(path(a)),y=durations.get(path(b));
       if(x===undefined)return y===undefined?0:1;
@@ -4012,7 +4012,7 @@ const backroomVaultManagers=(()=>{
         if(count)count.textContent=playlistChoiceIds.size+' PICKED';
       });
       const name=create('span',p.name+' · '+(p.tracks||[]).length+' SONGS · '+(playlistCopy(p).public?'PUBLIC':'CODE ONLY'));
-      name.style.cssText='display:block;margin:0;font-weight:750;font-size:15px;overflow-wrap:anywhere';
+      name.style.cssText='display:block;margin:0;font-weight:750;font-size:15px;overflow-wrap:normal';
       const row=document.createElement('div');
       row.style.cssText='display:flex;align-items:center;gap:6px;border-bottom:1px solid #315674';
       label.style.flex='1 1 auto';label.style.minWidth='0';
@@ -4355,7 +4355,7 @@ const backroomVaultManagers=(()=>{
         accessDefaultsPending=false;accessPlaylistOptions();
       });
       const title=create('span',p.name+' · '+p.tracks.length+' SONGS');
-      title.style.cssText='font-size:15px;font-weight:750;flex:1;min-width:0;overflow-wrap:anywhere';
+      title.style.cssText='font-size:15px;font-weight:750;flex:1;min-width:0;overflow-wrap:normal';
       label.append(box,title);host.appendChild(label);
     }
     host.scrollTop=priorScroll;
@@ -4455,7 +4455,7 @@ const backroomVaultManagers=(()=>{
       row.dataset.path=path;
       row.style.cssText='display:flex;align-items:center;gap:6px;min-height:46px;border-bottom:1px solid #315776';
       const title=create('span',(i+1)+'. '+accessSongTitle(path));
-      title.style.cssText='flex:1;min-width:0;overflow-wrap:anywhere';
+      title.style.cssText='flex:1;min-width:0;overflow-wrap:normal';
       const up=btn('↑',()=>move(i,i-1));
       up.setAttribute('aria-label','Move '+accessSongTitle(path)+' up');up.disabled=i===0;
       const down=btn('↓',()=>move(i,i+1));

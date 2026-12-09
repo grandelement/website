@@ -3,14 +3,14 @@
 #brCatalogRouting{border:0;background:transparent;border-radius:0;padding:0;margin:0;min-width:0}
 #brRadioPlaylistMount #brDJPlaylistEditor{border:0;border-radius:0;padding:0;margin:0;background:transparent;overflow:visible}
 .brMusicStatusSlot[hidden]{display:none}
-#backroomMain .brMusicStatus{min-height:0;margin:0;padding:3px 4px;border:0;border-radius:0;background:transparent;color:#b9daef;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+#backroomMain .brMusicStatus{min-height:0;margin:0;padding:3px 4px;border:0;border-radius:0;background:transparent;color:#b9daef;font-size:12px;line-height:1.2;overflow-wrap:normal}
 #brCatalogRouting h2{font-size:clamp(15px,3.7vw,20px);color:#aee8ff;margin:4px 0}
 #brCatalogRouting .brRouteHelp{font-size:12px;color:#b7d8e8;line-height:1.45;margin:5px 0 9px}
 .brRouteActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0}
-.brRouteActions button{font-size:clamp(10px,2.6vw,13px);min-height:33px;padding:2px 3px;overflow-wrap:anywhere}
+.brRouteActions button{font-size:clamp(10px,2.6vw,13px);min-height:33px;padding:2px 3px;overflow-wrap:normal}
 
 #brRouteViews{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:3px 0}
-#brRouteViews button{padding:2px 2px;font-size:12px;min-width:0;min-height:33px;background:#102c42;border:1px solid #37617b;border-radius:6px}
+#brRouteViews button{padding:2px 2px;font-size:clamp(10px,2.7vw,12px);min-width:0;min-height:33px;white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none;background:#102c42;border:1px solid #37617b;border-radius:6px}
 #brRouteViews button[aria-pressed="true"]{background:#156b94;border:2px solid #b8edff;box-shadow:0 0 12px #2d85a570}
 .brRouteFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,34%);gap:5px;margin:6px 0}
 .brRouteFilters input,.brRouteFilters select{width:100%;min-width:0;min-height:42px;border:1px solid #367592;border-radius:6px;background:#0a2b40;color:#fff;padding:5px}
@@ -25,7 +25,7 @@
 #brRouteCueAudio{width:100%;min-width:0}
 #brRouteCueButtons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:6px}
 #brRouteCueButtons button{min-height:44px;text-align:left;white-space:normal}
-#brRouteCueStatus{margin:0;font-size:12px;overflow-wrap:anywhere}
+#brRouteCueStatus{margin:0;font-size:12px;overflow-wrap:normal}
 
 
 #brRouteRadioAux{margin-top:14px;border-top:1px solid #356785;padding-top:9px}
@@ -72,11 +72,11 @@
 .brPlaylistAlbumHead input,.brPlaylistSongRow input{width:19px;height:19px;min-width:19px;accent-color:#63d6ef;margin:0}
 .brPlaylistMaster{cursor:pointer;padding-right:3px}
 .brPlaylistMaster>input{align-self:center;margin-inline:10.5px}
-.brPlaylistAlbumExpand{flex:1;min-width:0;min-height:30px;padding:2px 4px;border:0;background:transparent;text-align:left;overflow-wrap:anywhere;font:750 clamp(12px,calc(13px * var(--scale)),20px)/1.15 system-ui}
+.brPlaylistAlbumExpand{flex:1;min-width:0;min-height:30px;padding:2px 4px;border:0;background:transparent;text-align:left;overflow-wrap:normal;font:750 clamp(12px,calc(13px * var(--scale)),20px)/1.15 system-ui}
 .brPlaylistAlbumExpand::before{content:"▸ ";color:#a6e3ff}
 .brPlaylistAlbumExpand[aria-expanded="true"]::before{content:"▾ "}
 .brPlaylistSongRow{display:flex;align-items:stretch;gap:3px;min-height:30px;padding:0 3px 0 16px;margin:0;border-bottom:1px solid #27465e;cursor:pointer;font:500 clamp(12px,calc(13px * var(--scale)),20px)/1.2 system-ui}
-.brSongCaption{flex:1;min-width:0;align-self:center;overflow-wrap:anywhere;margin:0}
+.brSongCaption{flex:1;min-width:0;align-self:center;overflow-wrap:normal;margin:0}
 .brPlaylistSongRow>input{align-self:center;margin-inline:10.5px}
 .brPlaylistAlbumCheck:has(input:disabled){opacity:.6;cursor:default}
 .brPlaylistAlbumSongs[hidden]{display:none}

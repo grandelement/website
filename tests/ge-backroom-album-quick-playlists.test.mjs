@@ -143,6 +143,8 @@ const sortDraft=new Function(backroom.slice(sortA,sortB)+';return orderPlaylistD
 const mix=[{track_path:'b',album:'A',track_title:'Beta'},{track_path:'c',album:'A',track_title:'Gamma',_excluded:true},{track_path:'a',album:'B',track_title:'Alpha'}];
 assert.deepEqual(sortDraft(mix,'album',new Map([['a',0],['b',1],['c',2]])).map(t=>t.track_path),['a','b','c']);
 assert.deepEqual(sortDraft(mix,'title',new Map()).map(t=>t.track_path),['a','b','c']);
+assert.deepEqual(sortDraft(mix,'title-desc',new Map()).map(t=>t.track_path),['c','b','a']);
+assert.match(backroom,/<option value="title-desc">TITLE Z–A<\/option>/);
 assert.deepEqual(sortDraft(mix,'duration-desc',new Map(),new Map([['a',100],['b',200]])).map(t=>t.track_path),['b','a','c']);
 assert.deepEqual(sortDraft(mix,'variety',new Map()).map(t=>t.album),['A','B','A']);
 assert.equal(mix[1]._excluded,true);assert.equal(mix[0].track_path,'b');

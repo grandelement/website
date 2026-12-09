@@ -92,7 +92,7 @@ host.style.cssText='position:fixed;inset:0;width:100%;max-width:100%;overflow:hi
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`
 <style>
-:host{all:initial;display:block;color:#ecfaff;font:16px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif}
+:host{all:initial;display:block;color:#ecfaff;font:16px/1.4 -apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif;word-break:normal;overflow-wrap:normal;hyphens:none;-webkit-hyphens:none}
 *,*::before,*::after{box-sizing:border-box}
 button,input{font:inherit}
 .backdrop{position:absolute;inset:0;background:rgba(0,4,12,.86);backdrop-filter:blur(5px)}
@@ -131,7 +131,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(prefers-reduced-motion:reduce){.header .geRepairWebsite[data-update-available="true"]:not(:disabled){animation:none;background-position:40% 0}}
 @media(max-width:820px){.window:not(.geAlbumDetailClean):has(.browse [data-tab="albums"][aria-pressed="true"]) .header .geRepairWebsite{display:none!important}}
 @media(max-width:420px){.header .geRepairWebsite{padding:5px 4px!important;font-size:10px!important}.header .geLiteShortcut{padding:5px 4px!important;font-size:10px!important}.header .geHeaderActions{gap:3px!important}}
-.geRepairStatus{margin:0;color:#dfbaff;font-size:12px;overflow-wrap:anywhere}
+.geRepairStatus{margin:0;color:#dfbaff;font-size:12px;overflow-wrap:normal}
 .geRepairStatus[hidden]{display:none!important}
 .musicCodeTools label{color:#eddaff;font-size:11px;font-weight:900;letter-spacing:.035em;white-space:nowrap;flex:0 0 auto}
 .musicCodeTools input{min-width:0;flex:1 1 auto;width:0;color:#fff;background:#090e23;border:1px solid #ab7bda;border-radius:7px;padding:7px 8px;font-size:16px;min-height:38px}
@@ -173,8 +173,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 .albumCollectionHeading{display:flex;gap:6px;align-items:stretch;margin:14px 0 7px;border:1px solid #6e9ab2;border-radius:9px;overflow:hidden;min-height:60px;box-shadow:0 2px 9px rgba(0,0,0,.18)}
 .albumCollectionHeading .albumPicker{flex:1;min-width:0;margin:0;padding:8px 10px;border:0!important;background:transparent!important}
-.albumCollectionHeading .albumText{display:block;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
-.albumCollectionHeading .albumTitle{display:block;max-width:100%;font-size:clamp(25px,7vw,30px);font-weight:950;letter-spacing:.02em;line-height:1.1;color:#fff;text-shadow:0 2px 3px rgba(0,12,24,.8);overflow-wrap:anywhere}
+.albumCollectionHeading .albumText{display:block;flex:1 1 auto;min-width:0;overflow-wrap:normal}
+.albumCollectionHeading .albumTitle{display:block;max-width:100%;font-size:clamp(25px,7vw,30px);font-weight:950;letter-spacing:.02em;line-height:1.1;color:#fff;text-shadow:0 2px 3px rgba(0,12,24,.8);overflow-wrap:normal}
 
 
 .albumActions{display:flex;gap:5px;align-items:center;flex:0 0 auto}
@@ -186,7 +186,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 .song button[disabled]{opacity:.48}
 .breadcrumb{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
-.breadcrumb strong{min-width:0;font-size:14px;overflow-wrap:anywhere}
+.breadcrumb strong{min-width:0;font-size:14px;overflow-wrap:normal}
 .album{min-width:0}
 .album .countHint{white-space:nowrap}
 .empty{font-size:13px;line-height:1.45}
@@ -203,12 +203,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:420px){.song.sortable{gap:4px}.song .reorder{min-width:30px;padding:4px 3px;font-size:18px}.song .songInfo{gap:6px}}
 .scroll{display:block;flex:1 1 0px;height:0;min-height:0;min-width:0;overflow-y:scroll;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:11px 10px 40px;scroll-behavior:auto;position:relative}
 .album{display:flex;width:100%;justify-content:space-between;gap:10px;min-height:52px;margin:0 0 7px;background:linear-gradient(110deg,#0c3b66,#071e32);border:1px solid #4384b0}
-.album b{min-width:0;overflow-wrap:anywhere;text-align:left}.album small{color:#a3dbff;flex:0 0 auto}
+.album b{min-width:0;overflow-wrap:normal;text-align:left}.album small{color:#a3dbff;flex:0 0 auto}
 .section{padding:8px 7px;background:#0c3653;border-bottom:1px solid #4384ac;font-weight:850;margin:12px 0 5px}
 .song{display:flex;align-items:center;gap:9px;min-height:49px;padding:6px 4px;border-bottom:1px solid #203d53;touch-action:pan-y}
-.song label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.song label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;overflow-wrap:normal;cursor:pointer}
 .song input[type=checkbox]{flex:0 0 auto;width:21px;height:21px;accent-color:#087eff}
-.song span{min-width:0;overflow-wrap:anywhere;font-size:13px}
+.song span{min-width:0;overflow-wrap:normal;font-size:13px}
 .song .songLabel{flex:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
 .legacyToggle{width:100%;margin:10px 0 7px;min-height:47px;background:#0d304d;border:1px solid #6a91ad;color:#eef8ff;letter-spacing:.05em;font-weight:850}
 .legacyHeading{margin-top:6px;color:#b7d9ed;font-size:12px;padding:5px 8px}
@@ -223,12 +223,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .albumBrowseRow .albumPickerCompact input{width:21px;height:21px;flex:0 0 21px;margin:0;accent-color:#087eff}
 .song input[type=checkbox]:checked,.albumPicker input:checked{outline:1.5px solid #e8f7ff;outline-offset:1px;border-radius:3px}
 .albumBrowseRow .album{display:flex;align-items:center;justify-content:space-between;flex:1 1 0;min-width:0;min-height:47px;padding:7px 10px;gap:8px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important}
-.albumBrowseRow .album b{flex:1;min-width:0;text-align:left;font-size:clamp(20px,5.6vw,24px);font-weight:950;letter-spacing:.02em;line-height:1.12;overflow-wrap:anywhere;color:#fff;text-shadow:0 2px 3px #061626}
+.albumBrowseRow .album b{flex:1;min-width:0;text-align:left;font-size:clamp(20px,5.6vw,24px);font-weight:950;letter-spacing:.02em;line-height:1.12;overflow-wrap:normal;color:#fff;text-shadow:0 2px 3px #061626}
 .albumBrowseRow .album small{flex:0 0 auto;white-space:nowrap;font-size:clamp(10px,2.8vw,13px);font-weight:800;color:#b7e6ff}
 @media(max-width:420px){.albumBrowseRow .album{padding:6px 7px;gap:5px}.albumBrowseRow .album b{font-size:21px}.albumBrowseRow .album small{font-size:10px}.albumCollectionHeading .albumPicker{padding:8px 7px}.albumCollectionHeading .albumTitle{font-size:27px}}
 .playlistActionsBar{display:none!important}
 .geHeaderActions{display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0}
-.geCodeIdentity{flex:0 0 100%;min-width:0;font-size:12px;font-weight:850;color:#fff;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.geCodeIdentity{flex:0 0 100%;min-width:0;font-size:12px;font-weight:850;color:#fff;overflow-wrap:normal;white-space:normal;text-align:left}
 .geCodeIdentity[hidden]{display:none!important}
 .header .brand{text-wrap:balance;overflow-wrap:normal}
 @media(max-width:420px){
@@ -352,7 +352,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .albumPlanetGrid .albumPickerCompact input{width:22px;height:22px;accent-color:#0a9aff}
 .albumPlanetGrid .album{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;width:100%;min-height:104px;padding:5px 1px;background:transparent;border:0;box-shadow:none}
 .albumPlanetGrid .album::before{content:"";display:block;width:clamp(42px,12vw,74px);height:clamp(42px,12vw,74px);border-radius:50%;background:radial-gradient(circle at 33% 28%,#d0efff 0%,#47c0ff 9%,#0069b8 34%,#042f68 64%,#000b24 100%);box-shadow:0 0 12px rgba(74,181,255,.5),inset -10px -8px 14px #001126;flex:0 0 auto}
-.albumPlanetGrid .album b{font-size:clamp(12px,3.3vw,17px);text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.albumPlanetGrid .album b{font-size:clamp(12px,3.3vw,17px);text-align:center;line-height:1.2;overflow-wrap:normal}
 .albumPlanetGrid .album small{font-size:10px}
 .albumPlanetGrid .albumActions{display:none}
 .selectionActions .playSelected:not(:disabled){background:rgba(255,255,255,.035)!important;border:1.5px solid rgba(245,251,255,.8)!important;box-shadow:0 0 11px rgba(245,251,255,.55),inset 0 0 12px rgba(255,255,255,.08)!important}
@@ -418,7 +418,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .albumPlanetGrid .albumPickerCompact input{width:17px!important;height:17px!important}
 .albumPlanetGrid .album{grid-column:2;grid-row:1;min-width:0;min-height:98px;gap:3px;padding:2px!important}
 .albumPlanetGrid .albumCover{width:clamp(35px,9vw,62px);height:clamp(35px,9vw,62px);border-radius:50%;object-fit:cover}
-.albumPlanetGrid .album b{font-size:clamp(10px,2.8vw,14px);line-height:1.1;overflow-wrap:anywhere}
+.albumPlanetGrid .album b{font-size:clamp(10px,2.8vw,14px);line-height:1.1;overflow-wrap:normal}
 .albumPlanetGrid .album small{font-size:9px;white-space:normal;text-align:center}
 .albumPlanetGrid .album[aria-expanded="true"]{box-shadow:inset 0 0 0 2px #a5ecff,0 0 13px rgba(93,201,255,.55)!important;border-radius:9px!important;background:rgba(33,128,190,.35)!important}
 .expandedAlbumSongs{margin:8px 0 20px;padding:8px;border:1px solid #78c9fa;border-radius:10px;background:#081c2d;min-width:0}
@@ -578,7 +578,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  padding:17px 4px 8px!important;margin:0!important;
  color:white!important;text-align:center!important;font-size:clamp(11px,3vw,17px)!important;
  line-height:1.12!important;font-weight:900!important;letter-spacing:0!important;
- overflow-wrap:anywhere!important;white-space:normal!important;
+ overflow-wrap:normal!important;white-space:normal!important;
  text-shadow:0 1px 3px #000,0 1px 6px #000!important;
  background:linear-gradient(0deg,rgba(0,8,18,.96),rgba(0,8,18,.76) 66%,transparent)!important;
 }
@@ -603,7 +603,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  padding:5px 2px!important;margin:0!important;text-align:left!important;
  background:transparent!important;border:0!important;box-shadow:none!important;
  color:#f3faff!important;font:inherit!important;font-weight:750!important;
- white-space:normal!important;overflow-wrap:anywhere!important;cursor:pointer!important;
+ white-space:normal!important;overflow-wrap:normal!important;cursor:pointer!important;
  touch-action:manipulation!important;
 }
 .song .songTitlePlay:focus-visible{outline:2px solid #d3f5ff!important;outline-offset:2px}
@@ -628,7 +628,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  }
  .window.arranging{top:max(3px,env(safe-area-inset-top))!important;bottom:max(3px,env(safe-area-inset-bottom))!important}
  .header,.tools{min-width:0!important;flex:0 0 auto!important}
- .header .brand{min-width:0!important;overflow-wrap:anywhere!important}
+ .header .brand{min-width:0!important;overflow-wrap:normal!important}
  .header .close{flex:0 0 auto!important;min-height:44px!important}
  .scroll{
   flex:1 1 0!important;height:0!important;min-height:0!important;min-width:0!important;
@@ -636,11 +636,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
  }
  .browse{grid-template-columns:repeat(2,minmax(0,1fr))!important;min-width:0!important}
- .browse button{min-width:0!important;min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ .browse button{min-width:0!important;min-height:44px!important;white-space:normal!important;overflow-wrap:normal!important}
  .filterRow,.musicCodeTools{min-width:0!important;flex-wrap:wrap!important}
  .filterRow select,.filterRow input,.musicCodeTools input{max-width:100%!important;min-width:0!important}
  .song,.albumBrowseRow,.selectionBar{min-width:0!important;max-width:100%!important}
- .song .songInfo,.song .songTitlePlay{min-width:0!important;overflow-wrap:anywhere!important}
+ .song .songInfo,.song .songTitlePlay{min-width:0!important;overflow-wrap:normal!important}
 }
 @media(max-height:520px) and (orientation:landscape){
  .header{padding:4px 8px!important}
@@ -667,7 +667,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .albumPlanetGrid .albumBrowseRow .album b,.albumPlanetGrid .albumBrowseRow .album small{display:none!important}
 .albumPlanetGrid .albumBrowseRow .albumPickerCompact{z-index:5!important;top:9px!important;left:9px!important}
 .albumPlanetGrid .albumDescription{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:center;gap:4px;min-width:0;padding:4px 2px 0}
-.albumPlanetGrid .albumDescription strong{font-size:clamp(16px,4.4vw,23px);line-height:1.1;overflow-wrap:anywhere}
+.albumPlanetGrid .albumDescription strong{font-size:clamp(16px,4.4vw,23px);line-height:1.1;overflow-wrap:normal}
 .albumPlanetGrid .albumDescription small{font-size:clamp(10px,2.9vw,13px);color:#9edbff}
 .albumPlanetGrid .albumDescription p{font-size:clamp(11px,3vw,14px);line-height:1.25;margin:2px 0;color:#e4f4ff}
 .albumPlanetGrid .albumRowActions{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:0 2px 4px}
@@ -994,7 +994,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  display:block;flex:1 1 auto;min-width:0;
  font-size:clamp(32px,8vw,48px);line-height:1.08;font-weight:950;
  color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.92);
- overflow-wrap:anywhere
+ overflow-wrap:normal
 }
 /* Shared MUSIC top search / save toolbar, same location in Songs and Playlists. */
 .geBrowseTools{display:none}
@@ -1364,10 +1364,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .songTitlePlay{
  min-height:40px!important;height:auto!important;padding:4px 0!important;
- white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip!important;
+ white-space:normal!important;overflow-wrap:normal!important;overflow:visible!important;text-overflow:clip!important;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .geSongTitleGlow{
- padding:5px 10px!important;white-space:normal!important;overflow-wrap:anywhere!important;
+ padding:5px 10px!important;white-space:normal!important;overflow-wrap:normal!important;
  max-width:calc(100% - 12px)!important;
 }
 
@@ -1382,7 +1382,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .albumBrowseHeading{
   flex:0 0 auto!important;line-height:1.25!important;
-  overflow-wrap:anywhere!important;margin-bottom:12px!important;
+  overflow-wrap:normal!important;margin-bottom:12px!important;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song{
   box-sizing:border-box!important;
@@ -1391,7 +1391,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .songTitlePlay,
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .geSongTitleGlow{
-  white-space:normal!important;overflow-wrap:anywhere!important;
+  white-space:normal!important;overflow-wrap:normal!important;
   height:auto!important;text-overflow:clip!important;
 }
 .window.geSimpleSongBrowser .scroll .geSongsAlbumSquare .song .geSongTitleGlow{
@@ -1482,7 +1482,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineRefreshRecordings{min-height:36px;font-size:12px}
 .geOfflineLibrary{grid-column:1/-1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .geOfflineLibraryHead,.geOfflineFileRow{display:flex;align-items:center;gap:6px;min-width:0}
-.geOfflineLibraryHead strong,.geOfflineFileName{flex:1;min-width:0;overflow-wrap:anywhere}
+.geOfflineLibraryHead strong,.geOfflineFileName{flex:1;min-width:0;overflow-wrap:normal}
 .geOfflineFiles{display:flex;flex-direction:column;gap:0;min-width:0}
 .geOfflineFiles .geOfflineFileRow{flex:0 0 auto}
 .geOfflineEmpty,.geOfflineDiagnostics p{margin:0;padding:4px 0;font-size:12px;line-height:1.35;color:#b5d3e4}
@@ -1493,7 +1493,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineFileName{font-size:12px;line-height:1.3}
 .geOfflineFileName small{display:block;color:#b5d3e4}
 .geOfflineFileRow button,.geOfflineListClose{flex:0 0 auto;min-height:36px;padding:5px 8px;font-size:11px}
-.geOfflineLibraryStatus{font-size:12px;color:#cceaff;margin:0;overflow-wrap:anywhere}
+.geOfflineLibraryStatus{font-size:12px;color:#cceaff;margin:0;overflow-wrap:normal}
 .geOfflineRemoveAll{border-color:#de8d92!important;background:#542e37!important}
 .geOfflineChoices:has(.geOfflineLibrary:not([hidden])){display:block;max-height:min(57dvh,430px)}
 .geOfflineChoices:has(.geOfflineLibrary:not([hidden])) > :not(.geOfflineLibrary){display:none}
@@ -1545,7 +1545,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle .geAlbumTitleGlow{
  display:inline-block;box-sizing:border-box;max-width:100%;padding:5px 10px;
  border:0;border-radius:11px;background:transparent;
- box-shadow:none;overflow-wrap:anywhere;
+ box-shadow:none;overflow-wrap:normal;
 }
 .window.geSimpleSongBrowser .scroll button.albumBrowseHeading:focus-visible,
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle:focus-visible{

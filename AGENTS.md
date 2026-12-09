@@ -1,0 +1,23 @@
+# Grand Element development standards
+
+These rules apply to all GE Studios website, Radio, MUSIC, FULL and LITE, Back Room, and DJ interfaces.
+
+## Golden typography rule: preserve complete words
+
+- Never split a human-readable word across lines, including button labels, navigation, titles and status text. Do not use emergency arbitrary word breaking or automatic hyphenation for UI labels.
+- Wrap at spaces between complete words. Fit constrained controls by adjusting typography, available width, spacing or the responsive layout. A word must not be clipped or truncated to fit. Preserve usable touch targets and readability.
+- For inherently long machine identifiers, file paths and access credentials, provide a readable, horizontally scrollable or copyable field rather than breaking the token. Never expose private credentials in public UI.
+- Verify rendered labels, not just CSS declarations, on narrow phones, tablets, landscape and desktop. No overlap, cut-off words, or offscreen controls.
+
+## Single source of truth
+
+Modify original implementations, remove obsolete competing CSS and handlers, preserve approved functionality and settings, and use one coordinated main release. Verify actual production and complete responsive and offline testing before reporting completion.
+
+## Current Back Room acceptance criteria
+
+- RADIO within Catalog must represent the real BLITZ broadcast, not a local preview or simulated queue. Use the existing DJ One control API; show current and upcoming songs, reorder, change track, playback and crossfade with server readback.
+- Catalog destinations: RADIO, PLAYER, STORE, ALBUMS (combine FRONT and ALBUMS UI while preserving their existing published data semantics).
+- Every destination exposes the shared playlist LOAD and SAVE row above the song search row; permanent playlist edits use the one authoritative existing global playlist store. No new or parallel playlist database.
+- Support album order, title A-Z and Z-A, duration, BPM, musical key, time signature and energy sorting/search; unavailable analysis must be explicitly unavailable, never invented.
+- Preserve existing access-code scope, saved playlists, protected Bangers settings, and approved public playback.
+- These criteria are requirements, not a declaration that all functions are implemented or deployed.
