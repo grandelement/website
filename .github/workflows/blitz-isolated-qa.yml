@@ -1,0 +1,44 @@
+name: BLITZ isolated QA (no deploy)
+on:
+  push:
+    branches: [qa/blitz-isolated-20261210]
+    paths: [.github/workflows/blitz-isolated-qa.yml, tests/blitz_container_smoke.py]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      GE_QA_DJ_PASSWORD: local-isolated-qa-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Dockerfile.radio
+            /radio-backend/
+            /tests/blitz_container_smoke.py
+      - name: Install and verify FFmpeg on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -version
+      - name: Check radio source and build the local image
+        run: |
+          python3 -m py_compile radio-backend/*.py
+          bash -n radio-backend/start-radio.sh
+          python3 -m unittest discover -s radio-backend/tests -p 'test_*.py' -v
+          docker build -f Dockerfile.radio -t "ge-blitz-qa:$GITHUB_SHA" .
+      - name: Run container on loopback and verify audio and device controls
+        run: |
+          docker run -d --name ge-blitz-qa --memory 512m --cpus 2 -p 127.0.0.1:18080:8080 \
+            -e DJ_PASSWORD="$GE_QA_DJ_PASSWORD" -e GE_VAULT_ADMIN_TOKEN= \
+            -e GE_RADIO_LOW_MEMORY=1 "ge-blitz-qa:$GITHUB_SHA"
+          python3 tests/blitz_container_smoke.py
+      - name: Capture local diagnostics and stop test container
+        if: always()
+        run: |
+          docker logs --tail 200 ge-blitz-qa || true
+          docker rm -f -v ge-blitz-qa || true
