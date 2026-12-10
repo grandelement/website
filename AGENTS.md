@@ -15,8 +15,8 @@ Modify original implementations, remove obsolete competing CSS and handlers, pre
 
 ## Current Back Room acceptance criteria
 
-- RADIO within Catalog must represent the real BLITZ broadcast, not a local preview or simulated queue. Use the existing DJ One control API; show current and upcoming songs, reorder, change track, playback and crossfade with server readback.
-- Catalog destinations: RADIO, PLAYER, STORE, ALBUMS (combine FRONT and ALBUMS UI while preserving their existing published data semantics).
+- Standalone MUSIC → RADIO must represent the real BLITZ broadcast, not a local preview or simulated queue. Use the existing DJ One control API; show current and upcoming songs, reorder, change track, playback and crossfade with server readback.
+- Catalog destinations: RADIO (approved songs and playlist assignment), PLAYER, STORE, ALBUMS (one tab with FRONT and STORE album visibility, preserving their independent published flags). The live broadcast controls belong only under standalone MUSIC → RADIO.
 - Every destination exposes the shared playlist LOAD and SAVE row above the song search row; permanent playlist edits use the one authoritative existing global playlist store. No new or parallel playlist database.
 - Support album order, title A-Z and Z-A, duration, BPM, musical key, time signature and energy sorting/search; unavailable analysis must be explicitly unavailable, never invented.
 - Preserve existing access-code scope, saved playlists, protected Bangers settings, and approved public playback.
@@ -26,8 +26,8 @@ Modify original implementations, remove obsolete competing CSS and handlers, pre
 
 - Website and Radio are views of one persistent playback session. Internal navigation must not restart audio, change a selected track/album, reset position, or create a second audible player. Highlight the actual playing track in the website view. Start the station where browser autoplay permits; otherwise continue after the first real user interaction.
 - Confirm which engine supplies audible public Radio before making a station change. The primary should be the original BLITZ automation, not an independent static program masquerading as live. Preserve working fallback until BLITZ is verified. Do not silently substitute another queue.
-- Restore default song-to-song crossfade to 8 seconds of overlapping fade-out and fade-in, and use a separately adjustable 2-second station ID transition. Keep the existing Liquidsoap annotation/rotation pipeline and Vault settings; no independent browser-only broadcast fade. Both DJ Booth and Back Room Catalog Radio use the same live control endpoint. Verify persisted values and measure actual encoded audio overlap before declaring success.
-- Back Room Catalog Radio controls the actual current track and upcoming queue, reorder, replace, skip, and both fade values. Live DJ performance, microphone and mixer remain in the original DJ Booth. Resolve the /dj/ route and deployment on the original BLITZ host before declaring it functional.
+- Restore default song-to-song crossfade to 8 seconds of overlapping fade-out and fade-in, and use a separately adjustable 2-second station ID transition. Keep the existing Liquidsoap annotation/rotation pipeline and Vault settings; no independent browser-only broadcast fade. Both DJ Booth and Back Room standalone Radio use the same live control endpoint. Verify persisted values and measure actual encoded audio overlap before declaring success.
+- Back Room standalone Radio controls the actual current track and upcoming queue, reorder, replace, skip, and both fade values. Live DJ performance, microphone and mixer remain in the original DJ Booth. Resolve the /dj/ route and deployment on the original BLITZ host before declaring it functional.
 - Crossfade is a mixing choice, not guaranteed anti-copy protection.
 
 ## GE LITE and entry selection

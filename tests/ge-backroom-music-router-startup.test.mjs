@@ -67,3 +67,16 @@ assert.deepEqual(readCues(manifest,source).map(c=>c.start_ms),[0,347250,653250])
 assert.deepEqual(readCues(manifest,'missing.mp3'),[]);
 assert.deepEqual(readCues({cueTracks:{[source]:[{title:'I',start_ms:0},{title:'II',start_ms:0}]}},source),[]);
 console.log('PASS: one catalog refresh, GitHub revision readback, preserved dirty settings, and verified Journey cue markers');
+
+const views=html.match(/<nav id="brRouteViews"[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...views.matchAll(/data-route-view="([^"]+)"/g)].map(x=>x[1]),['radio','player','store','storeAlbums']);
+const songs=html.slice(html.indexOf('id="brRouteSongSection"'),html.indexOf('id="brRouteAppearanceSection"'));
+const live=html.slice(html.indexOf('id="brRouteAdvancedSection"'),html.indexOf('id="brGeneralPublicAccess"'));
+assert.doesNotMatch(songs,/id="brCatalogLiveRadio"/);
+assert.match(live,/id="brCatalogLiveRadio"/);
+assert.doesNotMatch(live,/id="brRouteRadioAux"|id="brRoutePlaylistRadio"/);
+assert.ok(songs.indexOf('id="brRoutePlaylistLoad"')<songs.indexOf('id="brRouteSearch"'));
+assert.ok(songs.indexOf('id="brRoutePlaylistSave"')<songs.indexOf('id="brRouteSearch"'));
+assert.match(router,/routingCheckbox\('frontAlbums',\[album\]/);
+assert.match(router,/routingCheckbox\('storeAlbums',\[album\]/);
+assert.match(router,/GE_BACKROOM_SAVE_CATALOG_PLAYLIST/);

@@ -678,7 +678,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:normal}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261209-live-radio-fades">
+<link rel="stylesheet" href="./music-router.css?v=20261209-catalog-radio-split">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261209-whole-words">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
@@ -1005,43 +1005,73 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <div id="brRadioPlaylistMount"></div>
     </div>
     <div id="brRouteSongSection" data-br-music-section-panel="songs" role="tabpanel" aria-labelledby="brMusicSectionSongs" hidden>
-    <details id="brRouteAssignmentOptions"><summary>ASSIGN / REFRESH</summary>
-    <div id="brRouteAssignments" class="brRouteAssignments" role="group" aria-label="Assign existing saved playlists to music destinations">
-      <label>FRONT <select id="brRoutePlaylistFront" data-route-playlist="front" aria-label="Front album playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>STORE <select id="brRoutePlaylistStore" data-route-playlist="store" aria-label="Store music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>PLAYER <select id="brRoutePlaylistPlayer" data-route-playlist="player" aria-label="Music Player playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-      <label>RADIO <select id="brRoutePlaylistRadio" data-route-playlist="radio" aria-label="Radio approved music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
-    </div>
-    <p id="brRoutePlaylistHint" class="brRouteHelp">Assign an existing playlist, or choose CUSTOM for individual routing.</p>
-    <div class="brRouteActions">
-      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
-      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
-    </div>
-    </details>
     <nav id="brRouteViews" role="group" aria-label="Music destinations">
       <button type="button" data-route-view="radio" aria-pressed="true">RADIO</button>
       <button type="button" data-route-view="player">PLAYER</button>
       <button type="button" data-route-view="store">STORE</button>
-      <button type="button" data-route-view="storeAlbums" aria-label="Store album visibility">ALBUMS</button>
-      <button type="button" data-route-view="front">FRONT</button>
+      <button type="button" data-route-view="storeAlbums" aria-label="Front and store album visibility">ALBUMS</button>
     </nav>
-    <section id="brCatalogLiveRadio" aria-label="Actual BLITZ radio controls" hidden>
-      <h3>RADIO 1 · BLITZ</h3>
-      <p id="brLiveNow" role="status">NOW PLAYING · NOT VERIFIED</p>
-      <div class="brLiveFade" role="group" aria-label="Universal live crossfade">
-        <span>SONGS</span><button type="button" data-br-fade="seconds" data-step="-1" aria-label="Decrease song crossfade" disabled>↓</button><output id="brLiveSongFade">—</output><button type="button" data-br-fade="seconds" data-step="1" aria-label="Increase song crossfade" disabled>↑</button>
-        <span>STATION ID</span><button type="button" data-br-fade="station_id_seconds" data-step="-1" aria-label="Decrease station ID crossfade" disabled>↓</button><output id="brLiveIDFade">—</output><button type="button" data-br-fade="station_id_seconds" data-step="1" aria-label="Increase station ID crossfade" disabled>↑</button>
-      </div>
-      <div class="brLiveActions"><button type="button" id="brLiveRefresh">REFRESH</button><button type="button" id="brLiveSkip" disabled>SKIP SONG</button></div>
-      <h3>COMING UP</h3><div id="brLiveQueue"></div>
-      <div id="brLiveReplacement" hidden><label for="brLiveTrack">REPLACEMENT SONG</label><select id="brLiveTrack"></select><div class="brLiveActions"><button type="button" id="brLiveReplaceConfirm" disabled>REPLACE</button><button type="button" id="brLiveReplaceCancel">CANCEL</button></div></div>
-      <p id="brLiveControlStatus" role="status" aria-live="polite">Connect to the actual DJ Booth. No simulated queue.</p>
-    </section>
+    <div class="brRoutePlaylistRow">
+    <div id="brRouteAssignments" class="brRouteAssignments" role="group" aria-label="Assign existing saved playlists to music destinations">
+      <label>PLAYLIST <select id="brRoutePlaylistFront" data-route-playlist="front" aria-label="Front album playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
+      <label>PLAYLIST <select id="brRoutePlaylistStore" data-route-playlist="store" aria-label="Store music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
+      <label>PLAYLIST <select id="brRoutePlaylistPlayer" data-route-playlist="player" aria-label="Music Player playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
+      <label>PLAYLIST <select id="brRoutePlaylistRadio" data-route-playlist="radio" aria-label="Radio approved music playlist"><option value="">CUSTOM · CHECKBOXES</option></select></label>
+    </div>
+      <button type="button" id="brRoutePlaylistLoad">LOAD</button>
+      <button type="button" id="brRoutePlaylistSave">SAVE PLAYLIST</button>
+    </div>
     <div class="brRouteFilters">
       <input id="brRouteSearch" type="search" placeholder="FIND SONG OR ALBUM" aria-label="Find song or album">
       <select id="brRouteAlbum" aria-label="Filter songs by album"><option value="">ALL ALBUMS</option></select>
       <output id="brRouteCounts"></output>
     </div>
+    <p id="brRoutePlaylistHint" class="brRouteHelp">Select a playlist or edit individual songs.</p>
+    <div class="brRouteActions">
+      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
+      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
+    </div>
+    <details id="brRouteRadioSettings"><summary>RADIO SOURCE / BACKUP</summary>
+      <section aria-label="Website radio playback mode">
+        <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
+        <select id="brRadioPlaybackMode"><option value="shuffle">SHUFFLE · STATION IDs</option><option value="album">ALBUM · CONSECUTIVE TRACKS</option></select>
+        <p class="brRouteHelp">Shuffle uses the approved Radio songs and GEIDs every 4–6 songs. Album keeps the approved tracks in album order with no inserted IDs. Save publishes the station mode.</p>
+      </section>
+      <div id="brRouteRadioAux">
+        <h3>BLITZ / CLOUDFLARE</h3>
+        <p class="brRouteHelp">Station source, backup and on-air playlist tools. Live track controls are in MUSIC → RADIO.</p>
+  <section id="brRadioStationStatus" aria-label="Radio 1 and Radio 2 status">
+    <strong>RADIO 1 · BLITZ PRIMARY</strong>
+    <p id="brRadio1Status" class="brCompactStatus" role="status" aria-live="polite">Not checked. Checking the DJ control connection does not verify live audio.</p>
+    <div class="brRadioOnAir">
+      <label for="brRadioLivePlaylist"><strong>BLITZ ON-AIR PLAYLIST</strong></label>
+      <select id="brRadioLivePlaylist" aria-label="Select an original BLITZ DJ playlist" disabled><option value="">CHECK RADIO 1 TO LOAD PLAYLISTS</option></select>
+      <button id="brRadioLivePlaylistUse" type="button" disabled>USE ON RADIO 1</button>
+    </div>
+    <strong>RADIO 2 · CLOUDFLARE BACKUP</strong>
+    <p id="brRadio2Status" class="brCompactStatus" role="status" aria-live="polite">Not checked. The backup uses its own published Bangers program.</p>
+    <div class="brRadioStationChecks">
+      <button type="button" id="brRadio1Check">CHECK RADIO 1</button>
+      <button type="button" id="brRadio2Check">CHECK RADIO 2</button>
+      <button type="button" id="brRadioAllCheck" class="primary">CHECK BOTH</button>
+    </div>
+    <p class="brRadioStationNote">RADIO 1 is the BLITZ primary. RADIO 2 is the backup. Published backup tracks do not prove live queue synchronization or automatic failover. The original DJ Booth remains the authority for the on-air playlist, queue and shuffle.</p>
+  </section>
+      </div>
+  <!-- Shared Radio Master editor; uses the same published config as player and access codes. -->
+  <details id="brMusicRadioMaster"><summary>MASTER SONG APPROVALS</summary>
+  <section id="brMasterSection" aria-label="Master Song List">
+    <div class="brMasterToolbar">
+      <button type="button" id="brMasterRefresh">LOAD</button>
+      <button type="button" class="primary" id="brMasterSave">SAVE MASTER</button>
+      <strong id="brMasterCount">Loading…</strong>
+    </div>
+    <input id="brMasterSearch" type="search" placeholder="FIND SONG OR ALBUM" aria-label="Find songs in the master list">
+    <div id="brMasterStatus" class="brCompactStatus" role="status" aria-live="polite">Loading saved Master List…</div>
+    <div id="brMasterSongs" role="group" aria-label="All songs; checked songs are approved for Radio and automatic Shuffle"></div>
+  </section>
+  </details>
+    </details>
     <section id="brRouteCuePreview" aria-label="Master recording cue test" hidden>
       <div class="brRouteCueHeader"><strong id="brRouteCueTitle"></strong><button type="button" id="brRouteCueClose">CLOSE</button></div>
       <p class="brRouteHelp">Audition individual sections of the same original recording. This is a private test, not a Radio broadcast.</p>
@@ -1075,45 +1105,18 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   </section>
     </div>
     <div id="brRouteAdvancedSection" data-br-music-section-panel="advanced" role="tabpanel" aria-labelledby="brMusicSectionAdvanced" hidden>
-      <section aria-label="Website radio playback mode">
-        <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
-        <select id="brRadioPlaybackMode"><option value="shuffle">SHUFFLE · STATION IDs</option><option value="album">ALBUM · CONSECUTIVE TRACKS</option></select>
-        <p class="brRouteHelp">Shuffle uses the approved Radio songs and GEIDs every 4–6 songs. Album keeps the approved tracks in album order with no inserted IDs. Save publishes the station mode.</p>
-      </section>
-      <div id="brRouteRadioAux">
-        <h3>LEGACY BLITZ / CLOUDFLARE</h3>
-        <p class="brRouteHelp">Separate external station tools. Website Radio uses the published catalog selections without BLITZ.</p>
-  <section id="brRadioStationStatus" aria-label="Radio 1 and Radio 2 status">
-    <strong>RADIO 1 · BLITZ PRIMARY</strong>
-    <p id="brRadio1Status" class="brCompactStatus" role="status" aria-live="polite">Not checked. Checking the DJ control connection does not verify live audio.</p>
-    <div class="brRadioOnAir">
-      <label for="brRadioLivePlaylist"><strong>BLITZ ON-AIR PLAYLIST</strong></label>
-      <select id="brRadioLivePlaylist" aria-label="Select an original BLITZ DJ playlist" disabled><option value="">CHECK RADIO 1 TO LOAD PLAYLISTS</option></select>
-      <button id="brRadioLivePlaylistUse" type="button" disabled>USE ON RADIO 1</button>
-    </div>
-    <strong>RADIO 2 · CLOUDFLARE BACKUP</strong>
-    <p id="brRadio2Status" class="brCompactStatus" role="status" aria-live="polite">Not checked. The backup uses its own published Bangers program.</p>
-    <div class="brRadioStationChecks">
-      <button type="button" id="brRadio1Check">CHECK RADIO 1</button>
-      <button type="button" id="brRadio2Check">CHECK RADIO 2</button>
-      <button type="button" id="brRadioAllCheck" class="primary">CHECK BOTH</button>
-    </div>
-    <p class="brRadioStationNote">RADIO 1 is the BLITZ primary. RADIO 2 is the backup. Published backup tracks do not prove live queue synchronization or automatic failover. The original DJ Booth remains the authority for the on-air playlist, queue and shuffle.</p>
-  </section>
+    <section id="brCatalogLiveRadio" aria-label="Actual BLITZ radio controls">
+      <h3>RADIO 1 · BLITZ</h3>
+      <p id="brLiveNow" role="status">NOW PLAYING · NOT VERIFIED</p>
+      <div class="brLiveFade" role="group" aria-label="Universal live crossfade">
+        <span>SONGS</span><button type="button" data-br-fade="seconds" data-step="-1" aria-label="Decrease song crossfade" disabled>↓</button><output id="brLiveSongFade">—</output><button type="button" data-br-fade="seconds" data-step="1" aria-label="Increase song crossfade" disabled>↑</button>
+        <span>STATION ID</span><button type="button" data-br-fade="station_id_seconds" data-step="-1" aria-label="Decrease station ID crossfade" disabled>↓</button><output id="brLiveIDFade">—</output><button type="button" data-br-fade="station_id_seconds" data-step="1" aria-label="Increase station ID crossfade" disabled>↑</button>
       </div>
-  <!-- Shared Radio Master editor; uses the same published config as player and access codes. -->
-  <details id="brMusicRadioMaster"><summary>MASTER SONG APPROVALS</summary>
-  <section id="brMasterSection" aria-label="Master Song List">
-    <div class="brMasterToolbar">
-      <button type="button" id="brMasterRefresh">LOAD</button>
-      <button type="button" class="primary" id="brMasterSave">SAVE MASTER</button>
-      <strong id="brMasterCount">Loading…</strong>
-    </div>
-    <input id="brMasterSearch" type="search" placeholder="FIND SONG OR ALBUM" aria-label="Find songs in the master list">
-    <div id="brMasterStatus" class="brCompactStatus" role="status" aria-live="polite">Loading saved Master List…</div>
-    <div id="brMasterSongs" role="group" aria-label="All songs; checked songs are approved for Radio and automatic Shuffle"></div>
-  </section>
-  </details>
+      <div class="brLiveActions"><button type="button" id="brLiveRefresh">REFRESH</button><button type="button" id="brLiveSkip" disabled>SKIP SONG</button></div>
+      <h3>COMING UP</h3><div id="brLiveQueue"></div>
+      <div id="brLiveReplacement" hidden><label for="brLiveTrack">REPLACEMENT SONG</label><select id="brLiveTrack"></select><div class="brLiveActions"><button type="button" id="brLiveReplaceConfirm" disabled>REPLACE</button><button type="button" id="brLiveReplaceCancel">CANCEL</button></div></div>
+      <p id="brLiveControlStatus" role="status" aria-live="polite">Connect to the actual DJ Booth. No simulated queue.</p>
+    </section>
     </div>
   </section>
 
@@ -1490,8 +1493,6 @@ function installBackroomTabs(){
   header.append(nav);
   const contextual=document.createElement('div');contextual.id='brContextRow';contextual.hidden=true;header.append(contextual);
   const picker=$('brPlaylistPicker');if(picker){contextual.append(picker);picker.hidden=true;}
-  const routeFilters=$('brRouteSearch')?.closest('.brRouteFilters');
-  if(routeFilters){const counts=$('brRouteCounts');if(counts)routeFilters.after(counts);contextual.append(routeFilters);routeFilters.hidden=true;}
   const connection=document.createElement('details');connection.id='brConnectionDetails';
   const connectionSummary=document.createElement('summary');connectionSummary.textContent='GE';connectionSummary.setAttribute('aria-label','GE Back Room connections');connectionSummary.title='Connections and status';
   connection.append(connectionSummary);
@@ -1519,10 +1520,8 @@ function installBackroomTabs(){
   function syncContext(){
     const mode=window.GE_BACKROOM_RADIO_SECTION?.()||'songs';
     const playlist=currentTab==='radio'&&mode==='playlists'&&!!picker;
-    const catalog=currentTab==='radio'&&mode==='songs'&&!!routeFilters;
     if(picker)picker.hidden=!playlist;
-    if(routeFilters)routeFilters.hidden=!catalog;
-    contextual.hidden=!(playlist||catalog);
+    contextual.hidden=!playlist;
     moreTools.hidden=!(currentTab==='website'||(currentTab==='radio'&&mode==='appearance'));
   }
   window.GE_BACKROOM_UPDATE_CONTEXT_ROW=syncContext;
@@ -4161,8 +4160,9 @@ const backroomVaultManagers=(()=>{
       renderPlaylistViewer();return false;
     }
   }
-  async function savePlaylist(){
-    const name=$('brPlaylistName').value.trim(),tracks=playlistTracks.filter(t=>!t._excluded);
+  async function savePlaylist(catalogDraft=null){
+    const fromCatalog=!!catalogDraft;
+    const name=fromCatalog?catalogDraft.name:$('brPlaylistName').value.trim(),tracks=fromCatalog?catalogDraft.tracks:playlistTracks.filter(t=>!t._excluded);
     if(!name){playlistStatus('ENTER A PLAYLIST NAME');return}
     if(!tracks.length){$('brPlaylistSongs').open=true;playlistStatus('CHECK AT LEAST ONE SONG');return}
     if(tracks.length>500){playlistStatus('MAXIMUM 500 SONGS PER PLAYLIST');return}
@@ -4171,6 +4171,7 @@ const backroomVaultManagers=(()=>{
     const selected=playlists.find(p=>p.id===playlistEditingId);
     // Typing a new name creates a separate playlist, never a silent rename.
     // An existing name always requires explicit approval before overwrite.
+    if(fromCatalog&&collision&&(collision.locked||collision.name.trim().toLowerCase()==='bangers'))throw Error('Protected playlist cannot be overwritten from Catalog.');
     if(collision&&!confirm('Overwrite the existing playlist "'+collision.name+'"?'))return;
     const id=collision?.id||((selected?.name||'').trim().toLowerCase()===name.toLowerCase()?playlistEditingId:'');
     const prior=playlists.find(p=>p.id===id);
@@ -4183,11 +4184,12 @@ const backroomVaultManagers=(()=>{
       const result=await githubPlaylistAction({action:'save',playlist:entry});
       const saved=String(result.id||id);
       if(!saved||!result.commit_sha)throw Error('GitHub did not confirm the saved playlist commit.');
-      playlistEditingId=saved;
+      if(!fromCatalog)playlistEditingId=saved;
       // After a save, use the authenticated Publisher readback. GitHub Pages
       // may still serve an older registry while its deployment catches up.
-      const reloaded=await refreshPlaylists(true);
+      const reloaded=await refreshPlaylists(true,fromCatalog);
       if(!reloaded){
+        if(fromCatalog)throw Error('GitHub commit confirmed, but playlist readback failed: '+result.commit_sha.slice(0,12));
         playlistTracks=pendingTracks;
         $('brPlaylistName').value=name;
         renderTrackList();renderDJAlbumChoices();
@@ -4200,18 +4202,27 @@ const backroomVaultManagers=(()=>{
       const correct=verified?.name===name&&metadata.public===entry.public&&
         JSON.stringify(savedTracks)===JSON.stringify(entry.tracks.map(t=>t.track_path));
       if(!correct){
+        if(fromCatalog)throw Error('GitHub playlist readback mismatch: '+result.commit_sha.slice(0,12));
         playlistEditingId=saved;playlistTracks=pendingTracks;
         $('brPlaylistName').value=name;
         renderTrackList();renderDJAlbumChoices();
         playlistStatus('GITHUB READBACK MISMATCH · Review before trying again. Commit '+result.commit_sha.slice(0,12));
         return;
       }
-      selectedViewPlaylistId=saved;editPlaylist(saved);renderPlaylistViewer();
-      window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED?.(reloaded);
+      if(!fromCatalog){selectedViewPlaylistId=saved;editPlaylist(saved);renderPlaylistViewer();}
+      await window.GE_BACKROOM_PLAYLIST_REGISTRY_UPDATED?.(reloaded);
       playlistStatus('SAVED & VERIFIED IN GITHUB · '+name+' · '+tracks.length+' SONGS · COMMIT '+result.commit_sha.slice(0,12));
-    }catch(e){playlistStatus('GITHUB SAVE FAILED · '+String(e.message||e)+'. DJ BOOTH UNCHANGED.')}
+      return {id:saved,commit:result.commit_sha};
+    }catch(e){playlistStatus('GITHUB SAVE FAILED · '+String(e.message||e)+'. DJ BOOTH UNCHANGED.');if(fromCatalog)throw e;}
     finally{button.disabled=false}
   }
+  window.GE_BACKROOM_SAVE_CATALOG_PLAYLIST=async(name,tracks)=>{
+    if(!authReady())throw Error('Sign in before saving a playlist.');
+    if($('brPlaylistSave').disabled)throw Error('Playlist save already in progress.');
+    if(!await refreshPlaylists(true,true))throw Error('Shared playlist registry could not be verified.');
+    if(!name||!tracks.length||tracks.length>500)throw Error('Enter a playlist name and select 1–500 songs.');
+    return savePlaylist({name,tracks});
+  };
   async function deletePlaylist(targetId=''){
     const typed=$('brPlaylistName').value.trim();
     const p=targetId?playlists.find(x=>x.id===targetId):
@@ -5005,7 +5016,7 @@ const backroomVaultManagers=(()=>{
     }catch(err){codeMaster.checked=!desired;accessStatus('MASTER SWITCH FAILED: '+String(err.message||err));}
     finally{codeMaster.disabled=false;}
   }
-  // Catalog and DJ Booth write to the same authenticated BLITZ control API.
+  // Standalone Radio and DJ Booth write to the same authenticated BLITZ control API.
   // Never synthesize a station queue from the public music catalog.
   const livePanel=$('brCatalogLiveRadio');
   let liveSnapshot=null,liveBusy=false,replacement=null;
@@ -6255,9 +6266,9 @@ $('gatePassword').focus();
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
-<script src="./music-router.js?v=20261209-live-radio-fades"></script>
-<script src="./music-section-nav.js?v=20261205-unified-songs"></script>
-<script src="./save-center.js?v=20261205-playlist-save-focus"></script>
+<script src="./music-router.js?v=20261209-catalog-radio-split"></script>
+<script src="./music-section-nav.js?v=20261209-catalog-radio-split"></script>
+<script src="./save-center.js?v=20261209-catalog-radio-split"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

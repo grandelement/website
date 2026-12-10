@@ -176,7 +176,7 @@ function populatePlaylistChoices(){
 function updatePlaylistHint(){
  const active=Object.entries(assignments).filter(([,id])=>!!id);
  $('brRoutePlaylistHint').textContent=active.length?
-  active.map(([dest,id])=>dest.toUpperCase()+': '+(id==='@all'?'ALL SONGS':(playlists.find(p=>p.id===id)?.name||'MISSING PLAYLIST'))).join(' · ')+
+  active.map(([dest,id])=>(dest==='front'?'ALBUMS / FRONT':dest.toUpperCase())+': '+(id==='@all'?'ALL SONGS':(playlists.find(p=>p.id===id)?.name||'MISSING PLAYLIST'))).join(' · ')+
   ' · Checkboxes follow the selected playlist. Choose CUSTOM to edit manually.':
   'CUSTOM controls selected. Choose a saved playlist to reuse its songs.';
 }
@@ -199,7 +199,8 @@ function updateCount(preserveStatus=false){
 // The same flat album, master and song rows as the GE playlist editor.
 // Data remains in the existing destination-specific routing flags.
 const expandedAlbums=new Set();
-const viewFields={radio:'radioSongPaths',player:'playerSongPaths',store:'storeSongPaths',storeAlbums:'storeAlbums',front:'frontAlbums'};
+const viewFields={radio:'radioSongPaths',player:'playerSongPaths',store:'storeSongPaths',storeAlbums:'frontAlbums'};
+const viewDestination=()=>view==='storeAlbums'?'front':view;
 function routingCheckbox(kind,values,aria,select){
  const hit=document.createElement('label');hit.className='brPlaylistAlbumCheck';
  const box=document.createElement('input');box.type='checkbox';box.setAttribute('aria-label',aria);
@@ -220,12 +221,20 @@ function render(){
  const list=$('brRouteSongList'),header=$('brRouteStickyHead');
  list.replaceChildren();header.replaceChildren();
  const kind=viewFields[view]||viewFields.radio;
- const albumOnly=kind==='frontAlbums'||kind==='storeAlbums';
+ const albumOnly=view==='storeAlbums';
  const selected=effective(kind);
  const values=albumOnly?names:entries.map(row=>row.path);
  const master=document.createElement('div');master.className='brPlaylistAlbumHead brPlaylistMaster';
  const masterTitle=document.createElement('span');masterTitle.textContent='ALL ALBUMS · '+values.filter(value=>selected.has(value)).length+'/'+values.length;
- master.append(masterTitle,routingCheckbox(kind,values,'Select or clear every eligible '+(albumOnly?'album':'song')+' for '+view,render));list.append(master);
+ if(albumOnly){
+  const columns=document.createElement('div');columns.className='brPlaylistAlbumHead brRouteAlbumColumns';
+  const label=document.createElement('span');label.textContent='ALBUM VISIBILITY';
+  const front=document.createElement('b');front.textContent='FRONT';
+  const store=document.createElement('b');store.textContent='STORE';
+  columns.append(label,front,store);list.append(columns);
+  master.append(masterTitle,routingCheckbox('frontAlbums',values,'Select all front albums',render),routingCheckbox('storeAlbums',values,'Select all store albums',render));
+ }else master.append(masterTitle,routingCheckbox(kind,values,'Select or clear every eligible song for '+view,render));
+ list.append(master);
  const term=$('brRouteSearch').value.trim().toLowerCase(),albumFilter=$('brRouteAlbum').value;
  for(const album of names){
   if(albumFilter&&albumFilter!==album)continue;
@@ -236,7 +245,7 @@ function render(){
   const count=albumValues.filter(value=>selected.has(value)).length;
   const group=document.createElement('section');group.className='brPlaylistAlbumGroup';
   const head=document.createElement('div');head.className='brPlaylistAlbumHead';
-  const title=document.createElement(albumOnly?'span':'button');title.textContent=album+' · '+count+'/'+albumValues.length;
+  const title=document.createElement(albumOnly?'span':'button');title.textContent=albumOnly?album:album+' · '+count+'/'+albumValues.length;
   const body=document.createElement('div');body.className='brPlaylistAlbumSongs';
   if(!albumOnly){
    title.type='button';title.className='brPlaylistAlbumExpand';
@@ -244,7 +253,8 @@ function render(){
    title.setAttribute('aria-expanded',String(opened));body.hidden=!opened;
    title.addEventListener('click',()=>{const open=body.hidden;body.hidden=!open;title.setAttribute('aria-expanded',String(open));if(open)expandedAlbums.add(album);else expandedAlbums.delete(album);});
   }
-  head.append(title,routingCheckbox(kind,albumValues,'Select every '+(albumOnly?'album':'song')+' on '+album,render));
+  if(albumOnly)head.append(title,routingCheckbox('frontAlbums',[album],'Show '+album+' on front',render),routingCheckbox('storeAlbums',[album],'Show '+album+' in store',render));
+  else head.append(title,routingCheckbox(kind,albumValues,'Select every song on '+album,render));
   group.append(head);
   if(!albumOnly)for(const row of songs){
    const line=document.createElement('div');line.className='brPlaylistSongRow';
@@ -259,7 +269,7 @@ function render(){
   if(!albumOnly)group.append(body);
   list.append(group);
  }
- if(list.childElementCount===1){const empty=document.createElement('p');empty.textContent='NO MATCHING SONGS';list.append(empty);}
+ if(list.childElementCount===(albumOnly?2:1)){const empty=document.createElement('p');empty.textContent='NO MATCHING SONGS';list.append(empty);}
  updateCount();
 }
 function setView(next){
@@ -267,7 +277,8 @@ function setView(next){
  if(next!==view)expandedAlbums.clear();
  view=next;
  $('brRouteMatrix').dataset.view=view;
- const live=$('brCatalogLiveRadio');if(live){live.hidden=view!=='radio';if(view==='radio')window.GE_BACKROOM_REFRESH_LIVE_RADIO?.();}
+ for(const select of root.querySelectorAll('[data-route-playlist]'))select.closest('label').hidden=select.dataset.routePlaylist!==viewDestination();
+ $('brRouteRadioSettings').hidden=view!=='radio';
  root.querySelectorAll('[data-route-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.routeView===view)));
  render();
 }
@@ -406,8 +417,9 @@ async function saveBlitzPlaylist(){
  finally{busy=false;$('brRouteDjSave').disabled=false;updateCount()}
 }
 $('brRouteDjSave').addEventListener('click',()=>void saveBlitzPlaylist());
-root.querySelectorAll('[data-route-playlist]').forEach(select=>select.addEventListener('change',()=>{
- const destination=select.dataset.routePlaylist,chosen=select.value;
+$('brRoutePlaylistLoad').addEventListener('click',()=>{
+ if(!loaded||busy){status('SIGN IN AND REFRESH THE CATALOG FIRST.');return;}
+ const destination=viewDestination(),select=root.querySelector('[data-route-playlist="'+destination+'"]'),chosen=select.value;
  if(chosen===assignments[destination])return;
  if(!chosen&&assignments[destination]){
   const previous=resolved().routing;
@@ -419,7 +431,23 @@ root.querySelectorAll('[data-route-playlist]').forEach(select=>select.addEventLi
   if(name)$('brRouteDjName').value=name;
  }
  render();
-}));
+});
+$('brRoutePlaylistSave').addEventListener('click',async()=>{
+ if(!loaded||busy||!serverReady){status('SIGN IN AND REFRESH THE CATALOG FIRST.');return;}
+ const kind=viewFields[view],selected=effective(kind);
+ const tracks=entries.filter(row=>selected.has(view==='storeAlbums'?row.album:row.path)).map(row=>({track_path:row.path,track_title:row.title,album:row.album}));
+ if(!tracks.length){status('SELECT AT LEAST ONE SONG OR ALBUM TO SAVE.');return;}
+ const prior=playlists.find(p=>p.id===assignments[viewDestination()]);
+ const name=prompt('Save selected songs as a shared GE playlist:',prior?.name||'');
+ if(name===null||!name.trim())return;
+ const control=$('brRoutePlaylistSave');control.disabled=true;
+ try{
+  const result=await window.GE_BACKROOM_SAVE_CATALOG_PLAYLIST(name.trim(),tracks);
+  if(result?.commit)status('PLAYLIST SAVED & VERIFIED IN GITHUB · '+name.trim()+' · '+result.commit.slice(0,12));
+  else status('PLAYLIST NOT SAVED.');
+ }catch(error){status('PLAYLIST NOT VERIFIED · '+String(error.message||error))}
+ finally{control.disabled=false}
+});
 $('brRouteRefresh').addEventListener('click',()=>void refreshCatalog());
 $('brRouteSave').addEventListener('click',()=>void save());
 $('brRouteSearch').addEventListener('input',render);

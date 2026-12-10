@@ -19,6 +19,7 @@
    if(btn){btn.setAttribute('aria-selected',String(mode===next));btn.tabIndex=0}
   }
   if(next==='playlists'&&$('brPlaylistSongs'))$('brPlaylistSongs').open=true;
+  if(next==='advanced')window.GE_BACKROOM_REFRESH_LIVE_RADIO?.();
   window.GE_BACKROOM_UPDATE_CONTEXT_ROW?.();
  }
  tabs.querySelectorAll('[data-br-music-section]').forEach(btn=>{

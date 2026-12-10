@@ -9,7 +9,7 @@
 .brRouteActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:8px 0}
 .brRouteActions button{font-size:clamp(10px,2.6vw,13px);min-height:33px;padding:2px 3px;overflow-wrap:normal}
 
-#brRouteViews{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;margin:3px 0}
+#brRouteViews{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:3px 0}
 #brRouteViews button{padding:2px 2px;font-size:clamp(10px,2.7vw,12px);min-width:0;min-height:33px;white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none;background:#102c42;border:1px solid #37617b;border-radius:6px}
 #brRouteViews button[aria-pressed="true"]{background:#156b94;border:2px solid #b8edff;box-shadow:0 0 12px #2d85a570}
 .brRouteFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,34%);gap:5px;margin:6px 0}
@@ -54,15 +54,19 @@
 
 
 /* A single playlist choice per destination, compact on phones. */
-.brRouteAssignments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.brRoutePlaylistRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:end;margin:6px 0}
+.brRoutePlaylistRow>button{min-height:45px;padding:4px 7px;font-size:clamp(10px,2.6vw,13px);white-space:normal;word-break:normal;overflow-wrap:normal}
+.brRouteAssignments{min-width:0}
 .brRouteAssignments label{display:flex;flex-direction:column;gap:4px;color:#bceafe;font-size:12px;font-weight:900;min-width:0}
+.brRouteAssignments label[hidden],#brRouteRadioSettings[hidden]{display:none}
+.brRouteAlbumColumns>b{flex:0 0 40px;align-self:center;text-align:center;font-size:10px}
 .brRouteAssignments select{min-height:45px;min-width:0;width:100%;background:#0b3047;color:#fff;border:1px solid #68aaca;border-radius:8px;padding:7px}
 .brRouteAssignments select:focus-visible{outline:2px solid #f5fcff;outline-offset:1px}
 #brRoutePlaylistHint{margin:0!important;max-width:550px;min-width:0;font-size:11px!important}
 
 /* One dedicated playlist draft and a collapsed, touch-friendly song picker. */
-#brRouteAssignmentOptions{margin:3px 0;padding:0;border:0}
-#brRouteAssignmentOptions>summary{min-height:30px;padding:4px 3px;cursor:pointer;font-size:12px;font-weight:750;color:#b9daef}
+#brRouteRadioSettings{margin:3px 0;padding:0;border:0}
+#brRouteRadioSettings>summary{min-height:30px;padding:4px 3px;cursor:pointer;font-size:12px;font-weight:750;color:#b9daef}
 #brPlaylistSongs{margin:0;border:0;padding:0;background:transparent}
 
 .brPlaylistFilterRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px;margin:3px 0;align-items:stretch}

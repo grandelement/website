@@ -11,6 +11,7 @@
  // Read the selected tab from the full Back Room, not just the top nav.
  const tab=()=>document.querySelector('#backroomMain button[data-tab][aria-selected="true"]')?.dataset.tab||'radio';
  const syncLabel=()=>{
+   button.hidden=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='advanced';
    const privateTab=['access','fans'].includes(tab());
    const label=privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
    button.textContent=label;
@@ -79,6 +80,7 @@
  };
  const selectedSave=()=>{
    const current=tab();
+   if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='advanced'){show('Live Radio controls apply directly to BLITZ; no catalog save is needed.');return;}
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
      return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
    if(current==='gear'){
@@ -120,8 +122,6 @@
    }
    if(current==='radio'){
      if(window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
-     if(window.GE_BACKROOM_RADIO_SECTION?.()==='advanced'&&$('brMusicRadioMaster')?.open)
-       return trigger('brMasterSave','MASTER SONG APPROVALS','GITHUB','brMasterStatus');
      return trigger('brRouteSave','FRONT / STORE / PLAYER / RADIO MUSIC','GITHUB','brRouteStatus');
    }
    if(current==='access'){
