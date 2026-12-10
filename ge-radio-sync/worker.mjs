@@ -187,8 +187,25 @@ async function relayBlitzControl(request,env){
       body:request.method==="POST"?request.body:undefined,
       redirect:"manual",cache:"no-store"
     });
-    if(result.status>=300&&result.status<400)
-      return json({ok:false,stage:"blitz_redirect",error:"Unexpected BLITZ redirect."},502,request);
+    if(result.status>=300&&result.status<400){
+      // Never forward private DJ credentials to an unverified redirect.
+      // Report only a safe origin and a recognized route; omit queries,
+      // fragments, userinfo and arbitrary paths which may contain secrets.
+      let destination="destination not supplied";
+      const location=result.headers.get("Location");
+      if(location){
+        try{
+          const target=new URL(location,upstreamUrl);
+          if(target.protocol==="https:"||target.protocol==="http:"){
+            const knownRoutes=new Set(["/","/dj","/dj/","/login","/login/","/control/status","/control/status/","/control/healthz"]);
+            destination=target.origin+(knownRoutes.has(target.pathname)?target.pathname:" (other route)");
+          }else destination="unsupported redirect protocol";
+        }catch(_){destination="invalid redirect destination"}
+      }
+      if(result.body)await result.body.cancel().catch(()=>{});
+      return json({ok:false,stage:"blitz_redirect",upstream_http:result.status,
+        error:"BLITZ HTTP "+result.status+" redirects to "+destination+" · Control endpoint not verified."},502,request);
+    }
     if(ownerBridge&&(result.status===401||result.status===403)){
       if(result.body)await result.body.cancel().catch(()=>{});
       return json({ok:false,stage:"blitz_credential_rejected",error:"Back Room session verified · BLITZ rejected the server credential (HTTP "+result.status+")."},result.status,request);
