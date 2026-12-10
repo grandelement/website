@@ -6,6 +6,9 @@
  * No server continuously plays audio. All scheduled playback is derived from UTC.
  * Cloudflare Workers Free + SQLite-backed Durable Object; no passwords in browser source.
  */
+// BLITZ permanently moved this existing station to its prod.page address.
+// Pin the verified destination; do not follow arbitrary credential-bearing redirects.
+const BLITZ_CONTROL_ORIGIN="https://radio.grandelement.prod.page";
 export class RadioTimeline {
   constructor(ctx,env){this.ctx=ctx;this.env=env;}
   async fetch(request){
@@ -95,7 +98,7 @@ async function authorizedDj(request,env){
   const shortCode=request.headers.get("X-GE-DJ-Key")||"";
   if(shortCode&&shortCode.length<=256){
     try{
-      const check=await fetch("https://radio.grandelement.blitz.cloud/control/status",{
+      const check=await fetch(BLITZ_CONTROL_ORIGIN+"/control/status",{
         method:"GET",headers:{"X-GE-DJ-Key":shortCode},cache:"no-store",redirect:"error"
       });
       if(check.body)await check.body.cancel().catch(()=>{});
@@ -117,7 +120,7 @@ async function authorizedDj(request,env){
   }catch(_){}
   // Check the v167 server, not a client-reported login flag.
   try{
-    const result=await fetch("https://radio.grandelement.blitz.cloud/control/status",{
+    const result=await fetch(BLITZ_CONTROL_ORIGIN+"/control/status",{
       method:"GET",redirect:"error",cache:"no-store",
       headers:{"X-GE-DJ-Device-ID":id,"X-GE-DJ-Device-Token":token}
     });
@@ -180,7 +183,7 @@ async function relayBlitzControl(request,env){
   }
   if(request.headers.has("Content-Type"))auth.set("Content-Type",request.headers.get("Content-Type"));
   auth.set("Accept",request.headers.get("Accept")||"application/json");
-  const upstreamUrl="https://radio.grandelement.blitz.cloud"+path+input.search;
+  const upstreamUrl=BLITZ_CONTROL_ORIGIN+path+input.search;
   try{
     const result=await fetch(upstreamUrl,{
       method:request.method,headers:auth,
