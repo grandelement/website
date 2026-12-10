@@ -17,6 +17,7 @@ import threading
 import queue
 import re
 import random
+import math
 try:
     import zmq
 except Exception:
@@ -71,11 +72,19 @@ def write_json(path, value):
     tmp.write_text(json.dumps(value, indent=2), encoding="utf-8")
     tmp.replace(path)
 
+def fade_setting(value, default, maximum):
+    try:
+        seconds = float(value)
+        return max(0.0, min(maximum, seconds)) if math.isfinite(seconds) else default
+    except (TypeError, ValueError):
+        return default
+
 def station_settings():
     raw = read_json(SETTINGS, {})
     return {
         "legacy": bool(raw.get("legacy", False)),
-        "crossfade_seconds": max(0.0, min(30.0, float(raw.get("crossfade_seconds", 5.0) if raw.get("crossfade_seconds", 5.0) is not None else 5.0))),
+        "crossfade_seconds": fade_setting(raw.get("crossfade_seconds"), 8.0, 30.0),
+        "station_id_crossfade_seconds": fade_setting(raw.get("station_id_crossfade_seconds"), 2.0, 5.0),
         "custom_mix_enabled": bool(raw.get("custom_mix_enabled", False)),
         "custom_mix_id": str(raw.get("custom_mix_id", "") or ""),
     }
@@ -283,20 +292,18 @@ def vault_restore_crossfade():
     try:
         data = vault_request("GET", "/v1/vault?kind=setting&scope=radio")
         rows = data.get("items", []) if isinstance(data, dict) else []
-        row = next((x for x in rows if str(x.get("key", "")) == "crossfade_seconds"), None)
-        if not row:
-            return False
-        raw = row.get("value_json")
-        if raw not in (None, ""):
-            try:
-                value = json.loads(raw) if isinstance(raw, str) else raw
-            except Exception:
-                value = raw
-        else:
-            value = row.get("value_text")
-        seconds = max(0.0, min(30.0, float(value)))
         settings = station_settings()
-        settings["crossfade_seconds"] = seconds
+        restored = False
+        for key, default, maximum in (
+            ("crossfade_seconds", 8.0, 30.0),
+            ("station_id_crossfade_seconds", 2.0, 5.0),
+        ):
+            row = next((x for x in rows if str(x.get("key", "")) == key), None)
+            if row:
+                settings[key] = fade_setting(_vault_decode_value(row), default, maximum)
+                restored = True
+        if not restored:
+            return False
         write_json(SETTINGS, settings)
         rotation = read_json(ROTATION, {"entries": []})
         if rotation.get("entries"):
@@ -305,7 +312,7 @@ def vault_restore_crossfade():
                 liquidsoap_command("radio.reload")
             except Exception:
                 pass
-        print(f"GE Radio: restored crossfade {seconds:.1f}s from Vault.", flush=True)
+        print(f"GE Radio: restored crossfade {settings['crossfade_seconds']:.1f}s / station ID {settings['station_id_crossfade_seconds']:.1f}s from Vault.", flush=True)
         return True
     except Exception as exc:
         print(f"GE Radio: Vault crossfade restore skipped: {exc}", flush=True)
@@ -679,9 +686,9 @@ def annotation(entry, commit_sha, cross=None, fade_in=None, fade_out=None):
         source = raw_url(commit_sha, path)
     return "annotate:" + ",".join(fields) + ":" + source
 
-def transition_seconds(outgoing, incoming, ordinary):
+def transition_seconds(outgoing, incoming, ordinary, station_id=2.0):
     if outgoing.get("kind") == "station_id" or incoming.get("kind") == "station_id":
-        return min(1.0, ordinary)
+        return station_id
     return ordinary
 
 def rewrite_playlist(rotation):
@@ -689,13 +696,15 @@ def rewrite_playlist(rotation):
     entries = rotation.get("entries", [])
     if not commit_sha or not entries:
         raise RuntimeError("Rotation is not ready.")
-    crossfade = station_settings().get("crossfade_seconds", 5.0)
+    settings = station_settings()
+    crossfade = settings["crossfade_seconds"]
+    station_id = settings["station_id_crossfade_seconds"]
     lines = ["#EXTM3U"]
     for i, entry in enumerate(entries):
         previous_entry = entries[(i - 1) % len(entries)]
         next_entry = entries[(i + 1) % len(entries)]
-        incoming = transition_seconds(previous_entry, entry, crossfade)
-        outgoing = transition_seconds(entry, next_entry, crossfade)
+        incoming = transition_seconds(previous_entry, entry, crossfade, station_id)
+        outgoing = transition_seconds(entry, next_entry, crossfade, station_id)
         lines.append(annotation(entry, commit_sha, cross=outgoing,
                                 fade_in=incoming, fade_out=outgoing))
     tmp = PLAYLIST.with_suffix(".m3u.tmp")
@@ -3277,7 +3286,8 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response({
                 "version": "7.0",
                 "legacy": bool(settings.get("legacy", False)),
-                "crossfade_seconds": float(settings.get("crossfade_seconds", 5.0)),
+                "crossfade_seconds": settings["crossfade_seconds"],
+                "station_id_crossfade_seconds": settings["station_id_crossfade_seconds"],
                 "custom_mix_enabled": bool(settings.get("custom_mix_enabled", False)),
                 "custom_mix_id": str(settings.get("custom_mix_id", "") or ""),
                 "active_playlist_name": active_playlist_name,
@@ -3654,29 +3664,45 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_auth(): return
             try:
                 body = self.read_body_json()
-                seconds = max(0.0, min(30.0, float(body.get("seconds", 5.0))))
+                changes = {}
+                for field, key, maximum in (
+                    ("seconds", "crossfade_seconds", 30.0),
+                    ("station_id_seconds", "station_id_crossfade_seconds", 5.0),
+                ):
+                    if field in body:
+                        value = float(body[field])
+                        if not math.isfinite(value) or not 0 <= value <= maximum:
+                            raise ValueError(f"{field} must be between 0 and {maximum:g}.")
+                        changes[key] = value
+                if not changes:
+                    raise ValueError("No crossfade change supplied.")
                 settings = station_settings()
-                settings["crossfade_seconds"] = seconds
+                settings.update(changes)
                 write_json(SETTINGS, settings)
-                if vault_configured():
-                    threading.Thread(
-                        target=vault_save_radio_setting,
-                        args=("crossfade_seconds", seconds),
-                        daemon=True,
-                        name="ge-vault-crossfade-save",
-                    ).start()
                 rotation = read_json(ROTATION, {"entries": []})
+                reload_requested = False
                 if rotation.get("entries"):
                     rewrite_playlist(rotation)
                     try:
-                        liquidsoap_command("radio.reload")
+                        result = str(liquidsoap_command("radio.reload")).lower()
+                        reload_requested = not any(x in result for x in ("unknown command", "no such command", "not found", "error"))
                     except Exception:
                         pass
-                self.json_response({"ok": True, "crossfade_seconds": seconds, "vault_configured": vault_configured()})
+                vault_saved = False
+                if vault_configured():
+                    results = [vault_save_radio_setting(key, value) for key, value in changes.items()]
+                    vault_saved = all(results)
+                self.json_response({
+                    "ok": True,
+                    "crossfade_seconds": settings["crossfade_seconds"],
+                    "station_id_crossfade_seconds": settings["station_id_crossfade_seconds"],
+                    "reload_requested": reload_requested,
+                    "vault_configured": vault_configured(),
+                    "vault_saved": vault_saved,
+                })
             except Exception as exc:
                 self.json_response({"ok": False, "error": str(exc)}, 400)
             return
-
 
         if self.path == "/control/playlists/import":
             if not self.require_auth(): return

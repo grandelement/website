@@ -5509,7 +5509,7 @@ body.geAuthenticated #geDisplayZoomBar{
 .crossfadeControl>.crossfadeStep{appearance:none;display:flex;align-items:center;justify-content:center;min-width:0;width:44px;height:44px;min-height:44px;border:1px solid #526c80;border-radius:8px;background:#152838;color:#fff;font-size:25px!important;font-weight:900;padding:0;line-height:1!important;touch-action:manipulation}
 .crossfadeControl>.crossfadeStep:disabled{opacity:.42}
 .crossfadeControl>.crossVal{font-size:20px!important;font-weight:900;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
-.crossfadeControl>#crossStatus{grid-column:1/-1;font-size:11px!important;line-height:1.25;color:var(--muted);overflow-wrap:anywhere;min-height:14px}
+.crossfadeControl>#crossStatus{grid-column:1/-1;font-size:11px!important;line-height:1.25;color:var(--muted);overflow-wrap:normal;min-height:14px}
 html.geDayMode .crossfadeControl>.crossfadeStep{background:#e5edf5;color:#142e40;border-color:#58758b}
 @media(max-width:700px){.sectionActions{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
  
@@ -6829,7 +6829,7 @@ a.geReleaseLink{display:inline-flex;align-items:center;justify-content:center;mi
     </div>
   </div>
   <div class="card nowCard"><div class="label">NOW PLAYING</div><div class="nowMain"><div><div class="nowTitle" id="nowTitle">Grand Element Radio</div><div class="nowMeta" id="nowMeta">Loading…</div><div class="nowPlaylist" id="nowPlaylist">PLAYLIST · Normal Rotation</div><div class="nowRadioStatus"><b>RADIO</b><div class="hmeter"><div class="hmeterFill" id="dockRadioMeter"></div></div><span id="dockRadioDb">OFF</span></div></div></div><div class="nowTransport"><button id="fadeOutNow" class="fadeOutNow" aria-label="Fade music out over 20 seconds"><b>↘</b><span>FADE OUT</span></button><button id="fadeInNow" class="fadeInNow" aria-label="Fade music in over 20 seconds"><b>↗</b><span>FADE IN</span></button><button id="stopMusicNow" class="stopMusicNow" aria-label="Stop music"><b>■</b><span>STOP</span></button><button class="skipNow" id="skipNow" aria-label="Skip current track"><b>▶▶</b><span>SKIP</span></button></div><div class="songProgress"><div class="songProgressFill" id="songProgress"></div></div><div class="songTime"><span id="songElapsed">0:00</span><span id="songDuration">--:--</span></div></div>
-  <div class="card"><div class="sectionHead"><div class="label">COMING UP</div><div class="crossfadeControl"><span class="label">CROSSFADE</span><button type="button" class="crossfadeStep" id="crossDown" aria-label="Decrease crossfade by one second">↓</button><output class="crossVal" id="crossVal" aria-live="polite">8.0 s</output><button type="button" class="crossfadeStep" id="crossUp" aria-label="Increase crossfade by one second">↑</button><span id="crossStatus" role="status">WAITING FOR RADIO SETTINGS</span></div><div class="sectionActions"><button class="miniAction" id="reshuffleQueue">RESHUFFLE</button><button class="miniAction" id="djFilesOpen">DJ FILES</button><button class="miniAction" id="analyticsOpen">FANS</button><button class="miniAction" id="playlistOpen">PLAYLISTS</button></div></div><div class="queue" id="queue"></div></div>
+  <div class="card"><div class="sectionHead"><div class="label">COMING UP</div><div class="crossfadeControl"><span class="label">CROSSFADE</span><button type="button" class="crossfadeStep" id="crossDown" aria-label="Decrease crossfade by one second">↓</button><output class="crossVal" id="crossVal" aria-live="polite">8.0 s</output><button type="button" class="crossfadeStep" id="crossUp" aria-label="Increase crossfade by one second">↑</button><span class="label">STATION ID</span><button type="button" class="crossfadeStep" id="idCrossDown" aria-label="Decrease station ID crossfade">↓</button><output class="crossVal" id="idCrossVal" aria-live="polite">—</output><button type="button" class="crossfadeStep" id="idCrossUp" aria-label="Increase station ID crossfade">↑</button><span id="crossStatus" role="status">WAITING FOR RADIO SETTINGS</span></div><div class="sectionActions"><button class="miniAction" id="reshuffleQueue">RESHUFFLE</button><button class="miniAction" id="djFilesOpen">DJ FILES</button><button class="miniAction" id="analyticsOpen">FANS</button><button class="miniAction" id="playlistOpen">PLAYLISTS</button></div></div><div class="queue" id="queue"></div></div>
 </div>
 <audio id="radioAudio" preload="none" playsinline crossorigin="anonymous"></audio>
 <div class="dock"><div class="dockin"><button id="dockRadio"><span class="dockLabel">RADIO</span></button><button class="cue" id="dockCue"><span class="dockLabel">MONITOR</span></button><button class="mic" id="dockMic"><span class="dockLabel">MIC</span></button><button id="dockMixer"><span class="dockLabel">MIXER</span></button><button id="dockFx"><span class="dockLabel">EFFECTS</span></button><button id="dockVideo" type="button"><span class="dockLabel">VIDEO</span></button></div><div class="dockMeters"><div class="dockMeterRow"><b>MIC</b><div class="hmeter"><div class="hmeterFill" id="dockMicMeter"></div></div><span id="dockMicDb">-60</span></div></div></div>
@@ -8171,7 +8171,7 @@ async function geVerifyRunningDjBuild(){
  if(badge&&d&&d.version&&d.build)badge.textContent='v'+d.version+' · '+d.build;
  }catch(e){console.warn('DJ build identity unavailable:',e)}
 }
-function render(){if(!status)return;gePlacePhoneRadioHealth();lastStatusPollAt=Date.now();$('statusPill').textContent=status.public_master&&status.public_master.ok?'CONNECTED':'RADIO OFFLINE';renderStudioStatus();renderLineRoleUi();renderChannelStatusBubbles();renderKnownDeviceMixer();renderDeviceChannelSheet();renderGeAudioDiagnostics();applySharedDjControls();if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();setMeterLevel('mixLineMeter',h?Number(h.line_peak||0):0)};syncStopPlayButton();$('nowTitle').textContent=(status.now&&status.now.title)||'Grand Element Radio';$('nowMeta').textContent=((status.now&&status.now.album)||'')+' · '+((status.now&&status.now.artist)||'Grand Element');$('nowPlaylist').textContent='PLAYLIST · '+(status.active_playlist_name||'Normal Rotation');updateNowProgress();$('queue').innerHTML=queueItems().map(function(x,i){return '<div class="qrow" data-slot="'+esc(x.slot)+'"><div class="qnum">'+(i+1)+'</div><div><div class="qtitle">'+esc(x.title)+'</div><div class="qmeta">'+esc(x.album||'')+'</div></div><div class="qbtns"><button data-act="up">↑</button><button data-act="down">↓</button><button class="replace" data-act="replace">REPLACE</button></div></div>'}).join('')||'<div class="note">Queue loading.</div>';syncCrossfadeFromRadio(status.crossfade_seconds);const b=status.broadcast||{};$('studioOwnerText').textContent=b.active&&b.owner==='studio'?'LIVE NOW':'return';setMeterLevel('mixStudioMeter',b.active&&b.owner==='studio'?Number(b.peak_pct||0):0);if(status.mixer){const direct=Math.round(Number(status.mixer.direct_level==null?1:status.mixer.direct_level)*100),master=Math.round(Number(status.mixer.master_level==null?1:status.mixer.master_level)*100),publicRadio=Math.round(Number(status.mixer.music_level==null?1:status.mixer.music_level)*100),mix=Math.round(Number(status.mixer.music_under_voice==null?.45:status.mixer.music_under_voice)*100);$('mixStudioLevel').value=direct;$('mixStudioRead').textContent=direct+'%';$('mixMasterLevel').value=master;$('mixMasterRead').textContent=master+'%';$('masterMixLevel').value=mix;$('masterMixRead').textContent=mix+'%';$('publicRadioMute').textContent=status.mixer.music_muted?'UNMUTE':'MUTE';$('mixRadioBed').max='125';$('mixRadioBed').value=publicRadio;$('mixRadioRead').textContent=publicRadio+'%';syncPublicRadioArm();requestAnimationFrame(syncTouchFaders)}if($('effectsSheet').classList.contains('show')||!$('mixAuxFx').classList.contains('auxHidden'))syncFx();updateLiveDiagnostics();renderRemoteDevices();updateRadioDiagnostics()}
+function render(){if(!status)return;gePlacePhoneRadioHealth();lastStatusPollAt=Date.now();$('statusPill').textContent=status.public_master&&status.public_master.ok?'CONNECTED':'RADIO OFFLINE';renderStudioStatus();renderLineRoleUi();renderChannelStatusBubbles();renderKnownDeviceMixer();renderDeviceChannelSheet();renderGeAudioDiagnostics();applySharedDjControls();if(GE_BOARD_ROLE==='remote'){const h=homeBoardState();setMeterLevel('mixLineMeter',h?Number(h.line_peak||0):0)};syncStopPlayButton();$('nowTitle').textContent=(status.now&&status.now.title)||'Grand Element Radio';$('nowMeta').textContent=((status.now&&status.now.album)||'')+' · '+((status.now&&status.now.artist)||'Grand Element');$('nowPlaylist').textContent='PLAYLIST · '+(status.active_playlist_name||'Normal Rotation');updateNowProgress();$('queue').innerHTML=queueItems().map(function(x,i){return '<div class="qrow" data-slot="'+esc(x.slot)+'"><div class="qnum">'+(i+1)+'</div><div><div class="qtitle">'+esc(x.title)+'</div><div class="qmeta">'+esc(x.album||'')+'</div></div><div class="qbtns"><button data-act="up">↑</button><button data-act="down">↓</button><button class="replace" data-act="replace">REPLACE</button></div></div>'}).join('')||'<div class="note">Queue loading.</div>';syncCrossfadeFromRadio(status.crossfade_seconds,status.station_id_crossfade_seconds);const b=status.broadcast||{};$('studioOwnerText').textContent=b.active&&b.owner==='studio'?'LIVE NOW':'return';setMeterLevel('mixStudioMeter',b.active&&b.owner==='studio'?Number(b.peak_pct||0):0);if(status.mixer){const direct=Math.round(Number(status.mixer.direct_level==null?1:status.mixer.direct_level)*100),master=Math.round(Number(status.mixer.master_level==null?1:status.mixer.master_level)*100),publicRadio=Math.round(Number(status.mixer.music_level==null?1:status.mixer.music_level)*100),mix=Math.round(Number(status.mixer.music_under_voice==null?.45:status.mixer.music_under_voice)*100);$('mixStudioLevel').value=direct;$('mixStudioRead').textContent=direct+'%';$('mixMasterLevel').value=master;$('mixMasterRead').textContent=master+'%';$('masterMixLevel').value=mix;$('masterMixRead').textContent=mix+'%';$('publicRadioMute').textContent=status.mixer.music_muted?'UNMUTE':'MUTE';$('mixRadioBed').max='125';$('mixRadioBed').value=publicRadio;$('mixRadioRead').textContent=publicRadio+'%';syncPublicRadioArm();requestAnimationFrame(syncTouchFaders)}if($('effectsSheet').classList.contains('show')||!$('mixAuxFx').classList.contains('auxHidden'))syncFx();updateLiveDiagnostics();renderRemoteDevices();updateRadioDiagnostics()}
 function updateLiveDiagnostics(){
  const e=$('micPathStatus');if(!e)return;
  const pm=status&&status.public_master||{},b=status&&status.broadcast||{};
@@ -8212,41 +8212,56 @@ async function poll(){
 function startPoll(){clearInterval(poller);poller=setInterval(poll,1200);poll()}
 // One crossfade value, one serialized save path. No slider or competing handlers.
 let crossSeconds=8,crossQueued=false,crossSaveTimer=0,crossRetryAfterPoll=false;
+let idCrossSeconds=2,idCrossSupported=false;
+const crossPending=new Map();
 function crossReadout(){
  $('crossVal').textContent=crossSeconds.toFixed(1)+' s';
  $('crossDown').disabled=crossSeconds<=0;
  $('crossUp').disabled=crossSeconds>=30;
+ $('idCrossVal').textContent=idCrossSupported?idCrossSeconds.toFixed(1)+' s':'—';
+ $('idCrossDown').disabled=!idCrossSupported||idCrossSeconds<=0;
+ $('idCrossUp').disabled=!idCrossSupported||idCrossSeconds>=5;
 }
 function scheduleCrossSave(){
  clearTimeout(crossSaveTimer);
  crossSaveTimer=setTimeout(function(){crossSaveTimer=0;saveCross()},300);
 }
-function changeCrossfade(step){
- const next=Math.max(0,Math.min(30,Math.round((crossSeconds+step)*2)/2));
- if(next===crossSeconds)return;
- crossSeconds=next;crossDirty=true;crossQueued=true;crossRetryAfterPoll=false;crossReadout();
+function changeCrossfade(step,station=false){
+ if(station&&!idCrossSupported)return;
+ const old=station?idCrossSeconds:crossSeconds;
+ const next=Math.max(0,Math.min(station?5:30,Math.round((old+step)*2)/2));
+ if(next===old)return;
+ if(station)idCrossSeconds=next;else crossSeconds=next;
+ crossPending.set(station?'station_id_seconds':'seconds',next);
+ crossDirty=true;crossQueued=true;crossRetryAfterPoll=false;crossReadout();
  $('crossStatus').textContent=geDjRadioOnline?'SAVING…':'PENDING · RADIO OFFLINE';
  if(geDjRadioOnline)scheduleCrossSave();
 }
-function syncCrossfadeFromRadio(value){
- if(crossDirty){crossRetryAfterPoll=false;if(crossQueued&&!crossSaving&&!crossSaveTimer&&geDjRadioOnline)scheduleCrossSave();return}
+function syncCrossfadeFromRadio(value,stationValue){
+ idCrossSupported=stationValue!=null&&Number.isFinite(Number(stationValue));
+ if(crossDirty){crossRetryAfterPoll=false;if(crossQueued&&!crossSaving&&!crossSaveTimer&&geDjRadioOnline)scheduleCrossSave();crossReadout();return}
  if(crossSaving||value==null||!Number.isFinite(Number(value)))return;
- crossSeconds=Math.max(0,Math.min(30,Number(value)));crossReadout();
+ crossSeconds=Math.max(0,Math.min(30,Number(value)));
+ if(idCrossSupported)idCrossSeconds=Math.max(0,Math.min(5,Number(stationValue)));
+ crossReadout();
  $('crossStatus').textContent='SYNCED WITH RADIO';
 }
 async function saveCross(){
  if(crossSaving||!crossDirty||!crossQueued||crossRetryAfterPoll||!geDjRadioOnline)return;
  crossSaving=true;crossQueued=false;
- const seconds=crossSeconds;
+ const sent=Object.fromEntries(crossPending);
  $('crossStatus').textContent='SAVING…';
  try{
-  const r=await api('/control/crossfade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seconds:seconds})});
+  const r=await api('/control/crossfade',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sent)});
   const d=await r.json().catch(function(){return {}});
   if(!r.ok||!d.ok)throw Error(d.error||'HTTP '+r.status);
-  if(seconds===crossSeconds){
-   crossDirty=false;crossQueued=false;crossRetryAfterPoll=false;
-   $('crossStatus').textContent='SAVED ON RADIO';
-  }else crossQueued=true;
+  for(const [field,value] of Object.entries(sent)){
+   const confirmed=field==='seconds'?d.crossfade_seconds:d.station_id_crossfade_seconds;
+   if(confirmed==null||Number(confirmed)!==value)throw Error('Radio did not confirm the requested fade');
+  }
+  for(const [field,value] of Object.entries(sent))if(crossPending.get(field)===value)crossPending.delete(field);
+  crossDirty=crossPending.size>0;crossQueued=crossDirty;crossRetryAfterPoll=false;
+  $('crossStatus').textContent=d.vault_configured&&!d.vault_saved?'RADIO SAVED · VAULT NOT VERIFIED':(d.reload_requested===false?'SETTINGS SAVED · ROTATION RELOAD UNVERIFIED':'SAVED ON RADIO');
  }catch(e){
   crossQueued=true;crossRetryAfterPoll=true;
   $('crossStatus').textContent='PENDING · '+String(e.message||'Radio unavailable').slice(0,100);
@@ -8257,6 +8272,8 @@ async function saveCross(){
 }
 $('crossDown').onclick=function(){changeCrossfade(-1)};
 $('crossUp').onclick=function(){changeCrossfade(1)};
+$('idCrossDown').onclick=function(){changeCrossfade(-1,true)};
+$('idCrossUp').onclick=function(){changeCrossfade(1,true)};
 crossReadout();
 $('reshuffleQueue').onclick=function(){reshuffleQueue()};$('queue').onclick=async function(e){const b=e.target.closest('button[data-act]'),row=e.target.closest('.qrow');if(!b||!row)return;const act=b.dataset.act,slot=row.dataset.slot;if(act==='replace'){openPicker(slot,row.querySelector('.qtitle').textContent);return}const slots=queueItems().map(function(x){return x.slot}),i=slots.indexOf(slot),j=i+(act==='up'?-1:1);if(i<0||j<0||j>=slots.length)return;const tmp=slots[i];slots[i]=slots[j];slots[j]=tmp;const rr=await api('/control/reorder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slots:slots})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok)alert(d.error||'Queue update failed');else setTimeout(poll,250)};
 async function loadLibrary(){try{const r=await api('/control/library'),d=await r.json();library=d.items||[];renderLibrary()}catch(e){library=[]}}function renderLibrary(){const q=$('search').value.trim().toLowerCase();$('library').innerHTML=library.filter(function(x){return x.kind==='song'||x.kind==='temp_upload'}).filter(function(x){return !q||(String(x.title)+' '+String(x.album)).toLowerCase().includes(q)}).slice(0,250).map(function(x){return '<button class="track" data-path="'+esc(x.path)+'"><b>'+esc(x.picker_title||x.title)+'</b><span>'+esc(x.album||'')+'</span></button>'}).join('')}function openPicker(slot,title){targetSlot=slot;$('replaceWhich').textContent='Replacing '+title;$('picker').classList.add('show');renderLibrary()}$('closePicker').onclick=function(){$('picker').classList.remove('show')};$('search').oninput=renderLibrary;$('library').onclick=async function(e){const b=e.target.closest('.track');if(!b||!targetSlot)return;const rr=await api('/control/replace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:targetSlot,path:b.dataset.path})});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Replace failed');return}$('picker').classList.remove('show');setTimeout(poll,250)};$('upload').onchange=async function(e){const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const rr=await api('/control/upload',{method:'POST',headers:{'Content-Type':'audio/mpeg','X-GE-File-Name':encodeURIComponent(f.name)},body:f});const d=await rr.json().catch(function(){return {}});if(!rr.ok||!d.ok){alert(d.error||'Upload failed');return}await loadLibrary()};

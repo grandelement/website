@@ -678,7 +678,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:normal}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261209-whole-words">
+<link rel="stylesheet" href="./music-router.css?v=20261209-live-radio-fades">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261209-whole-words">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
 <link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
@@ -1025,6 +1025,18 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <button type="button" data-route-view="storeAlbums" aria-label="Store album visibility">ALBUMS</button>
       <button type="button" data-route-view="front">FRONT</button>
     </nav>
+    <section id="brCatalogLiveRadio" aria-label="Actual BLITZ radio controls" hidden>
+      <h3>RADIO 1 · BLITZ</h3>
+      <p id="brLiveNow" role="status">NOW PLAYING · NOT VERIFIED</p>
+      <div class="brLiveFade" role="group" aria-label="Universal live crossfade">
+        <span>SONGS</span><button type="button" data-br-fade="seconds" data-step="-1" aria-label="Decrease song crossfade" disabled>↓</button><output id="brLiveSongFade">—</output><button type="button" data-br-fade="seconds" data-step="1" aria-label="Increase song crossfade" disabled>↑</button>
+        <span>STATION ID</span><button type="button" data-br-fade="station_id_seconds" data-step="-1" aria-label="Decrease station ID crossfade" disabled>↓</button><output id="brLiveIDFade">—</output><button type="button" data-br-fade="station_id_seconds" data-step="1" aria-label="Increase station ID crossfade" disabled>↑</button>
+      </div>
+      <div class="brLiveActions"><button type="button" id="brLiveRefresh">REFRESH</button><button type="button" id="brLiveSkip" disabled>SKIP SONG</button></div>
+      <h3>COMING UP</h3><div id="brLiveQueue"></div>
+      <div id="brLiveReplacement" hidden><label for="brLiveTrack">REPLACEMENT SONG</label><select id="brLiveTrack"></select><div class="brLiveActions"><button type="button" id="brLiveReplaceConfirm" disabled>REPLACE</button><button type="button" id="brLiveReplaceCancel">CANCEL</button></div></div>
+      <p id="brLiveControlStatus" role="status" aria-live="polite">Connect to the actual DJ Booth. No simulated queue.</p>
+    </section>
     <div class="brRouteFilters">
       <input id="brRouteSearch" type="search" placeholder="FIND SONG OR ALBUM" aria-label="Find song or album">
       <select id="brRouteAlbum" aria-label="Filter songs by album"><option value="">ALL ALBUMS</option></select>
@@ -4993,6 +5005,114 @@ const backroomVaultManagers=(()=>{
     }catch(err){codeMaster.checked=!desired;accessStatus('MASTER SWITCH FAILED: '+String(err.message||err));}
     finally{codeMaster.disabled=false;}
   }
+  // Catalog and DJ Booth write to the same authenticated BLITZ control API.
+  // Never synthesize a station queue from the public music catalog.
+  const livePanel=$('brCatalogLiveRadio');
+  let liveSnapshot=null,liveBusy=false,replacement=null;
+  const liveOutput=$('brLiveControlStatus');
+  const liveVisible=()=>!document.hidden&&livePanel.getClientRects().length>0;
+  const liveQueue=s=>[s?.next,...(Array.isArray(s?.coming)?s.coming:[])].filter((x,i,all)=>x?.slot&&all.findIndex(y=>y?.slot===x.slot)===i);
+  const liveSignature=s=>JSON.stringify(liveQueue(s).map(x=>[x.slot,x.title,x.album,x.kind]));
+  function renderLiveRadio(s){
+    liveSnapshot=s;
+    const healthy=s?.public_master?.ok===true;
+    $('brLiveNow').textContent=s?.now?.title?'NOW PLAYING · '+s.now.title+(s.now.album?' · '+s.now.album:'')+(healthy?'':' · AUDIO NOT VERIFIED'):'NOW PLAYING · NOT VERIFIED';
+    for(const [field,id,max,key] of [['seconds','brLiveSongFade',30,'crossfade_seconds'],['station_id_seconds','brLiveIDFade',5,'station_id_crossfade_seconds']]){
+      const raw=s?.[key],valid=raw!=null&&Number.isFinite(Number(raw)),value=Number(raw);
+      $(id).textContent=valid?value.toFixed(1)+' s':'—';
+      livePanel.querySelectorAll('[data-br-fade="'+field+'"]').forEach(button=>button.disabled=!valid||liveBusy||(Number(button.dataset.step)<0?value<=0:value>=max));
+    }
+    $('brLiveSkip').disabled=!s?.now?.slot||liveBusy;
+    $('brLiveRefresh').disabled=liveBusy;
+    const queue=liveQueue(s),host=$('brLiveQueue');host.replaceChildren();
+    queue.forEach((track,i)=>{
+      const row=document.createElement('div');row.className='brLiveQueueRow';
+      const name=document.createElement('span');name.textContent=track.title||'Untitled';
+      const up=document.createElement('button'),down=document.createElement('button'),replace=document.createElement('button');
+      for(const [button,label,aria,disabled,fn] of [[up,'↑','Move song up',i===0,()=>moveLiveTrack(i,-1)],[down,'↓','Move song down',i===queue.length-1,()=>moveLiveTrack(i,1)],[replace,'REPLACE','Replace song',false,()=>openLiveReplacement(track)]]){
+        button.type='button';button.textContent=label;button.setAttribute('aria-label',aria);button.disabled=liveBusy||disabled;button.addEventListener('click',fn);
+      }
+      row.append(name,up,down,replace);host.append(row);
+    });
+  }
+  async function refreshLiveRadio(){
+    if(liveBusy||!liveVisible()||!token())return;
+    liveBusy=true;
+    try{
+      const latest=await geDJApi('/control/status');
+      liveBusy=false;renderLiveRadio(latest);
+      liveOutput.textContent=latest.public_master?.ok===true?'BLITZ CONTROL CONNECTED':'DJ CONTROL CONNECTED · PUBLIC AUDIO NOT VERIFIED';
+    }catch(error){liveBusy=false;renderLiveRadio(null);liveOutput.textContent='BLITZ NOT VERIFIED · '+String(error.message||error);}
+  }
+  async function editLiveRadio(action){
+    if(liveBusy||!liveSnapshot)return;
+    const before=liveSnapshot;liveBusy=true;renderLiveRadio(before);
+    try{
+      const latest=await geDJApi('/control/status');
+      await action(latest,before);
+      const readback=await geDJApi('/control/status');
+      liveBusy=false;renderLiveRadio(readback);
+      liveOutput.textContent='BLITZ CONTROL READ BACK · AUDIO TRANSITION NOT YET MEASURED';
+    }catch(error){
+      liveBusy=false;renderLiveRadio(null);
+      liveOutput.textContent='CHANGE NOT VERIFIED · '+String(error.message||error);
+    }
+  }
+  livePanel.querySelectorAll('[data-br-fade]').forEach(button=>button.addEventListener('click',()=>{
+    void editLiveRadio(async latest=>{
+      const field=button.dataset.brFade,key=field==='seconds'?'crossfade_seconds':'station_id_crossfade_seconds';
+      if(latest[key]==null)throw Error('Deploy the updated BLITZ fade API first.');
+      const value=Math.max(0,Math.min(field==='seconds'?30:5,Number(latest[key])+Number(button.dataset.step)));
+      const saved=await geDJApi('/control/crossfade',{[field]:value});
+      if(saved[key]==null||Number(saved[key])!==value)throw Error('Radio did not confirm the new fade.');
+      const confirmed=await geDJApi('/control/status');
+      if(Number(confirmed[key])!==value)throw Error('Crossfade readback differs.');
+      if(saved.vault_configured&&!saved.vault_saved)throw Error('Saved on radio, Vault persistence not verified.');
+    });
+  }));
+  function moveLiveTrack(i,step){
+    void editLiveRadio(async(latest,before)=>{
+      if(liveSignature(latest)!==liveSignature(before))throw Error('Queue changed. Refresh and retry.');
+      const slots=liveQueue(latest).map(x=>x.slot),j=i+step;
+      if(j<0||j>=slots.length)return;
+      [slots[i],slots[j]]=[slots[j],slots[i]];
+      await geDJApi('/control/reorder',{slots});
+    });
+  }
+  async function openLiveReplacement(track){
+    if(liveBusy||!liveSnapshot)return;
+    liveBusy=true;
+    try{
+      const library=await geDJApi('/control/library');
+      const select=$('brLiveTrack');
+      select.replaceChildren(new Option('CHOOSE A SONG',''));
+      for(const item of library.items||[])if(item.kind==='song'&&item.path)select.add(new Option(item.title+' · '+(item.album||''),item.path));
+      replacement={slot:track.slot,title:track.title,album:track.album};
+      $('brLiveReplacement').hidden=false;$('brLiveReplaceConfirm').disabled=true;
+    }catch(error){liveOutput.textContent='LIBRARY NOT VERIFIED · '+String(error.message||error);}
+    finally{liveBusy=false;renderLiveRadio(liveSnapshot);}
+  }
+  $('brLiveTrack').addEventListener('change',()=>{$('brLiveReplaceConfirm').disabled=!$('brLiveTrack').value;});
+  $('brLiveReplaceCancel').addEventListener('click',()=>{replacement=null;$('brLiveReplacement').hidden=true;});
+  $('brLiveReplaceConfirm').addEventListener('click',()=>{
+    const chosen=replacement,path=$('brLiveTrack').value;if(!chosen||!path)return;
+    void editLiveRadio(async latest=>{
+      const actual=liveQueue(latest).find(x=>x.slot===chosen.slot);
+      if(!actual||actual.title!==chosen.title||actual.album!==chosen.album)throw Error('Queue changed. Select replacement again.');
+      await geDJApi('/control/replace',{slot:chosen.slot,path});
+      replacement=null;$('brLiveReplacement').hidden=true;
+    });
+  });
+  $('brLiveSkip').addEventListener('click',()=>{
+    if(!confirm('SKIP THE CURRENT LIVE RADIO SONG?'))return;
+    void editLiveRadio(async(latest,before)=>{
+      if(latest.now?.slot!==before.now?.slot)throw Error('Current song changed. Refresh and retry.');
+      await geDJApi('/control/skip',{});
+    });
+  });
+  $('brLiveRefresh').addEventListener('click',()=>void refreshLiveRadio());
+  window.GE_BACKROOM_REFRESH_LIVE_RADIO=()=>void refreshLiveRadio();
+  setInterval(()=>{if(!replacement)void refreshLiveRadio()},5000);
   let radio1StatusBusy=false,radio1UseBusy=false,radio1Playlists=[];
   const onAirSelect=$('brRadioLivePlaylist'),onAirUse=$('brRadioLivePlaylistUse');
   const updateOnAirButton=()=>{
@@ -6135,7 +6255,7 @@ $('gatePassword').focus();
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
-<script src="./music-router.js?v=20261205-unified-songs"></script>
+<script src="./music-router.js?v=20261209-live-radio-fades"></script>
 <script src="./music-section-nav.js?v=20261205-unified-songs"></script>
 <script src="./save-center.js?v=20261205-playlist-save-focus"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

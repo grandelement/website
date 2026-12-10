@@ -267,6 +267,7 @@ function setView(next){
  if(next!==view)expandedAlbums.clear();
  view=next;
  $('brRouteMatrix').dataset.view=view;
+ const live=$('brCatalogLiveRadio');if(live){live.hidden=view!=='radio';if(view==='radio')window.GE_BACKROOM_REFRESH_LIVE_RADIO?.();}
  root.querySelectorAll('[data-route-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.routeView===view)));
  render();
 }
