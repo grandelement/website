@@ -53,7 +53,11 @@ const html=await readFile(new URL('../backroom/index.html',import.meta.url),'utf
 const manifest=JSON.parse(await readFile(new URL('../radio/manifest.json',import.meta.url),'utf8'));
 assert.equal((html.match(/id="brRouteRefresh"/g)||[]).length,1);
 assert.doesNotMatch(html,/id="brRouteRebuild"|id="brRouteRefreshSection"/);
-assert.ok(html.indexOf('id="brRouteRefresh"')>html.indexOf('id="brRouteSongSection"')&&html.indexOf('id="brRouteRefresh"')<html.indexOf('id="brRouteMatrix"'));
+const header=html.match(/<div class="brHeaderRow">[\s\S]*?<\/header>/)[0];
+assert.match(header,/<button[^>]+id="brRouteRefresh"[^>]*>UPDATE<\/button>/);
+assert.doesNotMatch(html.slice(html.indexOf('id="brRouteSongSection"'),html.indexOf('id="brRouteAppearanceSection"')),/id="brRouteRefresh"/);
+assert.match(html,/if\(catalogUpdate\)headerRow\.append\(catalogUpdate\);\s*if\(topSave\)headerRow\.append\(topSave\);/);
+assert.match(html,/catalogUpdate\.hidden=!\(currentTab==='radio'&&mode==='songs'\)/);
 assert.match(router,/ownerApi\('POST',\{action:'rebuild_manifest'\}\)/);
 assert.match(router,/readManifest\(result.commit\|\|'main',false,Number\(result.count\)\)/);
 assert.match(router,/if\(await load\(true,manifest\)&&serverReady\)/);

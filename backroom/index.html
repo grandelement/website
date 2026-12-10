@@ -678,10 +678,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .topControls{display:none!important}
 #brDirectPublisherStatus{font-weight:800;color:#b4e7ff;font-size:13px;overflow-wrap:normal}
 </style>
-<link rel="stylesheet" href="./music-router.css?v=20261209-catalog-radio-split">
+<link rel="stylesheet" href="./music-router.css?v=20261209-header-update">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261209-whole-words">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
-<link rel="stylesheet" href="./save-center.css?v=20261205-input-focus">
+<link rel="stylesheet" href="./save-center.css?v=20261209-header-update">
 </head>
 <body>
 <div id="lockScreen">
@@ -699,6 +699,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <header>
   <div class="brHeaderRow">
     <h1>GE BACK ROOM</h1>
+    <button type="button" id="brRouteRefresh" hidden aria-label="Update music catalog from GitHub" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">UPDATE</button>
     <details id="backroomToolbarSettings">
       <summary aria-label="Back Room settings" title="Back Room settings">⚙</summary>
       <div class="brSettingsMenu">
@@ -1027,10 +1028,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <output id="brRouteCounts"></output>
     </div>
     <p id="brRoutePlaylistHint" class="brRouteHelp">Select a playlist or edit individual songs.</p>
-    <div class="brRouteActions">
-      <button type="button" id="brRouteRefresh" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">REFRESH</button>
-      <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
-    </div>
+    <button type="button" id="brRouteSave" class="primary" disabled>SAVE ROUTING CHANGES</button>
     <details id="brRouteRadioSettings"><summary>RADIO SOURCE / BACKUP</summary>
       <section aria-label="Website radio playback mode">
         <label for="brRadioPlaybackMode"><strong>RADIO PLAYBACK MODE</strong></label>
@@ -1488,7 +1486,9 @@ function installBackroomTabs(){
   const header=$('backroomMain').querySelector(':scope > header');
   const headerRow=header.querySelector('.brHeaderRow')||header.insertBefore(document.createElement('div'),header.firstChild);
   headerRow.className='brHeaderRow';
-  const topSave=$('brTopSave');if(topSave)headerRow.append(topSave);
+  const topSave=$('brTopSave'),catalogUpdate=$('brRouteRefresh');
+  if(catalogUpdate)headerRow.append(catalogUpdate);
+  if(topSave)headerRow.append(topSave);
   nav.replaceChildren(primary,secondary,legacyTabMount);nav.removeAttribute('role');nav.setAttribute('aria-label','Back Room control deck');
   header.append(nav);
   const contextual=document.createElement('div');contextual.id='brContextRow';contextual.hidden=true;header.append(contextual);
@@ -1520,6 +1520,7 @@ function installBackroomTabs(){
   function syncContext(){
     const mode=window.GE_BACKROOM_RADIO_SECTION?.()||'songs';
     const playlist=currentTab==='radio'&&mode==='playlists'&&!!picker;
+    if(catalogUpdate)catalogUpdate.hidden=!(currentTab==='radio'&&mode==='songs');
     if(picker)picker.hidden=!playlist;
     contextual.hidden=!playlist;
     moreTools.hidden=!(currentTab==='website'||(currentTab==='radio'&&mode==='appearance'));
