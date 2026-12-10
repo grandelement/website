@@ -681,7 +681,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <link rel="stylesheet" href="./music-router.css?v=20261209-header-update">
 <link rel="stylesheet" href="./owner-unified-ui.css?v=20261209-whole-words">
 <script src="../modules/hidden-text-config.js?v=20261130"></script>
-<link rel="stylesheet" href="./save-center.css?v=20261209-header-update">
+<link rel="stylesheet" href="./save-center.css?v=20261209-persistent-header">
 </head>
 <body>
 <div id="lockScreen">
@@ -699,7 +699,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 <header>
   <div class="brHeaderRow">
     <h1>GE BACK ROOM</h1>
-    <button type="button" id="brRouteRefresh" hidden aria-label="Update music catalog from GitHub" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">UPDATE</button>
+    <button type="button" id="brRouteRefresh" aria-label="Update music catalog from GitHub" title="Scan GitHub audio, update the manifest if necessary, and reload the current catalog">UPDATE</button>
     <details id="backroomToolbarSettings">
       <summary aria-label="Back Room settings" title="Back Room settings">⚙</summary>
       <div class="brSettingsMenu">
@@ -1501,7 +1501,9 @@ function installBackroomTabs(){
   const musicStatusSlots=new Map();
   for(const id of ['brRouteStatus','brPlaylistStatus']){
     const el=$(id);if(!el)continue;
-    const slot=document.createElement('div');slot.className='brMusicStatusSlot';el.before(slot);slot.append(el);musicStatusSlots.set(id,slot);
+    const slot=document.createElement('div');slot.className='brMusicStatusSlot';
+    if(id==='brRouteStatus')header.append(slot);else el.before(slot);
+    slot.append(el);musicStatusSlots.set(id,slot);
     el.classList.add('brMusicStatus');
   }
   window.GE_BACKROOM_MUSIC_STATUS=(id,message)=>{
@@ -1520,7 +1522,6 @@ function installBackroomTabs(){
   function syncContext(){
     const mode=window.GE_BACKROOM_RADIO_SECTION?.()||'songs';
     const playlist=currentTab==='radio'&&mode==='playlists'&&!!picker;
-    if(catalogUpdate)catalogUpdate.hidden=!(currentTab==='radio'&&mode==='songs');
     if(picker)picker.hidden=!playlist;
     contextual.hidden=!playlist;
     moreTools.hidden=!(currentTab==='website'||(currentTab==='radio'&&mode==='appearance'));
@@ -6269,7 +6270,7 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
 <script src="./music-router.js?v=20261209-catalog-radio-split"></script>
 <script src="./music-section-nav.js?v=20261209-catalog-radio-split"></script>
-<script src="./save-center.js?v=20261209-catalog-radio-split"></script>
+<script src="./save-center.js?v=20261209-persistent-header"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

@@ -17,10 +17,8 @@
 #backroomMain #brSubcategoryRow button{background:#35294e;border-color:#76659d}
 #backroomMain #brSubcategoryRow button[aria-selected="true"]{background:#7252b2;border-color:#d4beff}
 #backroomMain #brTopSave,#backroomMain #brPlaylistPicker #brPlaylistSave{background:#17654e;border-color:#59b598}
-#backroomMain #brTopSave{flex:1.6 1 0}
+#backroomMain #brTopSave{flex:0 1 auto;min-width:0;padding-inline:8px;overflow-wrap:normal}
 #backroomMain #brRouteRefresh{flex:0 0 auto;padding-inline:8px;background:#123d59;border-color:#528bb0;white-space:nowrap;overflow-wrap:normal}
-#backroomMain #brRouteRefresh[hidden],#backroomMain #brTopSave[hidden]{display:none}
-#backroomMain .brHeaderRow:has(#brRouteRefresh:not([hidden])) #brTopSave{flex:0 1 auto;min-width:0;padding-inline:8px;overflow-wrap:normal}
 #backroomMain :is(#brTopSave,#brRouteRefresh):disabled{opacity:.55;cursor:wait}
 #brConnectionDetails{position:relative;flex:0 0 auto;margin:0;padding:0;border:0;background:transparent}
 #brConnectionDetails>summary{display:flex;align-items:center;justify-content:center;min-height:33px;min-width:33px;padding:2px;color:#bceaff;font:800 12px/1 system-ui;cursor:pointer;border:1px solid #365b78;border-radius:4px;list-style:none}
