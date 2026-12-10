@@ -6,39 +6,61 @@ permissions:
   contents: read
 jobs:
   smoke:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Current main
+            ref: b22ca27b27a3d619d5b24cb72a9fae58d178e70c
+          - label: BLITZ 30 candidate
+            ref: 9f7f046f41a970556d54de25f683963f2100e622
     runs-on: ubuntu-latest
     timeout-minutes: 18
     env:
       GE_QA_DJ_PASSWORD: local-isolated-qa-only
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the test harness
+        uses: actions/checkout@v4
         with:
+          path: harness
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tests/blitz_container_smoke.py
+      - name: Check out the exact radio source being tested
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: radio-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /Dockerfile.radio
             /radio-backend/
-            /tests/blitz_container_smoke.py
+            /radio/dj-control-sync.js
       - name: Install and verify FFmpeg on the runner
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
           ffmpeg -version
       - name: Check radio source
+        working-directory: radio-source
         id: source
         continue-on-error: true
         run: |
           python3 -m py_compile radio-backend/*.py
           bash -n radio-backend/start-radio.sh
-          python3 -m unittest discover -s radio-backend/tests -p 'test_*.py' -v
+          python3 -m unittest discover -s radio-backend -p 'test_*.py' -v
+          if [ -f radio-backend/tests/test_listener_fade.py ]; then python3 radio-backend/tests/test_listener_fade.py; fi
       - name: Build the local image
+        working-directory: radio-source
         run: docker build -f Dockerfile.radio -t "ge-blitz-qa:$GITHUB_SHA" .
       - name: Run container on loopback and verify audio and device controls
         run: |
           docker run -d --name ge-blitz-qa --memory 512m --cpus 2 -p 127.0.0.1:18080:8080 \
             -e DJ_PASSWORD="$GE_QA_DJ_PASSWORD" -e GE_VAULT_ADMIN_TOKEN= \
             -e GE_RADIO_LOW_MEMORY=1 "ge-blitz-qa:$GITHUB_SHA"
-          python3 -u tests/blitz_container_smoke.py
+          python3 -u harness/tests/blitz_container_smoke.py
       - name: Report source check status
         if: always() && steps.source.outcome == 'failure'
         run: exit 1
