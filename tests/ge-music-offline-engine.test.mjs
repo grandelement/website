@@ -822,7 +822,13 @@ test('LITE uses the existing activated offline library with no recording network
  const lite=readFileSync('radio/offline-lite.html','utf8');
  assert.match(lite,/data-ge-playback-only/);
  assert.match(lite,/engine\.openSavedSong/);
- assert.doesNotMatch(lite,/live-spectrum|ge-gate-audio|fetch\(|\.save\(/);
+ assert.doesNotMatch(lite,/live-spectrum|ge-gate-audio|\.save\(/);
+ assert.match(lite,/website-live\.js/);
+ assert.match(lite,/id="play" type="button" aria-pressed="true">RADIO/);
+ assert.match(lite,/id="litePlay" type="button">PLAY/);
+ assert.match(lite,/if\(navigator\.onLine===false\)void saved\(\)/);
+ assert.match(lite,/engine\.openSavedSong/);
+ assert.match(lite,/ge-home-gate-stop\.js/);
  assert.match(sw,/'\.\/offline-lite\.html'/);
  assert.match(music,/class="geOfflineFullPlayer" aria-pressed="true">FULL PLAYER<\/button>[\s\S]*class="geOfflineLitePlayer" aria-pressed="false">LITE PLAYER/);
 });

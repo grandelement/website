@@ -3988,7 +3988,7 @@ body.ge-home-radio-ready #mini #geHomeRadioLink{
 }
 </style>
 
-<link rel="stylesheet" href="./ge-accessibility.css?v=20261025-language-close2">
+<link rel="stylesheet" href="./ge-accessibility.css?v=20261209-player-entry">
 <style id="ge-home-inline-album-player-v1">
 /* One website-embedded copy of the existing 33:33 music player.
    Underlying universe stays visible; the real Gate expands to full screen. */
@@ -5704,7 +5704,8 @@ function openGrandElementRadio(){
   }catch(_e){}
   try{window.GE_MUSIC_CONTROLLER?.saveSharedState?.();}catch(_e){}
   const radioPath = location.pathname.startsWith('/website') ? '/website/radio/' : '/radio/';
-  location.href = radioPath;
+  let mode='full';try{mode=localStorage.getItem('GE_RADIO_ENTRY_MODE_V1')||'full'}catch(_e){}
+  location.href = mode==='lite'?radioPath+'offline-lite.html':radioPath;
   setTimeout(()=>{geRadioNavLock=false;},1400);
 }
 moon.setAttribute('role','button');moon.setAttribute('tabindex','0');
@@ -15099,7 +15100,7 @@ document.head.appendChild(sheet);
 #geCourseMode .geCourseBoard{background-color:#010713!important}
 #geCourseMode.geGolfShapedCourse .geGolfFloor{fill:rgba(3,20,36,.46)!important}
 </style>
-<script src="./radio/website-live.js?v=20261130-single-stream"></script>
+<script src="./radio/website-live.js?v=20261209-lite-radio"></script>
 <script src="./radio/ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
 <script src="./radio/ge-home-gate-stop.js?v=20261113-gate-power-v1"></script>
 <style id="ge-code-experience-presentation">
@@ -15280,7 +15281,7 @@ body.ge-body-race-active #geBodyCourseBackdrop.geShown{display:block}
   document.getElementById('geGameDetailScreen')?.addEventListener('click',()=>setTimeout(()=>sync(currentDetail),0),{passive:true});
 })();
 </script>
-<script defer src="./ge-accessibility.js?v=20261203-qr-no-prompt"></script>
+<script defer src="./ge-accessibility.js?v=20261209-player-entry"></script>
 <script id="ge-home-inline-album-player-controller-v1">
 (() => {
  const shell=document.getElementById('geSiteAlbumPlayer');

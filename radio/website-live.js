@@ -6,7 +6,8 @@
  */
 (function(){
 'use strict';
-var audio=document.getElementById('gePlayer');
+var audio=document.getElementById('gePlayer')||document.getElementById('liteAudio');
+var lite=!!(audio&&audio.id==='liteAudio');
 var play=document.getElementById('play');
 var stopButton=document.getElementById('geHomeStop');
 var label=document.getElementById('geHomeRadioLink');
@@ -31,7 +32,7 @@ function clearPending(){
 }
 function display(){
  if(label)label.textContent='GRAND ELEMENT RADIO';
- play.textContent='PLAY';
+ play.textContent=lite?'RADIO':'PLAY';
  play.setAttribute('aria-label','Play Grand Element Radio');
  if(stopButton)stopButton.disabled=(!wants&&mode==='idle');
 }
@@ -47,7 +48,7 @@ function media(){
   }
  }catch(e){}
 }
-function allowed(){return !document.body.classList.contains('ge-broadcast-background')}
+function allowed(){return !document.body.classList.contains('ge-broadcast-background')&&(!lite||audio.dataset.geSource!=='saved')}
 function freshURL(){
  // Keep the canonical Icecast mount untouched. attempt() already replaces
  // the audio src and calls load() to establish a fresh live connection.
@@ -169,13 +170,14 @@ controller.ensurePlaying=async function(){
  start();return wants&&!audio.paused;
 };
 controller.wantsPlayback=function(){return wants};
+controller.stop=stop;
 window.GE_MUSIC_CONTROLLER=controller;
 play.onclick=start;
 if(stopButton)stopButton.addEventListener('click',stop);
 window.GE_HOME_RADIO={
  play:start,pause:pause,stop:stop,playPause:controller.playPause,
  isLiveMode:function(){return true},mode:function(){return mode},
- playing:function(){return wants&&!audio.paused},status:function(){return status?status.textContent:''}
+ playing:function(){return wants&&!audio.paused},connected:function(){return signalReady&&!audio.paused},status:function(){return status?status.textContent:''}
 };
 if(label)label.addEventListener('click',function(event){
  event.preventDefault();event.stopPropagation();
@@ -184,7 +186,11 @@ if(label)label.addEventListener('click',function(event){
 });
 // Connect to the original BLITZ station on arrival, without a second source.
 display();
-if(allowed())start();
+if(allowed()&&navigator.onLine!==false){
+ // The first visit must let the listener choose FULL or LITE before starting.
+ var chosen=false;try{chosen=!!localStorage.getItem('GE_RADIO_ENTRY_MODE_V1')}catch(e){}
+ if(lite||chosen||window.parent!==window||new URLSearchParams(location.search).get('qr')==='1')start();
+}
 // If Safari blocks unmuted autoplay, the next real interaction can unlock
 // the prepared native audio element. STOP or PAUSE still disable this intent.
 function gestureRetry(){

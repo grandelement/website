@@ -31,7 +31,7 @@ test(home.includes('id="geLanguagePreference"'),'Site Music Options exposes pers
 test(module.includes("new MutationObserver(labelPlanets)")&&module.includes("el.setAttribute('role','button')"),'Album planets expose keyboard-operable actions');
 test(module.includes("const picker=find('#trackList')")&&module.includes('returnTo.focus'), 'Radio track picker traps and restores keyboard focus');
 test(module.includes("localStorage.setItem(localeKey,next)")&&module.includes("A.documentElement.classList.toggle('ge-access-zoom'"),'Language and opt-in zoom preferences are saved');
-test(module.includes("new URL('/cdn-cgi/trace',location.origin)")&&!module.includes('ipify')&&!module.includes('ip-api.com'),'Country suggestion stays on origin; does not contact third-party IP service');
+test(module.includes('function choosePlayerOnArrival()')&&module.includes('GE_RADIO_ENTRY_MODE_V1')&&!module.includes('/cdn-cgi/trace'),'First visit offers FULL or LITE without automatic language or country lookup');
 test(css.includes('ge-access-overflow')&&css.includes('overflow-y:auto!important'),'Text zoom and short screens keep controls scrollable rather than clipped');
 test(css.includes('grid-template-columns:repeat(5,minmax(0,1fr))'),'Background controls occupy one row on guest phone screens');
 test(css.includes('body.view-player')&&css.includes('var(--ge-fit-sun'),'Adaptive layout reserves room for Blue Sun');

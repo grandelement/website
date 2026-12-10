@@ -1,61 +1,84 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#061322"><title>GE LITE · Offline Music</title>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./favicon.ico">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#030c16"><title>Grand Element Radio · LITE</title>
+<link rel="icon" href="./icons/favicon-32.png">
 <style>
-*{box-sizing:border-box}html{background:#061322;color:#eef8ff;font:16px system-ui,sans-serif;color-scheme:dark;word-break:normal;overflow-wrap:normal;hyphens:none;-webkit-hyphens:none}body{margin:0;padding:16px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}main{max-width:640px;margin:auto;display:grid;gap:14px;text-align:center}h1{font-size:22px;margin:0}img{width:72px;height:72px;object-fit:cover;border-radius:50%;margin:auto}a,button,select{min-height:48px;color:inherit;background:#153b59;border:1px solid #9cc9e5;border-radius:10px;font:inherit;padding:9px;text-decoration:none}a{display:grid;place-items:center}button:disabled,select:disabled{opacity:.5}#transport{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:6px}#litePlay{background:#d6edff;color:#07233b;font-weight:800}#track{font-size:24px;overflow-wrap:normal;margin:0}#album,#status,#time{margin:0;color:#d0e5f4;overflow-wrap:normal}select{width:100%;max-width:100%}input[type=range]{width:100%;min-height:36px}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:3px}
+*{box-sizing:border-box;word-break:normal;overflow-wrap:normal;hyphens:none;-webkit-hyphens:none}html{background:#030c16;color:#eaf7ff;font:15px/1.35 system-ui,sans-serif;color-scheme:dark}body{margin:0;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}main{max-width:560px;margin:0 auto;display:grid;gap:8px}header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:7px;padding:3px 0;border-bottom:1px solid #224359}h1{font-size:clamp(15px,4.7vw,21px);line-height:1.1;margin:0;letter-spacing:.03em}header small{display:block;color:#9cc2da;font-size:10px;font-weight:600;letter-spacing:.12em;margin-top:3px}.sun{display:grid;place-items:center;width:44px;height:44px;text-decoration:none}.sun img{width:36px;height:36px;border-radius:50%;object-fit:cover}.headbuttons{display:flex;gap:4px}button,a.control,select{min-height:44px;background:#0d2437;color:inherit;border:1px solid #3b728e;border-radius:7px;font:700 clamp(10px,2.9vw,13px)/1.15 system-ui;padding:5px 6px;text-align:center;text-decoration:none;white-space:normal;min-width:0}a.control{display:grid;place-items:center}button:disabled,select:disabled{opacity:.42}button[aria-pressed=true]{background:#145b83;border-color:#94dfff}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #c0efff;outline-offset:2px}.controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#litePlay{background:#b4e8ff;color:#092238;font-weight:900}#now{min-width:0;padding:12px 9px;border:1px solid #28516b;border-radius:9px;background:#091b2b;text-align:center}#track{font-size:clamp(18px,5vw,25px);line-height:1.18;margin:5px 0;font-weight:800}#album,#geHomeRadioStatus,#time,#savedHint{margin:0;color:#a8c9dc;font-size:12px}#sourceLabel{color:#7ed4f3;font-size:10px;font-weight:800;letter-spacing:.13em}#seek{width:100%;margin:3px 0;min-height:32px;accent-color:#9cddff}#seek[hidden],#time[hidden],#savedPanel[hidden]{display:none}#savedPanel{display:grid;gap:5px;padding:8px;border:1px solid #28516b;border-radius:8px}#songs{width:100%;max-width:100%;text-align:left}#savedPanel label{font-size:12px;font-weight:800}#savedHint a{color:#a7e6ff}#geHomeRadioStatus{padding:1px 3px;text-align:center;min-height:17px}#shareStatus{font-size:11px;color:#a8c9dc;margin:0;text-align:center}#shareStatus:empty{display:none}@media(max-width:350px){header{grid-template-columns:40px minmax(0,1fr) auto;gap:4px}button,a.control{padding:4px 3px;font-size:10px}}
 </style></head>
 <body><main id="GE_OFFLINE_LITE_V1">
-<img src="../ge-images/images/ge-logo-2.jpg" alt="Grand Element">
-<h1>GE LITE · OFFLINE</h1><button id="fullPlayer" type="button" aria-label="Open full player">FULL</button>
-<p id="status" role="status">Reading saved music on this device…</p>
-<p id="track" aria-live="polite">No song selected</p><p id="album"></p>
-<div id="transport"><button id="previous" type="button" disabled>PREVIOUS</button><button id="litePlay" type="button" disabled>PLAY</button><button id="next" type="button" disabled>NEXT</button></div>
-<input id="seek" type="range" min="0" max="0" value="0" step="1" disabled aria-label="Playback position"><p id="time">0:00 / 0:00</p>
-<label for="songs">SAVED SONGS</label><select id="songs" disabled><option>No saved songs</option></select>
-<audio id="liteAudio" playsinline preload="metadata"></audio>
+<header><a class="sun" href="../" aria-label="Grand Element website"><img src="../ge-images/images/ge-logo-2.jpg" alt="Grand Element"></a><div><h1>GE LITE</h1><small>RADIO / MUSIC</small></div><div class="headbuttons"><button id="fullPlayer" type="button" aria-label="Open full player">FULL</button></div></header>
+<div class="controls" aria-label="Radio and music controls"><button id="play" type="button" aria-pressed="true">RADIO</button><button id="savedMode" type="button" aria-pressed="false">SAVED</button><button id="music" type="button">MUSIC</button><button id="share" type="button">SHARE</button></div>
+<section id="now" aria-label="Now playing"><span id="sourceLabel">RADIO 1 · BLITZ</span><p id="track" aria-live="polite">Grand Element Radio</p><p id="album">Live broadcast</p><input id="seek" type="range" min="0" max="0" value="0" step="1" disabled hidden aria-label="Playback position"><p id="time" hidden>0:00 / 0:00</p></section>
+<div class="controls" aria-label="Playback controls"><button id="previous" type="button" disabled aria-label="Previous saved song">PREV</button><button id="litePlay" type="button">PLAY</button><button id="stop" type="button">STOP</button><button id="next" type="button" disabled aria-label="Next saved song">NEXT</button></div>
+<p id="geHomeRadioStatus" role="status">Ready to connect</p><p id="shareStatus" role="status"></p>
+<section id="savedPanel" hidden><label for="songs">SAVED SONGS</label><select id="songs" disabled><option>No saved songs</option></select><p id="savedHint">Reading this device's music library…</p><button id="download" type="button">DOWNLOAD MUSIC</button></section>
+<audio id="liteAudio" playsinline preload="none"></audio>
 </main>
 <script src="./offline-manager.js?v=20261209-player-choice" data-ge-playback-only></script>
+<script src="./ge-gate-settings.js"></script>
+<script src="./website-live.js?v=20261209-lite-radio"></script>
+<script src="./ge-home-gate-stop.js"></script>
 <script>
 (function(){
 'use strict';
-const byId=id=>document.getElementById(id),engine=window.GEOfflineDownloads,audio=byId('liteAudio'),select=byId('songs'),play=byId('litePlay'),seek=byId('seek'),status=byId('status');
-let tracks=[],position=-1,objectURL='',generation=0;
-byId('fullPlayer').addEventListener('click',()=>{audio.pause();const target=new URL('./',location.href);target.searchParams.set('ge_player','full');location.assign(target.href);});
-function title(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/_/g,' ');}
+const byId=id=>document.getElementById(id),engine=window.GEOfflineDownloads,live=window.GE_HOME_RADIO,audio=byId('liteAudio'),select=byId('songs'),play=byId('litePlay'),seek=byId('seek'),status=byId('geHomeRadioStatus');
+let mode='radio',tracks=[],position=-1,objectURL='',generation=0,metadataPending=false,lastMetadata=0;
+function full(music=false){const target=new URL('./',location.href);target.searchParams.set('ge_player','full');if(music)try{sessionStorage.setItem('GE_MUSIC_OPEN_AFTER_ACCESS_V1','1')}catch(_){}location.assign(target.href);}
+byId('fullPlayer').addEventListener('click',()=>full());
+byId('music').addEventListener('click',()=>full(true));
+byId('download').addEventListener('click',()=>full(true));
+function title(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/^[^_]+_\d+[-_]?/,'').replace(/_/g,' ');}
 function clock(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
-function update(){play.textContent=audio.paused?'PLAY':'PAUSE';const duration=Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}
-function controls(enabled){for(const id of ['previous','litePlay','next','songs'])byId(id).disabled=!enabled;}
+function update(){play.textContent=audio.paused?'PLAY':'PAUSE';const duration=mode==='saved'&&Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}
+function clearBlob(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL='';}}
+function controls(){const saved=mode==='saved';byId('play').setAttribute('aria-pressed',String(!saved));byId('savedMode').setAttribute('aria-pressed',String(saved));byId('savedPanel').hidden=!saved;seek.hidden=!saved;byId('time').hidden=!saved;byId('previous').disabled=byId('next').disabled=!saved||tracks.length<2;select.disabled=!saved||!tracks.length;play.disabled=saved&&!tracks.length;}
+function radio(start=true){generation++;if(mode==='saved'){audio.pause();audio.removeAttribute('src');audio.load();clearBlob();}mode='radio';audio.dataset.geSource='radio';byId('sourceLabel').textContent='RADIO 1 · BLITZ';byId('track').textContent='Grand Element Radio';byId('album').textContent='Live broadcast';controls();if(start){if(navigator.onLine===false)status.textContent='No connection · Choose SAVED to listen offline.';else live?.play();}update();}
+byId('play').onclick=()=>radio();
+async function saved(){
+ live?.stop();generation++;mode='saved';audio.dataset.geSource='saved';byId('sourceLabel').textContent='ON THIS DEVICE';byId('track').textContent='Saved music';byId('album').textContent='';status.textContent='Reading saved music…';controls();
+ try{
+  tracks=engine?.active()?(await engine.listSaved()).filter(file=>!file.station):[];
+  if(mode!=='saved')return;
+  select.replaceChildren();if(!tracks.length){select.add(new Option('No saved songs',''));byId('savedHint').textContent='Download music once in MUSIC. Then listen without internet.';status.textContent='No saved songs. RADIO is available online.';controls();return;}
+  tracks.forEach((file,i)=>select.add(new Option(title(file.path),String(i))));
+  byId('savedHint').textContent=tracks.length+' songs saved on this device.';
+  controls();await load(Math.max(0,position),false);
+ }catch(_){status.textContent='Saved library unavailable. Existing files are unchanged.';controls();}
+}
+byId('savedMode').addEventListener('click',()=>void saved());
 async function load(i,autoplay){
- if(!tracks.length)return;
+ if(!tracks.length||mode!=='saved')return;
  const token=++generation;position=(i+tracks.length)%tracks.length;const file=tracks[position];
  audio.pause();play.disabled=true;select.value=String(position);
- byId('track').textContent=title(file.path);byId('album').textContent=file.path.split('/').at(-2)||'';
- status.textContent='Opening saved recording…';
+ byId('track').textContent=title(file.path);byId('album').textContent=file.path.split('/').at(-2)||'';status.textContent='Opening saved song…';
  try{
-  const blob=await engine.openSavedSong(file.path);if(token!==generation)return;
-  if(!blob){audio.removeAttribute('src');audio.load();if(objectURL){URL.revokeObjectURL(objectURL);objectURL='';}status.textContent='This recording is incomplete or unavailable. Choose another saved song.';return;}
-  if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(blob);audio.src=objectURL;audio.load();play.disabled=false;
-  status.textContent='Saved music · no internet needed';
-  if(autoplay){try{await audio.play();}catch(_){status.textContent='Tap PLAY to start the saved recording.';}}
- }catch(_){if(token===generation)status.textContent='Cannot read this saved recording.';}
+  const blob=await engine.openSavedSong(file.path);if(token!==generation||mode!=='saved')return;
+  if(!blob){audio.removeAttribute('src');audio.load();clearBlob();status.textContent='This saved song is incomplete. Choose another.';return;}
+  clearBlob();objectURL=URL.createObjectURL(blob);audio.src=objectURL;audio.load();play.disabled=false;status.textContent='Saved music · No internet needed';
+  if(autoplay){try{await audio.play();}catch(_){status.textContent='Tap PLAY to start the saved song.';}}
+ }catch(_){if(token===generation)status.textContent='Cannot read this saved song.';}
 }
-play.addEventListener('click',()=>{if(!audio.src)return;if(audio.paused)audio.play().catch(()=>{status.textContent='Unable to play this saved recording.';});else audio.pause();});
+play.addEventListener('click',()=>{if(mode==='radio'){if(navigator.onLine===false){status.textContent='No connection · Choose SAVED.';return;}live?.playPause();}else if(audio.src){if(audio.paused)audio.play().catch(()=>{status.textContent='Unable to play this saved song.';});else audio.pause();}});
+byId('stop').addEventListener('click',()=>{if(mode==='radio')live?.stop();else{audio.pause();try{audio.currentTime=0}catch(_){}status.textContent='Stopped';}update();});
 byId('previous').addEventListener('click',()=>void load(position-1,true));
 byId('next').addEventListener('click',()=>void load(position+1,true));
 select.addEventListener('change',()=>void load(Number(select.value),!audio.paused));
-seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration))audio.currentTime=Number(seek.value);});
-for(const event of ['play','pause','timeupdate','durationchange','loadedmetadata'])audio.addEventListener(event,update);
-audio.addEventListener('ended',()=>void load(position+1,true));
-audio.addEventListener('error',()=>{status.textContent='This saved recording could not be decoded.';});
-window.addEventListener('pagehide',()=>{audio.pause();if(objectURL)URL.revokeObjectURL(objectURL);});
-(async()=>{
+seek.addEventListener('input',()=>{if(mode==='saved'&&Number.isFinite(audio.duration))audio.currentTime=Number(seek.value);});
+async function nowPlaying(){
+ if(mode!=='radio'||!live?.connected?.()||document.hidden||metadataPending||Date.now()-lastMetadata<40000)return;
+ metadataPending=true;lastMetadata=Date.now();const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),5000);
  try{
-  if(!engine?.active()){status.textContent='No activated offline library on this installation. Use FULL PLAYER to download music once.';return;}
-  tracks=(await engine.listSaved()).filter(file=>!file.station);
-  if(!tracks.length){status.textContent='No saved songs on this installation. Open FULL PLAYER to download.';return;}
-  select.replaceChildren();tracks.forEach((file,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=title(file.path);select.appendChild(option);});
-  controls(true);await load(0,false);
- }catch(_){status.textContent='Saved music could not be opened. Your downloaded files have not been changed.';}
-})();
+  const response=await fetch('https://radio.grandelement.blitz.cloud/control/public-now',{cache:'no-store',signal:abort.signal});
+  if(!response.ok)return;const data=await response.json();if(mode!=='radio'||!live.connected())return;
+  byId('track').textContent=data.live_active?'Live DJ':String(data.now?.title||'Grand Element Radio');
+  byId('album').textContent=data.live_active?'Grand Element Radio':String(data.now?.album||'Live broadcast');
+ }catch(_){}finally{clearTimeout(timeout);metadataPending=false;}
+}
+for(const event of ['play','pause','timeupdate','durationchange','loadedmetadata'])audio.addEventListener(event,()=>{update();if(event==='timeupdate')void nowPlaying();});
+audio.addEventListener('ended',()=>{if(mode==='saved')void load(position+1,true);});
+audio.addEventListener('error',()=>{if(mode==='saved')status.textContent='Saved song could not be decoded.';});
+byId('share').addEventListener('click',async()=>{const url=new URL('./offline-lite.html',location.href).href;try{if(navigator.share)await navigator.share({title:'Grand Element Radio LITE',url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);byId('shareStatus').textContent='Radio link copied.';}else byId('shareStatus').textContent=url;}catch(_){}});
+window.addEventListener('pagehide',()=>{audio.pause();clearBlob();});
+controls();update();
+if(navigator.onLine===false)void saved();
 })();
 </script></body></html>
