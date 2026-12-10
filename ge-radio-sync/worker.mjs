@@ -135,20 +135,20 @@ async function authorizedDj(request,env){
 // It never embeds, stores, or logs the short DJ password or device credentials.
 // Owner Back Room sessions are verified by the existing publisher Worker.
 // A server-side BLITZ credential is never exposed to the DJ browser.
-async function verifiedBackroomOwner(request,env){
+async function verifyBackroomOwnerSession(request,env){
   const auth=request.headers.get("Authorization")||"";
-  if(!/^Bearer [A-Za-z0-9_.-]{20,4096}$/.test(auth))return false;
+  if(!auth)return {ok:false,stage:"session_missing",status:401};
+  if(!/^Bearer [A-Za-z0-9_.-]{20,4096}$/.test(auth))return {ok:false,stage:"session_invalid",status:401};
+  if(!env.GE_BACKROOM_PUBLISHER?.fetch)return {ok:false,stage:"publisher_binding_missing",status:503};
   try{
-    // Same-account Workers must use the private service binding.
-    // Public workers.dev fetches can fail without reaching the Publisher.
-    if(!env.GE_BACKROOM_PUBLISHER?.fetch)return false;
-    const response=await env.GE_BACKROOM_PUBLISHER.fetch(new Request("https://ge-backroom-publisher.grandelement.workers.dev/session",{
-      method:"GET",headers:{"Authorization":auth},cache:"no-store",redirect:"error"
-    }));
-    if(!response.ok)return false;
+    // Use the existing private service binding with a minimal internal request.
+    const response=await env.GE_BACKROOM_PUBLISHER.fetch("https://ge-backroom-publisher.grandelement.workers.dev/session",{
+      method:"GET",headers:{"Authorization":auth}
+    });
+    if(!response.ok)return {ok:false,stage:"publisher_http_"+response.status,status:response.status===401?401:503};
     const result=await response.json();
-    return result.ok===true;
-  }catch(_){return false}
+    return result.ok===true?{ok:true}:{ok:false,stage:"publisher_session_rejected",status:401};
+  }catch(_){return {ok:false,stage:"publisher_binding_request_failed",status:503}}
 }
 async function relayBlitzControl(request,env){
   const origin=request.headers.get("Origin");
@@ -168,16 +168,15 @@ async function relayBlitzControl(request,env){
   // Respect existing BLITZ DJ credentials. A Back Room session must not
   // replace the original DJ code or an already trusted device with a
   // potentially stale server-side secret.
-  const owner=await verifiedBackroomOwner(request,env);
   const directKey=!!auth.get("X-GE-DJ-Key");
   const trustedDevice=!!auth.get("X-GE-DJ-Device-ID")&&!!auth.get("X-GE-DJ-Device-Token");
-  if(owner&&!directKey&&!trustedDevice){
-    if(!env.BLITZ_DJ_PASSWORD)return json({ok:false,error:"Owner DJ bridge is not configured in Cloudflare."},503,request);
+  let ownerBridge=false;
+  if(!directKey&&!trustedDevice){
+    const owner=await verifyBackroomOwnerSession(request,env);
+    if(!owner.ok)return json({ok:false,stage:owner.stage,error:"Back Room authorization failed · "+owner.stage},owner.status,request);
+    if(!env.BLITZ_DJ_PASSWORD)return json({ok:false,stage:"blitz_secret_missing",error:"Owner DJ bridge is not configured in Cloudflare."},503,request);
     auth.set("X-GE-DJ-Key",String(env.BLITZ_DJ_PASSWORD));
-  }
-  if(!auth.has("X-GE-DJ-Key")||auth.get("X-GE-DJ-Key")===""){
-    if(!auth.has("X-GE-DJ-Device-ID")||!auth.has("X-GE-DJ-Device-Token"))
-      return json({ok:false,error:"Sign in to the GE DJ Booth."},401,request);
+    ownerBridge=true;
   }
   if(request.headers.has("Content-Type"))auth.set("Content-Type",request.headers.get("Content-Type"));
   auth.set("Accept",request.headers.get("Accept")||"application/json");
@@ -189,7 +188,11 @@ async function relayBlitzControl(request,env){
       redirect:"manual",cache:"no-store"
     });
     if(result.status>=300&&result.status<400)
-      return json({ok:false,error:"Unexpected BLITZ redirect."},502,request);
+      return json({ok:false,stage:"blitz_redirect",error:"Unexpected BLITZ redirect."},502,request);
+    if(ownerBridge&&(result.status===401||result.status===403)){
+      if(result.body)await result.body.cancel().catch(()=>{});
+      return json({ok:false,stage:"blitz_credential_rejected",error:"Back Room session verified · BLITZ rejected the server credential (HTTP "+result.status+")."},result.status,request);
+    }
     const h={"Content-Type":result.headers.get("Content-Type")||"application/octet-stream",...cors(request)};
     // Keep the upstream status (including 401) without exposing any server secrets.
     return new Response(result.body,{status:result.status,headers:h});
