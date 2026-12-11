@@ -144,7 +144,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261209-player-entry">
-<link rel="stylesheet" href="./radio-components.css?v=20261209-whole-words" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261211-viewport-selection" data-ge-css="components">
 
 
 
@@ -3719,7 +3719,11 @@ function gePlaylistQuickMove(from,step){
   const button=list.querySelector('[data-move-index="'+to+'"][data-move-step="'+step+'"]');
   button?.focus({preventScroll:true});
   const row=list.querySelector('[data-playlist-index="'+to+'"]');
-  row?.scrollIntoView({block:'nearest',behavior:'instant'});
+  if(row){
+   const bounds=list.getBoundingClientRect(),item=row.getBoundingClientRect();
+   if(item.top<bounds.top)list.scrollTop+=item.top-bounds.top;
+   else if(item.bottom>bounds.bottom)list.scrollTop+=item.bottom-bounds.bottom;
+  }
  }
 }
 function gePlaylistQuickSet(playlist,paths,details){
@@ -3773,7 +3777,7 @@ function gePlaylistQuickSet(playlist,paths,details){
   row.append(moves);list.append(row);
  });
  if(!details?.keepOpen||$('geGate')?.classList.contains('open')||window.GEMusicV5?.state?.().open||($('geQuickSongPanel')&&!$('geQuickSongPanel').hidden))gePlaylistQuickDismiss();
- else{list.hidden=false;toggle.setAttribute('aria-expanded','true');}
+ else{list.hidden=false;toggle.setAttribute('aria-expanded','true');gePlaylistQuickMeasureRoom();}
  strip.hidden=!custom;
  syncSongPosition();
 }
@@ -3812,12 +3816,17 @@ function gePlaylistQuickSet(playlist,paths,details){
 }
 function gePlaylistQuickMeasureRoom(){
  const strip=$('gePlaylistQuick');if(!strip||strip.hidden)return;
- const top=strip.getBoundingClientRect().top;
- const viewportTop=window.visualViewport?.offsetTop||0;
- strip.style.setProperty('--ge-playlist-room',Math.max(0,Math.floor(top-viewportTop-12))+'px');
+ const list=$('gePlaylistQuickSongs');if(!list||list.hidden)return;
+ const bounds=strip.getBoundingClientRect(),viewport=window.visualViewport;
+ const viewportTop=viewport?.offsetTop||0,viewportBottom=viewportTop+(viewport?.height||innerHeight);
+ const above=Math.max(0,bounds.top-viewportTop-4),below=Math.max(0,viewportBottom-bounds.bottom-4);
+ const upward=above-52>=below-28;
+ list.dataset.direction=upward?'up':'down';
+ strip.style.setProperty('--ge-playlist-room',Math.floor(upward?above:below)+'px');
 }
 window.addEventListener('resize',gePlaylistQuickMeasureRoom);
 window.visualViewport?.addEventListener('resize',gePlaylistQuickMeasureRoom);
+window.visualViewport?.addEventListener('scroll',gePlaylistQuickMeasureRoom);
 $('gePlaylistQuickToggle')?.addEventListener('click',()=>{
  const list=$('gePlaylistQuickSongs'),button=$('gePlaylistQuickToggle');
  if(!list||!button)return;
@@ -3982,7 +3991,7 @@ function geInlineMusicInit(){
       geInlineMusicPaused=true;geInlineMusicActive=false;geInlineMusicSyncTransport();
       syncMainTransport();
       setStatus(String(data.message||'MUSIC playback failed.'));
-      window.GEMusicV5?.reportPlayback?.(String(data.message||'MUSIC playback failed.'));
+      window.GEMusicV5?.reportPlayback?.(String(data.message||'MUSIC playback failed.'),{error:true,access:['RestrictedAccess','GateLocked'].includes(data.reason)});
     }else if(data.type==='ge-radio-music-playback-requested'){
       window.GEPlaybackDebug?.record?.('music-request', {path:data.path,sourceHost:data.sourceHost});
     }else if(data.type==='ge-radio-music-playback-started'){
@@ -3990,7 +3999,7 @@ function geInlineMusicInit(){
       if(data.title)geInlineMusicTitle=String(data.title).slice(0,180);
       geInlineMusicSyncTransport();
       geBackgroundOnConfirmedSong('player',geInlineMusicCurrentPath||geInlineMusicTitle);
-      window.GEMusicV5?.reportPlayback?.('PLAYING · '+geInlineMusicTitle);
+      window.GEMusicV5?.reportPlayback?.('PLAYING · '+geInlineMusicTitle,{started:true,path:canonicalSongPath(data.path)||geInlineMusicCurrentPath});
     }else if(data.type==='ge-radio-music-gate'){
       // Do not expose the embedded preview document as another Radio website.
       // Audio stays protected by its 33:33 Gate; input uses existing Music CODE.
@@ -10640,7 +10649,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261209-installed-update"></script>
-<script defer src="./ge-music-v5.js?v=20261211-universe-fit"></script>
+<script defer src="./ge-music-v5.js?v=20261211-viewport-selection"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -11191,7 +11200,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="../ge-accessibility.js?v=20261209-player-entry"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261209-background-state" data-ge-css="layout">
+<link rel="stylesheet" href="./radio-layout.css?v=20261211-viewport-selection" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261128-radio54-shared-effects" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">

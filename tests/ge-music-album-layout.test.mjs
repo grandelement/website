@@ -85,6 +85,17 @@ try{
  });
  assert.deepEqual(aether.songs,expectedAether,'AETHER must display every owner-approved PLAYER recording in album order');
  assert.equal(aether.selected,aether.songs.length,'Opening AETHER checks every track');
+ assert(aether.songs.includes('The Journey'),'The approved complete Journey must be visible');
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
+ await page.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geSongsAlbumSquare[data-album="Aether"]'));
+ const checked=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot,section=root.querySelector('.geSongsAlbumSquare[data-album="Aether"]'),head=section.querySelector('.albumBrowseHeading');
+  if(head.getAttribute('aria-pressed')==='true')head.click();
+  head.click();
+  return [...section.querySelectorAll('.song')].every(row=>row.classList.contains('selectedSong'));
+ });
+ assert(checked,'Aether heading must select every published song');
+ await page.evaluate(()=>{const root=document.querySelector('#geMusicV5Host').shadowRoot;root.querySelector('.albumDetailBack').click();root.querySelector('.geUniverseAlbum[data-album="Aether"]').click();});
  assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
  assert(aether.playReady,'PLAY is ready without a second selection step');
  const aetherScroll=await page.evaluate(()=>{

@@ -5,7 +5,7 @@
 'use strict';
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
-const BUILD='GE-MUSIC-V7.76-20261211-UNIVERSE-FIT';
+const BUILD='GE-MUSIC-V7.77-20261211-VIEWPORT-SELECTION';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -1667,10 +1667,10 @@ universeStyle.textContent=`
    room at both ends. Preserve the edge-to-edge square artwork layout. */
 .geStandaloneAlbumUniverse[data-mode="planets-touch"] .geUniverseAlbums,
 .geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbums{
- padding:max(12px,4.5vh,calc(env(safe-area-inset-top,0px) + 8px))
- max(8px,calc(env(safe-area-inset-right,0px) + 8px))
- max(12px,2vh,calc(env(safe-area-inset-bottom,0px) + 8px))
- max(8px,calc(env(safe-area-inset-left,0px) + 8px));
+ padding:calc(var(--ge-universe-clip-top,0px) + max(48px,calc(env(safe-area-inset-top,0px) + 12px)))
+ calc(var(--ge-universe-clip-right,0px) + max(8px,calc(env(safe-area-inset-right,0px) + 8px)))
+ calc(var(--ge-universe-clip-bottom,0px) + max(28px,calc(env(safe-area-inset-bottom,0px) + 12px)))
+ calc(var(--ge-universe-clip-left,0px) + max(8px,calc(env(safe-area-inset-left,0px) + 8px)));
 }
 .geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbums{gap:10px}
 
@@ -1697,6 +1697,14 @@ function setUniverseZoom(next){
 function fitUniverseAlbums(){
  const count=universeBoard.querySelectorAll('.geUniverseAlbum').length;
  if(!count)return;
+ const viewport=window.visualViewport;
+ const rect=universeBoard.getBoundingClientRect();
+ if(!rect.width||!rect.height)return;
+ const top=viewport?.offsetTop||0,left=viewport?.offsetLeft||0;
+ const bottom=top+(viewport?.height||window.innerHeight||rect.height);
+ const right=left+(viewport?.width||window.innerWidth||rect.width);
+ for(const [edge,amount] of Object.entries({top:top-rect.top,bottom:rect.bottom-bottom,left:left-rect.left,right:rect.right-right}))
+  universeBoard.style.setProperty('--ge-universe-clip-'+edge,Math.max(0,amount)+'px');
  const style=getComputedStyle(universeBoard);
  const px=value=>Number.parseFloat(value)||0;
  // clientHeight/clientWidth include padding. Subtract the actual resolved
@@ -1714,9 +1722,12 @@ function fitUniverseAlbums(){
  universeBoard.style.setProperty('--ge-fit-cover-height',(round?fitted:coverHeight)+'px');
  setUniverseZoom(universeZoom);
 }
-window.addEventListener('resize',()=>{
+function refitVisibleUniverse(){
  if(universe.classList.contains('isActive'))fitUniverseAlbums();
-});
+}
+window.addEventListener('resize',refitVisibleUniverse);
+window.visualViewport?.addEventListener('resize',refitVisibleUniverse);
+window.visualViewport?.addEventListener('scroll',refitVisibleUniverse);
 universeBoard.addEventListener('wheel',event=>{
  if(!event.ctrlKey)return;
  event.preventDefault();
@@ -1887,7 +1898,7 @@ function details(path){
  return{path,album,title:cleanTitle||title||file,number:m?Number(m[1]):999};
 }
 const rank=name=>{const i=albumOrder.indexOf(name);return i<0?999:i};
-function say(s){state.notice=s;notice.textContent=s||''}
+function say(s){state.notice=s;notice.textContent=s||'';el('.geBrowseMessage').textContent=s||'';if(state.arranging)el('.arrangeNotice').textContent=s||''}
 function showCatalogSource(source,count){
  // Internal catalog information is never published in the visitor interface.
  // Keep this compatibility hook so catalog refresh and player events still run.
@@ -2486,11 +2497,14 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
  // A code-restricted Music session can NEVER substitute the public Radio
  // scope or change the global Bangers broadcast. Verify every requested song.
  const access=offlineMode()?null:musicAccessActive();
- const codePermitted=!!access&&(!access.restricted||access.allowed.includes(track.path));
- const testPermitted=testPurchasedPaths().has(track.path);
- if(access&&!codePermitted&&!testPermitted){say('THIS CODE DOES NOT INCLUDE THAT SONG.');return false}
- if(window.GEGate?.isExpiredLocked?.()&&!codePermitted&&!testPermitted){
-  window.GEGate?.restore?.();say('33:33 COMPLETE · ENTER ACCESS CODE.');return false;
+ const queue=Array.isArray(queueOverride)&&queueOverride.length?queueOverride:[track.path];
+ const testPaths=testPurchasedPaths();
+ const permitted=path=>(!!access&&(!access.restricted||access.allowed.includes(path)))||testPaths.has(path);
+ if(!offlineMode()&&((access?.restricted&&queue.some(path=>!permitted(path)))||
+   (window.GEGate?.isExpiredLocked?.()&&queue.some(path=>!permitted(path))))){
+  openCodeEntry();
+  say('ACCESS CODE REQUIRED FOR EVERY SELECTED SONG · Your selection is unchanged.');
+  return false;
  }
  // This receipt was signed by Vault when the listener entered the code.
  // The preview transport verifies the song against Vault separately.
@@ -2500,7 +2514,6 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
 
  // Existing preview transport remains in charge; code verification alone is
  // not proof of paid-content delivery or a full-length song license.
- const queue=Array.isArray(queueOverride)&&queueOverride.length?queueOverride:[track.path];
  // Describe what the listener actually chose, not a stale playlist label.
  // An album, saved playlist, or checked selection is shareable in its exact order.
  // The automatic PLAYER/full-song catalog is NOT a listener-created playlist.
@@ -2550,20 +2563,28 @@ function checkedQueueStartingAt(track){
 async function playCheckedSongs(showPlayer=true){
  const tracks=selectedTracks();
  if(!tracks.length){say('Check at least one song to play.');return false}
- const inaccessible=offlineMode()?tracks.filter(t=>!canPlayTrack(t)):musicAccessActive()?tracks.filter(t=>!canPlayTrack(t)):[];
- if(inaccessible.length){
-  say(inaccessible.length+' CHECKED SONG'+(inaccessible.length===1?' NEEDS':'S NEED')+' ACCESS · Enter a GE code to play your selection.');
+ if(offlineMode()&&tracks.some(t=>!canPlayTrack(t))){
+  say('SELECTED SONGS ARE NOT AVAILABLE OFFLINE · Your selection is unchanged.');
   return false;
  }
  // Preserve the exact checked-song order and prohibit mixing ungranted
  // selections into a restricted Vault or owner-test playlist.
  const queue=tracks.map(t=>t.path);
  recordPlaylistInteraction('control_change',{control:'music_play_checked',song_count:queue.length});
+ pendingCheckedPlayback={queue,view:state.view};
  const accepted=playTrack(tracks[0],queue,showPlayer);
- if(accepted){
+ if(!accepted){pendingCheckedPlayback=null;return false;}
+ if(offlineMode())finishCheckedPlayback();
+ return true;
+}
+let pendingCheckedPlayback=null;
+function finishCheckedPlayback(){
+ const request=pendingCheckedPlayback;
+ pendingCheckedPlayback=null;
+ if(request&&request.queue.length===state.selected.size&&request.queue.every(path=>state.selected.has(path))){
   // The Radio bridge owns a separate snapshot of the playback queue.
   // Consume only the temporary checked set; never edit saved playlists.
-  const wasAlbum=state.view.startsWith('album:');
+  const wasAlbum=request.view.startsWith('album:');
   state.selected.clear();
   state.activePlaylist=null;
   state.playlistDraftName='';
@@ -2576,7 +2597,6 @@ async function playCheckedSongs(showPlayer=true){
   saveSelected();
   if(state.open){updateMeta();render();}
  }
- return accepted;
 }
 function isArrangeView(){return state.arranging&&(state.view==='checked'||state.view==='playlist-order')}
 function appendSong(parent,track){
@@ -2803,11 +2823,10 @@ function chosenSongs(){
  }
  return state.view==='all'||state.view==='browse-songs'?state.tracks:[];
 }
-// A title tap changes every accessible track on that album in one action.
+// Selection covers the published PLAYER catalog. Authorization is enforced
+// at playback/download time, never by silently removing checked songs.
 function selectableAlbumTracks(album){
- const access=musicAccessActive();
- const allowed=access?.restricted?new Set(access.allowed):null;
- return state.tracks.filter(track=>track.album===album&&(!allowed||allowed.has(track.path)));
+ return state.tracks.filter(track=>track.album===album);
 }
 function albumFullySelected(album){
  const available=selectableAlbumTracks(album);
@@ -2911,15 +2930,13 @@ function render(){
  songFilter.hidden=cat!=='songs';playlistFilter.hidden=cat!=='playlists';
  const allLabel=el('.songSelectAll'),allCheck=el('.selectAllSongs');
  allLabel.hidden=cat!=='songs';
- const allAccess=musicAccessActive(),allowed=allAccess?.restricted?new Set(allAccess.allowed):null;
- const scope=albumDetail?state.tracks.filter(t=>t.album===state.view.slice(6)):state.tracks;
- const allTracks=allowed?scope.filter(t=>allowed.has(t.path)):scope;
+ const allTracks=albumDetail?selectableAlbumTracks(state.view.slice(6)):state.tracks;
  const allCount=allTracks.filter(t=>state.selected.has(t.path)).length;
  allCheck.disabled=!state.loaded||!allTracks.length;
  allCheck.checked=allTracks.length>0&&allCount===allTracks.length;
  allCheck.indeterminate=allCount>0&&allCount<allTracks.length;
  // The dropdown always reflects the album currently displayed.
- const catalogScope=allowed?state.tracks.filter(t=>allowed.has(t.path)):state.tracks;
+ const catalogScope=state.tracks;
  const albumNames=[...new Set(catalogScope.filter(t=>t.album!=='Singles').map(t=>t.album))].sort((a,b)=>rank(a)-rank(b));
  songFilter.replaceChildren(new Option('ALBUMS','albums'));
  for(const name of albumNames)songFilter.add(new Option('ALBUM · '+name,'album:'+name));
@@ -3842,9 +3859,7 @@ el('.arrangePlay').addEventListener('click',()=>void playCheckedSongs(true));
 
 el('.songFilter').addEventListener('change',event=>setView(event.target.value));
 el('.selectAllSongs').addEventListener('change',event=>{
- const access=musicAccessActive(),allowed=access?.restricted?new Set(access.allowed):null;
- const scope=state.view.startsWith('album:')?state.tracks.filter(t=>t.album===state.view.slice(6)):state.tracks;
- const rows=allowed?scope.filter(t=>allowed.has(t.path)):scope;
+ const rows=state.view.startsWith('album:')?selectableAlbumTracks(state.view.slice(6)):state.tracks;
  if(!state.loaded||!rows.length)return;
  for(const track of rows){
   if(event.target.checked)state.selected.add(track.path);
@@ -3998,7 +4013,15 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
  },
  refresh:()=>{if(state.open)render()},
  syncUserPlaylists:loadFanPlaylists,
- reportPlayback:message=>say(message),
+ reportPlayback:(message,detail={})=>{
+  if(detail.started&&pendingCheckedPlayback&&detail.path===pendingCheckedPlayback.queue[0])finishCheckedPlayback();
+  if(detail.error&&pendingCheckedPlayback){
+   const request=pendingCheckedPlayback;pendingCheckedPlayback=null;
+   if(!state.open){open();if(state.open){state.view=request.view;state.arranging=request.view==='playlist-order';render();}}
+  }
+  if(detail.access)openCodeEntry();
+  say(message);
+ },
  build:BUILD,state:()=>({loaded:state.loaded,open:state.open,count:state.selected.size,arranging:state.arranging})};
 window.addEventListener('offline',()=>{state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();void fetchCatalog().catch(error=>say(String(error?.message||error)));});
 window.addEventListener('online',()=>{void fetchCatalog().catch(error=>console.warn('MUSIC reconnect',error));});

@@ -915,10 +915,11 @@ body #liveStatus,body #liveStatus.show{display:none!important}
   border:1px solid rgba(255,255,255,.72)!important;background:rgba(252,253,255,.80)!important;
   color:#101923!important;font-size:clamp(12px,3.4vw,15px);font-weight:800;text-align:center;
   backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);white-space:normal!important;overflow-wrap:normal;word-break:normal;overflow:visible;text-overflow:clip;line-height:1.35;touch-action:manipulation}
-#gePlaylistQuickSongs{position:absolute;z-index:100;left:50%;right:auto;transform:translateX(-50%);width:min(92vw,460px);box-sizing:border-box;top:calc(100% + 4px);max-height:min(50dvh,430px);
+#gePlaylistQuickSongs{position:absolute;z-index:100;left:50%;right:auto;transform:translateX(-50%);width:min(92vw,460px);box-sizing:border-box;top:calc(100% + 4px);max-height:min(48dvh,420px,max(0px,calc(var(--ge-playlist-room,0px) - max(28px,env(safe-area-inset-bottom,0px)))));
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:5px;
   background:rgba(247,251,255,.96);border:1px solid rgba(9,32,54,.55);border-radius:10px;
   box-shadow:0 12px 26px rgba(0,0,0,.55)}
+#gePlaylistQuickSongs[data-direction="up"]{top:auto;bottom:calc(100% + 4px);max-height:min(48dvh,420px,max(0px,calc(var(--ge-playlist-room,0px) - max(52px,env(safe-area-inset-top,0px)))))}
 #gePlaylistQuickSongs button{display:block;width:100%;min-height:38px;padding:8px 11px;
   margin:0 0 3px;background:rgba(255,255,255,.78)!important;border:1px solid #bbc8d4!important;
   border-radius:7px!important;color:#142434!important;text-align:left;font-size:14px;
@@ -1121,7 +1122,7 @@ html.ge-radio-ui body.view-ship #musicGroup > #liveStatus.show {
  backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important
 }
 #gePlaylistQuickSongs{
- box-sizing:border-box!important;max-height:min(48dvh,420px)!important;
+ box-sizing:border-box!important;
  overflow-y:scroll!important;overflow-x:hidden!important;
  touch-action:none!important;-webkit-overflow-scrolling:touch!important;
  overscroll-behavior:contain!important;pointer-events:auto!important;
