@@ -5,7 +5,7 @@
 'use strict';
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
-const BUILD='GE-MUSIC-V7.75-20261127-CONSOLIDATED';
+const BUILD='GE-MUSIC-V7.76-20261211-UNIVERSE-FIT';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -1663,10 +1663,16 @@ universeStyle.textContent=`
 .geUniverseAlbum[data-album="Aether"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 18%,rgba(137,165,195,.13) 68%,rgba(9,19,35,.18) 100%);border-radius:inherit}
 .geUniverseAlbum:focus-visible{outline:2px solid white;outline-offset:3px}
 .geStandaloneAlbumUniverse[data-mode="planets-touch"] .geUniverseAlbum,.geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbum{border-radius:50%;border:1px solid rgba(220,235,250,.28);box-shadow:0 0 14px rgba(185,221,249,.18)}
-/* Squares and touching planets connect; gap mode deliberately separates art. */
-.geStandaloneAlbumUniverse[data-mode="squares"] .geUniverseAlbums,
-.geStandaloneAlbumUniverse[data-mode="planets-touch"] .geUniverseAlbums{gap:0!important}
-.geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbums{gap:10px!important}
+/* Round planet stacks fit inside the phone safe area, with a little breathing
+   room at both ends. Preserve the edge-to-edge square artwork layout. */
+.geStandaloneAlbumUniverse[data-mode="planets-touch"] .geUniverseAlbums,
+.geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbums{
+ padding:max(12px,4.5vh,calc(env(safe-area-inset-top,0px) + 8px))
+ max(8px,calc(env(safe-area-inset-right,0px) + 8px))
+ max(12px,2vh,calc(env(safe-area-inset-bottom,0px) + 8px))
+ max(8px,calc(env(safe-area-inset-left,0px) + 8px));
+}
+.geStandaloneAlbumUniverse[data-mode="planets-gap"] .geUniverseAlbums{gap:10px}
 
 @media(prefers-reduced-motion:reduce){.geStandaloneAlbumUniverse *{animation:none!important;transition:none!important}}
 `;
@@ -1677,7 +1683,7 @@ universe.addEventListener('click',event=>{
  if(event.target.closest('.geUniverseAlbum'))return;
  setView('browse-songs');
 });
-// All covers fit, edge-to-edge, on opening. A two-finger pinch enlarges the
+// All covers fit within the chosen layout's available area. A two-finger pinch enlarges the
 // actual cover sizes (not a transformed scroll viewport) so Safari can scroll
 // the entire zoomed stack normally, and pinch inward restores the full view.
 const universeBoard=universe.querySelector('.geUniverseAlbums');
@@ -1691,11 +1697,15 @@ function setUniverseZoom(next){
 function fitUniverseAlbums(){
  const count=universeBoard.querySelectorAll('.geUniverseAlbum').length;
  if(!count)return;
- const height=universeBoard.clientHeight||window.innerHeight||800;
- const width=universeBoard.clientWidth||window.innerWidth||390;
+ const style=getComputedStyle(universeBoard);
+ const px=value=>Number.parseFloat(value)||0;
+ // clientHeight/clientWidth include padding. Subtract the actual resolved
+ // safe-area margins before sizing any cover, and count the real CSS gap.
+ const height=Math.max(1,(universeBoard.clientHeight||window.innerHeight||800)-px(style.paddingTop)-px(style.paddingBottom));
+ const width=Math.max(1,(universeBoard.clientWidth||window.innerWidth||390)-px(style.paddingLeft)-px(style.paddingRight));
  const mode=universe.dataset.mode||'squares';
  const round=mode!=='squares';
- const gaps=mode==='planets-gap'?(count-1)*10:0;
+ const gaps=(count-1)*px(style.rowGap);
  const coverHeight=Math.max(1,(height-gaps)/count);
  const fitted=Math.max(1,Math.min(width,coverHeight));
  // Circles must be round, not vertically stretched; squares preserve the

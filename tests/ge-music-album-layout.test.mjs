@@ -41,6 +41,28 @@ try{
   };
  });
  assert((await inspect()).albums,'MUSIC must open in ALBUMS cover view');
+ // Check the rendered original stack at phone, landscape, tablet and desktop
+ // dimensions. Use the actual computed padding so iOS safe-area insets are
+ // accounted for when this test runs on a device with nonzero insets.
+ for(const viewport of [{width:320,height:568,isMobile:true,hasTouch:true},{width:390,height:844,isMobile:true,hasTouch:true},{width:844,height:390,isMobile:true,hasTouch:true},{width:768,height:1024,isMobile:true,hasTouch:true},{width:1440,height:900,isMobile:false,hasTouch:false}]){
+  await page.setViewport({...viewport,deviceScaleFactor:2});
+  await new Promise(resolve=>setTimeout(resolve,150));
+  const fit=await page.evaluate(()=>{
+   const root=document.querySelector('#geMusicV5Host').shadowRoot;
+   const universe=root.querySelector('.geStandaloneAlbumUniverse');
+   const board=universe.querySelector('.geUniverseAlbums');
+   const items=[...board.querySelectorAll('.geUniverseAlbum')],r=board.getBoundingClientRect(),css=getComputedStyle(board);
+   const p={top:parseFloat(css.paddingTop)||0,bottom:parseFloat(css.paddingBottom)||0,left:parseFloat(css.paddingLeft)||0,right:parseFloat(css.paddingRight)||0};
+   const boxes=items.map(item=>item.getBoundingClientRect());
+   return {mode:universe.dataset.mode,count:items.length,top:p.top,bottom:p.bottom,
+    inside:boxes.every(x=>x.top>=r.top+p.top-1&&x.bottom<=r.bottom-p.bottom+1&&x.left>=r.left+p.left-1&&x.right<=r.right-p.right+1),
+    round:boxes.every(x=>Math.abs(x.width-x.height)<1),first:boxes[0]?.top,last:boxes.at(-1)?.bottom,viewport:r.height};
+  });
+  assert(fit.count>2&&fit.inside,'Every album must fit within the visible safe area: '+JSON.stringify({viewport,fit}));
+  if(fit.mode!=='squares')assert(fit.round&&fit.top>=12&&fit.bottom>=12,'Round planets need clearance at both ends');
+ }
+ await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await new Promise(resolve=>setTimeout(resolve,150));
  // AETHER uses the same full-album browser as Fire and every other album.
  // Respect the owner’s current published PLAYER selection, including the
  // newly uploaded complete Journey master. Do not silently drop approved tracks.
