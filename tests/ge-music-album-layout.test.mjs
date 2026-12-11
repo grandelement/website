@@ -59,6 +59,8 @@ try{
     round:boxes.every(x=>Math.abs(x.width-x.height)<1),first:boxes[0]?.top,last:boxes.at(-1)?.bottom,viewport:r.height};
   });
   assert(fit.count>2&&fit.inside,'Every album must fit within the visible safe area: '+JSON.stringify({viewport,fit}));
+  const navigationOnly=await page.evaluate(()=>[...document.querySelector('#geMusicV5Host').shadowRoot.querySelectorAll('.geUniverseAlbum')].every(item=>!item.classList.contains('geAlbumAllSelected')&&item.getAttribute('aria-label')==='Open '+item.dataset.album+' album'));
+  assert(navigationOnly,'Home planets must not display song selection highlights');
   if(fit.mode!=='squares')assert(fit.round&&fit.top>=12&&fit.bottom>=12,'Round planets need clearance at both ends');
  }
  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
@@ -95,7 +97,13 @@ try{
   return [...section.querySelectorAll('.song')].every(row=>row.classList.contains('selectedSong'));
  });
  assert(checked,'Aether heading must select every published song');
- await page.evaluate(()=>{const root=document.querySelector('#geMusicV5Host').shadowRoot;root.querySelector('.albumDetailBack').click();root.querySelector('.geUniverseAlbum[data-album="Aether"]').click();});
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').click());
+ const shadows=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot;
+  return [...root.querySelectorAll('.geUniverseAlbum')].map(item=>({album:item.dataset.album,shadow:getComputedStyle(item).boxShadow,selected:item.classList.contains('geAlbumAllSelected')}));
+ });
+ assert(shadows.length>2&&shadows.every(item=>!item.selected&&item.shadow===shadows[0].shadow),'Selected songs must never add a white halo to any home planet: '+JSON.stringify(shadows));
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
  assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
  assert(aether.playReady,'PLAY is ready without a second selection step');
  const aetherScroll=await page.evaluate(()=>{

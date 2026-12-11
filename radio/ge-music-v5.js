@@ -5,7 +5,7 @@
 'use strict';
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
-const BUILD='GE-MUSIC-V7.77-20261211-VIEWPORT-SELECTION';
+const BUILD='GE-MUSIC-V7.78-20261211-PLANET-NAVIGATION';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -1551,7 +1551,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle:focus-visible{
  outline:2px solid #b9eeff!important;outline-offset:2px;
 }
-.geUniverseAlbum.geAlbumAllSelected{outline:2px solid #fff!important;outline-offset:-3px!important;box-shadow:inset 0 0 14px #fff,0 0 16px #fff!important;}
 </style>
 <div class="backdrop"></div>
 <section class="window" role="dialog" aria-modal="true" aria-label="Grand Element music library">
@@ -1826,9 +1825,8 @@ function renderStandaloneAlbums(){
  for(const name of names){
   const item=document.createElement('button');item.type='button';item.className='geUniverseAlbum';
   item.dataset.album=name;
-  const complete=albumFullySelected(name);
-  item.classList.toggle('geAlbumAllSelected',complete);
-  item.setAttribute('aria-label','Open '+name+' album'+(complete?' · All songs selected':''));
+  // Home planets are navigation only. Song selection is shown inside the album.
+  item.setAttribute('aria-label','Open '+name+' album');
   const image=document.createElement('img');
   image.src=new URL('../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg',location.href).href;
   image.alt='';image.loading='eager';image.decoding='async';image.setAttribute('fetchpriority','high');image.onerror=()=>image.remove();
