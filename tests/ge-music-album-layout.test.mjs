@@ -106,6 +106,16 @@ try{
  await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
  assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
  assert(aether.playReady,'PLAY is ready without a second selection step');
+ // Standard portrait album must show every approved song without scrolling.
+ const aetherFit=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot,list=root.querySelector('.scroll');
+  list.scrollTop=0;
+  const bounds=list.getBoundingClientRect(),rows=[...list.querySelectorAll(':scope > .song')],last=rows.at(-1)?.getBoundingClientRect();
+  return {fitted:list.classList.contains('geFitAlbumSongs'),count:rows.length,lastVisible:!!last&&last.bottom<=bounds.bottom+1,
+   scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,rowHeights:rows.map(row=>row.getBoundingClientRect().height)};
+ });
+ assert(aetherFit.fitted&&aetherFit.count===expectedAether.length&&aetherFit.lastVisible,'All Aether titles should fit at the standard phone size: '+JSON.stringify(aetherFit));
+ assert(aetherFit.rowHeights.every(height=>height>=35),'Song targets must not collapse');
  const aetherScroll=await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   const list=root.querySelector('.scroll'),rows=[...list.querySelectorAll('.song')];

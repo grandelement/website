@@ -5,7 +5,7 @@
 'use strict';
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
-const BUILD='GE-MUSIC-V7.78-20261211-PLANET-NAVIGATION';
+const BUILD='GE-MUSIC-V7.79-20261211-ALBUM-FIT';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -1149,6 +1149,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
  border:1px solid rgba(207,235,255,.65);color:white;border-radius:10px;font-size:14px
 }
 .window.geAlbumDetailClean > .scroll{flex:1 1 0!important;height:0!important;min-height:0!important;overflow-y:auto!important;padding:4px 12px 28px!important}
+/* Individual albums distribute their songs across the available viewport.
+   The heading keeps its natural size; longer albums retain native scrolling. */
+.window.geAlbumDetailClean > .scroll.geFitAlbumSongs{
+ display:grid;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:auto repeat(var(--ge-album-song-count,1),minmax(36px,1fr));
+ align-content:start;justify-items:center;padding-block:4px 8px!important;
+}
 .window.geAlbumDetailClean .albumCollectionHeading{max-width:min(100%,440px)!important;margin:8px 0 8px!important}
 .window.geAlbumDetailClean .song{max-width:min(100%,440px)!important;width:min(100%,440px)!important;margin-right:auto!important}
 .window.geAlbumDetailClean > .selectionBar{
@@ -1527,11 +1534,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 .window.geSimpleSongBrowser .scroll .song .songInfo{
  display:flex!important;align-items:center!important;justify-content:center!important;
- min-height:44px!important;
+ min-height:var(--ge-song-touch-min,44px)!important;
 }
 .window.geSimpleSongBrowser .scroll .song .songInfo .songTitlePlay{
- flex:1 1 0!important;min-width:0!important;min-height:44px!important;
+ flex:1 1 0!important;min-width:0!important;min-height:var(--ge-song-touch-min,44px)!important;
  touch-action:manipulation!important;
+}
+/* Only the individual album's direct rows use the fitted track heights.
+   SONGS and PLAYLIST retain their original independent scrolling layouts. */
+.window.geSimpleSongBrowser > .scroll.geFitAlbumSongs > .song{
+ --ge-song-touch-min:0px;min-height:0!important;height:100%;
+ padding:0 4px!important;align-self:stretch;
+}
+.window.geSimpleSongBrowser > .scroll.geFitAlbumSongs > .song .songInfo,
+.window.geSimpleSongBrowser > .scroll.geFitAlbumSongs > .song .songTitlePlay{
+ height:100%;padding-block:0!important;display:flex!important;align-items:center!important;justify-content:center!important;
+}
+.window.geSimpleSongBrowser > .scroll.geFitAlbumSongs > .song .geSongTitleGlow{
+ padding-block:4px!important;
 }
 
 /* Album title uses the same text-sized soft halo as a selected song.
@@ -2883,6 +2903,8 @@ function render(){
  if(!state.open)return;
  const albumUniverseActive=state.view==='albums';
  const albumDetail=state.view.startsWith('album:');
+ scroller.classList.remove('geFitAlbumSongs');
+ scroller.style.removeProperty('--ge-album-song-count');
  const songBrowsing=albumDetail||state.view==='browse-songs'||state.view==='user-playlists'||state.view==='playlist-display';
  const musicWindow=el('.window');
  musicWindow.style.display=albumUniverseActive?'none':'';
@@ -3244,6 +3266,10 @@ function render(){
    breadcrumb(p?.name||'Playlist',isVault?'ge-playlists':'user-playlists');
   }
   if(state.view!=='browse-songs')for(const t of shown)appendSong(scroller,t);
+  if(albumDetail&&shown.length){
+   scroller.style.setProperty('--ge-album-song-count',String(shown.length));
+   scroller.classList.add('geFitAlbumSongs');
+  }
   if(!shown.length)scroller.append(elem('p','empty','No tracks match your selection. The album and playlist records have not been changed.'));
  }
  scroller.scrollTop=previous;
