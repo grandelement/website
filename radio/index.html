@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261209-whole-words" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261211-sun-early-controls" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -491,7 +491,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <dialog id="geSunTouchHelp" aria-labelledby="geSunTouchHelpTitle">
   <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
   <p>Tap with fingers together, not repeated taps.</p>
-  <p><b>1 finger:</b> Return to player. Drag the Sun to move it.</p>
+  <p><b>1 finger:</b> Tap to return the Sun. Tap again during its return to fade in the main controls immediately. Drag the Sun to move it.</p>
   <p><b>2 fingers:</b> Tap for controls. Swipe right / left for next / previous. Swipe up / down for player volume. Pinch to resize the Sun.</p>
   <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
   <p><b>4 fingers:</b> Show these instructions.</p>
@@ -5854,7 +5854,14 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function returnFloatingSun(){
     const body=document.body;
-    if(sunReturning)return; // Ignore repeated taps during the same return.
+    if(sunReturning){
+      // A second single tap reveals controls without stopping the Sun.
+      if(hudRevealFrame){cancelAnimationFrame(hudRevealFrame);hudRevealFrame=0;}
+      body.style.setProperty('--ge-hud-fade-duration',HUD_FADE_MS+'ms');
+      body.classList.add('hud-revealing');
+      lastActivity=Date.now();
+      return;
+    }
     if(!body.classList.contains('hud-hidden')||!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!floatingSun||!normalSun){revealHUD();return;}
     const current=floatingSun.getBoundingClientRect(),home=normalSun.getBoundingClientRect();
     if(current.width<=0||current.height<=0||home.width<=0||home.height<=0){revealHUD();return;}
@@ -10851,20 +10858,21 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   for(const id of ['titleBtn','playBtn']){const el=document.getElementById(id);if(el)new MutationObserver(()=>{if(!controls.hidden)syncControls();}).observe(el,{attributes:true,attributeFilter:['aria-pressed'],childList:true,characterData:true,subtree:true});}
   window.GESunTouch={centered,dismiss,multi:()=>!!gesture&&gesture.max>1};
   function surface(e){return e.target.closest?.('#hudTap,#geFloatingSun');}
+  const returning=()=>sun.dataset.returning==='1'&&document.body.classList.contains('view-player')&&document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('iam-studio-open');
   document.addEventListener('touchstart',e=>{
-    if(!active()||help.open||(!gesture&&!surface(e)))return;
+    if((!active()&&!returning())||help.open||(!gesture&&!surface(e)))return;
     const t=e.touches;
     if(!t.length)return;
-    if(!gesture){gesture={max:t.length,start:performance.now(),origin:center(t),last:center(t),spread:dist(t),lastSpread:dist(t),onSun:!!e.target.closest('#geFloatingSun'),pinch:false};if(gesture.onSun){window.GEHUD?.pinSun();stop();pinchScale=scale;if(t.length===1)begin(t[0].clientX,t[0].clientY);}}
+    if(!gesture){gesture={max:t.length,start:performance.now(),origin:center(t),last:center(t),spread:dist(t),lastSpread:dist(t),onSun:!!e.target.closest('#geFloatingSun'),pinch:false,returning:returning()};if(gesture.onSun&&!gesture.returning){window.GEHUD?.pinSun();stop();pinchScale=scale;if(t.length===1)begin(t[0].clientX,t[0].clientY);}}
     else if(t.length>gesture.max){gesture.max=t.length;gesture.origin=center(t);gesture.last=gesture.origin;gesture.spread=gesture.lastSpread=dist(t);dragging=false;stop();pinchScale=scale;}
     if(e.cancelable)e.preventDefault();e.stopPropagation();
   },{capture:true,passive:false});
   document.addEventListener('touchmove',e=>{
     if(!gesture)return;const t=e.touches,g=gesture;
-    if(!active()){gesture=null;dragging=false;stop();return;}
+    if(!active()&&!(g.returning&&returning())){gesture=null;dragging=false;stop();return;}
     if(t.length===g.max){g.last=center(t);g.lastSpread=dist(t);
-      if(g.max===1&&g.onSun)move(t[0].clientX,t[0].clientY);
-      if(g.max===2&&g.onSun&&g.spread>0){
+      if(g.max===1&&g.onSun&&!g.returning)move(t[0].clientX,t[0].clientY);
+      if(g.max===2&&g.onSun&&!g.returning&&g.spread>0){
         const kind=classifyGesture(2,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
         if(g.pinch||kind==='pinch'){g.pinch=true;scale=clamp(pinchScale*(g.lastSpread/g.spread),.35,3.2);apply();activity();}
       }
@@ -10876,6 +10884,10 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(e.cancelable)e.preventDefault();e.stopPropagation();
     if(e.touches.length)return;
     gesture=null;
+    if(g.returning){
+      if(returning()&&classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start)==='return')window.GEHUD?.returnSun();
+      return;
+    }
     if(!active()){dragging=false;stop();return;}
     if(g.max===1&&g.onSun){const dragged=moved;end();if(dragged)return;}
     if(g.pinch)return;
@@ -11197,7 +11209,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 })();
 </script>
-<script defer src="../ge-accessibility.js?v=20261209-player-entry"></script>
+<script defer src="../ge-accessibility.js?v=20261211-offline-entry"></script>
 
 
 <link rel="stylesheet" href="./radio-layout.css?v=20261211-viewport-selection" data-ge-css="layout">
@@ -11253,7 +11265,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261209-player-choice"></script>
+<script defer src="./offline-manager.js?v=20261211-media-first"></script>
 
 
 

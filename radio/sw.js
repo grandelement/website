@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.11-offline-choices-v58';
+const VERSION='2026.12.11-offline-media-sun-v59';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -108,7 +108,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.12.09-offline-manager-v19-player-choice','openSavedSong','setPlayerMode'],
+  './offline-manager.js':['2026.12.11-offline-manager-v20-media-first','openSavedSong','setPlayerMode'],
   './offline-lite.html':['GE_OFFLINE_LITE_V1','data-ge-playback-only','liteAudio','RADIO 1 · BLITZ'],
   './website-live.js':['GE_HOME_RADIO','liteAudio','GE_RADIO_ENTRY_MODE_V1']
  }[path];

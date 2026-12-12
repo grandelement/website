@@ -92,8 +92,8 @@ body.hud-hidden:not(.view-player) .wrap{opacity:0;pointer-events:none}
    controls, not their layout wrappers: display:contents has no painted box. */
 body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){transition:opacity var(--ge-hud-fade-duration,2s) ease}
 body.view-player.hud-hidden:not(.hud-revealing) :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){opacity:0!important}
-body.view-player.hud-hidden :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){pointer-events:none!important}
-body.view-player.hud-hidden .wrap{pointer-events:none}
+body.view-player.hud-hidden:not(.hud-revealing) :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){pointer-events:none!important}
+body.view-player.hud-hidden:not(.hud-revealing) .wrap{pointer-events:none}
 body.view-player.hud-hidden #homeLink{visibility:hidden;pointer-events:none}
 @media(prefers-reduced-motion:reduce){
  body.view-player :is(.wrap > :not(header,#geDesktopUtilityStrip),.wrap > header > :not(#homeLink),#geDesktopUtilityStrip :is(button,a.bc-btn,#hudCombined,.section-label),#supportText,#viewToggle){transition-duration:0s}
@@ -402,6 +402,7 @@ body.arrange-mode *{user-select:none;-webkit-user-select:none;-webkit-touch-call
 }
 body.hud-hidden #hudTap{display:block;z-index:30000;touch-action:manipulation}
 body.view-player.hud-hidden #hudTap{touch-action:none}
+body.view-player.hud-hidden.hud-revealing #hudTap{display:none}
 @media(orientation:landscape){
  #shipRightControls #shipHideControl{position:relative!important;inset:auto!important;right:auto!important;top:auto!important;width:100%!important;height:100%!important;min-height:0!important;z-index:auto!important;padding:0 4px!important;border-radius:14px!important;background:rgba(3,24,45,.18)!important}
 }
@@ -1060,6 +1061,7 @@ body.view-player.portrait-player #liveStatus.show{
 body.view-player.hud-hidden #geFloatingSun{display:block;opacity:1;pointer-events:auto}
 body.view-player.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}
 body.view-player.hud-hidden #geFloatingSun[data-returning='1']{pointer-events:none;cursor:default}
+body.view-player.hud-hidden.hud-revealing #geFloatingSun[data-returning='1']{z-index:1}
 body.view-ship #geFloatingSun{display:none!important;pointer-events:none!important}
 /* I AM owns the only visible Sun while its private stage is open.
    This overrides the high-z-index, six-second HUD floating Sun on all devices. */

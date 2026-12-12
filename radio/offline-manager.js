@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.12.09-offline-manager-v19-player-choice';
+const VERSION='2026.12.11-offline-manager-v20-media-first';
 const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
@@ -209,8 +209,8 @@ async function shell({refresh=false}={}){
   return {ready:missing.length===0,missing};
  }catch(_){return {ready:false,missing:['Offline startup check failed']}}
 }
-async function inspect({onProgress}={}){
- const engine=await shell();
+async function inspect({onProgress,startup=null}={}){
+ const engine=startup||await shell();
  const savedPlan=plan(),missing=[];
  let saved=0;
  for(let i=0;i<savedPlan.length;i++){
@@ -284,12 +284,9 @@ async function save({mode='all',paths=[],onProgress}={}){
  const start=Date.now();
  try{
   report(onProgress,{phase:'preparing',percent:0,etaSeconds:null});
-  const engine=await shell({refresh:true});
-  if(stopped)return {error:'stopped',message:'Stopped. Existing music is safe.'};
-  if(!engine.ready)return {error:'engine',
-   message:'Radio startup did not verify: '+String(engine.missing?.[0]||'Unknown file')+
-    '. Reconnect, reopen Radio, and retry. Existing music is safe.'};
+  // A failed startup check must not prevent authorized recordings from saving.
   const list=await catalog();
+  if(stopped)return {error:'stopped',message:'Stopped. Existing music is safe.'};
   if(!list.stations.length)return {error:'catalog',message:'Station identification files are missing from the catalog.'};
   const allowed=authorized(list.songs),allow=new Set(allowed),previous=plan();
   if(!allowed.length)return {error:'access',message:'Your access code does not include published songs.'};
@@ -317,6 +314,7 @@ async function save({mode='all',paths=[],onProgress}={}){
     return {error:'access',message:String(error?.message||'OFFLINE permission could not be verified.')};
    }
   }
+  if(stopped)return {error:'stopped',message:'Stopped. Existing music is safe.'};
   // Preserve all earlier planned songs, even if today's access scope is narrower.
   // The plan describes only the current choice. Cached earlier music stays
   // untouched but must never be silently added to this request.
@@ -348,11 +346,13 @@ async function save({mode='all',paths=[],onProgress}={}){
    try{await bridge().rescan?.()}catch(_){}
   }
   report(onProgress,{phase:'verifying',percent:99,etaSeconds:null});
-  const checked=await inspect();
+  const startup=await shell({refresh:!stopped});
+  const checked=await inspect({startup});
   const quota=failures.some(f=>/quota|storage|space|disk/i.test(f.error));
   const result={...checked,mode,failures,stopped,completed,attempted:total,
    message:quota?'Device storage limit reached. Saved songs are safe. Free some space and use UPDATE MISSING.':
-    failures.length?failures.length+' file(s) failed: '+failures[0].path.split('/').pop()+' · '+failures[0].error:''
+    failures.length?failures.length+' file(s) failed: '+failures[0].path.split('/').pop()+' · '+failures[0].error:
+    !startup.ready?'Offline startup did not verify: '+String(startup.missing?.[0]||'Unknown file')+'. Saved music is safe. Use UPDATE MISSING online.':''
   };
   if(checked.ready||stopped||quota)clearPending();
   report(onProgress,{phase:'finished',percent:checked.ready?100:checked.percent,

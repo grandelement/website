@@ -17,7 +17,8 @@ page.setDefaultTimeout(75000);
 try{
  await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
  await page.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1');
- await page.goto(base,{waitUntil:'domcontentloaded',timeout:60000});
+ // Explicit FULL route exercises downloads, not the first-visit chooser.
+ await page.goto(base+'?ge_player=full',{waitUntil:'domcontentloaded',timeout:60000});
  await page.waitForFunction(()=>!!window.GEOfflineDownloads&&!!window.GEMusicV5?.open);
  // MUSIC must open ALBUMS, not the buried SONGS view shown on iPhone.
  await page.evaluate(()=>document.getElementById('geMusicV5Button').click());

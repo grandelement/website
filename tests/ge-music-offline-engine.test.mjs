@@ -19,7 +19,7 @@ const station='ge-music/clips/GE Station Identification - 1.m4a';
 const files=[...songs,station];
 function makeHarness({safari=false}={}){
  const values=new Map(),maps=new Map(),hits=new Map();
- let failPrana=true,authorized=true,allowed=null,verifyGranted=true;
+ let failPrana=true,authorized=true,allowed=null,verifyGranted=true,shellReady=true;
  const k=value=>new URL(typeof value==='string'?value:value.url,BASE).href;
  const cacheAPI={
   keys:async()=>[...maps.keys()],
@@ -56,8 +56,9 @@ function makeHarness({safari=false}={}){
   state:'activated',scriptURL:new URL('./sw.js',BASE).href,
   postMessage(data,ports){
    if(data.type==='GE_RADIO_SHELL_STATUS')ports[0].postMessage({
-    type:data.type,ready:true,missing:[],version:workerVersion
+    type:data.type,ready:shellReady,missing:shellReady?[]:['Fixture missing startup artwork'],version:workerVersion
    });
+   if(data.type==='GE_RADIO_SHELL_REPAIR')ports[0].postMessage({type:'GE_RADIO_SHELL_REPAIR_RESULT',ready:shellReady,missing:shellReady?[]:['Fixture missing startup artwork']});
   }
  };
  const registration={scope:new URL('./',BASE).href,active:worker,waiting:null,installing:null,update:async()=>{}};
@@ -106,6 +107,7 @@ function makeHarness({safari=false}={}){
   succeedPrana:()=>{failPrana=false},
   revoke:()=>{authorized=false},
   setVerify:value=>{verifyGranted=value},
+  setShellReady:value=>{shellReady=value},
   setAllowed:paths=>{allowed=paths},
   setOnline:value=>{navigator.onLine=value},
   has:async path=>!!(await cacheAPI.match(new URL('../'+path.split('/').map(encodeURIComponent).join('/'),BASE).href,{ignoreSearch:true})),
@@ -850,4 +852,15 @@ test('offline player preference is exclusive, persistent and independent of play
  assert.match(lite,/id="fullPlayer" type="button"/);
  assert.match(lite,/searchParams\.set\('ge_player','full'\)/);
  assert.match(music,/class="geLiteShortcut"/);
+});
+
+test('verified recordings save even if startup is incomplete; READY stays false until repaired',async()=>{
+ const h=makeHarness();h.succeedPrana();h.setShellReady(false);
+ const result=await h.engine.save({mode:'checked',paths:[songs[0]]});
+ assert.equal(result.error,undefined);assert.equal(result.ready,false);
+ assert.equal(result.saved,1);assert.equal(await h.has(songs[0]),true);
+ assert.match(result.message,/Fixture missing startup artwork/);
+ const hits=h.count(songs[0]);h.setShellReady(true);
+ const repaired=await h.engine.repair();
+ assert.equal(repaired.ready,true);assert.equal(h.count(songs[0]),hits);
 });
