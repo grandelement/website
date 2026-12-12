@@ -5,7 +5,7 @@
 'use strict';
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
-const BUILD='GE-MUSIC-V7.79-20261211-ALBUM-FIT';
+const BUILD='GE-MUSIC-V7.80-20261211-OFFLINE-CHOICES';
 const button=document.getElementById('geMusicV5Button');
 if(!button)return;
 const store='GE_MUSIC_V3_SELECTION_20261024',myKey='GE_MUSIC_PERSONAL_PLAYLISTS_V1',fanPlaylistKey='GE_MUSIC_FAN_VAULT_KEY_V1',workingKey='GE_MUSIC_WORKING_PLAYLIST_V1',
@@ -1460,6 +1460,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineDockReadout{display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:6px}
 .geOfflineStatus{flex:1 1 auto;min-width:0;color:#cee5ef;font:700 11px/1.2 system-ui,sans-serif;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.geOfflineStatus.geOfflineDetailedStatus{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
 .geOfflinePercent{flex:0 0 auto;color:#e8fbff;font:800 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .geOfflineEta{flex:0 0 auto;color:#b9dbed;font:600 10px/1.2 system-ui,sans-serif}
 .geOfflineProgress{display:block;width:100%;height:5px;min-height:5px;accent-color:#2ccc94;margin:1px 0 0}
@@ -1469,7 +1470,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  /* Keep download choices in the MUSIC viewport, immediately below their
     own dock. Never float options upward past the phone's top edge. */
  position:relative;inset:auto;width:100%;min-width:0;z-index:auto;
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:6px;
  padding:8px;background:#08263e;border:2px solid #8cd9fd;border-radius:10px;
  box-shadow:0 4px 14px rgba(0,0,0,.45);
  max-height:min(46dvh,330px);overflow-y:auto;overflow-x:hidden;
@@ -1483,7 +1484,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineChoices:has(.geOfflineSetup:not([hidden])){max-height:min(55dvh,310px)}
 .geOfflineChoices:has(.geOfflineSetup:not([hidden])) > :not(.geOfflineSetup){display:none!important}
 .geOfflineStorageContext{grid-column:1/-1;color:#b5d3e4;font:600 11px/1.2 system-ui;margin:0}
-.geOfflinePlayerChoices{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:4px;min-width:0}
+.geOfflinePlayerChoices{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;min-width:0}
 .geOfflinePlayerChoices button{width:100%;min-height:36px;font-size:12px;padding:4px;background:#103c5d;border:1px solid #8dc9ec}
 .geOfflinePlayerChoices button[aria-pressed="true"]{background:#126eaa;border-color:#e4f9ff}
 .geOfflineRefreshRecordings{min-height:36px;font-size:12px}
@@ -1602,6 +1603,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <progress class="geOfflineProgress" value="0" max="100" aria-label="Offline download progress"></progress>
   <div class="geOfflineChoices" id="geOfflineChoices" role="group" aria-label="Start an offline download" hidden>
    <p class="geOfflineStorageContext"></p>
+   <button type="button" data-ge-offline="all">ALL MUSIC</button>
+   <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
+   <button type="button" data-ge-offline="playlist">PLAYLIST</button>
+   <button type="button" data-ge-offline="update">UPDATE MISSING</button>
    <div class="geOfflinePlayerChoices" role="group" aria-label="Offline player">
     <button type="button" class="geOfflineFullPlayer" aria-pressed="true">FULL PLAYER</button>
     <button type="button" class="geOfflineLitePlayer" aria-pressed="false">LITE PLAYER</button>
@@ -1612,10 +1617,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button type="button" class="geOfflineStaySafari">SAFARI</button>
     <button type="button" class="geOfflineSetupBack" hidden>BACK</button>
    </section>
-   <button type="button" data-ge-offline="all">ALL MUSIC</button>
-   <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
-   <button type="button" data-ge-offline="playlist">PLAYLIST</button>
-   <button type="button" data-ge-offline="update">UPDATE MISSING</button>
    <button type="button" class="geOfflineListBtn" aria-expanded="false">SAVED FILES</button>
    <button type="button" class="geOfflineRemoveAll">REMOVE ALL FILES</button>
    <section class="geOfflineLibrary" hidden aria-label="Downloaded recordings"><div class="geOfflineLibraryHead"><strong class="geOfflineFileCount">Saved files</strong><button type="button" class="geOfflineListClose">CLOSE</button></div><p class="geOfflineLibraryStatus" role="status"></p><div class="geOfflineFiles" role="list"></div><details class="geOfflineDiagnostics"><summary>Storage details</summary><div class="geOfflineDiagnosticsBody"></div><button type="button" class="geOfflineRefreshRecordings">REFRESH SAVED RECORDINGS</button></details></section>
@@ -3313,6 +3314,7 @@ el('.geOfflineStaySafari').addEventListener('click',()=>{
 function setOfflineMessage(message){
  offlineStatus.textContent=String(message);
  offlineStatus.title=String(message);
+ offlineStatus.classList.toggle('geOfflineDetailedStatus',/failed|not verified|required|not covered|interrupted|did not verify|timed out|unavailable|storage limit|permission|not in the current catalog/i.test(String(message)));
 }
 function offlinePlaylistPaths(){
  const key=el('.geOfflinePlaylist').value,entry=offlinePlaylistChoices.find(p=>p.key===key);
@@ -3337,7 +3339,7 @@ function showOfflineChoices(open){
  const visible=Boolean(open);
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
- if(visible){el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();renderOfflinePlayerChoice();fillOfflinePlaylists();}
+ if(visible){offlineChoices.scrollTop=0;el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();renderOfflinePlayerChoice();fillOfflinePlaylists();}
  else{resetOfflineSetup();el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){

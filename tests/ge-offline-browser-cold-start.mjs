@@ -122,6 +122,10 @@ try{
     return buttons.top>=0&&buttons.bottom<=innerHeight&&
       buttons.top>dock.top&&buttons.bottom<=dock.bottom+2&&dock.bottom<=footer.top+3;
    })(),
+   actionPositions:[...root.querySelectorAll('[data-ge-offline]')].map(element=>{
+    const r=element.getBoundingClientRect(),at=root.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+    return {mode:element.dataset.geOffline,top:r.top,bottom:r.bottom,hit:at?.className||at?.tagName||null};
+   }),
    actionsTappable:[...root.querySelectorAll('[data-ge-offline]')].every(element=>{
     const r=element.getBoundingClientRect();
     const at=root.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
