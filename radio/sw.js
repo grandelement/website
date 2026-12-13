@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.13-approved-album-v57';
+const VERSION='2026.12.13-cue-master-v58';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const PROFILE_CACHE='ge-radio-offline-profile-v1';
@@ -106,7 +106,7 @@ async function validAsset(path,response){
 async function validRepairAsset(path,response){
  if(!(await validAsset(path,response)))return false;
  const markers={
-  '../config/music-routing.js':['function albumPaths('],
+  '../config/music-routing.js':['function albumPaths(','function setCueManifest(','function radioCue('],
   './ge-touch-pause.js':['GE_TOUCH_PAUSE_V1'],
   './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected'],
   './preview-lab.html':['Use the canonical same-origin recording for every album'],

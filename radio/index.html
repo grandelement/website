@@ -2779,12 +2779,14 @@ function buildStaticRadioRotation(approved,catalog,mode,revision){
  return rotation;
 }
 async function fetchStaticRadioMaster(signal){
- const [sr,dr]=await Promise.all([
+ const [sr,dr,mr]=await Promise.all([
   fetch(GE_STATIC_SETTINGS+'?radio-master='+Date.now(),{cache:'no-store',signal}),
-  fetch(GE_STATIC_DURATIONS,{cache:'no-store',signal})
+  fetch(GE_STATIC_DURATIONS,{cache:'no-store',signal}),
+  fetch('./manifest.json',{cache:'no-store',signal})
  ]);
- if(!sr.ok||!dr.ok)throw Error('Radio master settings or duration file unavailable');
- const [settings,durations]=await Promise.all([sr.json(),dr.json()]);
+ if(!sr.ok||!dr.ok||!mr.ok)throw Error('Radio master settings, duration file or cue manifest unavailable');
+ const [settings,durations,manifest]=await Promise.all([sr.json(),dr.json(),mr.json()]);
+ window.GEMusicRouting.setCueManifest(manifest);
  const music=settings?.music||{};
  let paths=music.radioMasterSongPaths;
  const assigned=String(music.catalogRouting?.assignments?.radio||'');
@@ -2801,6 +2803,14 @@ async function fetchStaticRadioMaster(signal){
  const approvedTracks=paths.map(path=>{
   const entry=measured.get(path);
   if(!entry)throw Error('Radio requires measured audio for '+String(path).split('/').pop());
+  const cue=window.GEMusicRouting.radioCue(path,masterPath=>Number(measured.get(masterPath)?.duration_ms));
+  if(cue){
+   // A Radio cue retains its stable selection identity, but the only audio
+   // source is the master. Native fragment bounds and transport end checking
+   // keep the next part from becoming a Radio song.
+   const url='/'+cue.master_path.split('/').map(encodeURIComponent).join('/')+'#t='+cue.cue_start_ms/1000+','+cue.cue_end_ms/1000;
+   return {path,url,album:entry.album,kind:'song',...cue};
+  }
   return {path,url:'/'+String(path).split('/').map(encodeURIComponent).join('/'),title:entry.title,album:entry.album,duration_ms:Number(entry.duration_ms),kind:'song'};
  });
  const mode=music.radioPlaybackMode==='album'?'album':'shuffle';
@@ -2883,14 +2893,15 @@ function startStaticRadio({deferPlay=false,userGesture=false}={}){
   }
  });
 }
-// The master clock is used only when tuning in. An already selected master
-// recording advances only on its native ended event, never at a clock boundary.
+// The master clock is used only when tuning in. Full songs advance on
+// native ended; explicitly bounded cue sections advance at their cue-out.
 function radio2PlaybackSlot(advance=false){
   if(radio2.kind!=='master'||radio2.index<0)return radio2Current();
   const tracks=radio2.program?.tracks;
   if(!tracks?.length)return null;
   const index=advance?(radio2.index+1)%tracks.length:radio2.index;
-  return {track:tracks[index],index,seconds:advance?0:Math.max(0,Number(audio.currentTime)||0)};
+  const track=tracks[index],cueStart=(Number(track.cue_start_ms)||0)/1000;
+  return {track,index,seconds:advance?0:Math.max(0,(Number(audio.currentTime)||0)-cueStart)};
 }
 function radio2PlayCurrent({forceReload=false,userGesture=false,advance=false}={}){
   if(!radio2.active||!state.live||!liveState.wantedPlayback||navigator.onLine===false||window.GEGate?.isExpiredLocked?.()||window.GEIAmStudio?.isRadioSuspended?.())return;
@@ -2916,13 +2927,14 @@ function radio2PlayCurrent({forceReload=false,userGesture=false,advance=false}={
     audio.src=url;
     audio.load();
     liveState.internalReset=false;
-    const requestedURL=url,offsetSeconds=slot.seconds;
+    const requestedURL=url,offsetSeconds=slot.seconds+(Number(slot.track.cue_start_ms)||0)/1000;
     const seek=()=>{
       if(!radio2.active||audio.src!==requestedURL)return;
       try{
         // Master playback uses the real decoded duration, never trims its end.
         const duration=Number(audio.duration);
-        const max=Number.isFinite(duration)&&duration>0?duration:Number(slot.track.duration_ms)/1000;
+        const cueEnd=Number(slot.track.cue_end_ms)/1000;
+        const max=Number.isFinite(cueEnd)&&cueEnd>0?cueEnd:Number.isFinite(duration)&&duration>0?duration:Number(slot.track.duration_ms)/1000;
         audio.currentTime=Math.min(offsetSeconds,Math.max(0,max));
       }catch(_e){}
     };
@@ -3573,7 +3585,7 @@ setInterval(syncRadioOfflineAccessUI,60000); // expire client controls when a co
 syncRadioOfflineAccessUI();
 
 let geInlineMusicPanel=null,geInlineMusicBackdrop=null,geInlineMusicFrame=null,geInlineMusicFrameReady=false;
-let geInlineMusicActive=false,geInlineMusicPaused=true,geInlineMusicTitle='',geInlineMusicCurrentPath='';
+let geInlineMusicActive=false,geInlineMusicPaused=true,geInlineMusicTitle='',geInlineMusicCurrentPath='',geNativeCueLabel='';
 let gePendingMainMusicDirection='';
 let gePlaylistQuickQueue=[],gePlaylistQuickLabels=[],gePlaylistQuickPath='',gePlaylistQuickName='',gePlaylistQuickIsCustom=false,gePlaylistQuickShareKind='song';
 function gePlaylistQuickDismiss(){
@@ -4754,7 +4766,6 @@ function radioTransportConfirmed(){
   }catch(_e){}
   return !!recent;
 }
-let geNativeCueLabel='';
 function syncMainTransport(){
   // The center PLAY button controls SONGS, never the separate RADIO source.
   // Its PAUSE label belongs only to music playback actually in progress.
@@ -5238,7 +5249,14 @@ function confirmRadio2ForwardTime(t){
 for(const event of ['seeking','seeked'])audio.addEventListener(event,()=>{
   if(radio2.active){lastRadio2Time=NaN;observedRadio2Progress=false;updateRadioStartupCue();}
 });
+function advanceRadioCueAtEnd(){
+  if(!state.live||!radio2.active||radio2.loading||liveState.internalReset||!liveState.wantedPlayback||audio.seeking)return false;
+  const track=radio2.program?.tracks?.[radio2.index],end=Number(track?.cue_end_ms);
+  if(!Number.isFinite(end)||end<=0||audio.currentTime*1000<end)return false;
+  radio2PlayCurrent({advance:true});return true;
+}
 audio.addEventListener('timeupdate',()=>{
+  if(advanceRadioCueAtEnd())return;
   if(!state.live||audio.paused||radio2.loading)return;
   const t=Number(audio.currentTime);
   if(radio2.active)confirmRadio2ForwardTime(t);
@@ -5369,6 +5387,7 @@ audio.addEventListener('play',()=>{
   try{ navigator.mediaSession.playbackState='playing'; }catch(_e){}
 });
 audio.addEventListener('pause',()=>{
+  if(advanceRadioCueAtEnd())return;
   if((state.live||state.livePreparing)&&audio.paused){observedRadio1Progress=false;observedRadio2Progress=false;lastRadio1Time=lastRadio2Time=NaN;updateRadioStartupCue();}
   const backgroundInterruption=
     state.live &&

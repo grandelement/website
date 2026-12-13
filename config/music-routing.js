@@ -52,7 +52,15 @@
  function cuesFor(path){return cueMap[path]||[];}
  function cueAt(path,seconds){
   const ms=Math.max(0,Number(seconds)||0)*1000;
-  return cuesFor(path).findLast(cue=>cue.start_ms<=ms)||null;
+  const cues=cuesFor(path);for(let i=cues.length-1;i>=0;i--)if(cues[i].start_ms<=ms)return cues[i];return null;
+ }
+ function radioCue(path,masterDurationMs){
+  const entry=storeMap.get(path);if(!entry)return null;
+  const list=cuesFor(entry.master),index=list.findIndex(c=>c.start_ms===entry.start_ms);
+  const duration=typeof masterDurationMs==='function'?masterDurationMs(entry.master):masterDurationMs;
+  const end=list[index+1]?.start_ms??duration;
+  if(!Number.isSafeInteger(end)||end<=entry.start_ms||!Number.isSafeInteger(duration)||duration<end)throw Error('Invalid cue duration for '+path);
+  return {master_path:entry.master,title:entry.title,cue_start_ms:entry.start_ms,cue_end_ms:end,duration_ms:end-entry.start_ms};
  }
  function isStoreOnly(path){return storeMap.has(path);}
  function playerPaths(paths){return paths.filter(path=>!isStoreOnly(path));}
@@ -92,5 +100,5 @@
   if(Array.isArray(routing.playerSongPaths))routing.playerSongPaths=playerPaths(routing.playerSongPaths);
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,isStoreOnly,playerPaths});
+ global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,radioCue,isStoreOnly,playerPaths});
 })(window);
