@@ -493,7 +493,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
   <p>Tap with fingers together, not repeated taps.</p>
   <p><b>1 finger:</b> Return to player. Drag the Sun to move it.</p>
-  <p><b>2 fingers:</b> Tap for controls. Swipe right / left for next / previous. Swipe up / down for player volume. Pinch to resize the Sun.</p>
+  <p><b>2 fingers:</b> Tap once for controls. Tap twice quickly anywhere in Radio to pause. Swipe right / left for next / previous. Swipe up / down for player volume. Pinch to resize the Sun.</p>
   <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
   <p><b>4 fingers:</b> Show these instructions.</p>
   <p>Device accessibility gestures may take priority. Use the large controls if needed; hardware buttons control device volume.</p>
@@ -1562,6 +1562,7 @@ const state = {
     const t=e.touches[0];liveVideo.touchX=t.clientX;liveVideo.touchY=t.clientY;liveVideo.touchAt=Date.now();
   },{passive:true});
   document.addEventListener('touchend',e=>{
+    if(e.defaultPrevented||window.GERadioTouchPause?.handled(e))return;
     if(!liveVideo.active||interactiveTarget(e.target)||!e.changedTouches||e.changedTouches.length!==1)return;
     const t=e.changedTouches[0],dx=t.clientX-liveVideo.touchX,dy=t.clientY-liveVideo.touchY,elapsed=Date.now()-liveVideo.touchAt;
     if(elapsed<700&&Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.25){selectDelta(dx<0?1:-1);liveVideo.lastTapAt=0;return}
@@ -2313,6 +2314,14 @@ function requestUserPause(){
   clearLiveReconnect();
   clearRadioWatch();
   try{audio.pause();}catch(_e){}
+}
+function requestActiveMusicPause(){
+  // Respect the private studio's existing recording safeguards.
+  if(document.body.classList.contains('iam-studio-open')){window.GEIAmStudio?.pauseMusic?.();return;}
+  gePendingMainMusicDirection='';
+  requestUserPause();
+  if(geInlineMusicActive)geInlineMusicSend('pause');
+  syncMainTransport();
 }
 function recentUserPause(){return Date.now()<liveState.userPauseUntil;}
 function setLiveStatus(text,show=true){
@@ -3868,6 +3877,8 @@ function geInlineMusicInit(){
   // Safari can suspend media owned by an embedded frame in the background.
   // The iframe retains its JS references, access checks and queue controls.
   geInlineMusicFrame.addEventListener('load',()=>{
+    // Same-origin MUSIC uses the parent's one tap-pair state and transport.
+    try{window.GERadioTouchPause?.bind(geInlineMusicFrame.contentDocument);}catch(_e){}
     const musicAudio=geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.();
     if(musicAudio&&musicAudio.ownerDocument!==document){
       // Never adopt a playing element: changing its document mid-playback
@@ -5430,7 +5441,7 @@ window.addEventListener('online',()=>{
 // An automatic load cannot manufacture Safari's required user gesture.
 function recoverRadioGesture(event){
   if(event.target?.closest?.('.ge-language-dialog'))return; // handled by the actual close action
-  if(event.type==='touchend'&&window.GESunTouch?.multi())return;
+  if(event.type==='touchend'&&(window.GESunTouch?.multi()||window.GERadioTouchPause?.multi()))return;
   if(!event.isTrusted||!GE_STATIC_RADIO_PRIMARY||!state.live||!liveState.wantedPlayback||
      recentUserPause()||window.GEGate?.isExpiredLocked?.()||
      window.GEIAmStudio?.isRadioSuspended?.()||geInlineMusicActive||
@@ -10612,8 +10623,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 })();
 </script>
 
+<script src="./ge-touch-pause.js?v=20261213-double-pause"></script>
 <script id="ge-floating-sun-interaction-v2">
 (function(){
+  const touchPause=window.GETouchPause?.create({pause:requestActiveMusicPause});
+  if(touchPause){window.GERadioTouchPause=touchPause;touchPause.bind(document);try{touchPause.bind(document.getElementById("geInlineMusicFrame")?.contentDocument);}catch(_e){}}
   var sun=document.getElementById('geFloatingSun');
   if(!sun||sun.dataset.bound==='1')return;
   sun.dataset.bound='1';
@@ -10829,6 +10843,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(g.pinch)return;
     const kind=classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
     if(kind==='pinch'&&g.onSun)return;
+    if(kind==='controls'&&touchPause){touchPause.deferSingle(e,()=>action(kind));return;}
     if(kind!=='none'&&kind!=='pinch')action(kind);
   },{capture:true,passive:false});
   document.addEventListener('touchcancel',()=>{if(gesture){gesture=null;dragging=false;stop();}},{capture:true,passive:true});

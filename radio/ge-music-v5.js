@@ -2689,7 +2689,7 @@ function finishDrag(commit=true){
  if(state.open)render();
 }
 scroller.addEventListener('touchstart',event=>{
- if(event.touches.length!==1)return;
+ if(event.touches.length!==1){if(dragSession?.kind==='touch')finishDrag(false);return;}
  const row=sortableRow(event.target);if(!row)return;
  if(dragSession)finishDrag(false);
  const t=event.touches[0];

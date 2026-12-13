@@ -1557,6 +1557,7 @@ setInterval(()=>{
 window.GEIAmStudio={
  open:enter,close:leave,version:7,getSession:()=>takeMeta,
  isMusicStopped:()=>open,isRadioSuspended:()=>open&&radioSuspended,
+ pauseMusic:()=>{if(!open||recording||recordArming||!privateAudio||!sourceURL||!canAccessIAmCatalog())return false;void toggleStudioMusic(true);return true;},
  onCatalogReady:()=>{if(canAccessIAmCatalog()&&open&&!musicHandoffDone&&!sourceURL)void refreshMatchForStudio()}
 };
 outputSettings();

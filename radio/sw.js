@@ -3,11 +3,11 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.09-offline-profiles-v55';
+const VERSION='2026.12.13-double-touch-pause-v56';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const PROFILE_CACHE='ge-radio-offline-profile-v1';
-const LITE_ASSETS=['./lite.html','./offline-playback-core.js','../ge-images/img/31.gif','../ge-images/img/47.gif'];
+const LITE_ASSETS=['./lite.html','./offline-playback-core.js','./ge-touch-pause.js','../ge-images/img/31.gif','../ge-images/img/47.gif'];
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
  'Sessions II','Sessions I','Live','Trio','Fundamental Groove','Singles'];
@@ -15,7 +15,7 @@ const REQUIRED=[
  './radio-base.css','./radio-components.css','./radio-layout.css',
   './ship-control-repair.css','./player-button-effects.css','./player-mobile-fit.css',
   './sun-lab-transparency.css','./sun-lab-transparency.js',
- './offline-home.html','./preview-lab.html','./website-update.js','./offline-playback-core.js',
+ './offline-home.html','./preview-lab.html','./website-update.js','./offline-playback-core.js','./ge-touch-pause.js',
  './ge-music-v5.js','./offline-manager.js','./live-spectrum.js',
  './sun-lab-compact.css','./sun-lab-compact.js','./sun-pulse-engine.js','./sun-eq-profile-share.js',
  './ge-purchase-demo.js','./iam-private-studio.js',
@@ -106,6 +106,7 @@ async function validAsset(path,response){
 async function validRepairAsset(path,response){
  if(!(await validAsset(path,response)))return false;
  const markers={
+  './ge-touch-pause.js':['GE_TOUCH_PAUSE_V1'],
   './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected'],
   './preview-lab.html':['Use the canonical same-origin recording for every album'],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
@@ -247,7 +248,8 @@ async function preferredProfile(){
 }
 async function validLiteAsset(path,response){
  if(!(await validAsset(path,response)))return false;
- if(path.endsWith('lite.html'))return (await response.clone().text()).includes('GE_RADIO_LITE_V2');
+ if(path.endsWith('lite.html')){const html=await response.clone().text();return html.includes('GE_RADIO_LITE_V2')&&html.includes('ge-touch-pause.js');}
+ if(path.endsWith('ge-touch-pause.js'))return (await response.clone().text()).includes('GE_TOUCH_PAUSE_V1');
  if(path.endsWith('offline-playback-core.js'))return (await response.clone().text()).includes('GE_OFFLINE_PLAYBACK_CORE_V2');
  return true;
 }
@@ -262,7 +264,7 @@ async function prepareLite(){
  for(const path of LITE_ASSETS)try{
   if(await validLiteAsset(path,await cache.match(requestURL(path))))continue;
   // Reuse already verified FULL assets without transferring them again.
-  // Keep the four minimal files durable across FULL shell cache cleanup.
+  // Keep the minimal files durable across FULL shell cache cleanup.
   let response=await cached(requestURL(path));
   if(!(await validLiteAsset(path,response))){
    if(self.navigator?.onLine===false)continue;
@@ -449,10 +451,11 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
  // Lite's shared core is served only from its verified durable package.
- if(url.pathname.endsWith('/radio/offline-playback-core.js')&&url.searchParams.has('ge_offline')){
+ if((url.pathname.endsWith('/radio/offline-playback-core.js')||url.pathname.endsWith('/radio/ge-touch-pause.js'))&&url.searchParams.has('ge_offline')){
   event.respondWith((async()=>{
-   const saved=await (await caches.open(PROFILE_CACHE)).match(requestURL('./offline-playback-core.js'));
-   return await validLiteAsset('./offline-playback-core.js',saved)?saved:new Response('Offline core missing',{status:503});
+   const path='./'+url.pathname.split('/').pop();
+   const saved=await (await caches.open(PROFILE_CACHE)).match(requestURL(path));
+   return await validLiteAsset(path,saved)?saved:new Response('Offline core missing',{status:503});
   })());return;
  }
  // Release checks must never return a cached version or stale fallback.

@@ -11,19 +11,21 @@
 <div class="transport"><button id="prev" disabled aria-label="Previous song">◀◀</button><button id="play" disabled aria-label="Play">▶</button><button id="next" disabled aria-label="Next song">▶▶</button></div>
 <select id="songs" aria-label="Saved songs" disabled></select><div class="tools"><button id="shuffle" aria-pressed="false">ALBUM ORDER</button><button id="picture">BACKGROUND</button></div>
 <a href="./index.html?ge_online=1">ONLINE RADIO</a><audio id="player" preload="metadata" playsinline></audio>
-</main><script src="./offline-playback-core.js?ge_offline=1"></script><script>
+</main><script src="./offline-playback-core.js?ge_offline=1"></script><script src="./ge-touch-pause.js?ge_offline=1"></script><script>
 (function(){
 'use strict';
 const $=id=>document.getElementById(id),core=window.GEOfflineCore,audio=$('player'),songs=$('songs'),seek=$('seek');
 const status=text=>$('status').textContent=text;
-let queue=[],current='',shuffle=false,bg=0,bgURL='',mediaURL='',ready=false,selection=0;
+let queue=[],current='',shuffle=false,bg=0,bgURL='',mediaURL='',ready=false,selection=0,pauseEpoch=0;
+function pauseMusic(){pauseEpoch++;audio.pause();reflect();}
+window.GETouchPause?.create({pause:pauseMusic}).bind(document);
 const backgrounds=['31.gif','47.gif'];
 function format(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 function reflect(){$('play').textContent=audio.paused?'▶':'Ⅱ';$('play').setAttribute('aria-label',audio.paused?'Play':'Pause');const d=Number(audio.duration)||0;seek.disabled=!d;seek.value=d?String(Math.round(audio.currentTime/d*1000)):'0';$('time').textContent=format(audio.currentTime)+' / '+format(d);}
 function requestPlay(){if(!ready||!mediaURL||$('play').disabled)return;try{const p=audio.play();if(p?.catch)p.catch(()=>{status('Tap PLAY to retry saved music.');reflect()})}catch(_){status('Saved music could not start. Tap PLAY to retry.')}}
 async function select(url,play=false){
  if(!ready||!queue.includes(url))return false;
- const run=++selection;$('play').disabled=true;status('Opening saved song…');
+ const run=++selection,pauseStamp=pauseEpoch;$('play').disabled=true;status('Opening saved song…');
  try{
   // Read only verified local bytes. A Blob URL + media-src blob: prevents
   // an HTTP audio request even if the worker disconnects during playback.
@@ -35,14 +37,14 @@ async function select(url,play=false){
   if(prior)URL.revokeObjectURL(prior);
   const track=core.parseTrack(url);$('title').textContent=track.song;$('album').textContent=core.albumNameFromURL(url);
   if(navigator.mediaSession&&typeof MediaMetadata==='function')try{navigator.mediaSession.metadata=new MediaMetadata({title:track.song,artist:'Grand Element',album:track.album})}catch(_){}
-  $('play').disabled=false;reflect();if(play)requestPlay();else status('OFFLINE · TAP PLAY');
+  $('play').disabled=false;reflect();if(play&&pauseStamp===pauseEpoch)requestPlay();else status('OFFLINE · TAP PLAY');
   return true;
  }catch(_){if(run===selection){songs.value=current;status('Saved song could not open. Select another song.');}return false;}
  finally{if(run===selection)$('play').disabled=!mediaURL;}
 }
 function move(direction){if(ready)select(core.select(queue,current,direction,{shuffle}),true)}
 $('prev').addEventListener('click',()=>move('previous'));$('next').addEventListener('click',()=>move('next'));
-$('play').addEventListener('click',()=>{if(!ready)return;if(audio.paused)requestPlay();else audio.pause()});
+$('play').addEventListener('click',()=>{if(!ready)return;if(audio.paused)requestPlay();else pauseMusic()});
 songs.addEventListener('change',()=>select(songs.value,true));
 $('shuffle').addEventListener('click',()=>{shuffle=!shuffle;$('shuffle').setAttribute('aria-pressed',String(shuffle));$('shuffle').textContent=shuffle?'SHUFFLE':'ALBUM ORDER'});
 seek.addEventListener('input',()=>{if(Number.isFinite(audio.duration))audio.currentTime=audio.duration*Number(seek.value)/1000});
@@ -50,7 +52,7 @@ for(const event of ['timeupdate','durationchange','loadedmetadata','pause','play
 audio.addEventListener('ended',()=>move('next'));audio.addEventListener('error',()=>{status('Saved song unavailable. Select another song.');reflect()});
 async function picture(){if(!core)return;const response=await core.read(new URL('../ge-images/img/'+backgrounds[bg++%2],location.href).href).catch(()=>null);if(!response)return;const next=URL.createObjectURL(await response.blob());if(bgURL)URL.revokeObjectURL(bgURL);bgURL=next;$('background').src=next;$('background').hidden=false}
 $('picture').addEventListener('click',()=>void picture());window.addEventListener('pagehide',event=>{audio.pause();if(!event.persisted){if(bgURL)URL.revokeObjectURL(bgURL);if(mediaURL)URL.revokeObjectURL(mediaURL)}});
-if(navigator.mediaSession)for(const [action,handler] of [['play',requestPlay],['pause',()=>audio.pause()],['previoustrack',()=>move('previous')],['nexttrack',()=>move('next')]])try{navigator.mediaSession.setActionHandler(action,handler)}catch(_){}
+if(navigator.mediaSession)for(const [action,handler] of [['play',requestPlay],['pause',pauseMusic],['previoustrack',()=>move('previous')],['nexttrack',()=>move('next')]])try{navigator.mediaSession.setActionHandler(action,handler)}catch(_){}
 (async()=>{
  if(!core||!core.active()){status('No activated saved music. Open ONLINE RADIO to download.');return}
  if(!navigator.serviceWorker?.controller?.scriptURL.endsWith('/radio/sw.js')){status('Offline worker not active. Reopen after preparing Lite online.');return}
