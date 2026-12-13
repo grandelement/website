@@ -19,6 +19,7 @@ const sandbox={
  URL,URLSearchParams,Math,Date,Set,Map,
  location:{href:'https://grandelement.com/radio/'},
  state:{catalog:musicPaths.slice()},
+ configuredPlayerSongs:new Set(musicPaths),
  window:{},
  navigator:{clipboard:{writeText:async()=>{}}},
  prompt:()=>{},setStatus:()=>{},
@@ -94,8 +95,10 @@ console.log('PASS: GE music shares preserve song order, background, album and us
 const registry=sandbox.window.GEMusicRouting;
 const catalog=JSON.parse(fs.readFileSync('radio/manifest.json','utf8')).files.filter(p=>p.startsWith('ge-music/music/'));
 const qr=fs.readFileSync('qr/radio/index.html','utf8');
+const approved=JSON.parse(fs.readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
+sandbox.configuredPlayerSongs=new Set(approved);
 for(const [slug,name] of Object.entries(registry.albumLinks)){
- const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=catalog.filter(p=>registry.albumOf(p)===name);
+ const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=catalog.filter(p=>registry.albumOf(p)===name&&sandbox.configuredPlayerSongs.has(p));
  assert.ok(tracks.length>0,slug+' catalog');
  assert.equal(registry.albumSlug(name),slug);
  assert.ok(page.includes('content="https://grandelement.com'+album.cover+'"'));
@@ -104,13 +107,20 @@ for(const [slug,name] of Object.entries(registry.albumLinks)){
  assert.deepEqual(Array.from(api.read().paths),tracks);
  assert.equal(api.share({kind:'album',name,paths:tracks}),'https://grandelement.com'+album.path);
 }
+sandbox.location.href='https://grandelement.com/radio/?album=Aether';
+const official=Array.from(api.read().paths);
+assert.equal(official.length,10);
+assert(official.some(p=>p.endsWith('Aether_01-The Journey.mp3')));
+assert(!official.some(p=>/The Journey (I|II|III)\.mp3$/.test(p)));
+sandbox.configuredPlayerSongs=null;
+assert.match(api.read().error,/Album selection unavailable/);
 assert.equal(registry.albumLink('ether'),null);
 assert.equal(registry.albumLink('live'),null);
 assert.equal(registry.albumLink('__proto__'),null);
 assert.match(qr,/planet.src=new URL/);
 assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
 
-assert.match(qr,/if\(sharedAlbum\)\{startAlbumAudio\(\);return;\}/);
+assert.match(qr,/if\(sharedAlbum\)startAlbumAudio\(\);/);
 assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|albumAttempted\)return;/);
 assert.match(qr,/albumAttempted=true;[\s\S]*?hideHint\(\);/);
 assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
