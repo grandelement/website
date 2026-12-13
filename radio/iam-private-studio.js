@@ -280,7 +280,7 @@ async function stationSong(){
    const age=Date.now()/1000-seconds;
    if(!(age>=0&&age<3600))return null;
   }
-  return {url:found,title:String(now.title||""),seconds};
+  return {url:found,title:String(now.title||""),seconds,cueStart:(Number(now.cue_start_ms)||0)/1000};
  }catch(_e){return null}
 }
 function suspendOriginalRadio(){
@@ -298,7 +298,7 @@ function sourceSelection(){
  if(!isRadio)return {url,position:Number(audio.currentTime)||0,precise:true,kind:"player"};
  const match=(Date.now()-cachedSongTime<20000)?cachedSong:null;
  if(match){
-  const offset=match.seconds?clamp(radioStoppedAt/1000-match.seconds-2,0,999999):0;
+  const offset=(match.cueStart||0)+(match.seconds?clamp(radioStoppedAt/1000-match.seconds-2,0,999999):0);
   return {url:match.url,position:offset,precise:false,kind:"radio-song",title:match.title};
  }
  // Do not substitute the catalog's first song when the Radio metadata is missing.

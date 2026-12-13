@@ -10,6 +10,7 @@ import urllib.parse
 import urllib.request
 import urllib.error
 from pathlib import Path
+from cue_tracks import radio_cue_index, cue_fields, cue_source
 
 REPO = "grandelement/website"
 REPO_URL = "https://github.com/grandelement/website.git"
@@ -341,6 +342,18 @@ def fetch_library():
     if not songs:
         raise RuntimeError("No Grand Element songs found in the Git tree.")
 
+    # Use the same Git commit as the music tree and published approvals.
+    manifest = json.loads(git_run(["show", "FETCH_HEAD:radio/manifest.json"]))
+    durations = json.loads(git_run(["show", "FETCH_HEAD:radio/track-durations.json"]))
+    cues = radio_cue_index(manifest, durations)
+    master_shas = {song["path"]: song["sha"] for song in songs}
+    for song in songs:
+        cue = cues.get(song["path"])
+        if cue:
+            if cue["master_path"] not in master_shas:
+                raise RuntimeError("Cue master is missing")
+            song.update(cue)
+            song["sha"] = master_shas[cue["master_path"]]
     return commit_sha, songs, clips
 
 def raw_url(commit_sha, path):
@@ -357,7 +370,7 @@ def annotation(entry, commit_sha, cross=None):
         f'album="{q(entry["album"])}"',
         f'ge_kind="{q(entry["kind"])}"',
         f'ge_slot="{q(entry["slot"])}"',
-        f'ge_path="{q(entry["path"])}"',
+        f'ge_path="{q(entry.get("master_path") or entry["path"])}"',
     ]
     if entry.get("ascap_work_id"):
         fields.append(f'ascap_work_id="{q(entry["ascap_work_id"])}"')
@@ -367,7 +380,8 @@ def annotation(entry, commit_sha, cross=None):
         fields.append(f'ascap_status="{q(entry["ascap_status"])}"')
     if cross is not None:
         fields.append(f'liq_cross_duration="{cross:.1f}"')
-    return "annotate:" + ",".join(fields) + ":" + raw_url(commit_sha, entry["path"])
+    source = cue_source(entry, fields)
+    return "annotate:" + ",".join(fields) + ":" + raw_url(commit_sha, source)
 
 def approved_master_paths():
     # Read owner-published selections from the *same checked-out commit* as
@@ -421,6 +435,7 @@ def save_library(commit_sha, songs, clips):
             "ascap_work_id": song.get("ascap_work_id", ""),
             "ascap_title": song.get("ascap_title", ""),
             "ascap_status": song.get("ascap_status", ""),
+            **cue_fields(song),
         })
 
     for clip in clips:
@@ -478,7 +493,7 @@ def build_rotation(commit_sha, songs, clips, settings):
                 entry = dict(song)
                 entry["kind"] = "song"
                 entry["slot"] = f"{pass_no:02d}-{slot_counter:04d}"
-                rotation.append({k: entry[k] for k in ("slot","kind","title","album","path")})
+                rotation.append({**{k: entry[k] for k in ("slot","kind","title","album","path")}, **cue_fields(entry)})
                 short_to_id = chosen_clip is not None and idx == len(block) - 1
                 playlist_lines.append(
                     annotation(entry, commit_sha, cross=1.2 if short_to_id else crossfade)
@@ -556,7 +571,7 @@ def main():
             # even when its filename and approval remain unchanged.
             active = eligible_songs(songs, settings)
             signature = (
-                json.dumps([(item["path"], item["sha"]) for item in active],sort_keys=True)
+                json.dumps([(item["path"], item["sha"], cue_fields(item), item["title"]) for item in active],sort_keys=True)
                 + "|station=" + json.dumps([(item["path"],item["sha"]) for item in clips],sort_keys=True)
                 + f"|legacy={int(settings['legacy'])}"
                 + f"|custom={int(settings.get('custom_mix_enabled', False))}"
