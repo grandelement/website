@@ -11,7 +11,7 @@
 <div class="transport"><button id="prev" disabled aria-label="Previous song">◀◀</button><button id="play" disabled aria-label="Play">▶</button><button id="next" disabled aria-label="Next song">▶▶</button></div>
 <select id="songs" aria-label="Saved songs" disabled></select><div class="tools"><button id="shuffle" aria-pressed="false">ALBUM ORDER</button><button id="picture">BACKGROUND</button></div>
 <a href="./index.html?ge_online=1">ONLINE RADIO</a><audio id="player" preload="metadata" playsinline></audio>
-</main><script src="./offline-playback-core.js?ge_offline=1"></script><script src="./ge-touch-pause.js?ge_offline=1"></script><script>
+</main><script src="./offline-playback-core.js?ge_offline=1"></script><script src="./ge-touch-pause.js?ge_offline=1"></script><script src="../config/music-routing.js?ge_offline=1"></script><script>
 (function(){
 'use strict';
 const $=id=>document.getElementById(id),core=window.GEOfflineCore,audio=$('player'),songs=$('songs'),seek=$('seek');
@@ -21,7 +21,8 @@ function pauseMusic(){pauseEpoch++;audio.pause();reflect();}
 window.GETouchPause?.create({pause:pauseMusic}).bind(document);
 const backgrounds=['31.gif','47.gif'];
 function format(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function reflect(){$('play').textContent=audio.paused?'▶':'Ⅱ';$('play').setAttribute('aria-label',audio.paused?'Play':'Pause');const d=Number(audio.duration)||0;seek.disabled=!d;seek.value=d?String(Math.round(audio.currentTime/d*1000)):'0';$('time').textContent=format(audio.currentTime)+' / '+format(d);}
+function cuePath(url){return decodeURIComponent(new URL(url,location.href).pathname).replace(/^\//,'');}
+function reflect(){if(current){const cue=window.GEMusicRouting?.cueAt(cuePath(current),audio.currentTime);if(cue&&$('title').textContent!==cue.title){$('title').textContent=cue.title;try{if(navigator.mediaSession?.metadata)navigator.mediaSession.metadata.title=cue.title;}catch(_){}}}$('play').textContent=audio.paused?'▶':'Ⅱ';$('play').setAttribute('aria-label',audio.paused?'Play':'Pause');const d=Number(audio.duration)||0;seek.disabled=!d;seek.value=d?String(Math.round(audio.currentTime/d*1000)):'0';$('time').textContent=format(audio.currentTime)+' / '+format(d);}
 function requestPlay(){if(!ready||!mediaURL||$('play').disabled)return;try{const p=audio.play();if(p?.catch)p.catch(()=>{status('Tap PLAY to retry saved music.');reflect()})}catch(_){status('Saved music could not start. Tap PLAY to retry.')}}
 async function select(url,play=false){
  if(!ready||!queue.includes(url))return false;
@@ -56,7 +57,8 @@ if(navigator.mediaSession)for(const [action,handler] of [['play',requestPlay],['
 (async()=>{
  if(!core||!core.active()){status('No activated saved music. Open ONLINE RADIO to download.');return}
  if(!navigator.serviceWorker?.controller?.scriptURL.endsWith('/radio/sw.js')){status('Offline worker not active. Reopen after preparing Lite online.');return}
- queue=(await core.scan()).songs;if(!queue.length){status('No complete saved songs found.');return}
+ try{const res=await fetch('./manifest.json?ge_offline=1');if(res.ok)window.GEMusicRouting?.setCueManifest(await res.json());}catch(_){}
+ queue=(await core.scan()).songs.filter(url=>!window.GEMusicRouting?.isStoreOnly(cuePath(url)));if(!queue.length){status('No complete saved songs found.');return}
  for(const url of queue){const option=document.createElement('option'),track=core.parseTrack(url);option.value=url;option.textContent=core.albumNameFromURL(url)+' · '+track.song;songs.append(option)}
  ready=true;for(const id of ['prev','next','songs'])$(id).disabled=false;await select(queue[0]);void picture();
 })().catch(()=>status('Saved music could not be verified. No online playback started.'));

@@ -3,11 +3,11 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.13-cue-master-v58';
+const VERSION='2026.12.13-cue-master-v59';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const PROFILE_CACHE='ge-radio-offline-profile-v1';
-const LITE_ASSETS=['./lite.html','./offline-playback-core.js','./ge-touch-pause.js','../ge-images/img/31.gif','../ge-images/img/47.gif'];
+const LITE_ASSETS=['./lite.html','./offline-playback-core.js','./ge-touch-pause.js','../config/music-routing.js','./manifest.json','../ge-images/img/31.gif','../ge-images/img/47.gif'];
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
  'Sessions II','Sessions I','Live','Trio','Fundamental Groove','Singles'];
@@ -249,8 +249,10 @@ async function preferredProfile(){
 }
 async function validLiteAsset(path,response){
  if(!(await validAsset(path,response)))return false;
- if(path.endsWith('lite.html')){const html=await response.clone().text();return html.includes('GE_RADIO_LITE_V2')&&html.includes('ge-touch-pause.js');}
+ if(path.endsWith('lite.html')){const html=await response.clone().text();return html.includes('GE_RADIO_LITE_V2')&&html.includes('ge-touch-pause.js')&&html.includes('music-routing.js');}
  if(path.endsWith('ge-touch-pause.js'))return (await response.clone().text()).includes('GE_TOUCH_PAUSE_V1');
+ if(path.endsWith('music-routing.js'))return (await response.clone().text()).includes('function setCueManifest(');
+ if(path.endsWith('manifest.json')){try{return Array.isArray((await response.clone().json()).files);}catch(_){return false;}}
  if(path.endsWith('offline-playback-core.js'))return (await response.clone().text()).includes('GE_OFFLINE_PLAYBACK_CORE_V2');
  return true;
 }
@@ -452,9 +454,9 @@ self.addEventListener('fetch',event=>{
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
  // Lite's shared core is served only from its verified durable package.
- if((url.pathname.endsWith('/radio/offline-playback-core.js')||url.pathname.endsWith('/radio/ge-touch-pause.js'))&&url.searchParams.has('ge_offline')){
+ if((url.pathname.endsWith('/radio/offline-playback-core.js')||url.pathname.endsWith('/radio/ge-touch-pause.js')||url.pathname.endsWith('/config/music-routing.js')||url.pathname.endsWith('/radio/manifest.json'))&&url.searchParams.has('ge_offline')){
   event.respondWith((async()=>{
-   const path='./'+url.pathname.split('/').pop();
+   const path=url.pathname.endsWith('/config/music-routing.js')?'../config/music-routing.js':'./'+url.pathname.split('/').pop();
    const saved=await (await caches.open(PROFILE_CACHE)).match(requestURL(path));
    return await validLiteAsset(path,saved)?saved:new Response('Offline core missing',{status:503});
   })());return;

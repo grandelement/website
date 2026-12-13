@@ -1500,7 +1500,7 @@ async function loadCompleteMusicCatalog(){
    const response=await fetch('./manifest.json',{cache:'no-store'});
    if(response.ok){
      const data=await response.json();
-     window.GEMusicRouting?.setCueManifest(data);
+     cueRouting()?.setCueManifest(data);
      fallbackPaths=(Array.isArray(data.files)?data.files:[]).map(cleanMusicPath).filter(Boolean);
    }
  }catch(error){console.warn('Music manifest unavailable:',error);}
