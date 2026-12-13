@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 
-<script src="../config/music-routing.js?v=20261213-approved-albums"></script>
+<script src="../config/music-routing.js?v=20261213-cue-master"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"></head>
 <body class="ge-radio-initializing">
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
@@ -1145,11 +1145,12 @@ function isLegacySingle(url){
 function isLegacy(url){ return LEGACY_ALBUMS.some(name=>name.toLowerCase()===albumNameFromURL(url).toLowerCase()) || isLegacySingle(url); }
 // Other Singles (including cover recordings) remain excluded until explicitly selected.
 function isSingles(url){ return isSingleFile(url) && !isFeaturedSingle(url) && !isLegacySingle(url); }
-function displayTitle(url,withNumber=false){
+function displayTitle(url,withNumber=false,seconds=null){
   if(isStationID(url)) return 'GE Station Identification';
   const item = parseTrack(url);
   const number = withNumber && item.track && item.album.toLowerCase()!=='singles' ? ` • ${String(item.track).padStart(2,'0')}` : '';
-  return `${item.album}${number} • ${item.song}`;
+  const cue=seconds===null?null:window.GEMusicRouting?.cueAt(canonicalSongPath(url),seconds);
+  return `${item.album}${number} • ${cue?.title||item.song}`;
 }
 // One title formula for Radio 1 metadata and Radio 2 program tracks.
 function radioDisplayMetadataTitle(raw,albumHint=''){
@@ -2053,7 +2054,7 @@ function allowedCatalog(){
   // This is restricted to existing owner/demo access pending verified paid entitlements.
   if(offlinePlaybackMode() && window.GEOffline?.isActive?.()){
     // Download rights are verified online. Offline playback uses only what is saved.
-    const saved=[...offlineAvailability.songs].filter(url=>canonicalSongPath(url)).sort(orderedSort);
+    const saved=[...offlineAvailability.songs].filter(url=>canonicalSongPath(url)&&!window.GEMusicRouting?.isStoreOnly(canonicalSongPath(url))).sort(orderedSort);
     if(geOfflineChosenQueue.length){
       const stored=new Map(saved.map(url=>[canonicalSongPath(url),url]));
       const chosen=geOfflineChosenQueue.map(path=>stored.get(canonicalSongPath(path))).filter(Boolean);
@@ -3719,6 +3720,19 @@ function gePlaylistQuickSet(playlist,paths,details){
    moves.append(move);
   }
   row.append(moves);list.append(row);
+  for(const cue of window.GEMusicRouting?.cuesFor(path)||[]){
+   const jump=document.createElement('button');jump.type='button';jump.className='ge-playlist-cue';jump.textContent=cue.title;jump.dataset.cueStart=String(cue.start_ms);
+   jump.addEventListener('click',()=>{
+    if(offlinePlaybackMode()){
+      const saved=[...offlineAvailability.songs].find(url=>canonicalSongPath(url)===path);
+      if(saved)void playURL(saved,{userAction:true,cueStartMs:cue.start_ms});
+    }else{
+      const frame=geInlineMusicFrame?.contentWindow;
+      if(!frame?.GEJumpLibraryQueue?.(i,cue.start_ms))window.GEMusicV5Bridge.play(path,gePlaylistQuickQueue,gePlaylistQuickName,{custom:true,shareKind:gePlaylistQuickShareKind,cueStartMs:cue.start_ms});
+    }
+    gePlaylistQuickPath=path;gePlaylistQuickDismiss();
+   });list.append(jump);
+  }
  });
  if(!details?.keepOpen||$('geGate')?.classList.contains('open')||window.GEMusicV5?.state?.().open||($('geQuickSongPanel')&&!$('geQuickSongPanel').hidden))gePlaylistQuickDismiss();
  else{list.hidden=false;toggle.setAttribute('aria-expanded','true');}
@@ -3798,7 +3812,7 @@ function geInlineMusicDisplayTitle(){
   // SHUFFLE and Album • 02 • Song in ALBUM order. The protected preview
   // always sends numbered labels, so render from the song path here.
   const path=canonicalSongPath(geInlineMusicCurrentPath);
-  if(path)return displayTitle(path,!state.shuffle);
+  if(path)return displayTitle(path,!state.shuffle,geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.()?.currentTime||0);
   return state.shuffle
     ?geInlineMusicTitle.replace(/^(.+?)\s*•\s*\d{1,3}\s*•\s*/, '$1 • ')
     :geInlineMusicTitle;
@@ -3997,7 +4011,7 @@ window.GEMusicV5Bridge={
  showMainPlayer:()=>geShowMainPlaylistPlayer(),
  play:(input,orderedPaths,playlistName='',playlistDetails=null)=>{
   const path=canonicalSongPath(input);
-  if(!path)return {ok:false,message:'This song is not in the published music catalog.'};
+  if(!path||window.GEMusicRouting?.isStoreOnly(path))return {ok:false,message:'Select the master recording in MUSIC. Individual parts are Store products.'};
   // OFFLINE uses the existing single Radio audio element. No preview iframe,
   // Vault music-session request or 33:33 Gate is involved after download.
   if(offlinePlaybackMode()){
@@ -4015,7 +4029,7 @@ window.GEMusicV5Bridge={
     window.GEGate?.restore?.();window.GEAudioGain?.restore?.();
     syncModeButtons();
     gePlaylistQuickSet(playlistName,geOfflineChosenQueue,{...playlistDetails,currentPath:path});
-    void playURL(chosen,{record:state.shuffle,backgroundChange:true,userAction:true});
+    void playURL(chosen,{record:state.shuffle,backgroundChange:true,userAction:true,cueStartMs:playlistDetails?.cueStartMs});
     return {ok:true};
   }
   geInlineMusicCurrentPath=path;
@@ -4032,7 +4046,7 @@ window.GEMusicV5Bridge={
     return {ok:false,message:'Playlist engine is preparing. Tap PLAYER again.'};
   try{
    frame.GESetMusicQueueShuffle?.(state.shuffle);
-   const ok=frame.GEPlayLibraryQueue(queue,path,playlistName);
+   const ok=frame.GEPlayLibraryQueue(queue,path,playlistName,playlistDetails?.cueStartMs);
    if(ok)gePlaylistQuickSet(playlistName,queue,{...playlistDetails,currentPath:path});
    return ok?{ok:true}:{ok:false,message:'The complete playlist cannot be previewed yet.'};
   }catch(error){return {ok:false,message:'Could not start this song preview.'}}
@@ -4327,7 +4341,7 @@ function geBackgroundOnConfirmedSong(source,identity){
   window.GEBackgrounds?.onSongStart?.();
 }
 
-async function playURL(url,{record=false,backgroundChange=false,userAction=false,forceReload=false}={}){
+async function playURL(url,{record=false,backgroundChange=false,userAction=false,forceReload=false,cueStartMs=null}={}){
   if(window.GEIAmStudio?.isRadioSuspended?.())return;
   // The actual licensed library is not yet hosted privately. This guard
   // closes UI bypasses, including controls used during a live Radio session.
@@ -4336,7 +4350,7 @@ async function playURL(url,{record=false,backgroundChange=false,userAction=false
     else setStatus('Press PLAY for the shuffled Grand Element song library.');
     return;
   }
-  if(!url) return;
+  if(!url||window.GEMusicRouting?.isStoreOnly(canonicalSongPath(url))) return;
   const token=++state.playToken;
   window.GEGate?.syncListening?.();
   const sunEQTrackChanged=state.currentURL!==url;
@@ -4387,6 +4401,7 @@ async function playURL(url,{record=false,backgroundChange=false,userAction=false
       window.GEGate?.restore?.();
       return;
     }
+    if(cueStartMs!==null&&window.GEMusicRouting?.cuesFor(canonicalSongPath(url)).some(c=>c.start_ms===cueStartMs))audio.currentTime=cueStartMs/1000;
     const promise=audio.play();
     if(promise) await promise;
     if(token!==state.playToken) return;
@@ -4490,6 +4505,7 @@ function previousTrack(userAction=false){return requestTrackNavigation('previous
 async function loadMusicManifest(forceFresh=false){
   const cacheKey='GE_MUSIC_LIST_CLEAN_V1';
   if(offlinePlaybackMode()){
+    try{const response=await fetch(absolute(CONFIG.MUSIC_MANIFEST));if(response.ok)window.GEMusicRouting?.setCueManifest(await response.json());}catch(_e){}
     try{
       const cached=JSON.parse(localStorage.getItem(cacheKey)||'[]');
       if(Array.isArray(cached)&&cached.length)return cached;
@@ -4505,6 +4521,7 @@ async function loadMusicManifest(forceFresh=false){
     });
     if(response.ok){
       const data=await response.json();
+      window.GEMusicRouting?.setCueManifest(data);
       const raw=Array.isArray(data)?data:(Array.isArray(data.files)?data.files:[]);
       const list=raw.map(item=>{
         const path=String(item||'').replace(/^\//,'').replace(/^ge-music\//,'');
@@ -4737,11 +4754,16 @@ function radioTransportConfirmed(){
   }catch(_e){}
   return !!recent;
 }
+let geNativeCueLabel='';
 function syncMainTransport(){
   // The center PLAY button controls SONGS, never the separate RADIO source.
   // Its PAUSE label belongs only to music playback actually in progress.
   if(window.GEInlineMusic?.active?.()){window.GEInlineMusic.sync();return;}
   const radioSelected=state.live||state.livePreparing;
+  if(!radioSelected&&state.currentURL&&!isStationID(state.currentURL)&&window.GEMusicRouting?.cuesFor(canonicalSongPath(state.currentURL)).length){
+    const title=displayTitle(state.currentURL,!state.shuffle,audio.currentTime);
+    if(title!==geNativeCueLabel){geNativeCueLabel=title;titleBtn.textContent=title;try{if(navigator.mediaSession?.metadata)navigator.mediaSession.metadata.title=title;}catch(_e){}}
+  }else geNativeCueLabel='';
   if(playBtn){
     const songSource=String(state.currentURL||audio.currentSrc||'');
     const songLoaded=!!songSource&&!isStationID(songSource);
@@ -10525,6 +10547,7 @@ gateTestBtn?.addEventListener('click',()=>{
     state.catalog=discovered.songs.slice().sort(orderedSort);
   }
 
+  state.catalog=state.catalog.filter(url=>!window.GEMusicRouting?.isStoreOnly(canonicalSongPath(url)));
   rebuildQueue('');
   geIncomingShare=geReadSharedSelection();
   if(geIncomingShare?.error)setStatus(geIncomingShare.error);
@@ -10559,7 +10582,7 @@ gateTestBtn?.addEventListener('click',()=>{
       // changing the number or names of songs. Don't discard that update.
       saveMediaShaMap(library.shaMap);
       if(paths(freshCatalog)===paths(state.catalog)&&!changedAudio)return;
-      state.catalog=freshCatalog;
+      state.catalog=freshCatalog.filter(url=>!window.GEMusicRouting?.isStoreOnly(canonicalSongPath(url)));
       // Personal selection uses stable repository paths and does not get
       // replaced by a refreshed stream playback catalog.
       savePersonalSongSelection();

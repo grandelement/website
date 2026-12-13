@@ -347,6 +347,7 @@ body.ge-site-music-embedded #geSitePreviewRemaining{display:block;text-align:cen
     <div id="geGateHelp"><a id="geGatePurchase" class="button" href="../support/?section=music">EXPLORE MUSIC</a></div>
   </section>
 </div>
+<script src="../config/music-routing.js?v=20261213-cue-master"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
 <script src="./ge-gate-audio.js?v=20261209-native-radio-fade"></script>
 <script>
@@ -362,6 +363,9 @@ const GE_EMBED_MODE=new URLSearchParams(location.search).get('embed');
 const GE_RADIO_MUSIC_EMBED=GE_EMBED_MODE==='radio'&&window.parent!==window;
 const GE_SITE_MUSIC_EMBED=GE_EMBED_MODE==='website'&&window.parent!==window;
 const GE_ANY_MUSIC_EMBED=GE_RADIO_MUSIC_EMBED||GE_SITE_MUSIC_EMBED;
+function cueRouting(){try{if(GE_RADIO_MUSIC_EMBED&&window.parent.GEMusicRouting)return window.parent.GEMusicRouting;}catch(_e){}return window.GEMusicRouting;}
+function trackCue(t){return t?cueRouting()?.cueAt(cleanMusicPath(t.path||t.url),audio.currentTime):null;}
+function playingLabel(t){const cue=trackCue(t);return cue?label({...t,title:cue.title}):label(t);}
 if(GE_RADIO_MUSIC_EMBED)document.body.classList.add('ge-radio-music-embedded');
 if(GE_SITE_MUSIC_EMBED)document.body.classList.add('ge-site-music-embedded');
 function geRadioEmbedNotify(type,fields={}){
@@ -371,7 +375,7 @@ function geRadioEmbedNotify(type,fields={}){
 function geRadioEmbedPlaybackState(){
  if(!GE_ANY_MUSIC_EMBED)return;
  geRadioEmbedNotify('ge-radio-music-state',{
-  paused:audio.paused,ended:audio.ended,title:currentTrack?label(currentTrack):'',
+  paused:audio.paused,ended:audio.ended,title:currentTrack?playingLabel(currentTrack):'',
    path:currentTrack?cleanMusicPath(currentTrack.path||currentTrack.url):'',
    index:trackIndex,total:albumTracks.length
  });
@@ -632,7 +636,7 @@ document.addEventListener('visibilitychange',()=>{syncListening();save(true)});
 addEventListener('pagehide',()=>{syncListening();save(true)});
 setInterval(syncListening,250);
 function mediaSession(t){if(!('mediaSession' in navigator))return;try{
- navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:'Grand Element',album:t.album||'Grand Element'});
+ navigator.mediaSession.metadata=new MediaMetadata({title:trackCue(t)?.title||t.title,artist:'Grand Element',album:t.album||'Grand Element'});
  navigator.mediaSession.setActionHandler('play',()=>{void resume()});
  navigator.mediaSession.setActionHandler('pause',()=>audio.pause());
  navigator.mediaSession.setActionHandler('nexttrack',nextTrack);
@@ -1050,9 +1054,9 @@ function geTrackMediaRequest(t){
  }
  return request.href;
 }
-async function startTrack(t){
+async function startTrack(t,cueStartMs=null){
  const requestSerial=++geTrackRequestSerial;
- if(!valid(t)){musicNotice('This song is unavailable.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'InvalidTrack',message:'Selected song is not valid.'});return;}
+ if(!valid(t)||cueRouting()?.isStoreOnly(cleanMusicPath(t.path||t.url))){musicNotice('This song is unavailable.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'InvalidTrack',message:'Selected song is not valid.'});return;}
  const grant=musicSession();
  if(grant&&!ownerPreview()&&grant.restricted&&!grant.allowed.includes(t.path)&&isLocked()){
   musicNotice('This code does not include the selected song.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'RestrictedAccess',message:'Access code does not include this song.'});return;
@@ -1066,12 +1070,14 @@ async function startTrack(t){
  // Retain the native source prepared during the album flight.
  const requestedURL=geTrackMediaRequest(t);
  const prepared=gePreparedTrackURL===requestedURL&&audio.src===requestedURL&&!audio.error;
+ const cueSeek=cueStartMs!==null&&cueRouting()?.cuesFor(cleanMusicPath(t.path||t.url)).some(c=>c.start_ms===cueStartMs);
+ const sameCueMaster=cueSeek&&currentTrack?.path===t.path&&audio.src===requestedURL&&!audio.error;
  gePreparedTrackURL='';
- if(!prepared)audio.pause();
+ if(!prepared&&!sameCueMaster)audio.pause();
  currentTrack=t;audio.autoplay=false;
  // Do not require CORS for cross-origin MP3 playback. The recording can play
  // natively even if its host does not permit Web Audio inspection.
- if(!prepared){
+ if(!prepared&&!sameCueMaster){
   if(new URL(requestedURL).origin===location.origin)audio.crossOrigin='anonymous';
   else audio.removeAttribute('crossorigin');
   audio.src=requestedURL;
@@ -1092,6 +1098,7 @@ async function startTrack(t){
  try{
   // Safari requires play() in the original user's gesture. Do not await Vault
   // verification first: the code was already redeemed for this session.
+  if(cueSeek)audio.currentTime=cueStartMs/1000;
   const started=audio.play();
   if(grant&&!ownerPreview()&&(!grant.restricted||grant.allowed.includes(t.path))){
    void verifyMusicTrack(t).then(ok=>{
@@ -1114,7 +1121,7 @@ async function startTrack(t){
   // publish stale metadata or change the current UI from that old request.
   if(requestSerial!==geTrackRequestSerial||currentTrack!==t)return;
   musicNotice('');
-  geRadioEmbedNotify('ge-radio-music-playback-started',{title:label(t)});
+  geRadioEmbedNotify('ge-radio-music-playback-started',{title:playingLabel(t)});
   return true;
  }catch(error){
   if(requestSerial!==geTrackRequestSerial||currentTrack!==t)return;
@@ -1165,7 +1172,7 @@ window.GESetMusicQueueShuffle=function(enabled){
 window.GEGetMusicTransport=()=>audio;
 function geSelectLibraryQueue(paths,startPath){
  if(!Array.isArray(paths)||!paths.length)return false;
- const unique=[...new Set(paths.map(cleanMusicPath).filter(Boolean))].slice(0,250);
+ const unique=[...new Set(paths.map(cleanMusicPath).filter(p=>p&&!cueRouting()?.isStoreOnly(p)))].slice(0,250);
  // If the embedded catalog is still loading, a validated local song path can
  // start immediately from the same MUSIC catalog instead of a dead PLAY button.
  const tracks=unique.map(path=>catalogTrackByPath.get(path)||trackFromMusicPath(path));
@@ -1199,10 +1206,10 @@ window.GEStartLibraryQueue=function(paths,startPath,playlistName=''){
  const track=geSelectLibraryQueue(paths,startPath);
  return track?startTrack(track):Promise.resolve(false);
 };
-window.GEPlayLibraryQueue=function(paths,startPath,playlistName=''){
+window.GEPlayLibraryQueue=function(paths,startPath,playlistName='',cueStartMs=null){
  const track=geSelectLibraryQueue(paths,startPath);
  if(!track)return false;
- void startTrack(track);
+ void startTrack(track,cueStartMs);
  return true;
 };
 // Reorder the active MUSIC queue without reloading audio or changing access.
@@ -1221,13 +1228,13 @@ window.GEMoveLibraryQueueTrack=function(from,to){
  return true;
 };
 // Jump within the original playlist queue using the same licensed player.
-window.GEJumpLibraryQueue=function(index){
+window.GEJumpLibraryQueue=function(index,cueStartMs=null){
  if(!playingSelected||!Number.isInteger(index)||index<0||index>=albumTracks.length)return false;
  const track=albumTracks[index];
  if(!track)return false;
  trackIndex=index;
  if(geMusicQueueShuffle)geRebuildShuffleVisitOrder(index);
- void startTrack(track);
+ void startTrack(track,cueStartMs);
  return true;
 };
 window.GEPlayLibraryTrack=function(path){
@@ -1316,9 +1323,16 @@ audio.addEventListener('ended',()=>{if(!isLocked())nextTrack()});
 function updateMusicTransport(){
  const panel=$('musicTransport');panel.hidden=!currentTrack;
  if(!currentTrack)return;
- $('musicPlayingTitle').textContent=label(currentTrack);
+ $('musicPlayingTitle').textContent=playingLabel(currentTrack);
  $('musicPause').textContent=audio.paused?'PLAY':'PAUSE';
 }
+let lastCueLabel='';
+function syncCueTitle(){
+ const cue=trackCue(currentTrack),key=cue?currentTrack.path+'|'+cue.start_ms:'';
+ if(key===lastCueLabel)return;lastCueLabel=key;
+ if(currentTrack){updateMusicTransport();mediaSession(currentTrack);geRadioEmbedPlaybackState();}
+}
+for(const event of ['timeupdate','seeked','loadedmetadata','playing'])audio.addEventListener(event,syncCueTitle);
 audio.addEventListener('playing',()=>{renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()});
 audio.addEventListener('pause',()=>{renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()});
 $('musicPause').addEventListener('click',()=>{if(audio.paused)void resume();else audio.pause()});
@@ -1375,6 +1389,7 @@ function trackFromMusicPath(path){
    url:'/'+components.map(encodeURIComponent).join('/')};
 }
 function displayCatalog(tracks,restore=false){
+ tracks=tracks.filter(t=>!cueRouting()?.isStoreOnly(cleanMusicPath(t?.path||t?.url)));
  const previous=selectedAlbum,previousMode=browserMode;
  albums=new Map();
  for(const track of tracks){
@@ -1485,6 +1500,7 @@ async function loadCompleteMusicCatalog(){
    const response=await fetch('./manifest.json',{cache:'no-store'});
    if(response.ok){
      const data=await response.json();
+     window.GEMusicRouting?.setCueManifest(data);
      fallbackPaths=(Array.isArray(data.files)?data.files:[]).map(cleanMusicPath).filter(Boolean);
    }
  }catch(error){console.warn('Music manifest unavailable:',error);}

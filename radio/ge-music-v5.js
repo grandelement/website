@@ -30,6 +30,7 @@ let catalogRouting=null;
 let publishedAlbumMode='planets-touch';
 const validAlbumMode=v=>['squares','planets-touch','planets-gap'].includes(v);
 function playerTracksFromCatalog(all){
+ all=all.filter(track=>!window.GEMusicRouting?.isStoreOnly(track.path));
  if(offlineMode())return all;
  const paths=catalogRouting?.playerSongPaths;
  if(!Array.isArray(paths))return all;
@@ -2477,7 +2478,7 @@ async function redeemMusicCode(){
    if(offlineResumeAfterAccess)setOfflineMessage(message+' · Checked songs kept.');
  }finally{state.redeemBusy=false;el('.musicCodeUnlock').disabled=false}
 }
-function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
+function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false,cueStartMs=null){
  // Return the actual bridge result synchronously. A Promise previously
  // looked successful to Radio even when the iframe was not ready.
  // A code-restricted Music session can NEVER substitute the public Radio
@@ -2519,7 +2520,7 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
   return song?song.title+' — '+song.album:path.split('/').pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'');
  });
  const outcome=window.GEMusicV5Bridge?.play?.(track.path,queue,playlistName,{
-  custom,labels,allLibrary:!!shuffleAll,shareKind:shuffleAll?'song':listKind,
+  custom,labels,allLibrary:!!shuffleAll,shareKind:shuffleAll?'song':listKind,cueStartMs,
   playlistIdentity:!fullAlbum&&chosenList?
    {source:chosenList.source,id:chosenList.id,name:chosenList.name}:null
  });
@@ -2614,6 +2615,10 @@ function appendSong(parent,track){
    });
   songText.setAttribute('aria-pressed',String(checkbox.checked));
   label.append(songText);
+  if(!sorting)for(const cue of window.GEMusicRouting?.cuesFor(track.path)||[]){
+   const jump=elem('button','songLabel',cue.title);jump.type='button';jump.setAttribute('aria-label','Play from '+cue.title);
+   jump.addEventListener('click',()=>playTrack(track,selectableAlbumTracks(track.album).map(t=>t.path),true,false,cue.start_ms));label.append(jump);
+  }
  applyAlbumStyle(row,track.album);
  row.classList.toggle('selectedSong',checkbox.checked);
  // The title is the only per-song selection control; PLAY remains explicit.

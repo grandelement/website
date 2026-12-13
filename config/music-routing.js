@@ -28,8 +28,34 @@
   const approved=new Set(approvedPaths);
   const album=String(name||'').trim().toLowerCase();
   return [...new Set(orderedCatalog.filter(path=>typeof path==='string'&&AUDIO.test(path)&&
-    approved.has(path)&&albumOf(path).toLowerCase()===album))];
+    approved.has(path)&&!isStoreOnly(path)&&albumOf(path).toLowerCase()===album))];
  }
+ // One master cue configuration, with separate Store product identities.
+ let cueMap=Object.create(null),storeMap=new Map();
+ function readCues(manifest,path){
+  const cues=manifest?.cueTracks?.[path];
+  if(!Array.isArray(cues)||cues.length<2||cues[0]?.start_ms!==0||
+   !cues.every((c,i)=>typeof c?.title==='string'&&c.title.trim()&&Number.isSafeInteger(c.start_ms)&&c.start_ms>=0&&(i===0||c.start_ms>cues[i-1].start_ms)))return [];
+  return cues.map(c=>({title:c.title,start_ms:c.start_ms,store_path:typeof c.store_path==='string'&&AUDIO.test(c.store_path)?c.store_path:''}));
+ }
+ function setCueManifest(manifest){
+  const next=Object.create(null),stores=new Map();
+  for(const path of Object.keys(manifest?.cueTracks||{})){
+   if(!AUDIO.test(path))continue;
+   const cues=readCues(manifest,path);if(!cues.length)continue;
+   next[path]=cues;
+   for(const cue of cues)if(cue.store_path)stores.set(cue.store_path,{master:path,...cue});
+  }
+  cueMap=next;storeMap=stores;
+  return true;
+ }
+ function cuesFor(path){return cueMap[path]||[];}
+ function cueAt(path,seconds){
+  const ms=Math.max(0,Number(seconds)||0)*1000;
+  return cuesFor(path).findLast(cue=>cue.start_ms<=ms)||null;
+ }
+ function isStoreOnly(path){return storeMap.has(path);}
+ function playerPaths(paths){return paths.filter(path=>!isStoreOnly(path));}
  function entries(registry){
   return Array.isArray(registry)?registry:Array.isArray(registry?.playlists)?registry.playlists:[];
  }
@@ -60,10 +86,11 @@
     routing.storeAlbums=[...new Set(paths.map(albumOf))];
     routing.storeSongPaths=paths;
    }
-   if(destination==='player')routing.playerSongPaths=paths;
+   if(destination==='player')routing.playerSongPaths=playerPaths(paths);
    if(destination==='radio')routing.radioSongPaths=paths;
   }
+  if(Array.isArray(routing.playerSongPaths))routing.playerSongPaths=playerPaths(routing.playerSongPaths);
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS});
+ global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,isStoreOnly,playerPaths});
 })(window);
