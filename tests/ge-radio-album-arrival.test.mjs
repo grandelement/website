@@ -6,10 +6,13 @@ import puppeteer from 'puppeteer-core';
 const base='http://127.0.0.1:8765';
 const manifest=JSON.parse(readFileSync('radio/manifest.json','utf8')).files;
 const tracks=manifest.filter(p=>p.startsWith('ge-music/music/'));
-const aether=tracks.filter(p=>p.includes(' - Aether/'));
-assert(aether.length>=3&&aether[0].includes('The Journey I.mp3'));
 const routing={window:{}};
 runInNewContext(readFileSync('config/music-routing.js','utf8'),routing);
+const approved=JSON.parse(readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
+const aether=Array.from(routing.window.GEMusicRouting.albumPaths('Aether',tracks.slice().sort(),approved));
+assert.equal(aether.length,10,'Official Aether master recordings only');
+assert(aether[0].endsWith('Aether_01-The Journey.mp3'));
+assert(aether.every(p=>! /The Journey (I|II|III)\.mp3$/.test(p)));
 for(const [slug,name] of Object.entries(routing.window.GEMusicRouting.albumLinks)){
  const result=await fetch(base+'/'+slug+'/');
  assert.equal(result.status,200,slug+' entrypoint');
@@ -99,6 +102,8 @@ try{
       hidden:!document.querySelector('#gate').classList.contains('done')};
    });
    assert.equal(prep.selected,'Aether');
+   const actualQueue=await page.evaluate(()=>[...document.querySelector('#site').contentWindow.document.querySelectorAll('#gePlaylistQuickSongs [data-ge-radio-song-path]')].map(b=>b.dataset.geRadioSongPath));
+   assert.deepEqual(actualQueue,aether,label+' exact published album queue');
    assert(decodeURIComponent(prep.source).includes(aether[0]),label+' prepares first actual album recording');
    if(prep.hidden)assert.equal(prep.paused,true,'Do not start before the reveal');
    await page.waitForFunction(()=>document.querySelector('#gate')?.classList.contains('done'),{timeout:45000});

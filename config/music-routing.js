@@ -21,6 +21,15 @@
  function albumOf(path){
   return (String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
  }
+ // A public album is the Back Room PLAYER selection in catalog order,
+ // not every working recording in the album's storage folder.
+ function albumPaths(name,orderedCatalog,approvedPaths){
+  if(!Array.isArray(orderedCatalog)||!approvedPaths)return null;
+  const approved=new Set(approvedPaths);
+  const album=String(name||'').trim().toLowerCase();
+  return [...new Set(orderedCatalog.filter(path=>typeof path==='string'&&AUDIO.test(path)&&
+    approved.has(path)&&albumOf(path).toLowerCase()===album))];
+ }
  function entries(registry){
   return Array.isArray(registry)?registry:Array.isArray(registry?.playlists)?registry.playlists:[];
  }
@@ -56,5 +65,5 @@
   }
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS});
+ global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS});
 })(window);

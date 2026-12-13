@@ -340,7 +340,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 
-<script src="../config/music-routing.js?v=20261203-album-links"></script>
+<script src="../config/music-routing.js?v=20261213-approved-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"></head>
 <body class="ge-radio-initializing">
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
@@ -1976,6 +1976,7 @@ async function loadFrozenAutoSongs(){
     try{
       const cached=JSON.parse(localStorage.getItem(GE_PUBLIC_PLAYER_CACHE)||'null');
       applyPublicPlayerProfile(cached?.profile||{},cached?.paths||[]);
+      if(Array.isArray(cached?.playerPaths))configuredPlayerSongs=new Set(cached.playerPaths.filter(p=>typeof p==='string'&&GE_MUSIC_SONG_ROOT.test(p)));
     }catch(_e){}
     return approvedAutoReady;
   }
@@ -2038,7 +2039,7 @@ async function loadFrozenAutoSongs(){
     }
     configuredPlayerSongs=playerPaths?new Set(playerPaths.filter(p=>typeof p==='string'&&GE_MUSIC_SONG_ROOT.test(p))):null;
     if(configuredPlayerSongs!==null)window.GEPublicPlayerApprovedPaths=[...configuredPlayerSongs];
-    try{localStorage.setItem(GE_PUBLIC_PLAYER_CACHE,JSON.stringify({profile:publicPlayerProfile,paths:[...publicPlayerPlaylistPaths]}))}catch(_e){}
+    try{localStorage.setItem(GE_PUBLIC_PLAYER_CACHE,JSON.stringify({profile:publicPlayerProfile,paths:[...publicPlayerPlaylistPaths],playerPaths:configuredPlayerSongs===null?null:[...configuredPlayerSongs]}))}catch(_e){}
     return true;
   }catch(error){
     approvedAutoPaths=new Set();approvedAutoReady=false;
@@ -4585,7 +4586,11 @@ window.GEStartSharedAlbum=function(){
   // Invoke synchronously so a user retry retains Safari's actual gesture.
   const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name);
   geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).then(ok=>{
-   if(!ok&&!state.live&&!geInlineMusicActive)setStatus('Tap PLAYER to listen to '+shared.name+'.');
+   if(!ok&&!state.live&&!state.livePreparing){
+    const transport=engine.GEGetMusicTransport?.();
+    if(transport?.paused){geInlineMusicPaused=true;geInlineMusicActive=false;syncMainTransport();}
+    if(!window.GEGate?.isExpiredLocked?.())setStatus('Tap PLAYER to listen to '+shared.name+'.');
+   }
    return ok;
   }).finally(()=>{geSharedAlbumStarting=null;});
   return geSharedAlbumStarting;
@@ -4659,11 +4664,9 @@ function geReadSharedSelection(){
   if(new Set(paths).size!==paths.length)
    return {error:'Duplicate shared song identifiers. Playlist was not loaded.'};
  }else{
-  paths=state.catalog.map(canonicalSongPath).filter(path=>{
-   const folder=path.split('/')[2]||'';
-   return folder.replace(/^Grand Element - (?:\d{4} - )?/,'').toLowerCase()===albumName.toLowerCase();
-  });
-  if(!paths.length)return {error:'Shared album not found in this catalog.'};
+  paths=window.GEMusicRouting?.albumPaths(albumName,state.catalog.map(canonicalSongPath),configuredPlayerSongs);
+  if(!paths)return {error:'Album selection unavailable. Reconnect and reopen this album.'};
+  if(!paths.length)return {error:'No approved recordings for this album are available.'};
  }
  const start=matchingStartSong(),startPath=canonicalSongPath(start);
  const name=String(params.get('name')||albumName||'Shared playlist').trim().slice(0,80);
@@ -10589,7 +10592,7 @@ gateTestBtn?.addEventListener('click',()=>{
   }
   geSharedAlbumBootReady=true;
   if(geIncomingShare?.kind==='album'&&geIncomingShare.paths?.length)geFinishSharedAlbumPreparation();
-  else if(qrArrival)window.GEQRIntroAudioReady=true;
+  else if(qrArrival){geSharedAlbumArrivalPending=false;window.GEQRIntroAudioReady=true;}
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!geIncomingShare?.paths?.length&&!geIncomingShare?.error){
     setStatus(state.catalog.length
       ?(qrArrival?'Radio ready. Tap PLAYER or RADIO after the introduction.':

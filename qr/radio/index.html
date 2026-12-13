@@ -144,7 +144,7 @@ html,body{
 <button id="soundHint" type="button" hidden>OPEN RADIO DIRECTLY</button>
 
 <script src="../../ge-vault-client.js"></script>
-<script src="../../config/music-routing.js?v=20261203-album-links"></script>
+<script src="../../config/music-routing.js?v=20261213-approved-albums"></script>
 
 <script>
 (function(){
@@ -238,8 +238,19 @@ function finish(){
   if(meterRAF)cancelAnimationFrame(meterRAF);
   if(meter){meter.textContent+=' · DONE';setTimeout(()=>meter.remove(),1500);}
 }
+// On iPhone, a real tap on the existing introduction can start the prepared
+// album synchronously. The normal untapped flight still attempts autoplay at reveal.
+function enterPreparedAlbum(event){
+ if(!sharedAlbum||!siteReady||finished||!event.isTrusted)return;
+ if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+ event.preventDefault();
+ gate.getAnimations?.().forEach(animation=>animation.cancel());
+ finish();
+}
+gate.addEventListener('click',enterPreparedAlbum);
+gate.addEventListener('keydown',enterPreparedAlbum);
 function fadeToRadio(){
-  if(fadeStarted||!siteReady)return;
+  if(fadeStarted||!siteReady||finished)return;
   fadeStarted=true;
   if(gate.animate){
     const a=gate.animate([{opacity:1},{opacity:0}],{duration:FADE_TIME,easing:'ease-in-out',fill:'forwards'});
@@ -262,6 +273,7 @@ site.addEventListener('load',()=>{
       try{if(!site.contentWindow.GEQRIntroAudioReady)return false;}catch(_e){return false;}
     }
     siteReady=true;hideHint();
+    if(sharedAlbum)gate.setAttribute('aria-label','Open '+sharedAlbum.name+' and play');
     if(moonFinished)fadeToRadio();
     return true;
   }
@@ -337,6 +349,7 @@ function animateScene(){
   },MOON_APPROACH_START+140);
   moonMotion.onfinish=()=>{
     moonFinished=true;
+    if(finished)return;
     // The original QR starts loading here. New album arrivals already
     // prepare behind the flight; both retain the direct-open fallback.
     loadRadio();
