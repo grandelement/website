@@ -31,6 +31,13 @@ try{
    await page.evaluate(()=>document.body.classList.remove('hud-hidden'));
    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#offlineLaunchBtn')).opacity)>.99,{timeout:5000});
    console.log('PASS '+width+'px: all painted dock controls, including OFFLINE READY, follow the HUD fade');
+   const bg=await page.evaluate(()=>{
+    const option=document.querySelector('#geBgQuickOptions'),off=document.querySelector('#bgOff');
+    const initial=option.dataset.backgroundEnabled;option.click();const opened=option.dataset.backgroundEnabled;
+    off.click();const toggled=option.dataset.backgroundEnabled;
+    off.click();option.click();return {initial,opened,toggled,restored:option.dataset.backgroundEnabled};
+   });
+   assert(bg.initial===bg.opened&&bg.toggled!==bg.initial&&bg.restored===bg.initial,'Background indicator follows background visibility, not menu expansion: '+JSON.stringify(bg));
    // An open quick song selector holds the same HUD as MUSIC.
    await page.evaluate(()=>{window.GEHUD.show();document.querySelector('#titleBtn').click();});
    await page.waitForFunction(()=>!document.querySelector('#geQuickSongPanel').hidden);
@@ -62,13 +69,13 @@ try{
       delta:Math.max(...b.map(v=>v.y))-Math.min(...b.map(v=>v.y)),
       inside:b.every(v=>v.l>=-1&&v.r<=innerWidth+1),toolbarHits:toolbar.map(hit),
       countHidden:getComputedStyle(one('.checkedCount')).display==='none',
-      sun:box(sun),footerCenter:box(one('.selectionBar')).x,sunHit:hit(sun),sunVisible:sun.getBoundingClientRect().width>35,
+      sun:box(sun),sunHit:hit(sun),sunVisible:sun.getBoundingClientRect().width>35,
       offline:box(offline),offlineHit:hit(offline),offlineVisible:getComputedStyle(offline).display!=='none'};
    });
    assert.equal(ui.title,'Fire');assert.equal(ui.tab,'SONGS');
    assert(ui.delta<=3&&ui.inside&&ui.toolbarHits.every(Boolean),'Search/SAVE/LOAD/DELETE must be same row, tappable: '+JSON.stringify(ui));
    assert(ui.countHidden&&ui.sunVisible&&ui.sunHit,'Mini Sun must replace count and receive taps');
-   assert(Math.abs(ui.sun.x-ui.footerCenter)<=2,'Sun must be exactly centered: '+JSON.stringify(ui));
+   assert(Math.abs(ui.sun.x-width/2)<=2,'Mini Sun must be horizontally centered in album detail: '+JSON.stringify(ui.sun));
    assert(ui.offlineVisible&&ui.offlineHit,'OFFLINE must be available even when locked');
    await page.touchscreen.tap(ui.sun.x,ui.sun.y);
    await page.waitForFunction(()=>window.GEMusicV5?.state()?.open===false,{timeout:3000});
@@ -111,6 +118,14 @@ try{
      'Pinch back must restore the full compact album view: '+JSON.stringify(zoom));
    await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Fire"]').click());
    await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Fire');
+   await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
+   await page.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.window.geSimpleSongBrowser'));
+   const footerGeometry=await page.evaluate(()=>{
+    const root=document.querySelector('#geMusicV5Host').shadowRoot;
+    const footer=root.querySelector('.selectionBar'),sun=root.querySelector('.gePlayerSunReturn').getBoundingClientRect();
+    return {display:getComputedStyle(footer).display,x:sun.left+sun.width/2,width:innerWidth};
+   });
+   assert(footerGeometry.display==='grid'&&Math.abs(footerGeometry.x-footerGeometry.width/2)<=2,'SONGS Blue Sun must be horizontally centered: '+JSON.stringify(footerGeometry));
    const pos=await page.evaluate(()=>{
     const r=document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geOfflineDockToggle').getBoundingClientRect();
     return {x:r.x+r.width/2,y:r.y+r.height/2};
@@ -131,7 +146,8 @@ try{
      const at=root.elementFromPoint(box.left+box.width/2,box.top+box.height/2);
      return at===control||control.contains(at);
     });
-    return {offline:!!workspace&&getComputedStyle(workspace).display!=='none',
+    const playerChoices=[...choices.querySelectorAll('.geOfflinePlayerChoices button')].map(b=>({label:b.textContent,pressed:b.getAttribute('aria-pressed'),top:b.getBoundingClientRect().top}));
+    return {playerChoices,offline:!!workspace&&getComputedStyle(workspace).display!=='none',
      choices:!!choices&&!choices.hidden,footer:end.height>0,
      dockBeforeFooter:dock.top>=0&&dock.bottom<=end.top+3,
      optionsInFlow:options.top>=bar.bottom-2&&options.bottom<=dock.bottom+2,
@@ -144,6 +160,20 @@ try{
    assert(after.dockBeforeFooter&&after.optionsInFlow&&after.optionsInViewport&&after.actionsCount===4&&after.tappable,
      'All four OFFLINE actions must be below dock, above PLAY and touchable inside phone viewport: '+JSON.stringify(after));
    assert.equal(after.url,before,'OFFLINE must not redirect');
+   assert.deepEqual(after.playerChoices.map(b=>[b.label,b.pressed]),[['FULL PLAYER','true'],['LITE PLAYER','false']]);
+   assert(after.playerChoices[0].top<after.playerChoices[1].top,'FULL PLAYER above LITE PLAYER');
+   const choiceTest=await page.evaluate(()=>{
+    const root=document.querySelector('#geMusicV5Host').shadowRoot;
+    const full=root.querySelector('.geOfflineFullPlayer'),lite=root.querySelector('.geOfflineLitePlayer');
+    const header=root.querySelector('.geLiteShortcut'),rect=header.getBoundingClientRect();
+    const before=location.href;
+    lite.click();
+    const chosen=lite.getAttribute('aria-pressed')==='true'&&full.getAttribute('aria-pressed')==='false';
+    const remembered=window.GEOfflineDownloads.playerMode()==='lite';
+    full.click();
+    return {chosen,remembered,restored:full.getAttribute('aria-pressed')==='true'&&lite.getAttribute('aria-pressed')==='false',unchanged:location.href===before&&!root.querySelector('.geOfflineChoices').hidden,headerVisible:rect.width>0&&rect.left>=0&&rect.right<=innerWidth+1};
+   });
+   assert(Object.values(choiceTest).every(Boolean),'OFFLINE mode choices do not navigate; LITE header stays visible: '+JSON.stringify(choiceTest));
    console.log('PASS '+width+'px: connected fit albums, pinch closeup, no Singles, mini OFFLINE dock and playable footer');
   }finally{await page.close()}
  }

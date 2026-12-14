@@ -792,9 +792,4 @@ html.ge-radio-ui body[data-ge-shuffle-style="classic"] .ge-planets-orbit .ge-alb
    never paint across the song rows. Open upward on portrait touch screens. */
 html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #gePlaylistQuick:has(#gePlaylistQuickSongs:not([hidden])){z-index:80!important;}
 html.ge-radio-ui body.view-player #gePlaylistQuickSongs{background:#071c2e!important;}
-@media (orientation:portrait) and (pointer:coarse){
- html.ge-radio-ui body.view-player #gePlaylistQuickSongs{
-  top:auto!important;bottom:calc(100% + 4px)!important;
-  max-height:min(48dvh,var(--ge-playlist-room,42dvh),420px)!important;
- }
-}
+

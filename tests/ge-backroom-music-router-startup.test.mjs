@@ -53,7 +53,17 @@ const html=await readFile(new URL('../backroom/index.html',import.meta.url),'utf
 const manifest=JSON.parse(await readFile(new URL('../radio/manifest.json',import.meta.url),'utf8'));
 assert.equal((html.match(/id="brRouteRefresh"/g)||[]).length,1);
 assert.doesNotMatch(html,/id="brRouteRebuild"|id="brRouteRefreshSection"/);
-assert.ok(html.indexOf('id="brRouteRefresh"')>html.indexOf('id="brRouteSongSection"')&&html.indexOf('id="brRouteRefresh"')<html.indexOf('id="brRouteMatrix"'));
+const header=html.match(/<div class="brHeaderRow">[\s\S]*?<\/header>/)[0];
+assert.match(header,/<button[^>]+id="brRouteRefresh"[^>]*>UPDATE<\/button>/);
+assert.doesNotMatch(html.slice(html.indexOf('id="brRouteSongSection"'),html.indexOf('id="brRouteAppearanceSection"')),/id="brRouteRefresh"/);
+assert.match(html,/if\(catalogUpdate\)headerRow\.append\(catalogUpdate\);\s*if\(topSave\)headerRow\.append\(topSave\);/);
+assert.doesNotMatch(html,/catalogUpdate\.hidden\s*=/);
+assert.doesNotMatch(header,/<button[^>]+id="brRouteRefresh"[^>]*\bhidden\b/);
+assert.match(html,/if\(id==='brRouteStatus'\)header\.append\(slot\)/);
+const saveCenter=await readFile(new URL('../backroom/save-center.js',import.meta.url),'utf8');
+assert.doesNotMatch(saveCenter,/button\.hidden\s*=/);
+assert.doesNotMatch(saveCenter,/current==='radio'&&window\.GE_BACKROOM_RADIO_SECTION\?\.\(\)==='advanced'\)\{show\(/);
+assert.match(saveCenter,/return trigger\('brRouteSave','MUSIC CATALOG ROUTING','GITHUB','brRouteStatus'\)/);
 assert.match(router,/ownerApi\('POST',\{action:'rebuild_manifest'\}\)/);
 assert.match(router,/readManifest\(result.commit\|\|'main',false,Number\(result.count\)\)/);
 assert.match(router,/if\(await load\(true,manifest\)&&serverReady\)/);
@@ -67,3 +77,16 @@ assert.deepEqual(readCues(manifest,source).map(c=>c.start_ms),[0,347250,653250])
 assert.deepEqual(readCues(manifest,'missing.mp3'),[]);
 assert.deepEqual(readCues({cueTracks:{[source]:[{title:'I',start_ms:0},{title:'II',start_ms:0}]}},source),[]);
 console.log('PASS: one catalog refresh, GitHub revision readback, preserved dirty settings, and verified Journey cue markers');
+
+const views=html.match(/<nav id="brRouteViews"[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...views.matchAll(/data-route-view="([^"]+)"/g)].map(x=>x[1]),['radio','player','store','storeAlbums']);
+const songs=html.slice(html.indexOf('id="brRouteSongSection"'),html.indexOf('id="brRouteAppearanceSection"'));
+const live=html.slice(html.indexOf('id="brRouteAdvancedSection"'),html.indexOf('id="brGeneralPublicAccess"'));
+assert.doesNotMatch(songs,/id="brCatalogLiveRadio"/);
+assert.match(live,/id="brCatalogLiveRadio"/);
+assert.doesNotMatch(live,/id="brRouteRadioAux"|id="brRoutePlaylistRadio"/);
+assert.ok(songs.indexOf('id="brRoutePlaylistLoad"')<songs.indexOf('id="brRouteSearch"'));
+assert.ok(songs.indexOf('id="brRoutePlaylistSave"')<songs.indexOf('id="brRouteSearch"'));
+assert.match(router,/routingCheckbox\('frontAlbums',\[album\]/);
+assert.match(router,/routingCheckbox\('storeAlbums',\[album\]/);
+assert.match(router,/GE_BACKROOM_SAVE_CATALOG_PLAYLIST/);

@@ -41,6 +41,30 @@ try{
   };
  });
  assert((await inspect()).albums,'MUSIC must open in ALBUMS cover view');
+ // Check the rendered original stack at phone, landscape, tablet and desktop
+ // dimensions. Use the actual computed padding so iOS safe-area insets are
+ // accounted for when this test runs on a device with nonzero insets.
+ for(const viewport of [{width:320,height:568,isMobile:true,hasTouch:true},{width:390,height:844,isMobile:true,hasTouch:true},{width:844,height:390,isMobile:true,hasTouch:true},{width:768,height:1024,isMobile:true,hasTouch:true},{width:1440,height:900,isMobile:false,hasTouch:false}]){
+  await page.setViewport({...viewport,deviceScaleFactor:2});
+  await new Promise(resolve=>setTimeout(resolve,150));
+  const fit=await page.evaluate(()=>{
+   const root=document.querySelector('#geMusicV5Host').shadowRoot;
+   const universe=root.querySelector('.geStandaloneAlbumUniverse');
+   const board=universe.querySelector('.geUniverseAlbums');
+   const items=[...board.querySelectorAll('.geUniverseAlbum')],r=board.getBoundingClientRect(),css=getComputedStyle(board);
+   const p={top:parseFloat(css.paddingTop)||0,bottom:parseFloat(css.paddingBottom)||0,left:parseFloat(css.paddingLeft)||0,right:parseFloat(css.paddingRight)||0};
+   const boxes=items.map(item=>item.getBoundingClientRect());
+   return {mode:universe.dataset.mode,count:items.length,top:p.top,bottom:p.bottom,
+    inside:boxes.every(x=>x.top>=r.top+p.top-1&&x.bottom<=r.bottom-p.bottom+1&&x.left>=r.left+p.left-1&&x.right<=r.right-p.right+1),
+    round:boxes.every(x=>Math.abs(x.width-x.height)<1),first:boxes[0]?.top,last:boxes.at(-1)?.bottom,viewport:r.height};
+  });
+  assert(fit.count>2&&fit.inside,'Every album must fit within the visible safe area: '+JSON.stringify({viewport,fit}));
+  const navigationOnly=await page.evaluate(()=>[...document.querySelector('#geMusicV5Host').shadowRoot.querySelectorAll('.geUniverseAlbum')].every(item=>!item.classList.contains('geAlbumAllSelected')&&item.getAttribute('aria-label')==='Open '+item.dataset.album+' album'));
+  assert(navigationOnly,'Home planets must not display song selection highlights');
+  if(fit.mode!=='squares')assert(fit.round&&fit.top>=12&&fit.bottom>=12,'Round planets need clearance at both ends');
+ }
+ await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await new Promise(resolve=>setTimeout(resolve,150));
  // AETHER uses the same full-album browser as Fire and every other album.
  // Respect the owner’s current published PLAYER selection, including the
  // newly uploaded complete Journey master. Do not silently drop approved tracks.
@@ -63,8 +87,35 @@ try{
  });
  assert.deepEqual(aether.songs,expectedAether,'AETHER must display every owner-approved PLAYER recording in album order');
  assert.equal(aether.selected,aether.songs.length,'Opening AETHER checks every track');
+ assert(aether.songs.includes('The Journey'),'The approved complete Journey must be visible');
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailSongs').click());
+ await page.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geSongsAlbumSquare[data-album="Aether"]'));
+ const checked=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot,section=root.querySelector('.geSongsAlbumSquare[data-album="Aether"]'),head=section.querySelector('.albumBrowseHeading');
+  if(head.getAttribute('aria-pressed')==='true')head.click();
+  head.click();
+  return [...section.querySelectorAll('.song')].every(row=>row.classList.contains('selectedSong'));
+ });
+ assert(checked,'Aether heading must select every published song');
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.albumDetailBack').click());
+ const shadows=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot;
+  return [...root.querySelectorAll('.geUniverseAlbum')].map(item=>({album:item.dataset.album,shadow:getComputedStyle(item).boxShadow,selected:item.classList.contains('geAlbumAllSelected')}));
+ });
+ assert(shadows.length>2&&shadows.every(item=>!item.selected&&item.shadow===shadows[0].shadow),'Selected songs must never add a white halo to any home planet: '+JSON.stringify(shadows));
+ await page.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
  assert.equal(aether.count,aether.songs.length,'Only AETHER is selected');
  assert(aether.playReady,'PLAY is ready without a second selection step');
+ // Standard portrait album must show every approved song without scrolling.
+ const aetherFit=await page.evaluate(()=>{
+  const root=document.querySelector('#geMusicV5Host').shadowRoot,list=root.querySelector('.scroll');
+  list.scrollTop=0;
+  const bounds=list.getBoundingClientRect(),rows=[...list.querySelectorAll(':scope > .song')],last=rows.at(-1)?.getBoundingClientRect();
+  return {fitted:list.classList.contains('geFitAlbumSongs'),count:rows.length,lastVisible:!!last&&last.bottom<=bounds.bottom+1,
+   scrollHeight:list.scrollHeight,clientHeight:list.clientHeight,rowHeights:rows.map(row=>row.getBoundingClientRect().height)};
+ });
+ assert(aetherFit.fitted&&aetherFit.count===expectedAether.length&&aetherFit.lastVisible,'All Aether titles should fit at the standard phone size: '+JSON.stringify(aetherFit));
+ assert(aetherFit.rowHeights.every(height=>height>=35),'Song targets must not collapse');
  const aetherScroll=await page.evaluate(()=>{
   const root=document.querySelector('#geMusicV5Host').shadowRoot;
   const list=root.querySelector('.scroll'),rows=[...list.querySelectorAll('.song')];

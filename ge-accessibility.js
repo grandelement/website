@@ -268,11 +268,7 @@ function createUI(){
  for(const [id,name] of Object.entries(names)){
   const opt=A.createElement('option');opt.value=id;opt.textContent=name;opt.lang=id;combo.append(opt);
  }
- const close=(event)=>{
-  if(dialog.hidden)return;
-  // Give the existing Radio transport the real activation before hiding
-  // the dialog. Never start a second player or synthesize a user gesture.
-  if(radio&&!preview&&event?.isTrusted===true)window.GERadioLanguageDismissed?.(event);
+ const close=()=>{
   dialog.hidden=true;globe.setAttribute('aria-expanded','false');A.body.classList.remove('ge-language-open');
   try{localStorage.setItem(declinedKey,'1')}catch(_e){}
   const restore=lastFocus?.isConnected?lastFocus:find('#geLanguagePreference');
@@ -288,13 +284,13 @@ function createUI(){
   redraw();
   combo.focus();
  };
- globe.addEventListener('click',event=>dialog.hidden?open():close(event));
+ globe.addEventListener('click',()=>dialog.hidden?open():close());
  find('#geLangClose').addEventListener('click',close);
- find('#geLangSave').addEventListener('click',event=>{close(event);applyLanguage(combo.value,true)});
- find('#geLangKeep').addEventListener('click',event=>{close(event);applyLanguage('en',true)});
- dialog.addEventListener('click',e=>{if(e.target===dialog)close(e)});
+ find('#geLangSave').addEventListener('click',()=>{applyLanguage(combo.value,true);close()});
+ find('#geLangKeep').addEventListener('click',()=>{applyLanguage('en',true);close()});
+ dialog.addEventListener('mousedown',e=>{if(e.target===dialog)close()});
  dialog.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){e.preventDefault();close(e);return;}
+  if(e.key==='Escape'){e.preventDefault();close();return;}
   if(e.key!=='Tab')return;
   const focusable=[find('#geLangClose'),combo,find('#geLangKeep'),find('#geLangSave')];
   const idx=focusable.indexOf(A.activeElement);
@@ -311,30 +307,25 @@ function createUI(){
  window.GE_LANGUAGE={get:()=>lang,set:value=>applyLanguage(value,true),open:()=>open()};
  return open;
 }
-async function suggestedLanguage(){
- const browser=Array.isArray(navigator.languages)&&navigator.languages.length?navigator.languages:[navigator.language];
- const preferred=code(browser[0]);
- // Optional same-origin Cloudflare hint. A 404 or other host simply uses the
- // browser preferences. Never retain or print the IP value returned by trace.
- let country='';
- try{
-  const ctrl=new AbortController();
-  const timeout=setTimeout(()=>ctrl.abort(),1400);
-  try{
-   const r=await fetch(new URL('/cdn-cgi/trace',location.origin).href,{cache:'no-store',signal:ctrl.signal});
-   if(r.ok && /text\/plain/i.test(r.headers.get('content-type')||'')){
-    const value=(await r.text()).match(/^loc=([A-Z]{2})$/m);
-    if(value)country=value[1];
-   }
-  }finally{clearTimeout(timeout);}
- }catch(_e){}
- const countries={NL:'nl',DE:'de',AT:'de',FR:'fr',ES:'es',MX:'es',AR:'es',CO:'es',CL:'es',PE:'es',BR:'pt',PT:'pt'};
- // Browser setting takes precedence over region; a country alone does not
- // imply the visitor's language, so always ask before switching.
- const regional=countries[country]||'';
- // On a first visit outside the US, ask once even if English is preferred.
- // Browser language takes priority. The visitor must confirm a choice.
- return (preferred&&preferred!=='en'?preferred:regional)||(country&&country!=='US'?'en':'');
+// Entry mode is distinct from the offline download preference. Keep language
+// settings manually available in ABOUT, but never interrupt first use with a language question.
+function choosePlayerOnArrival(){
+ if(preview||cinematicArrival||window.parent!==window||navigator.onLine===false||A.documentElement.dataset.geOfflineBoot==='1')return;
+ let current;try{current=new URL(location.href);if(current.searchParams.get('ge_player')==='full'||current.searchParams.has('ge_offline')||current.searchParams.has('ge_offline_load')||localStorage.getItem('GE_RADIO_ENTRY_MODE_V1'))return;}catch(_e){return;}
+ const chooser=A.createElement('dialog');chooser.className='ge-player-choice ge-language-panel';chooser.setAttribute('aria-labelledby','gePlayerChoiceTitle');
+ chooser.innerHTML='<h2 id="gePlayerChoiceTitle">Choose your player</h2><p>Listen to Grand Element Radio.</p><div class="ge-player-choice-actions"><button type="button" data-mode="full"><strong>FULL</strong><small>All effects and features</small></button><button type="button" data-mode="lite"><strong>LITE</strong><small>Music with less data</small></button></div>';
+ A.body.append(chooser);
+ function choose(mode){
+  try{localStorage.setItem('GE_RADIO_ENTRY_MODE_V1',mode);}catch(_e){}
+  chooser.close();chooser.remove();
+  const target=new URL(radio?'./':'./radio/',location.href);
+  if(mode==='lite'){target.pathname=target.pathname.replace(/\/?$/,'/')+'offline-lite.html';location.assign(target.href);return;}
+  target.searchParams.set('ge_player','full');
+  if(radio){const live=find('#liveBtn');if(live?.getAttribute('aria-pressed')!=='true')live?.click();}else location.assign(target.href);
+ }
+ chooser.querySelectorAll('button[data-mode]').forEach(button=>button.addEventListener('click',()=>choose(button.dataset.mode)));
+ chooser.addEventListener('cancel',e=>{e.preventDefault();choose('full')});
+ chooser.showModal();
 }
 let lastFitViewportKey='',lastFittedSun=0,lastFittedIam=0;
 function fitViewport(){
@@ -466,19 +457,7 @@ function start(){
   }
   fit();setTimeout(fit,300);setTimeout(fit,1600);
  }
- let prior=false;try{prior=!!localStorage.getItem(localeKey)||!!localStorage.getItem(declinedKey);}catch(_e){}
- let resetLanguage=false;
- try{const url=new URL(location.href);resetLanguage=radio&&url.searchParams.get('ge_reset_language')==='1';
-  if(resetLanguage){url.searchParams.delete('ge_reset_language');history.replaceState(history.state,'',url.href);}
- }catch(_e){}
- if(!prior&&!cinematicArrival)void suggestedLanguage().then(preferred=>{
-  if(resetLanguage&&!preferred)preferred='en';
-  // Don't interrupt the visitor's interaction or a currently open dialog.
-  if(preferred && dialog?.hidden && !A.hidden){
-   try{if(localStorage.getItem(localeKey)||localStorage.getItem(declinedKey))return;}catch(_e){}
-   open(preferred);
-  }
- });
+ choosePlayerOnArrival();
 }
 if(A.readyState==='loading')A.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

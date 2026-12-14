@@ -9,6 +9,18 @@ for(const c of [[1,0,0,0,100,"return"],[2,0,0,0,100,"controls"],[2,90,2,0,200,"n
 const cycle=html.match(/window\.GECycleSunEffect=\(direction=1\)=>\{[\s\S]*?\n  \};/)?.[0];
 test('EQ effect cycles forward and backward with wraparound',()=>{assert.ok(cycle);const getCycle=Function("let sunEnabledModes=new Set(['spectrum']),sunSpectrumBlend=0;const window={};const initializeSunEnabled=()=>{},recordSunUndo=()=>{},isSpectrumMode=m=>m==='spectrum'||m==='rainbow',changeSunEnabled=(m,on)=>on?sunEnabledModes.add(m):sunEnabledModes.delete(m),setSunSpectrumBlend=v=>sunSpectrumBlend=v,modeLabel=m=>m;"+cycle+";return window.GECycleSunEffect")();for(const expected of ["Spectrum — Rainbow","aurora","glow","waterfall","Spectrum — Water"])assert.equal(getCycle(1),expected);for(const expected of ["waterfall","glow","aurora","Spectrum — Rainbow","Spectrum — Water"])assert.equal(getCycle(-1),expected);});
 
+test('second tap instantly reveals HUD without stopping returning Sun',()=>{
+ const start=html.indexOf('    if(sunReturning){\n      // A second single tap');
+ const finish=html.indexOf('\n    if(!body.classList.contains',start);
+ assert.ok(start>=0&&finish>start);
+ const branch=html.slice(start,finish);
+ const tokens=new Set();let cancelled=0,fade='';
+ const run=Function('body','cancelAnimationFrame','HUD_FADE_MS','let sunReturning=true,hudRevealFrame=7,lastActivity=0;'+branch);
+ run({style:{setProperty:(k,v)=>{fade=v}},classList:{add:x=>tokens.add(x)}},()=>cancelled++,2000);
+ assert.ok(tokens.has('hud-revealing'));assert.equal(cancelled,1);assert.equal(fade,'0ms');
+ assert.doesNotMatch(branch,/stopSunMotion|revealHUD\(|setSunBox|syncHiddenSunEffects/);
+ assert.match(html,/if\(g.returning\)\{[\s\S]*?classifyGesture\([\s\S]*?==='return'\)window.GEHUD\?\.returnSun\(\)/);
+});
 
 const touchCore=Function('window',fs.readFileSync(new URL('../radio/ge-touch-pause.js',import.meta.url),'utf8')+';return window.GETouchPause')({});
 function touchHarness(){
@@ -27,4 +39,4 @@ test('two quick two-finger taps pause exactly once and do not open Sun controls'
 test('same gesture works in MUSIC document and shares pair state',()=>{const h=touchHarness();h.tap(h.doc);h.clock(100);h.tap(h.frame);assert.deepEqual(h.counts(),[1,0]);h.clock(600);h.tap(h.frame);h.clock(100);h.tap(h.frame);assert.deepEqual(h.counts(),[2,0]);});
 test('ordinary single-finger taps and long-separated two-finger taps do not pause',()=>{const h=touchHarness();h.tap();h.clock(600);h.tap();const a=h.p(1);h.doc.emit('touchstart',[a]);assert.equal(h.doc.emit('touchend',[],[a]).defaultPrevented,false);h.tap();h.clock(600);assert.deepEqual(h.counts(),[0,0]);});
 test('pinch, swipe, long hold, third finger and cancellation do not pause',()=>{for(const kind of ['pinch','swipe','hold','third','cancel']){const h=touchHarness();h.tap();h.clock(30);let a=h.p(1),b=h.p(2,50);h.doc.emit('touchstart',[a,b]);if(kind==='pinch'){b=h.p(2,85);h.doc.emit('touchmove',[a,b]);}if(kind==='swipe'){a=h.p(1,60);b=h.p(2,110);h.doc.emit('touchmove',[a,b]);}if(kind==='hold')h.clock(700);if(kind==='third')h.doc.emit('touchstart',[a,b,h.p(3,100)]);if(kind==='cancel')h.doc.emit('touchcancel');else h.doc.emit('touchend',[],[a,b]);h.clock(600);assert.deepEqual(h.counts(),[0,0]);}});
-test('Radio and Lite route pause through their existing native transports',()=>{assert.match(html,/function requestActiveMusicPause\(\)\{[\s\S]*?requestUserPause\(\);[\s\S]*?geInlineMusicSend\('pause'\)/);assert.match(html,/GERadioTouchPause\?\.bind\(geInlineMusicFrame\.contentDocument\)/);assert.match(html,/touchPause\.deferSingle\(e,\(\)=>action\(kind\)\)/);const lite=fs.readFileSync(new URL('../radio/lite.html',import.meta.url),'utf8');assert.match(lite,/create\(\{pause:pauseMusic\}\)/);assert.match(lite,/pauseStamp===pauseEpoch/);});
+test('Radio and Lite route pause through their existing native transports',()=>{assert.match(html,/function requestActiveMusicPause\(\)\{[\s\S]*?requestUserPause\(\);[\s\S]*?geInlineMusicSend\('pause'\)/);assert.match(html,/GERadioTouchPause\?\.bind\(geInlineMusicFrame\.contentDocument\)/);assert.match(html,/touchPause\.deferSingle\(e,\(\)=>action\(kind\)\)/);const lite=fs.readFileSync(new URL('../radio/offline-lite.html',import.meta.url),'utf8');assert.match(lite,/create\(\{pause:pauseMusic\}\)/);assert.match(lite,/pauseStamp===pauseEpoch/);});

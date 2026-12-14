@@ -120,15 +120,28 @@ assert.equal(registry.albumLink('__proto__'),null);
 assert.match(qr,/planet.src=new URL/);
 assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
 
-assert.match(qr,/if\(sharedAlbum\)startAlbumAudio\(\);/);
-assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|albumAttempted\)return;/);
+assert.match(qr,/if\(siteReady\)\{hideHint\(\);startAlbumAudio\(userGesture\);\}/);
+assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|!siteReady\|\|albumAttempted\)return;/);
 assert.match(qr,/albumAttempted=true;[\s\S]*?hideHint\(\);/);
-assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
+assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\{userGesture\}\)\)/);
 assert.doesNotMatch(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
 assert.match(qr,/if\(!w\?\.GEStartSharedAlbum\)\{location.replace\(directRadioURL\(\)\);return;\}/);
 assert.match(html,/setStatus\('Tap PLAYER to listen to '\+shared.name\+'\.'\)/);
 assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
 const preview=fs.readFileSync('radio/preview-lab.html','utf8');
 assert.match(preview,/window.GEPrepareLibraryQueue=function/);
-assert.match(preview,/if\(!prepared\)\{[\s\S]*?audio.src=requestedURL/);
+assert.match(preview,/if\(!prepared&&!sameCueMaster\)\{[\s\S]*?audio.src=requestedURL/);
 assert.match(preview,/window.GEStartLibraryQueue=function/);
+
+// Delayed album readiness must not freeze the final animation frame.
+const arrivalSource=qr.slice(qr.indexOf('let albumAttempted=false;'),qr.indexOf('let moonMotion=null'));
+const late=Function(`
+let siteReady=false,finished=false,fadeStarted=false,meterRAF=0,meter=null,attempts=0,animation=null;
+const sharedAlbum={name:'Aether',slug:'aether'},FADE_TIME=1350,cleanArrivalURL='/aether/';
+const hideHint=()=>{},showHint=()=>{},setTimeout=()=>{},directRadioURL=()=>'/radio/?album=Aether';
+const gate={style:{},classList:{add(){}},addEventListener(){},animate(){animation={};return animation;}};
+const site={classList:{add(){}},contentWindow:{GEStartSharedAlbum(){attempts++;return Promise.resolve(true)}}};
+`+arrivalSource+`;return {fadeToRadio,complete:()=>animation.onfinish(),ready:()=>{siteReady=true;startAlbumAudio();},snapshot:()=>({finished,attempts,animated:!!animation})}`)();
+late.fadeToRadio();assert.equal(late.snapshot().animated,true,'album flight fades even if catalog is late');
+late.complete();assert.equal(late.snapshot().finished,true);assert.equal(late.snapshot().attempts,0);
+late.ready();late.ready();assert.equal(late.snapshot().attempts,1,'late readiness starts the album exactly once');

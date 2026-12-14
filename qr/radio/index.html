@@ -18,10 +18,10 @@ html,body{
 }
 #site{
   position:fixed;inset:0;width:100%;height:100%;border:0;background:#000;z-index:0;
-  opacity:1;transform:translate3d(0,0,0);
+  opacity:1;visibility:hidden;transform:translate3d(0,0,0);
   transition:none;backface-visibility:hidden;-webkit-backface-visibility:hidden
 }
-#site.reveal{opacity:1;transform:translate3d(0,0,0) scale(1)}
+#site.reveal{visibility:visible;opacity:1;transform:translate3d(0,0,0) scale(1)}
 
 #gate{
   position:fixed;inset:0;z-index:10;overflow:hidden;background:#000;
@@ -144,7 +144,7 @@ html,body{
 <button id="soundHint" type="button" hidden>OPEN RADIO DIRECTLY</button>
 
 <script src="../../ge-vault-client.js"></script>
-<script src="../../config/music-routing.js?v=20261213-approved-albums"></script>
+<script src="../../config/music-routing.js?v=20261214-cue-master"></script>
 
 <script>
 (function(){
@@ -209,8 +209,8 @@ function loadRadio(){
   radioLoading=true;site.src=sharedAlbum?radioURL.href:'../../radio/?qr=1';
 }
 let albumAttempted=false;
-function startAlbumAudio(){
- if(!sharedAlbum||!finished||albumAttempted)return;
+function startAlbumAudio(userGesture=false){
+ if(!sharedAlbum||!finished||!siteReady||albumAttempted)return;
  albumAttempted=true;
  // The QR owns the introduction only. Once it ends, hand playback and
  // every retry to the existing Radio transport. Never put a second PLAY
@@ -219,15 +219,17 @@ function startAlbumAudio(){
  const w=site.contentWindow;
  if(!w?.GEStartSharedAlbum){location.replace(directRadioURL());return;}
  try{
-  Promise.resolve(w.GEStartSharedAlbum()).catch(()=>{});
+  Promise.resolve(w.GEStartSharedAlbum({userGesture})).catch(()=>{});
  }catch(_){/* Radio owns the retry and its status. */}
 }
-function finish(){
+function finish(userGesture=false){
   if(finished)return;
-  finished=true;
-  if(sharedAlbum)hideHint();
+  finished=true;site.classList.add('reveal');
   gate.style.opacity='0';gate.classList.add('done');
-  if(sharedAlbum)startAlbumAudio();
+  if(sharedAlbum){
+    if(siteReady){hideHint();startAlbumAudio(userGesture);}
+    else showHint('OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY');
+  }
   setTimeout(()=>{
     try{
       if(sharedAlbum)history.replaceState({qrRadioArrival:true,album:sharedAlbum.slug},'',cleanArrivalURL);
@@ -244,21 +246,24 @@ function enterPreparedAlbum(event){
  if(!sharedAlbum||!siteReady||finished||!event.isTrusted)return;
  if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
  event.preventDefault();
- gate.getAnimations?.().forEach(animation=>animation.cancel());
- finish();
+ gate.getAnimations?.({subtree:true}).forEach(animation=>animation.cancel());
+ finish(true);
 }
 gate.addEventListener('click',enterPreparedAlbum);
 gate.addEventListener('keydown',enterPreparedAlbum);
 function fadeToRadio(){
-  if(fadeStarted||!siteReady||finished)return;
-  fadeStarted=true;
+  // The animation must never freeze on its final frame waiting for network/audio.
+  // Reveal the prepared player at the scheduled end; late readiness starts the
+  // selected album independently, never a second animation or player.
+  if(fadeStarted||(!siteReady&&!sharedAlbum)||finished)return;
+  fadeStarted=true;site.classList.add('reveal');
   if(gate.animate){
     const a=gate.animate([{opacity:1},{opacity:0}],{duration:FADE_TIME,easing:'ease-in-out',fill:'forwards'});
-    a.onfinish=finish;
+    a.onfinish=()=>finish();
   }else{
     gate.style.transition='opacity '+FADE_TIME+'ms ease-in-out';
     requestAnimationFrame(()=>gate.style.opacity='0');
-    setTimeout(finish,FADE_TIME);
+    setTimeout(()=>finish(),FADE_TIME);
   }
 }
 let moonMotion=null,moonFinished=false;
@@ -274,14 +279,14 @@ site.addEventListener('load',()=>{
     }
     siteReady=true;hideHint();
     if(sharedAlbum)gate.setAttribute('aria-label','Open '+sharedAlbum.name+' and play');
-    if(moonFinished)fadeToRadio();
+    if(finished)startAlbumAudio();else if(moonFinished)fadeToRadio();
     return true;
   }
   if(revealWhenReady())return;
   if(moonFinished)showHint('OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY');
   const deadline=Date.now()+35000;
   function waitForAlbum(){
-    if(finished||revealWhenReady())return;
+    if(revealWhenReady())return;
     if(Date.now()>=deadline){showHint('OPEN '+sharedAlbum.name.toUpperCase());return;}
     setTimeout(waitForAlbum,100);
   }
@@ -354,7 +359,7 @@ function animateScene(){
     // prepare behind the flight; both retain the direct-open fallback.
     loadRadio();
     if(!siteReady)showHint(sharedAlbum?'OPENING '+sharedAlbum.name.toUpperCase()+' · TAP TO OPEN DIRECTLY':'OPENING RADIO · TAP TO OPEN DIRECTLY');
-    if(siteReady)fadeToRadio();
+    if(sharedAlbum||siteReady)fadeToRadio();
   };
 }
 if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
