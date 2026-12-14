@@ -4416,7 +4416,8 @@ const backroomVaultManagers=(()=>{
       (x.track_title+' '+x.album).toLowerCase().includes(query)&&
       (accessAllMusic||view==='all'||assignedSongPaths.includes(x.track_path)));
     const selectAll=$('brAccessSelectAll');
-    selectAll.disabled=false;selectAll.checked=accessAllMusic;selectAll.indeterminate=false;
+    selectAll.disabled=false;selectAll.checked=accessAllMusic;
+    selectAll.indeterminate=!accessAllMusic&&assignedSongPaths.length>0;
     host.hidden=view==='playlist';host.style.display=view==='playlist'?'none':'';
     $('brAccessOrderSection').open=view==='playlist';
     // Preserve opened albums when checkboxes rebuild the list.

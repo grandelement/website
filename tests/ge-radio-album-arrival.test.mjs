@@ -203,19 +203,27 @@ try{
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
    // A tap on the visible Sun itself must follow the same return as the background.
-   if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');
-   else await radioFrame.click('#geFloatingSun');
+   if(viewport.hasTouch){
+    if(await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
+    await radioFrame.tap('#geFloatingSun');
+   }else await radioFrame.click('#geFloatingSun');
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
       const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);
       return {returning:sun.dataset.returning,hidden:document.body.classList.contains('hud-hidden'),duration:a?.effect.getTiming().duration};
     });
-    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text');
-    await new Promise(resolve=>setTimeout(resolve,3000));
-    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('hud-revealing')),true,'Text remains hidden through the first four seconds of return');
-    await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return document.body.classList.contains('hud-revealing')&&document.body.classList.contains('hud-hidden')&&o>0&&o<.98;},{timeout:3000});
-    const overlap=await radioFrame.$eval('#geFloatingSun',sun=>{const a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);return a?.currentTime});
-    assert(overlap>=3900&&overlap<6000,'Fade-in overlaps final two seconds of the return');
+    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text: '+JSON.stringify(returnState));
+    if(viewport.hasTouch){
+      await radioFrame.tap('#hudTap');
+      await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-revealing')&&Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:1000});
+      assert(await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.returning==='1'&&sun.getAnimations().some(a=>a.effect.getTiming().duration===6000)),'Second tap reveals controls immediately without cancelling the flight');
+    }else{
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('hud-revealing')),true,'Text remains hidden through the first four seconds of return');
+      await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return document.body.classList.contains('hud-revealing')&&document.body.classList.contains('hud-hidden')&&o>0&&o<.98;},{timeout:3000});
+      const overlap=await radioFrame.$eval('#geFloatingSun',sun=>{const a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);return a?.currentTime});
+      assert(overlap>=3900&&overlap<6000,'Fade-in overlaps final two seconds of the return');
+    }
    }
    await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'),{timeout:12000});
    const restored=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,visibility:getComputedStyle(e).visibility}});

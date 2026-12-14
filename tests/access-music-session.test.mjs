@@ -101,7 +101,7 @@ row.scopes_json=JSON.stringify(['radio','music']);
 const future='ge-music/music/Grand Element - 2027 - Future Album/Future Album_01_New Song.mp3';
 result=await call({action:'verify',token,track_path:future});
 assert.equal(result.status,200,'Unrestricted Music grant authorizes a newly added album path without changing the saved code');
-assert.equal(result.json.restricted,false);
+assert.equal(result.json.authorized,true);
 assert.equal(row.use_count,1);
 result=await call({action:'verify',token,track_path:future,require_offline:true});
 assert.equal(result.status,403,'All Music is not an Offline download entitlement');

@@ -550,7 +550,7 @@ test('scheduled Radio uses one native play request and reports permission rather
  assert.ok(boot.indexOf('void requestRadioStart()')<boot.indexOf('registerServiceWorker()'));
  const qr=readFileSync('qr/radio/index.html','utf8');
  assert.doesNotMatch(qr,/player\.play\(|p\.play\(/);
- assert.match(qr,/if\(sharedAlbum\)startAlbumAudio\(\)/);
+ assert.match(qr,/if\(siteReady\)\{hideHint\(\);startAlbumAudio\(userGesture\)/);
 });
 
 
@@ -754,7 +754,8 @@ test('Blue Sun overlaps two-second HUD fades with six-second travel and preserve
  assert.equal(motion.frames[0].left,'150px');assert.equal(motion.frames[1].left,'10px');
  assert.equal(motion.frames[1].top,'20px');assert.equal(classes.has('hud-hidden'),true);
  const returning=motion;tap();assert.equal(motion,returning);assert.equal(stops,1);
- tick(3999);assert.equal(classes.has('hud-revealing'),false);tick(4000);assert.equal(classes.has('hud-revealing'),true);assert.equal(classes.has('hud-hidden'),true);assert.equal(dataset.returning,'1');
+ assert.equal(classes.has('hud-revealing'),true);assert.equal(bodyStyles['--ge-hud-fade-duration'],'0ms');
+ tick(3999);assert.equal(classes.has('hud-revealing'),true);tick(4000);assert.equal(classes.has('hud-revealing'),true);assert.equal(classes.has('hud-hidden'),true);assert.equal(dataset.returning,'1');
  motion.onfinish();assert.equal(classes.has('hud-hidden'),false);assert.equal(classes.has('hud-revealing'),false);assert.equal(dataset.returning,undefined);assert.equal(frames.size,0);
  const afterReturn=classWrites;observeBody();observeBody();assert.equal(classWrites,afterReturn);
  hud.setSunAutoHide(true);assert.equal(storage.GE_SUN_AUTO_HIDE_V1,'1');assert.equal(attrs['aria-pressed'],'true');
