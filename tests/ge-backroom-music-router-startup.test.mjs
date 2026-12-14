@@ -72,7 +72,7 @@ assert.match(router,/audio.currentTime>=cueEnd/);
 const source=Object.keys(manifest.cueTracks).find(path=>path.endsWith('/Aether_01-The Journey.mp3'));
 assert.ok(manifest.files.includes(source));
 const cueFunction=router.slice(router.indexOf('function readCues('),router.indexOf('async function readManifest('));
-const cueWindow={};new Function('window',readFileSync('config/music-routing.js','utf8'))(cueWindow);
+const cueWindow={};new Function('window',await readFile(new URL('../config/music-routing.js',import.meta.url),'utf8'))(cueWindow);
 const readCues=new Function('shared',cueFunction+';return readCues')(cueWindow.GEMusicRouting);
 assert.deepEqual(readCues(manifest,source).map(c=>c.start_ms),[0,347250,653250]);
 assert.deepEqual(readCues(manifest,'missing.mp3'),[]);
