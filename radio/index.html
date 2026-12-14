@@ -340,8 +340,9 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 <script src="../config/music-routing.js?v=20261214-cue-master"></script>
-<link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"></head>
+<link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
+<script src="./arrival-scene.js?v=20261214-top-level"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -2061,6 +2062,8 @@ async function loadFrozenAutoSongs(){
     const response=await fetch('../config/site-live.json?radio-master='+Date.now(),{cache:'no-store'});
     if(!response.ok)throw Error('GE Radio Master Song List unavailable');
     const data=await response.json();
+    window.GEArrivalAlbumBios=data?.albums?.bios||{};
+    window.GEArrivalScene?.setInfo(window.GEArrivalAlbumBios);
     const style=data?.albums?.shuffleButtonStyle==='classic'?'classic':'planets';
     document.body.dataset.geShuffleStyle=style;
     try{localStorage.setItem('GE_SHUFFLE_STYLE_CACHE_V1',style)}catch(_e){}
@@ -4656,20 +4659,24 @@ let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarti
 let geSharedAlbumArrivalPending=new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album');
 function gePrepareSharedAlbum(){
  if(!geSharedAlbumBootReady||geIncomingShare?.kind!=='album'||!geIncomingShare.paths?.length)return false;
- if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;return true;}
+ if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;window.GEArrivalScene?.ready({available:true,path:geIncomingShare.startPath});return true;}
  if(geSharedAlbumPrepared)return true;
  const engine=geInlineMusicFrame?.contentWindow;
  if(!geInlineMusicFrameReady||!engine?.GEPrepareLibraryQueue||!engine?.GEStartLibraryQueue)return false;
  engine.GESetMusicQueueShuffle?.(false);
- try{engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0]);}catch(_){}
- geSharedAlbumPrepared=true;window.GEQRIntroAudioReady=true;return true;
+ let prepared=false;try{prepared=!!engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0]);}catch(_){}
+ geSharedAlbumPrepared=prepared;
+ // A valid selected queue can still encounter the existing Gate; the real PLAY
+ // tap must invoke that same authorized transport, not bypass it.
+ window.GEQRIntroAudioReady=true;
+ window.GEArrivalScene?.ready({available:true,path:geIncomingShare.startPath});return true;
 }
 window.GEStartSharedAlbum=function({userGesture=false}={}){
  if(userGesture)geSharedAlbumAutoPaused=false;else if(geSharedAlbumAutoPaused)return Promise.resolve(false);
  const shared=geIncomingShare;
  // Reset the existing HUD idle clock once the album flight hands over.
  // Do not close MUSIC if the listener has deliberately opened it.
- if(geSharedAlbumArrivalPending){geSharedAlbumArrivalPending=false;window.GEHUD?.show();setTimeout(()=>window.dispatchEvent(new Event('ge-album-arrival-complete')),1500);}
+ if(geSharedAlbumArrivalPending){geSharedAlbumArrivalPending=false;window.GEHUD?.show();if(!window.GEArrivalScene?.active())setTimeout(()=>window.dispatchEvent(new Event('ge-album-arrival-complete')),1500);}
  if(!geSharedAlbumBootReady||shared?.kind!=='album'||!shared.paths?.length)return Promise.resolve(false);
  if(geSharedAlbumStarting)return geSharedAlbumStarting;
  if(offlinePlaybackMode()){
@@ -6033,7 +6040,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     lastActivity=Date.now();
   }
   function hideNow(){
-    if(geSharedAlbumArrivalPending)return;
+    if(geSharedAlbumArrivalPending||window.GEArrivalScene?.active())return;
     if(document.body.classList.contains('ge-eq-open'))return;
     if(Date.now()<rotationUntil||document.body.classList.contains('iam-studio-open'))return;
     if(songMenuOpen()||gateOpen()){lastActivity=Date.now();return;}
@@ -10606,7 +10613,8 @@ gateTestBtn?.addEventListener('click',()=>{
   const explicitMusic=['song','mix','album'].some(key=>arrivalParams.has(key));
   // Radio is the first playback task; QR animation and library work do not gate it.
   if(!offlinePlaybackMode()&&!explicitMusic&&!state.userStarted&&!state.live&&!state.livePreparing){
-    void requestRadioStart();
+    if(window.GEArrivalScene?.active())window.GEArrivalScene.onRadioStart(()=>void requestRadioStart());
+    else void requestRadioStart();
   }
   syncModeButtons();
   refreshLoveButton();
@@ -10708,7 +10716,7 @@ gateTestBtn?.addEventListener('click',()=>{
   }
   geSharedAlbumBootReady=true;
   if(geIncomingShare?.kind==='album'&&geIncomingShare.paths?.length)geFinishSharedAlbumPreparation();
-  else if(qrArrival){geSharedAlbumArrivalPending=false;window.GEQRIntroAudioReady=true;}
+  else if(qrArrival){geSharedAlbumArrivalPending=false;window.GEQRIntroAudioReady=true;if(arrivalParams.has('album'))window.GEArrivalScene?.ready({available:false,message:geIncomingShare?.error||'No approved songs are available for this album.'});}
   if(onlineAlbum){const scan=()=>void discoverOfflineMediaFromCaches();if(qrArrival)window.addEventListener('ge-album-arrival-complete',scan,{once:true});else setTimeout(scan,1500);}
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!geIncomingShare?.paths?.length&&!geIncomingShare?.error){
     setStatus(state.catalog.length

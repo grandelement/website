@@ -1,0 +1,148 @@
+/* GE_ARRIVAL_SCENE_V1 — one top-level Radio entrance, no audio element. */
+(function(root){
+'use strict';
+const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,p)=>a+(b-a)*p;
+const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
+const STARS=1200,SUN_END=16400,PLANET_START=7600,APPROACH_END=22400,ENTER_MS=2800;
+function geometry(w,h){
+ const v=Math.min(w,h);
+ const sunBase=Math.min(.5*v,430),planetBase=Math.min(.29*v,255);
+ return {w,h,sunBase,planetBase,sunGoal:Math.min(15,Math.max(9,2800/sunBase)),
+  introGoal:Math.min(.86*v,720)/planetBase,enterGoal:Math.min(17.5,Math.max(w,h)*1.3/planetBase)};
+}
+const transform=(x,y,s)=>'translate3d(-50%,-50%,0) translate3d('+x.toFixed(3)+'px,'+y.toFixed(3)+'px,0) scale3d('+s.toFixed(7)+','+s.toFixed(7)+',1)';
+function sunAt(g,t){
+ const p=clamp((t-STARS)/(SUN_END-STARS)),scale=.76*Math.pow(g.sunGoal/.76,p);
+ const radius=g.sunBase*scale/2;
+ const x=-(g.w*.62+radius)*Math.pow(p,2.15);
+ const alpha=smooth((t-STARS)/1100)*(1-smooth((p-.57)/.43));
+ return {transform:transform(x,0,scale),opacity:alpha,scale,x};
+}
+function planetAt(g,t,album){
+ const p=clamp((t-PLANET_START)/(APPROACH_END-PLANET_START));
+ const goal=album?g.introGoal:Math.max(g.introGoal,Math.min(g.enterGoal,g.introGoal*1.6));
+ const scale=.27*Math.pow(goal/.27,p);
+ return {transform:transform(g.w*.19*(1-p),0,scale),opacity:smooth(p/.2),scale};
+}
+function frames(duration,at,marks=[]){
+ const times=new Set([0,duration,...marks]);
+ for(let t=0;t<duration;t+=120)times.add(t);
+ return [...times].filter(t=>t>=0&&t<=duration).sort((a,b)=>a-b).map(t=>{const f=at(t);return {offset:t/duration,transform:f.transform,opacity:f.opacity};});
+}
+// The same pure geometry is used in the actual native compositor and regression tests.
+const motion=Object.freeze({geometry,sunAt,planetAt,frames,STARS,SUN_END,PLANET_START,APPROACH_END,ENTER_MS});
+root.GEArrivalMotion=motion;
+if(!root.document||!root.location)return;
+const params=new URLSearchParams(root.location.search);
+if(params.get('intro')!=='1'||params.get('qr')!=='1')return;
+const routing=root.GEMusicRouting,album=routing?.albumLink(routing.albumSlug(params.get('album')));
+const doc=root.document;
+const scene=doc.createElement('dialog');scene.id='geArrivalScene';scene.setAttribute('aria-label',album?album.name+' album introduction':'Entering Grand Element Radio');
+scene.innerHTML='<div class="geArrivalSpace"></div><div class="geArrivalBody" id="geArrivalSun" aria-hidden="true"><img src="../ge-images/images/favicon-square.jpg" alt=""></div><div class="geArrivalBody" id="geArrivalPlanet"><img alt=""><div class="geArrivalShade"></div></div><div class="geArrivalPanel" hidden><div class="geArrivalHeading"><h1></h1><p></p></div><button class="geArrivalPlay" type="button" disabled>PREPARING MUSIC…</button><div class="geArrivalText"><p class="geArrivalStatus" role="status"></p><div class="geArrivalBio"></div></div></div><button class="geArrivalExit" type="button" hidden>OPEN RADIO</button>';
+const q=s=>scene.querySelector(s),sun=q('#geArrivalSun'),planet=q('#geArrivalPlanet'),picture=q('#geArrivalPlanet img'),panel=q('.geArrivalPanel'),play=q('.geArrivalPlay'),exit=q('.geArrivalExit'),status=q('.geArrivalStatus');
+picture.src=album?album.cover:'../ge-images/images/ge-radio-logo.png';
+picture.alt=album?album.name+' album artwork':'Grand Element Radio';
+q('h1').textContent=album?.name||'Grand Element Radio';
+if(album)doc.title=album.name+' · Grand Element Radio';
+let phase='flight',ready=false,finished=false,radioStart=null,queueError='',animations=[],timer=0,meterFrame=0;
+const reduce=root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const getGeometry=()=>geometry(Math.max(1,root.innerWidth),Math.max(1,root.innerHeight));
+function recordAnimation(element,keyframes,options){
+ const a=element.animate(keyframes,options);animations.push(a);return a;
+}
+function stopAnimations(){for(const a of animations){a.onfinish=null;a.cancel();}animations=[];}
+function setPhase(value){phase=value;scene.dataset.phase=value;}
+function setInfo(bios,path){
+ if(!album)return;
+ const key=album.name.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const entry=bios?.[key]||{};
+ const year=String(entry.year||String(path||'').match(/Grand Element - (\d{4}) - /)?.[1]||'');
+ q('.geArrivalHeading p').textContent=[year,entry.energy].filter(Boolean).join(' · ');
+ q('.geArrivalBio').textContent=typeof entry.bio==='string'?entry.bio:'';
+}
+function syncReady(){
+ if(!album)return;
+ play.disabled=!ready||phase!=='intro';
+ play.textContent=ready?'PLAY ALBUM':queueError?'ALBUM UNAVAILABLE':'PREPARING MUSIC…';
+ status.textContent=queueError||(!ready?'Preparing the Radio player.':'');
+ exit.hidden=!queueError;
+}
+function markReady({available=true,message='',path=''}={}){
+ ready=!!available;queueError=available?'':String(message||'Album unavailable. Open Radio to continue.');
+ if(path)setInfo(root.GEArrivalAlbumBios,path);
+ syncReady();
+}
+function finish(){
+ if(finished)return;
+ finished=true;setPhase('done');clearTimeout(timer);if(meterFrame)cancelAnimationFrame(meterFrame);
+ // Keep the existing document and its prepared native audio. Replace only the
+ // introductory URL; do not navigate or reload once music has started.
+ try{root.history.replaceState({geAlbumArrival:album?.slug||null},'',new URL('./',root.location.href).href);}catch(_e){}
+ stopAnimations();
+ try{scene.close();}catch(_e){}
+ scene.remove();
+ root.GEHUD?.show();
+ root.dispatchEvent(new Event('ge-album-arrival-complete'));
+ if(!album&&radioStart){const start=radioStart;radioStart=null;start();}
+}
+function enter(){
+ if(finished||phase==='entering')return;
+ setPhase('entering');panel.hidden=true;exit.hidden=true;
+ const g=getGeometry(),from=planetAt(g,APPROACH_END,!!album);
+ stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=from.transform;
+ if(reduce||!scene.animate){finish();return;}
+ // Move and enlarge the planet throughout the final dissolve; no stationary wait.
+ recordAnimation(planet,[{transform:from.transform,opacity:1},{transform:transform(0,0,g.enterGoal),opacity:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
+ const fade=recordAnimation(scene,[{opacity:1,offset:0},{opacity:1,offset:.46},{opacity:0,offset:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
+ fade.onfinish=finish;
+}
+function showIntroduction(){
+ if(finished||phase!=='flight')return;
+ const g=getGeometry(),f=planetAt(g,APPROACH_END,!!album);
+ stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=f.transform;
+ if(!album){enter();return;}
+ setPhase('intro');panel.hidden=false;syncReady();
+ if(ready)play.focus({preventScroll:true});
+ // Only this deliberate reading screen may remain stationary.
+ timer=setTimeout(()=>{if(!ready&&phase==='intro'){queueError='The album is taking longer to prepare.';syncReady();}},20000);
+}
+function startFlight(){
+ if(finished||phase!=='flight')return;
+ if(reduce||!sun.animate){showIntroduction();return;}
+ const g=getGeometry(),opts={duration:APPROACH_END,fill:'forwards',easing:'linear'};
+ // Sun scale grows strictly while visible; planet scale grows independently.
+ const sunFrames=frames(APPROACH_END,t=>sunAt(g,t),[STARS,SUN_END]);
+ const planetFrames=frames(APPROACH_END,t=>planetAt(g,t,!!album),[PLANET_START]);
+ const a=recordAnimation(sun,sunFrames,opts),b=recordAnimation(planet,planetFrames,opts);
+ b.onfinish=showIntroduction;
+ // Release the large Sun surface only when its fade has reached zero.
+ setTimeout(()=>{if(phase==='flight'){a.onfinish=null;a.cancel();sun.hidden=true;}},SUN_END+50);
+}
+play.addEventListener('click',event=>{
+ if(!event.isTrusted||!ready||phase!=='intro')return;
+ // This is the actual top-level Radio document's real PLAY tap.
+ // No fetch, await, timer, navigation or second transport precedes play().
+ try{Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).catch(()=>{});}catch(_e){}
+ enter();
+});
+exit.addEventListener('click',()=>{if(album)enter();else finish();});
+scene.addEventListener('cancel',e=>{e.preventDefault();});
+root.GEArrivalScene=Object.freeze({active:()=>!finished,album:()=>album,ready:markReady,setInfo,onRadioStart:fn=>{if(finished){if(!album)fn();}else radioStart=fn;}});
+doc.body.append(scene);setPhase('flight');
+try{scene.showModal();}catch(_e){scene.setAttribute('open','');}
+setInfo(root.GEArrivalAlbumBios);
+if(params.get('fps')==='1'){
+ const label=doc.createElement('output');label.className='geArrivalMeter';scene.append(label);
+ let count=0,last=0;
+ const fps=now=>{if(finished)return;if(!last)last=now;count++;if(now-last>=700){label.textContent='QR FPS '+Math.round(count*1000/(now-last));last=now;count=0;}meterFrame=requestAnimationFrame(fps);};
+ meterFrame=requestAnimationFrame(fps);
+}
+// Decode before starting visible movement. A slow image never freezes an
+// already-visible planet, and the player prepares concurrently behind it.
+let started=false;const begin=()=>{if(started)return;started=true;startFlight();};
+if(reduce)begin();else{
+ const decode=img=>img.decode?img.decode().catch(()=>{}):Promise.resolve();
+ Promise.all([decode(q('#geArrivalSun img')),decode(picture)]).then(begin);
+ setTimeout(begin,2500);
+}
+})(window);

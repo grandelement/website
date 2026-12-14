@@ -1,0 +1,23 @@
+/* Single visual entrance for Radio QR and album links. Never a media transport. */
+#geArrivalScene{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;overflow:hidden;background:#000;color:white;isolation:isolate;box-sizing:border-box;touch-action:manipulation;z-index:2147483640}
+#geArrivalScene::backdrop{background:transparent}
+#geArrivalScene[hidden],#geArrivalScene [hidden]{display:none!important}
+#geArrivalScene .geArrivalSpace{position:absolute;inset:0;background:#000 url("../ge-images/images/stars%20backgrounds/4.jpg") center/cover no-repeat;z-index:0;pointer-events:none}
+#geArrivalScene .geArrivalBody{position:absolute;left:50%;top:50%;aspect-ratio:1;border-radius:50%;transform-origin:50% 50%;will-change:transform,opacity;backface-visibility:hidden;pointer-events:none;opacity:0}
+#geArrivalSun{width:min(50vmin,430px);z-index:3}
+#geArrivalPlanet{width:min(29vmin,255px);z-index:2}
+#geArrivalScene .geArrivalBody img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;user-select:none;-webkit-user-drag:none}
+#geArrivalSun img{box-shadow:0 0 12px rgba(66,218,255,.55)}
+#geArrivalScene .geArrivalPanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(61vmin,500px);height:min(57vmin,465px);z-index:5;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-items:center;gap:clamp(3px,1vmin,12px);text-align:center;min-height:0;color:white;text-shadow:0 1px 5px #000;pointer-events:auto;font:500 clamp(10px,2.7vmin,16px)/1.3 system-ui}
+#geArrivalScene .geArrivalPanel h1{font:800 clamp(16px,5.1vmin,42px)/1.05 system-ui;letter-spacing:.04em;margin:0;max-width:100%;overflow-wrap:normal;word-break:normal;text-align:center}
+#geArrivalScene .geArrivalHeading{width:100%;min-width:0;align-self:end}
+#geArrivalScene .geArrivalHeading p{margin:4px 0 0;font-size:.85em}
+#geArrivalScene .geArrivalText{margin:0;width:100%;height:100%;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;align-self:start;padding:2px 6px;box-sizing:border-box}
+#geArrivalScene .geArrivalShade{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(0,8,18,.72) 0%,rgba(0,8,18,.54) 68%,transparent 100%);opacity:0;pointer-events:none}
+#geArrivalScene[data-phase="intro"] .geArrivalShade{opacity:1}
+#geArrivalScene .geArrivalPlay,#geArrivalScene .geArrivalExit{box-sizing:border-box;min-height:44px;max-width:100%;padding:8px 14px;border:1px solid #d5faff;border-radius:999px;background:rgba(3,22,36,.92);color:white;font:800 clamp(11px,3vmin,18px)/1.2 system-ui;text-align:center;cursor:pointer;white-space:normal}
+#geArrivalScene .geArrivalPlay:disabled{opacity:.55;cursor:default}
+#geArrivalScene .geArrivalExit{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6}
+#geArrivalScene .geArrivalStatus{font-size:.85em;margin:3px 0;color:#e3f7ff}
+#geArrivalScene .geArrivalMeter{position:absolute;right:8px;top:8px;z-index:7;color:#9eefff;background:#00121c;font:12px monospace;padding:4px 6px}
+@media (prefers-reduced-motion:reduce){#geArrivalScene *{transition:none!important}}

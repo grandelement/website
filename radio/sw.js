@@ -3,14 +3,14 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.14-gestures-cue-arrival-v60';
+const VERSION='2026.12.14-top-level-arrival-v61';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
  'Sessions II','Sessions I','Live','Trio','Fundamental Groove','Singles'];
 const REQUIRED=[
- './radio-base.css','./radio-components.css','./radio-layout.css',
+ './radio-base.css','./radio-components.css','./radio-layout.css','./arrival-scene.css','./arrival-scene.js',
   './ship-control-repair.css','./player-button-effects.css','./player-mobile-fit.css',
   './sun-lab-transparency.css','./sun-lab-transparency.js',
  './offline-home.html','./offline-lite.html','./preview-lab.html','./website-update.js','./website-live.js','./ge-home-gate-stop.js','./ge-touch-pause.js',
@@ -105,6 +105,7 @@ async function validRepairAsset(path,response){
  if(!(await validAsset(path,response)))return false;
  const markers={
   './ge-touch-pause.js':['GE_TOUCH_PAUSE_V1'],
+  './arrival-scene.js':['GE_ARRIVAL_SCENE_V1'],
   '../config/music-routing.js':['function setCueManifest(','function radioCue(','function albumPaths('],
   './manifest.json':['"cueTracks"','"store_path"'],
   './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected'],
