@@ -67,61 +67,49 @@ try{
    try{
     await motionPage.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
     await motionPage.goto(base+'/qr/radio/'+(label==='tablet'?'':'?album=aether'),{waitUntil:'domcontentloaded'});
-    await motionPage.waitForFunction(()=>document.getElementById('sunWrap')?.getAnimations().length>0,{timeout:10000});
-    const flight=await motionPage.$eval('#sunWrap',sun=>{
-      const effect=sun.getAnimations()[0].effect;
-      const duration=effect.getTiming().duration;
-      return effect.getKeyframes().map(f=>({
-        time:Math.round(f.computedOffset*duration),
-        scale:Number(f.transform.match(/scale3d\(([0-9.]+)/)?.[1])
-      })).filter(f=>f.time>=2900&&f.time<=17950);
+    await motionPage.waitForFunction(()=>document.getElementById('geArrivalSun')?.getAnimations().length>0,{timeout:15000});
+    const flight=await motionPage.evaluate(()=>{
+      const m=window.GEArrivalMotion;
+      const read=id=>{const effect=document.getElementById(id).getAnimations()[0].effect;
+        return effect.getKeyframes().map(f=>({time:f.computedOffset*effect.getTiming().duration,scale:Number(f.transform.match(/scale3d\(([0-9.]+)/)?.[1]),opacity:Number(f.opacity)}));};
+      return {sun:read('geArrivalSun').filter(f=>f.time>=m.STARS-.001&&f.time<=m.SUN_END+.001),planet:read('geArrivalPlanet').filter(f=>f.time>=m.PLANET_START-.001),sunEnd:m.SUN_END};
     });
-    assert(flight.length>60,label+' complete QR flight keyframes');
-    assert.equal(flight[0].time,2900);
-    assert.equal(flight.at(-1).time,17950);
-    for(let i=1;i<flight.length;i++){
-      assert(flight[i].scale>flight[i-1].scale,label+' forward zoom stopped at '+flight[i].time+'ms');
+    for(const [name,frames] of Object.entries({Sun:flight.sun,Planet:flight.planet})){
+     assert(frames.length>60,label+' '+name+' complete native flight');
+     for(let i=1;i<frames.length;i++)assert(frames[i].scale>frames[i-1].scale,label+' '+name+' stalled at '+frames[i].time+'ms');
     }
-    const horizon=flight.find(f=>f.time===9900),flyStart=flight.find(f=>f.time===10750),flyExit=flight.at(-1);
-    assert(horizon&&flyStart&&flyStart.scale>horizon.scale&&flyExit.scale>flyStart.scale*1.2,label+' zoom continues visibly through corner and flyby');
-    assert(flyExit.scale<=17.5,label+' original mobile compositor limit');
-    console.log('PASS '+label+' · continuous shared QR flyby zoom');
+    assert.equal(flight.sun.at(-1).opacity,0,label+' Sun fades while moving');
+    console.log('PASS '+label+' · continuous shared top-level Radio flight');
    }finally{await motionPage.close();}
    const page=await openPage(context,viewport,blocked);
    if(reduced)await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
    try{await page.goto(base+'/aether/',{waitUntil:'domcontentloaded',timeout:30000})}
    catch(error){if(!String(error).includes('ERR_ABORTED'))throw error;}
-   await page.waitForFunction(()=>document.querySelector('#moon')?.alt==='Aether album artwork',{timeout:30000});
-   assert((await page.$eval('#moon',n=>n.src)).endsWith('Grand%20Element%20-%20Aether.jpg'));
-   await page.waitForFunction(()=>document.querySelector('#site')?.contentWindow?.GEQRIntroAudioReady===true,{timeout:45000});
+   await page.waitForFunction(()=>document.querySelector('#geArrivalPlanet img')?.alt==='Aether album artwork',{timeout:30000});
+   assert((await page.$eval('#geArrivalPlanet img',n=>n.src)).endsWith('Grand%20Element%20-%20Aether.jpg'));
+   await page.waitForFunction(()=>document.querySelector('#geArrivalScene')?.dataset.phase==='intro'&&!document.querySelector('.geArrivalPlay')?.disabled,{timeout:45000});
    const prep=await page.evaluate(()=>{
-    const w=document.querySelector('#site').contentWindow;
-    const frame=w.document.querySelector('#geInlineMusicFrame');
-    const audio=frame?.contentWindow?.GEGetMusicTransport?.();
-    return {selected:new URL(w.location.href).searchParams.get('album'),source:audio?.src||'',paused:audio?.paused,
-      hidden:!document.querySelector('#gate').classList.contains('done')};
+    const audio=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();
+    return {selected:new URL(location.href).searchParams.get('album'),source:audio?.src||'',paused:audio?.paused,
+      path:location.pathname,phase:document.querySelector('#geArrivalScene')?.dataset.phase,
+      wrapper:!!document.querySelector('iframe#site')};
    });
-   assert.equal(prep.selected,'Aether');
-   const actualQueue=await page.evaluate(()=>[...document.querySelector('#site').contentWindow.document.querySelectorAll('#gePlaylistQuickSongs [data-ge-radio-song-path]')].map(b=>b.dataset.geRadioSongPath));
+   assert.equal(prep.selected,'Aether');assert.equal(prep.path,'/radio/');assert.equal(prep.wrapper,false);
+   const actualQueue=await page.evaluate(()=>[...document.querySelectorAll('#gePlaylistQuickSongs [data-ge-radio-song-path]')].map(b=>b.dataset.geRadioSongPath));
    assert.deepEqual(actualQueue,aether,label+' exact published album queue');
    assert(decodeURIComponent(prep.source).includes(aether[0]),label+' prepares first actual album recording');
-   if(prep.hidden)assert.equal(prep.paused,true,'Do not start before the reveal');
-   await page.waitForFunction(()=>document.querySelector('#gate')?.classList.contains('done'),{timeout:45000});
-   const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
-   assert(radioFrame,'The original Radio player must own playback');
-   if(blocked){
-    await radioFrame.waitForFunction(()=>window.GEInlineMusic?.active?.()===false&&document.getElementById('playBtn')?.textContent==='PLAYER',{timeout:15000});
-    await radioFrame.evaluate(()=>window.GEMusicV5.open());
-    await radioFrame.waitForFunction(()=>window.GEMusicV5.state().open);
-    assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'No QR playback overlay over the album universe');
-    await radioFrame.evaluate(()=>window.GEMusicV5.close());
-    await radioFrame.click('#playBtn');
-   }
-   await page.waitForFunction(()=>{
-    const w=document.querySelector('#site').contentWindow;
-    const a=w.document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();
-    return a&&!a.paused&&a.currentTime>.25;
-   },{timeout:35000});
+   assert.equal(prep.paused,true,'Do not start before the listener presses PLAY');
+   const fit=await page.evaluate(()=>{
+    const planet=document.querySelector('#geArrivalPlanet').getBoundingClientRect(),r=document.querySelector('.geArrivalPanel').getBoundingClientRect();
+    const cx=planet.x+planet.width/2,cy=planet.y+planet.height/2;
+    return [[r.left,r.top],[r.right,r.top],[r.left,r.bottom],[r.right,r.bottom]].every(([x,y])=>Math.hypot(x-cx,y-cy)<=planet.width/2+1);
+   });
+   assert(fit,label+' introduction stays within planet boundary');
+   const radioFrame=page;
+   await page.click('.geArrivalPlay');
+   await page.waitForFunction(()=>{const a=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();return a&&!a.paused&&a.currentTime>.25;},{timeout:35000});
+   await page.waitForFunction(()=>!document.querySelector('#geArrivalScene')&&location.pathname==='/radio/'&&!location.search,{timeout:15000});
+   assert.equal(new URL(page.url()).pathname,'/radio/');
    await radioFrame.waitForFunction(()=>{
     const bins=window.GEGetLiveSpectrum?.();
     const graph=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEAudioGain?.getStatus?.();
@@ -133,7 +121,7 @@ try{
    if(musicFrame)assert.equal(await musicFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' nested Music suppresses QR language prompt');
    await radioFrame.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await radioFrame.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Aether"]'));
-   assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'Album universe stays free of detached QR controls');
+   assert.equal(await page.$('#geArrivalScene'),null,'Album universe stays free of detached arrival controls');
    await radioFrame.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
    await radioFrame.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Aether');
    const layout=await radioFrame.evaluate(()=>{
@@ -257,10 +245,9 @@ try{
   const page=await openPage(context,{width:390,height:844,isMobile:true,hasTouch:true});
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.goto(base+'/qr/radio/',{waitUntil:'domcontentloaded'});
-  assert((await page.$eval('#moon',n=>n.src)).endsWith('/ge-radio-logo.png'));
-  await page.waitForFunction(()=>document.querySelector('#site')?.src.includes('/radio/?qr=1'));
-  const child=await page.$eval('#site',n=>n.src);
-  assert.equal(new URL(child).searchParams.get('album'),null);
+  await page.waitForFunction(()=>location.pathname==='/radio/'&&!document.querySelector('#geArrivalScene'),{timeout:30000});
+  assert.equal(new URL(page.url()).searchParams.get('album'),null);
+  assert.equal(await page.$('iframe#site'),null);
   console.log('PASS original Radio QR unchanged');
  }finally{await context.close();}
 }finally{await browser.close();}

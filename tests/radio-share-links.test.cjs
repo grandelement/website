@@ -117,31 +117,42 @@ assert.match(api.read().error,/Album selection unavailable/);
 assert.equal(registry.albumLink('ether'),null);
 assert.equal(registry.albumLink('live'),null);
 assert.equal(registry.albumLink('__proto__'),null);
-assert.match(qr,/planet.src=new URL/);
-assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
-
-assert.match(qr,/if\(siteReady\)\{hideHint\(\);startAlbumAudio\(userGesture\);\}/);
-assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|!siteReady\|\|albumAttempted\)return;/);
-assert.match(qr,/albumAttempted=true;[\s\S]*?hideHint\(\);/);
-assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\{userGesture\}\)\)/);
-assert.doesNotMatch(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
-assert.match(qr,/if\(!w\?\.GEStartSharedAlbum\)\{location.replace\(directRadioURL\(\)\);return;\}/);
-assert.match(html,/setStatus\('Tap PLAYER to listen to '\+shared.name\+'\.'\)/);
-assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
+// Public QR and album links now enter the real top-level Radio document.
+const arrival=fs.readFileSync('radio/arrival-scene.js','utf8');
+assert.doesNotMatch(qr,/<iframe\b/i,'No wrapper Radio iframe');
+assert.match(qr,/new URL\('\.\.\/\.\.\/radio\/',location.href\)/);
+assert.match(qr,/target.searchParams.set\('intro','1'\)/);
+assert.match(qr,/location.replace\(target.href\)/);
+assert.match(html,/src="\.\/arrival-scene\.js\?v=/);
+assert.match(arrival,/picture.src=album\?album.cover/);
+assert.match(arrival,/root.history.replaceState\([^;]+new URL\('\.\/',root.location.href\)\.href\)/);
+assert.match(arrival,/GEStartSharedAlbum\?\.\(\{userGesture:true\}\)/);
+assert.match(arrival,/if\(!event.isTrusted\|\|!ready\|\|phase!=='intro'\)return/);
+assert.match(arrival,/function syncReady\(\)[\s\S]*?play.disabled=!ready\|\|phase!=='intro'/);
+assert.match(arrival,/b.onfinish=showIntroduction/);
+assert.match(arrival,/fade.onfinish=finish/);
+assert.doesNotMatch(arrival,/<(?:iframe|audio)\b/i,'Arrival owns visuals, not another player');
 const preview=fs.readFileSync('radio/preview-lab.html','utf8');
 assert.match(preview,/window.GEPrepareLibraryQueue=function/);
 assert.match(preview,/if\(!prepared&&!sameCueMaster\)\{[\s\S]*?audio.src=requestedURL/);
 assert.match(preview,/window.GEStartLibraryQueue=function/);
-
-// Delayed album readiness must not freeze the final animation frame.
-const arrivalSource=qr.slice(qr.indexOf('let albumAttempted=false;'),qr.indexOf('let moonMotion=null'));
-const late=Function(`
-let siteReady=false,finished=false,fadeStarted=false,meterRAF=0,meter=null,attempts=0,animation=null;
-const sharedAlbum={name:'Aether',slug:'aether'},FADE_TIME=1350,cleanArrivalURL='/aether/';
-const hideHint=()=>{},showHint=()=>{},setTimeout=()=>{},directRadioURL=()=>'/radio/?album=Aether';
-const gate={style:{},classList:{add(){}},addEventListener(){},animate(){animation={};return animation;}};
-const site={classList:{add(){}},contentWindow:{GEStartSharedAlbum(){attempts++;return Promise.resolve(true)}}};
-`+arrivalSource+`;return {fadeToRadio,complete:()=>animation.onfinish(),ready:()=>{siteReady=true;startAlbumAudio();},snapshot:()=>({finished,attempts,animated:!!animation})}`)();
-late.fadeToRadio();assert.equal(late.snapshot().animated,true,'album flight fades even if catalog is late');
-late.complete();assert.equal(late.snapshot().finished,true);assert.equal(late.snapshot().attempts,0);
-late.ready();late.ready();assert.equal(late.snapshot().attempts,1,'late readiness starts the album exactly once');
+const motion=vm.runInNewContext(arrival+';window.GEArrivalMotion',{window:{}});
+for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){
+ const g=motion.geometry(w,h);
+ let prior=motion.sunAt(g,motion.STARS);
+ for(let t=motion.STARS+1;t<=motion.SUN_END;t++){
+  const next=motion.sunAt(g,t);
+  assert(next.scale>prior.scale,'Sun never holds its scale during approach: '+w+'x'+h+' at '+t);
+  prior=next;
+ }
+ assert.equal(prior.opacity,0,'Sun disappears at the end of its movement');
+ prior=motion.planetAt(g,motion.PLANET_START,true);
+ for(let t=motion.PLANET_START+1;t<=motion.APPROACH_END;t++){
+  const next=motion.planetAt(g,t,true);
+  assert(next.scale>prior.scale,'Album planet never holds scale before introduction');
+  prior=next;
+ }
+ assert(g.planetBase*g.introGoal<=Math.min(w,h)*.86+.01,'Album fits inside viewport');
+ assert(g.enterGoal>g.introGoal,'Final entrance always enlarges planet');
+}
+console.log('PASS: top-level Radio entry, gesture-bound album play, no duplicate transport, continuous Sun and planet motion at four viewport sizes.');
