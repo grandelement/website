@@ -23,3 +23,17 @@ test('Store products are retained, and only Part II is enabled in the Radio Mast
  const cue=routing.radioCue(parts[1],path=>durations.find(t=>t.path===path)?.duration_ms);
  assert.equal(cue.master_path,master);assert.equal(cue.cue_start_ms,347250);assert.equal(cue.cue_end_ms,653250);assert.equal(cue.duration_ms,306000);
 });
+
+
+test('Owner cue validation preserves original Store identities and bounds',()=>{
+ const source=fs.readFileSync('backroom/publisher-worker.js','utf8');
+ const block=source.slice(source.indexOf('function validateMasterCueEdit('),source.indexOf('async function geManagePublicSettings('));
+ const validator=new Function('playlistSongPath',block+';return validateMasterCueEdit')(p=>typeof p==='string'&&p.startsWith('ge-music/music/'));
+ const old=manifest.cueTracks[master],duration={tracks:durations};
+ assert(validator(master,old,old,manifest,duration));
+ const wrong=structuredClone(old);wrong[1].start_ms=0;
+ assert(!validator(master,wrong,old,manifest,duration));
+ assert(!validator(master,old.slice(1),old,manifest,duration));
+ const outside=structuredClone(old);outside[2].start_ms=99999999;
+ assert(!validator(master,outside,old,manifest,duration));
+});

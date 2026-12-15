@@ -539,6 +539,27 @@ async function handlePlayerProfile(request,env,cors){
       if(!response.ok)throw Error('Manifest update refused (HTTP '+response.status+'). Nothing else changed.');
       return json({ok:true,unchanged:false,count:files.length,commit:String(saved.commit?.sha||'')},200,cors);
     }
+    if(body.action==='save_master_cues'){
+      const master=body.master,rows=body.cues;
+      const [mr,dr]=await Promise.all([
+        github(env,'radio/manifest.json?ref='+encodeURIComponent(branch),{method:'GET'}),
+        github(env,'radio/track-durations.json?ref='+encodeURIComponent(branch),{method:'GET'})
+      ]);
+      if(!mr.ok||!dr.ok)throw Error('Committed manifest or measured durations unavailable.');
+      const mf=await mr.json(),df=await dr.json(),manifest=JSON.parse(decodeGithubText(mf.content||'')),durations=JSON.parse(decodeGithubText(df.content||''));
+      const prior=manifest.cueTracks?.[master]||[];
+      if(!Array.isArray(body.expectedCues)||JSON.stringify(body.expectedCues)!==JSON.stringify(prior))
+        return json({ok:false,error:'Cue markers changed elsewhere. Reload before saving.'},409,cors);
+      if(!validateMasterCueEdit(master,rows,prior,manifest,durations))
+        return json({ok:false,error:'Cue times must begin at zero, increase, stay within measured duration and preserve existing Store identities.'},400,cors);
+      const clean=rows.map(c=>({title:c.title.trim(),start_ms:c.start_ms,...(c.store_path?{store_path:c.store_path}:{})}));
+      const nextManifest={...manifest,cueTracks:{...(manifest.cueTracks||{})}};
+      if(clean.length)nextManifest.cueTracks[master]=clean;else delete nextManifest.cueTracks[master];
+      const savedResponse=await github(env,'radio/manifest.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Back Room: save master cue markers',branch,sha:mf.sha,content:utf8B64(JSON.stringify(nextManifest,null,2)+'\n')})});
+      const saved=await savedResponse.json().catch(()=>({}));
+      if(!savedResponse.ok)return json({ok:false,error:'Cue save rejected; reload before retrying.'},savedResponse.status===409?409:502,cors);
+      return json({ok:true,commit:String(saved.commit?.sha||''),cues:clean},200,cors);
+    }
     if(body.action==='save_catalog_routing'){
       if(!body.expectedRouting||JSON.stringify(body.expectedRouting)!==JSON.stringify(routing))
         return json({ok:false,error:'Master routing changed elsewhere. RELOAD before saving.'},409,cors);
@@ -802,6 +823,28 @@ function gePublicValue(data,path){
  if(path.startsWith('music.'))return data?.music?.[path.slice(6)]??null;
  return data?.[path]??null;
 }
+// Validate edited public album selections against the existing committed catalog.
+function validatePublishedAlbumRecords(records,previous,manifest){
+  if(!records||typeof records!=='object'||Array.isArray(records)||!previous)return false;
+  const keys=Object.keys(previous);
+  if(Object.keys(records).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(records,k)))return false;
+  const available=new Set(manifest.files||[]);
+  const storeOnly=new Set(Object.values(manifest.cueTracks||{}).flatMap(rows=>Array.isArray(rows)?rows.map(r=>r?.store_path).filter(Boolean):[]));
+  const folder=p=>String(p||'').split('/')[2]||'';
+  return keys.every(key=>{
+    const row=records[key],old=previous[key],albumFolder=folder(old?.songs?.[0]);
+    return !!albumFolder&&row&&typeof row.publicListening==='boolean'&&Array.isArray(row.songs)&&row.songs.length>0&&row.songs.length<=250&&new Set(row.songs).size===row.songs.length&&row.songs.every(p=>playlistSongPath(p)&&available.has(p)&&!storeOnly.has(p)&&folder(p)===albumFolder);
+  });
+}
+function validateMasterCueEdit(master,rows,oldRows,manifest,durations){
+  const available=new Set(manifest.files||[]);
+  const duration=(durations.tracks||[]).find(t=>t.path===master)?.duration_ms;
+  if(!playlistSongPath(master)||!available.has(master)||!Number.isSafeInteger(duration)||duration<=0||!Array.isArray(rows)||rows.length>100||rows.length===1)return false;
+  if(Object.values(manifest.cueTracks||{}).some(list=>Array.isArray(list)&&list.some(c=>c?.store_path===master)))return false;
+  const storeIds=list=>list.map(c=>c?.store_path||'').filter(Boolean);
+  if(JSON.stringify(storeIds(rows))!==JSON.stringify(storeIds(oldRows||[])))return false;
+  return rows.every((c,i)=>c&&typeof c.title==='string'&&c.title.trim().length>0&&c.title.length<=160&&Number.isSafeInteger(c.start_ms)&&c.start_ms>=0&&c.start_ms<duration&&(i===0?c.start_ms===0:c.start_ms>rows[i-1].start_ms)&&(!c.store_path||(playlistSongPath(c.store_path)&&available.has(c.store_path)&&c.store_path!==master)));
+}
 async function geManagePublicSettings(request,env,cors){
  if(!(await verifySession(env,bearer(request))))
   return json({ok:false,error:'Owner sign-in required. Sign in to Back Room.'},401,cors);
@@ -837,6 +880,13 @@ async function geManagePublicSettings(request,env,cors){
       const copy=value.copy;
       if(!copy||typeof copy!=='object'||Array.isArray(copy)||Object.keys(copy).length>100||!Object.entries(copy).every(([k,v])=>/^(language|background|clock|universe|offline|games|contact)\.[a-zA-Z0-9]+$/.test(k)&&typeof v==='string'&&v.length<=2000))
         return json({ok:false,error:'Invalid About section text.'},400,cors);
+    }
+    if(key==='albums'&&JSON.stringify(value?.publicPlaylists??null)!==JSON.stringify(current.albums?.publicPlaylists??null)){
+      const mr=await github(env,'radio/manifest.json?ref='+encodeURIComponent(branch),{method:'GET'});
+      if(!mr.ok)throw Error('Music catalog unavailable; album playlist unchanged.');
+      const mf=await mr.json(),manifest=JSON.parse(decodeGithubText(mf.content||''));
+      if(!validatePublishedAlbumRecords(value?.publicPlaylists,current.albums?.publicPlaylists,manifest))
+        return json({ok:false,error:'Invalid album playlist, missing recording, or Store-only recording. Nothing saved.'},400,cors);
     }
     if(key==='hiddenText'){
       const valid=value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.enabled==='boolean'&&typeof value.randomOrder==='boolean'&&['cursor','timed','both'].includes(value.revealMode)&&[['desktopCount',0,40],['mobileCount',0,40],['intervalSeconds',5,600],['durationSeconds',1,60],['revealRadius',1,30],['opacity',10,100]].every(([k,min,max])=>Number.isInteger(value[k])&&value[k]>=min&&value[k]<=max)&&Array.isArray(value.entries)&&value.entries.length<=200&&value.entries.every(e=>e&&typeof e.text==='string'&&e.text.trim().length>0&&e.text.length<=240&&typeof e.enabled==='boolean');

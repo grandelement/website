@@ -2186,6 +2186,57 @@ function brCollectAlbumFields(){
     if(cfg.albums.bios[k]||Object.values(value).some(Boolean))cfg.albums.bios[k]=value;
   });
 }
+// Cue markers stay in radio/manifest.json, the source read by Player and BLITZ.
+function brCueEditor(box,record){
+  const details=document.createElement('details'),summary=document.createElement('summary'),master=document.createElement('select'),rows=document.createElement('div'),tools=document.createElement('div'),add=document.createElement('button'),save=document.createElement('button'),notice=document.createElement('p');
+  details.className='albumPlaylist';summary.textContent='MASTER RECORDING CUE MARKERS';
+  master.setAttribute('aria-label','Master recording');add.type=save.type='button';add.textContent='ADD CUE';save.textContent='SAVE CUE MARKERS';add.disabled=save.disabled=true;notice.setAttribute('role','status');
+  tools.className='albumPlaylistControls';
+  let manifest=null,prior=[],draft=[],selected='',busy=false,changed=false;
+  const title=p=>String(p).split('/').pop().replace(/\.[^.]+$/,'');
+  function render(){
+    rows.replaceChildren();
+    draft.forEach((cue,i)=>{
+      const row=document.createElement('div');row.className='albumPlaylistRow';
+      const text=document.createElement('input'),time=document.createElement('input'),remove=document.createElement('button'),desc=document.createElement('span');
+      text.value=cue.title;text.placeholder='Cue title';text.setAttribute('aria-label','Cue '+(i+1)+' title');
+      time.type='number';time.min='0';time.step='1';time.value=String(cue.start_ms);time.setAttribute('aria-label','Cue '+(i+1)+' start in milliseconds');
+      text.addEventListener('input',()=>{cue.title=text.value;changed=true});time.addEventListener('input',()=>{cue.start_ms=time.value===''?NaN:Number(time.value);changed=true});
+      remove.type='button';remove.textContent='REMOVE';remove.disabled=!!cue.store_path;remove.onclick=()=>{draft.splice(i,1);changed=true;render()};
+      desc.textContent=cue.store_path?'Store: '+title(cue.store_path):'Title marker only';
+      row.append(text,time,remove,desc);rows.append(row);
+    });
+    add.disabled=!selected||busy;save.disabled=!selected||busy;
+  }
+  function select(path){
+    selected=path;prior=clone(manifest?.cueTracks?.[selected]||[]);draft=clone(prior);changed=false;render();
+  }
+  details.addEventListener('toggle',async()=>{
+    if(!details.open||manifest)return;
+    try{manifest=await brAlbumInventory();master.replaceChildren(new Option('CHOOSE MASTER RECORDING',''));for(const path of record.songs)master.add(new Option(title(path),path));notice.textContent='Cue starts are in milliseconds. Existing Store identities are preserved.';}
+    catch(error){notice.textContent=String(error.message||error)}
+  });
+  master.addEventListener('change',()=>{if(changed&&!confirm('Discard unsaved cue edits?')){master.value=selected;return;}select(master.value)});
+  add.onclick=()=>{if(!selected)return;draft.push({title:'',start_ms:draft.length?Number(draft.at(-1).start_ms)+1000:0});changed=true;render()};
+  save.onclick=async()=>{
+    if(busy||!selected)return;
+    if(!changed){notice.textContent='No cue changes.';return;}
+    if(!serverAuthenticated||!token()){notice.textContent='Sign in to save cue markers.';return;}
+    if(draft.length===1||draft.some((c,i)=>!c.title.trim()||!Number.isSafeInteger(c.start_ms)||c.start_ms<0||(i===0?c.start_ms!==0:c.start_ms<=draft[i-1].start_ms))){notice.textContent='Use at least two valid markers, beginning at zero, in ascending order.';return;}
+    if(!confirm('Publish these cue markers? Existing linked Store recordings stay unchanged.'))return;
+    busy=true;render();
+    try{
+      const response=await api('/manage/player-profile',{method:'POST',timeoutMs:28000,body:JSON.stringify({action:'save_master_cues',master:selected,cues:draft,expectedCues:prior})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.ok||!result.commit)throw Error(result.error||'Cue commit not confirmed.');
+      brAlbumManifest=null;
+      const proof=await brAlbumInventory(),saved=proof.cueTracks?.[selected]||[];
+      if(JSON.stringify(saved)!==JSON.stringify(result.cues))throw Error('Commit '+result.commit.slice(0,12)+' saved, but readback differs. Reload before retrying.');
+      manifest=proof;window.GEMusicRouting?.setCueManifest(proof);select(selected);notice.textContent='PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);
+    }catch(error){notice.textContent=String(error.message||error)}finally{busy=false;render()}
+  };
+  tools.append(master,add,save);details.append(summary,tools,rows,notice);box.append(details);
+}
 function brAlbumPlaylistEditor(box,slug){
   const record=cfg.albums?.publicPlaylists?.[slug];
   if(!record||!Array.isArray(record.songs))return;
@@ -2231,7 +2282,7 @@ function brAlbumPlaylistEditor(box,slug){
       render();
     }catch(error){notice.textContent=String(error.message||error)+' · existing playlist kept.';}
   });
-  controls.append(label,link,add,button);details.append(summary,controls,list,notice);box.append(details);render();
+  controls.append(label,link,add,button);details.append(summary,controls,list,notice);box.append(details);render();brCueEditor(box,record);
 }
 function renderAlbums(){
   const wrap=$('albums');wrap.innerHTML='';
