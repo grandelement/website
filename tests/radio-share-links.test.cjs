@@ -149,7 +149,7 @@ assert.match(preview,/window.GEStartLibraryQueue=function/);
 assert.match(preview,/const scope=publishedAlbumQueue\(albumSlug,paths\)/);
 assert.match(preview,/function isAuthorized\(track=currentTrack\)\{return publicAlbumTrack\(track\)\|\|ownerPreview\(\)\|\|!!musicSession\(\)\}/);
 assert.match(preview,/window.GEPlayLibraryQueue=function[^\n]*\{\s*publicAlbumPaths=null/);
-assert.match(arrival,/then\(ok=>\{if\(ok\)enter\(\);else retry\(\);\}\)/);
+assert.match(arrival,/then\(ok=>\{if\(ok\)enter\(true\);else retry\(\);\}\)/);
 const motion=vm.runInNewContext(arrival+';window.GEArrivalMotion',{window:{}});
 for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){
  const g=motion.geometry(w,h);

@@ -44,7 +44,7 @@ picture.src=album?album.cover:'../ge-images/images/ge-radio-logo.png';
 picture.alt=album?album.name+' album artwork':'Grand Element Radio';
 q('h1').textContent=album?.name||'Grand Element Radio';
 if(album)doc.title=album.name+' · Grand Element Radio';
-let phase='flight',ready=false,finished=false,radioStart=null,queueError='',animations=[],timer=0,meterFrame=0;
+let phase='flight',ready=false,finished=false,radioStart=null,queueError='',animations=[],timer=0,meterFrame=0,albumHandoff=false;
 const reduce=root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const getGeometry=()=>geometry(Math.max(1,root.innerWidth),Math.max(1,root.innerHeight));
 function recordAnimation(element,keyframes,options){
@@ -81,19 +81,23 @@ function finish(){
  stopAnimations();
  try{scene.close();}catch(_e){}
  scene.remove();
- root.GEHUD?.show();
+ if(!albumHandoff)root.GEHUD?.show();
  root.dispatchEvent(new Event('ge-album-arrival-complete'));
  if(!album&&radioStart){const start=radioStart;radioStart=null;start();}
 }
-function enter(){
+function enter(albumPlaying=false){
  if(finished||phase==='entering')return;
  setPhase('entering');panel.hidden=true;exit.hidden=true;
  const g=getGeometry(),from=planetAt(g,APPROACH_END,!!album);
  stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=from.transform;
+ const target=album&&albumPlaying?root.GEHUD?.enterAlbumScreensaver?.(picture.src,planet.getBoundingClientRect(),reduce?0:ENTER_MS):null;
+ albumHandoff=!!target;
  if(reduce||!scene.animate){finish();return;}
- // Move and enlarge the planet throughout the final dissolve; no stationary wait.
- recordAnimation(planet,[{transform:from.transform,opacity:1},{transform:transform(0,0,g.enterGoal),opacity:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
- const fade=recordAnimation(scene,[{opacity:1,offset:0},{opacity:1,offset:.46},{opacity:0,offset:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
+ // The confirmed album remains a planet in space. Match its motion to the
+ // underlying live screensaver rather than zoom through it to a Blue Sun.
+ const endScale=target?target.width/g.planetBase:g.enterGoal;
+ recordAnimation(planet,[{transform:from.transform,opacity:1},{transform:transform(0,0,endScale),opacity:1}],{duration:ENTER_MS,fill:'forwards',easing:target?'ease-in-out':'linear'});
+ const fade=recordAnimation(scene,target?[{opacity:1,offset:0},{opacity:0,offset:1}]:[{opacity:1,offset:0},{opacity:1,offset:.46},{opacity:0,offset:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
  fade.onfinish=finish;
 }
 function showIntroduction(){
@@ -127,7 +131,7 @@ play.addEventListener('click',event=>{
  try{
   // Invoke play synchronously in the user gesture. Keep the introduction
   // available for retry until the selected transport confirms playback.
-  Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).then(ok=>{if(ok)enter();else retry();}).catch(retry);
+  Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).then(ok=>{if(ok)enter(true);else retry();}).catch(retry);
  }catch(_e){retry();}
 });
 exit.addEventListener('click',()=>{if(album)enter();else finish();});

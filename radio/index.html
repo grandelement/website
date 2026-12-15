@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261211-sun-early-controls" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261215-album-center" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20261215-public-albums"></script>
+<script src="./arrival-scene.js?v=20261215-album-center"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -469,7 +469,7 @@ document.addEventListener('DOMContentLoaded',function(){
 </div>
 <div id="shade"></div>
 <div id="hudTap" title="Tap to show controls"></div>
-<div id="geFloatingSun" aria-hidden="true"><img id="geFloatingSunImg" alt=""></div>
+<div id="geFloatingSun" aria-hidden="true"><img id="geFloatingSunImg" alt="" data-current="true"><img id="geFloatingSunNextImg" alt="" data-current="false"></div>
 <div id="geSunTouchControls" hidden role="group" aria-label="Blue Sun playback controls">
   <div id="geSunTouchTrack"></div>
   <div class="ge-sun-touch-buttons">
@@ -492,7 +492,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <dialog id="geSunTouchHelp" aria-labelledby="geSunTouchHelpTitle">
   <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
   <p>For a double tap, lift all fingers and tap again quickly.</p>
-  <p><b>1 finger:</b> Tap to return the Sun. Tap twice to reveal the controls immediately. Drag the Sun to move it.</p>
+  <p><b>1 finger:</b> Tap the planet to fade between Blue Sun and current album artwork. Tap outside to return. Double tap to reveal controls immediately. Drag the planet to move it.</p>
   <p><b>2 fingers:</b> Tap once for controls. Tap twice quickly anywhere in Radio to pause. Swipe right / left for next / previous. Swipe up / down for volume. Pinch to resize the Sun.</p>
   <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
   <p><b>4 fingers:</b> Show these instructions.</p>
@@ -5842,7 +5842,61 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   document.body.style.setProperty('--ge-hud-fade-duration',HUD_FADE_MS+'ms');
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
   const floatingSun=$('geFloatingSun');
-  const floatingSunImg=$('geFloatingSunImg');
+  const floatingSunImg=$('geFloatingSunImg'),floatingSunNextImg=$('geFloatingSunNextImg');
+  // One center-artwork state. Two image layers crossfade while the existing
+  // live EQ, background, geometry and audio transport remain untouched.
+  let centerArtworkMode='sun',centerArtworkSlot=0,centerArtworkPending='',centerArtworkRevision=0,centerTapTimer=0;
+  const centerImages=[floatingSunImg,floatingSunNextImg];
+  function currentAlbumCover(){
+    const routing=window.GEMusicRouting;
+    if(!routing)return '';
+    let name='';
+    if(geInlineMusicActive){
+      const media=geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.();
+      const path=canonicalSongPath(media?.currentSrc)||canonicalSongPath(geInlineMusicCurrentPath);
+      if(path)name=routing.albumOf(path);
+    }else if(state.live){
+      if(radio2.active)name=radio2.program?.tracks?.[radio2.index]?.album||'';
+      if(!name){
+        const title=String(window.GELiveMetadata?.getTitle?.()||'').trim().toLowerCase();
+        name=Object.values(routing.albumLinks).find(n=>title.startsWith(n.toLowerCase()+' • ')||title.startsWith(n.toLowerCase()+' - '))||'';
+      }
+    }else{
+      const path=canonicalSongPath(audio.currentSrc)||canonicalSongPath(state.currentURL);
+      if(path)name=routing.albumOf(path);
+    }
+    return routing.albumLink(routing.albumSlug(name))?.cover||'';
+  }
+  function syncCenterArtwork(){
+    const blue=sunArt?.currentSrc||sunArt?.src||'';
+    const target=centerArtworkMode==='album'?(currentAlbumCover()||blue):blue;
+    if(!target||!centerImages[0]||!centerImages[1])return;
+    const url=new URL(target,location.href).href,active=centerImages[centerArtworkSlot];
+    if(active.src===url&&active.getAttribute('src')){
+      if(centerArtworkPending&&centerArtworkPending!==url){centerArtworkRevision++;centerArtworkPending='';}
+      return;
+    }
+    if(centerArtworkPending===url)return;
+    const revision=++centerArtworkRevision,nextIndex=1-centerArtworkSlot,next=centerImages[nextIndex];
+    centerArtworkPending=url;
+    const publish=()=>{
+      if(revision!==centerArtworkRevision)return;
+      centerArtworkPending='';
+      active.dataset.current='false';next.dataset.current='true';centerArtworkSlot=nextIndex;
+    };
+    next.onload=publish;next.onerror=()=>{if(revision===centerArtworkRevision)centerArtworkPending='';};
+    next.src=url;
+    if(next.complete&&next.naturalWidth)publish();
+  }
+  function centerTap(){
+    if(centerTapTimer){clearTimeout(centerTapTimer);centerTapTimer=0;returnFloatingSun();if(sunReturning)returnFloatingSun();return;}
+    centerTapTimer=setTimeout(()=>{
+      centerTapTimer=0;
+      if(!document.body.classList.contains('hud-hidden')||sunReturning)return;
+      centerArtworkMode=centerArtworkMode==='sun'?'album':'sun';
+      syncCenterArtwork();
+    },280);
+  }
   const normalSun=$('homeLink'),sunArt=$('geLogo');
   const effectLayers=[$('sunEQFog'),$('sunEQAura')].filter(Boolean);
   // Keep the actual live effect nodes, not a static copy of the Sun.
@@ -5955,6 +6009,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     });
   }
   function returnFloatingSun(){
+    clearTimeout(centerTapTimer);centerTapTimer=0;
     const body=document.body;
     if(sunReturning){
       // A second single tap reveals controls without stopping the Sun.
@@ -6000,7 +6055,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     floatingSun.dataset.baseHeight=String(rect.height);
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
-    if(floatingSunImg&&$('geLogo'))floatingSunImg.src=$('geLogo').currentSrc||$('geLogo').src||'';
+    syncCenterArtwork();
   }
   function scheduleSunFade(delay){
     clearSunFade();
@@ -6020,6 +6075,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     sunAutoButton?.setAttribute('aria-pressed',String(sunAutoHide));
   }
   function revealHUD(){
+    clearTimeout(centerTapTimer);centerTapTimer=0;
     clearTimeout(manualHideTimer);manualHideTimer=0;
     sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     document.body.classList.remove('hud-hidden','sun-faded');
@@ -6067,6 +6123,30 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(manualHideTimer);manualHideTimer=0;
     clearSunFade();stopSunMotion();clearSunReturn();
     lastActivity=Date.now();
+  }
+  // Arrival reuses the actual HUD screensaver immediately after confirmed PLAY.
+  // Match the visible intro planet's rectangle, then move the same live EQ
+  // centerpiece to its normal centered size while the intro overlay dissolves.
+  function enterAlbumScreensaver(cover,rect,duration){
+    const body=document.body;
+    if(!body.classList.contains('view-player')||body.classList.contains('iam-studio-open')||!cover||!rect||rect.width<=0)return null;
+    const home=normalSun?.getBoundingClientRect();
+    if(!home||home.width<=0||home.height<=0)return null;
+    clearTimeout(centerTapTimer);centerTapTimer=0;
+    clearTimeout(manualHideTimer);manualHideTimer=0;
+    clearSunFade();stopSunMotion();clearSunReturn();closeSongMenus();
+    sunPinned=true;centerArtworkMode='album';
+    centerArtworkRevision++;centerArtworkPending='';centerArtworkSlot=0;
+    centerImages[0].onload=null;centerImages[0].onerror=null;
+    centerImages[0].src=cover;centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';
+    setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
+    body.classList.remove('sun-faded');
+    body.classList.add('hud-hidden');syncHiddenSunEffects();
+    const target=sunBox((innerWidth-home.width)/2,(innerHeight-home.height)/2,home.width,home.height);
+    moveSun(target,duration,()=>{lastActivity=Date.now();});
+    return {width:home.width,height:home.height};
   }
   function hideNow(){
     if(geSharedAlbumArrivalPending||window.GEArrivalScene?.active())return;
@@ -6137,11 +6217,12 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   setInterval(()=>{
     if(document.body.classList.contains('iam-studio-open'))return;
     if(songMenuOpen()||gateOpen()){lastActivity=Date.now();return;}
+    if(document.body.classList.contains('hud-hidden')&&!sunReturning)syncCenterArtwork();
     const shouldAutoHide=document.body.classList.contains('view-ship')?shipAutoEnabled:autoEnabled;
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,enterAlbumScreensaver,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -10893,7 +10974,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   sun.addEventListener('pointerup',function(e){
     if(e.pointerType==='touch')return;
     const tapped=dragging&&!moved;
-    end();if(tapped)window.GEHUD?.returnSun();
+    end();if(tapped)window.GEHUD?.centerTap();
   });
 
   // All hidden Player touch gestures are interpreted once, at final release.
@@ -11012,6 +11093,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(g.pinch)return;
     const kind=classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
     if(kind==='pinch'&&g.onSun)return;
+    if(kind==='return'&&g.onSun){window.GEHUD?.centerTap();return;}
     if(kind==='controls'&&touchPause){if(touchPause.handled(e))touchPause.deferSingle(e,()=>action(kind));return;}
     if(kind!=='none'&&kind!=='pinch')action(kind);
   },{capture:true,passive:false});

@@ -40,3 +40,20 @@ test('same gesture works in MUSIC document and shares pair state',()=>{const h=t
 test('ordinary single-finger taps and long-separated two-finger taps do not pause',()=>{const h=touchHarness();h.tap();h.clock(600);h.tap();const a=h.p(1);h.doc.emit('touchstart',[a]);assert.equal(h.doc.emit('touchend',[],[a]).defaultPrevented,false);h.tap();h.clock(600);assert.deepEqual(h.counts(),[0,0]);});
 test('pinch, swipe, long hold, third finger and cancellation do not pause',()=>{for(const kind of ['pinch','swipe','hold','third','cancel']){const h=touchHarness();h.tap();h.clock(30);let a=h.p(1),b=h.p(2,50);h.doc.emit('touchstart',[a,b]);if(kind==='pinch'){b=h.p(2,85);h.doc.emit('touchmove',[a,b]);}if(kind==='swipe'){a=h.p(1,60);b=h.p(2,110);h.doc.emit('touchmove',[a,b]);}if(kind==='hold')h.clock(700);if(kind==='third')h.doc.emit('touchstart',[a,b,h.p(3,100)]);if(kind==='cancel')h.doc.emit('touchcancel');else h.doc.emit('touchend',[],[a,b]);h.clock(600);assert.deepEqual(h.counts(),[0,0]);}});
 test('Radio and Lite route pause through their existing native transports',()=>{assert.match(html,/function requestActiveMusicPause\(\)\{[\s\S]*?requestUserPause\(\);[\s\S]*?geInlineMusicSend\('pause'\)/);assert.match(html,/GERadioTouchPause\?\.bind\(geInlineMusicFrame\.contentDocument\)/);assert.match(html,/touchPause\.deferSingle\(e,\(\)=>action\(kind\)\)/);const lite=fs.readFileSync(new URL('../radio/offline-lite.html',import.meta.url),'utf8');assert.match(lite,/create\(\{pause:pauseMusic\}\)/);assert.match(lite,/pauseStamp===pauseEpoch/);});
+
+
+test('Center taps select artwork; outside taps still use the existing return flight',()=>{
+ assert.match(html,/end\(\);if\(tapped\)window\.GEHUD\?\.centerTap\(\)/);
+ assert.match(html,/if\(kind==='return'&&g\.onSun\)\{window\.GEHUD\?\.centerTap\(\);return;\}/);
+ assert.match(html,/centerArtworkMode=centerArtworkMode==='sun'\?'album':'sun'/);
+ assert.match(html,/active\.dataset\.current='false';next\.dataset\.current='true'/);
+ const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');
+ assert.match(style,/#geFloatingSun img\[data-current="true"\]\{opacity:1\}/);
+ assert.match(style,/transition:opacity 700ms ease-in-out/);
+});
+test('Album entrance reuses live HUD effects and does not reveal the ordinary player',()=>{
+ const arrival=fs.readFileSync(new URL('../radio/arrival-scene.js',import.meta.url),'utf8');
+ assert.match(arrival,/enterAlbumScreensaver\?\.\(picture\.src,planet\.getBoundingClientRect\(\)/);
+ assert.match(arrival,/if\(!albumHandoff\)root\.GEHUD\?\.show\(\)/);
+ assert.match(html,/function enterAlbumScreensaver\(cover,rect,duration\)\{[\s\S]*?centerArtworkMode='album'[\s\S]*?body\.classList\.add\('hud-hidden'\);syncHiddenSunEffects\(\)/);
+});
