@@ -20,6 +20,8 @@ const sandbox={
  location:{href:'https://grandelement.com/radio/'},
  state:{catalog:musicPaths.slice()},
  configuredPlayerSongs:new Set(musicPaths),
+ configuredPublicAlbums:{aether:{publicListening:true,songs:musicPaths.slice(0,2)},fire:{publicListening:true,songs:[musicPaths[2]]}},
+ offlinePlaybackMode:()=>false,
  window:{},
  navigator:{clipboard:{writeText:async()=>{}}},
  prompt:()=>{},setStatus:()=>{},
@@ -97,6 +99,8 @@ const catalog=JSON.parse(fs.readFileSync('radio/manifest.json','utf8')).files.fi
 const qr=fs.readFileSync('qr/radio/index.html','utf8');
 const approved=JSON.parse(fs.readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
 sandbox.configuredPlayerSongs=new Set(approved);
+sandbox.configuredPublicAlbums=JSON.parse(fs.readFileSync('config/site-live.json','utf8')).albums.publicPlaylists;
+registry.setCueManifest(JSON.parse(fs.readFileSync('radio/manifest.json','utf8')));
 for(const [slug,name] of Object.entries(registry.albumLinks)){
  const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=catalog.filter(p=>registry.albumOf(p)===name&&sandbox.configuredPlayerSongs.has(p));
  assert.ok(tracks.length>0,slug+' catalog');
@@ -105,6 +109,7 @@ for(const [slug,name] of Object.entries(registry.albumLinks)){
  assert.ok(page.includes('href="../qr/radio/?album='+slug+'"'));
  sandbox.state.catalog=catalog.slice();sandbox.location.href='https://grandelement.com/radio/?album='+encodeURIComponent(name)+'&kind=album';
  assert.deepEqual(Array.from(api.read().paths),tracks);
+ assert.equal(api.read().publicAlbumSlug,slug);
  assert.equal(api.share({kind:'album',name,paths:tracks}),'https://grandelement.com'+album.path);
 }
 sandbox.location.href='https://grandelement.com/radio/?album=Aether';
@@ -112,7 +117,12 @@ const official=Array.from(api.read().paths);
 assert.equal(official.length,10);
 assert(official.some(p=>p.endsWith('Aether_01-The Journey.mp3')));
 assert(!official.some(p=>/The Journey (I|II|III)\.mp3$/.test(p)));
-sandbox.configuredPlayerSongs=null;
+sandbox.location.href=api.share({kind:'playlist',name:'mix',paths:[official[0]]});
+assert.equal(api.read().publicAlbumSlug,'','Arbitrary mixes never gain album public listening');
+sandbox.location.href='https://grandelement.com/radio/?album_id=aether&album=Fire';
+assert.match(api.read().error,/Unknown album address/);
+sandbox.location.href='https://grandelement.com/radio/?album=Aether';
+sandbox.configuredPublicAlbums=null;
 assert.match(api.read().error,/Album selection unavailable/);
 assert.equal(registry.albumLink('ether'),null);
 assert.equal(registry.albumLink('live'),null);
@@ -136,6 +146,10 @@ const preview=fs.readFileSync('radio/preview-lab.html','utf8');
 assert.match(preview,/window.GEPrepareLibraryQueue=function/);
 assert.match(preview,/if\(!prepared&&!sameCueMaster\)\{[\s\S]*?audio.src=requestedURL/);
 assert.match(preview,/window.GEStartLibraryQueue=function/);
+assert.match(preview,/const scope=publishedAlbumQueue\(albumSlug,paths\)/);
+assert.match(preview,/function isAuthorized\(track=currentTrack\)\{return publicAlbumTrack\(track\)\|\|ownerPreview\(\)\|\|!!musicSession\(\)\}/);
+assert.match(preview,/window.GEPlayLibraryQueue=function[^\n]*\{\s*publicAlbumPaths=null/);
+assert.match(arrival,/then\(ok=>\{if\(ok\)enter\(\);else retry\(\);\}\)/);
 const motion=vm.runInNewContext(arrival+';window.GEArrivalMotion',{window:{}});
 for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){
  const g=motion.geometry(w,h);

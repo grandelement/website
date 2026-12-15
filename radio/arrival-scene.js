@@ -122,8 +122,13 @@ play.addEventListener('click',event=>{
  if(!event.isTrusted||!ready||phase!=='intro')return;
  // This is the actual top-level Radio document's real PLAY tap.
  // No fetch, await, timer, navigation or second transport precedes play().
- try{Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).catch(()=>{});}catch(_e){}
- enter();
+ play.disabled=true;play.textContent='STARTING MUSIC…';
+ const retry=()=>{play.disabled=false;play.textContent='PLAY ALBUM';status.textContent='Music did not start. Tap PLAY ALBUM again.';};
+ try{
+  // Invoke play synchronously in the user gesture. Keep the introduction
+  // available for retry until the selected transport confirms playback.
+  Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).then(ok=>{if(ok)enter();else retry();}).catch(retry);
+ }catch(_e){retry();}
 });
 exit.addEventListener('click',()=>{if(album)enter();else finish();});
 scene.addEventListener('cancel',e=>{e.preventDefault();});

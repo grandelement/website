@@ -339,10 +339,10 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 
-<script src="../config/music-routing.js?v=20261214-cue-master"></script>
+<script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20261214-top-level"></script>
+<script src="./arrival-scene.js?v=20261215-public-albums"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -2036,6 +2036,7 @@ const PUBLIC_PLAYER_ALLOWED=new Set(['sunlab','offline','reload','debug','legacy
 // The published profile can still change public feature availability; private
 // advanced tuning always requires a verified Vault code, never this default.
 let publicPlayerProfile={playlistId:'',scopes:['sunlab']},publicPlayerPlaylistPaths=new Set();
+let configuredPublicAlbums=null; // Published ALBUMS settings.
 let configuredPlayerSongs=null; // Back Room PLAYER destination, independent of RADIO.
 function applyPublicPlayerProfile(profile,playlistPaths=[]){
   const scopes=Array.isArray(profile?.scopes)?profile.scopes.filter(scope=>PUBLIC_PLAYER_ALLOWED.has(scope)):[];
@@ -2062,6 +2063,7 @@ async function loadFrozenAutoSongs(){
     const response=await fetch('../config/site-live.json?radio-master='+Date.now(),{cache:'no-store'});
     if(!response.ok)throw Error('GE Radio Master Song List unavailable');
     const data=await response.json();
+    configuredPublicAlbums=data?.albums?.publicPlaylists||null;
     window.GEArrivalAlbumBios=data?.albums?.bios||{};
     window.GEArrivalScene?.setInfo(window.GEArrivalAlbumBios);
     const style=data?.albums?.shuffleButtonStyle==='classic'?'classic':'planets';
@@ -3142,6 +3144,7 @@ function activateRadioOnUserGesture(){
   }catch(error){radioPlayFailure(error);return false;}
 }
 function requestRadioStart({deferPlay=false,userGesture=false}={}){
+  if(userGesture)geLeavePublicAlbumPresentation();
   if(GE_STATIC_RADIO_PRIMARY)return startStaticRadio({deferPlay,userGesture});
   // On iPhone, a trusted tap MUST NOT enter the asynchronous reconnection
   // worker after native play(). That would cancel playback's user activation.
@@ -3936,12 +3939,15 @@ function geInlineMusicHide(){
 function geInlineMusicStop(){
   gePlaylistQuickClear();
   geInlineMusicSend('stop');
+  geLeavePublicAlbumPresentation();
   geInlineMusicActive=false;geInlineMusicPaused=true;geInlineMusicTitle='';geInlineMusicCurrentPath='';
   gePendingMainMusicDirection='';
   syncModeButtons();
   syncMainTransport();
 }
-function geInlineMusicBeforePlay(title){
+function geInlineMusicBeforePlay(title,publicAlbum=false){
+  gePublicAlbumPresentation=publicAlbum===true&&!!geIncomingShare?.publicAlbumSlug;
+  if(gePublicAlbumPresentation)window.GEGate?.restore?.();
   // Called synchronously by the same-origin album player's user-click handler.
   // Handoff must precede its audio.play(), particularly on iPhone Safari.
   if(state.live||state.livePreparing)exitLiveMode('');
@@ -3974,7 +3980,7 @@ function geInlineMusicInit(){
   geInlineMusicFrame.title='Grand Element albums and playlist editor';
   geInlineMusicFrame.allow='autoplay';
   // Load once; never reload on a subsequent MUSIC click.
-  geInlineMusicFrame.src='./preview-lab.html?embed=radio&accesschain=20261214-cue-arrival';
+  geInlineMusicFrame.src='./preview-lab.html?embed=radio&accesschain=20261215-public-albums';
   // Keep the preview document's licensed gate and transport, but mount
   // MUSIC's audio element in the top document BEFORE any track starts.
   // Safari can suspend media owned by an embedded frame in the background.
@@ -4654,6 +4660,16 @@ function appendShareState(target){
 // Seven-character hashes identify catalog paths, NOT playback or download rights.
 // Shared links contain no access codes, owner sessions or private Fan Vault keys.
 let geIncomingShare=null;
+// Presentation only: does not grant Radio, Vault or download access.
+let gePublicAlbumPresentation=false;
+window.GEGetPublishedAlbumQueue=function(slug){
+ if(offlinePlaybackMode()||!slug||geIncomingShare?.publicAlbumSlug!==slug)return null;
+ return geIncomingShare.paths.slice();
+};
+function geLeavePublicAlbumPresentation(){
+ if(!gePublicAlbumPresentation)return;
+ gePublicAlbumPresentation=false;window.GEGate?.restore?.();
+}
 let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarting=null,geSharedAlbumAutoPaused=false;
 // The introduction is allowed to preload audio, not hide or replace the player.
 let geSharedAlbumArrivalPending=new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album');
@@ -4664,7 +4680,7 @@ function gePrepareSharedAlbum(){
  const engine=geInlineMusicFrame?.contentWindow;
  if(!geInlineMusicFrameReady||!engine?.GEPrepareLibraryQueue||!engine?.GEStartLibraryQueue)return false;
  engine.GESetMusicQueueShuffle?.(false);
- let prepared=false;try{prepared=!!engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0]);}catch(_){}
+ let prepared=false;try{prepared=!!engine.GEPrepareLibraryQueue(geIncomingShare.paths,geIncomingShare.startPath||geIncomingShare.paths[0],geIncomingShare.publicAlbumSlug||'');}catch(_){}
  geSharedAlbumPrepared=prepared;
  // A valid selected queue can still encounter the existing Gate; the real PLAY
  // tap must invoke that same authorized transport, not bypass it.
@@ -4696,7 +4712,7 @@ window.GEStartSharedAlbum=function({userGesture=false}={}){
  gePlaylistQuickSet(shared.name,shared.paths,{custom:true,currentPath:start,shareKind:'album'});
  try{
   // Invoke synchronously so a user retry retains Safari's actual gesture.
-  const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name);
+  const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name,shared.publicAlbumSlug||'');
   geSharedAlbumStarting=Promise.resolve(playing).then(ok=>!!ok).catch(()=>false).then(ok=>{
    if(!ok&&!state.live&&!state.livePreparing){
     const transport=engine.GEGetMusicTransport?.();
@@ -4750,12 +4766,16 @@ function geShareURLForSelection(selection){
 function geReadSharedSelection(){
  const params=new URLSearchParams(location.search);
  const raw=params.get('mix');
- const albumName=String(params.get('album')||'').trim().slice(0,80);
+ const albumId=String(params.get('album_id')||'').trim();
+ const requestedAlbum=String(params.get('album')||'').trim().slice(0,80);
+ const albumLink=window.GEMusicRouting?.albumLink(albumId||window.GEMusicRouting?.albumSlug(requestedAlbum));
+ if(albumId&&(!albumLink||(requestedAlbum&&requestedAlbum.toLowerCase()!==albumLink.name.toLowerCase())))return {error:'Unknown album address.'};
+ const albumName=albumLink?.name||requestedAlbum;
  if(!raw&&!albumName){
   const single=matchingStartSong();
   return single?{kind:'song',name:'Shared song',paths:[canonicalSongPath(single)],startPath:canonicalSongPath(single)}:null;
  }
- let paths=[];
+ let paths=[],officialAlbum=null;
  if(raw){
   const tokens=raw.split('.');
   if(tokens.length<1||tokens.length>250||tokens.some(token=>!/^[a-z0-9]{7}$/.test(token)))
@@ -4776,14 +4796,22 @@ function geReadSharedSelection(){
   if(new Set(paths).size!==paths.length)
    return {error:'Duplicate shared song identifiers. Playlist was not loaded.'};
  }else{
-  paths=window.GEMusicRouting?.albumPaths(albumName,state.catalog.map(canonicalSongPath),configuredPlayerSongs);
+  if(!albumLink)return {error:'Unknown album address.'};
+  if(offlinePlaybackMode()){
+   // Existing saved-audio rights remain in charge when disconnected.
+   paths=window.GEMusicRouting?.albumPaths(albumName,state.catalog.map(canonicalSongPath),configuredPlayerSongs);
+  }else{
+   officialAlbum=window.GEMusicRouting?.publicAlbumSelection(albumLink.slug,configuredPublicAlbums,state.catalog.map(canonicalSongPath));
+   paths=officialAlbum?.paths;
+  }
   if(!paths)return {error:'Album selection unavailable. Reconnect and reopen this album.'};
   if(!paths.length)return {error:'No approved recordings for this album are available.'};
  }
  const start=matchingStartSong(),startPath=canonicalSongPath(start);
  const name=String(params.get('name')||albumName||'Shared playlist').trim().slice(0,80);
- return {kind:String(params.get('kind')||(albumName?'album':'playlist')).slice(0,24),
-  name:name||'Shared playlist',paths,startPath:paths.includes(startPath)?startPath:paths[0]};
+ return {kind:!raw&&albumLink?'album':String(params.get('kind')||(albumName?'album':'playlist')).slice(0,24),
+  name:!raw&&albumLink?albumLink.name:name||'Shared playlist',paths,startPath:paths.includes(startPath)?startPath:paths[0],
+  publicAlbumSlug:!raw&&officialAlbum?.publicListening===true?officialAlbum.slug:''};
 }
 async function geSendShare(url,title){
  try{
@@ -5032,6 +5060,7 @@ $('liveBtn').addEventListener('click',()=>{
     return;
   }
   if(geInlineMusicActive)geInlineMusicStop();
+  geLeavePublicAlbumPresentation();
   state.userStarted=true;
   gePendingMainMusicDirection='';
   liveState.userActivated=true;
@@ -9832,6 +9861,7 @@ Vector ${vector}. ${pair[1]}.`;
   }
 
   function expireGate(){
+    if(gePublicAlbumPresentation&&!state.live&&!state.livePreparing)return;
     if(!gateEnabled()||authorized())return;
     window.GEHUD?.claimGate?.();
     clearTimers();
@@ -9887,6 +9917,7 @@ Vector ${vector}. ${pair[1]}.`;
 
   function scheduleStages(){
     clearTimers();
+    if(gePublicAlbumPresentation&&!state.live&&!state.livePreparing)return;
     if(!gateEnabled()||authorized()||!gs.active)return;
     // Gate continues even while Radio is not playing or the phone is locked.
     if(gs.pausedAt){gs.pausedAt=0;save(true);}
@@ -9905,6 +9936,10 @@ Vector ${vector}. ${pair[1]}.`;
   }
 
   function restore(){
+    if(gePublicAlbumPresentation&&!state.live&&!state.livePreparing){
+      clearTimers();gate?.classList.remove('open','blurring','waves','sun-moving','centered','unlocking','wrong');
+      gate?.setAttribute('aria-hidden','true');return;
+    }
     if(!gateEnabled())return;
     if(authorized()){
       // A fresh verified code may start Radio playback immediately. A playback
@@ -10035,6 +10070,7 @@ Vector ${vector}. ${pair[1]}.`;
   }
   function tick(){
     syncListening();
+    if(gePublicAlbumPresentation&&!state.live&&!state.livePreparing)return;
     if(!gateEnabled())return;
     if(!authorized()&&gs.active&&!gs.expired){
       // Background interruptions never extend an already-started Gate.
@@ -10378,6 +10414,7 @@ Vector ${vector}. ${pair[1]}.`;
   window.addEventListener('pagehide',()=>{syncListening();save(true);});
   let lastForegroundReconcileAt=0;
   function reconcileGateAfterAppSwitch(){
+    if(gePublicAlbumPresentation&&!state.live&&!state.livePreparing)return;
     if(!gateEnabled()||!gs.active||authorized())return;
     const now=Date.now();
     // Safari commonly fires pageshow and visibilitychange together; one
@@ -10651,6 +10688,7 @@ gateTestBtn?.addEventListener('click',()=>{
   state.catalog=state.catalog.filter(url=>!window.GEMusicRouting?.isStoreOnly(canonicalSongPath(url)));
   rebuildQueue('');
   geIncomingShare=geReadSharedSelection();
+  if(geIncomingShare?.publicAlbumSlug){gePublicAlbumPresentation=true;window.GEGate?.restore?.();}
   if(geIncomingShare?.error)setStatus(geIncomingShare.error);
   // Independently read ALL ge-music/music albums and Singles for MUSIC.
   // No Bangers playlist selection is implied by Radio playback.

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Grand Element Radio</title>
 <style>html,body{margin:0;background:#000;color:white;font:16px system-ui}main{min-height:100vh;display:grid;place-content:center;text-align:center}a{color:white}</style>
-<script src="../../config/music-routing.js?v=20261214-cue-master"></script>
+<script src="../../config/music-routing.js?v=20261215-public-albums"></script>
 </head><body><main><a id="openRadio" href="../../radio/">Open Grand Element Radio</a></main>
 <script>
 (function(){
@@ -11,7 +11,7 @@
  const album=window.GEMusicRouting?.albumLink(params.get('album'));
  const target=new URL('../../radio/',location.href);
  target.searchParams.set('qr','1');target.searchParams.set('intro','1');
- if(album){target.searchParams.set('album',album.name);target.searchParams.set('kind','album');target.searchParams.set('shuffle','0');}
+ if(album){target.searchParams.set('album_id',album.slug);target.searchParams.set('album',album.name);target.searchParams.set('kind','album');target.searchParams.set('shuffle','0');}
  if(params.get('fps')==='1')target.searchParams.set('fps','1');
  document.getElementById('openRadio').href=target.href;
  // Actual Radio is the top-level document. No embedded Radio or second player.

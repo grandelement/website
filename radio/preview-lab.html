@@ -347,7 +347,7 @@ body.ge-site-music-embedded #geSitePreviewRemaining{display:block;text-align:cen
     <div id="geGateHelp"><a id="geGatePurchase" class="button" href="../support/?section=music">EXPLORE MUSIC</a></div>
   </section>
 </div>
-<script src="../config/music-routing.js?v=20261214-cue-master"></script>
+<script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
 <script src="./ge-gate-audio.js?v=20261209-sun-touch-v2"></script>
 <script>
@@ -405,6 +405,16 @@ if(GE_ANY_MUSIC_EMBED){
 }
 
 let albums=new Map(),selectedAlbum='',albumTracks=[],trackIndex=-1,currentTrack=null;
+// The exact public album queue grants listening only, never a Vault session.
+let publicAlbumPaths=null;
+function publishedAlbumQueue(slug,paths){
+ if(!GE_RADIO_MUSIC_EMBED||!slug)return null;
+ try{
+  const approved=window.parent.GEGetPublishedAlbumQueue?.(slug);
+  return cueRouting()?.matchesAlbumQueue(approved,paths)?new Set(approved):null;
+ }catch(_e){return null;}
+}
+function publicAlbumTrack(track){return !!(track&&publicAlbumPaths?.has(cleanMusicPath(track.path||track.url)));}
 // Website planet PLAY passes its album in the URL. Honor it without adding a
 // second player or bypassing the ordinary 33:33 music Gate.
 const WEBSITE_ALBUM_REQUEST=String(new URLSearchParams(location.search).get('album')||'').trim();
@@ -486,7 +496,7 @@ function musicSession(){
     typeof saved.restricted==='boolean'&&Array.isArray(saved.allowed)?saved:null;
  }catch(_e){return null}
 }
-function isAuthorized(){return ownerPreview()||!!musicSession()}
+function isAuthorized(track=currentTrack){return publicAlbumTrack(track)||ownerPreview()||!!musicSession()}
 async function verifyMusicTrack(t){
  if(ownerPreview())return true;
  const grant=musicSession();
@@ -589,10 +599,11 @@ function expireGate(){
  renderGate();window.GEAudioGain?.stopAll?.();audio.volume=0;audio.muted=true;audio.pause();
  say('33:33 listening complete. The Inner Frequency Gate is ready.');
 }
-function isLocked(){
- if(!gateEnabled())return false;
- if(!isAuthorized()&&!data.expired&&effectiveListeningSeconds()>=AUDIO_LIMIT_SECONDS)expireGate();
- return !isAuthorized()&&data.expired;
+function isLocked(track=currentTrack){
+ if(!gateEnabled()||isAuthorized(track))return false;
+ const limitReached=effectiveListeningSeconds()>=AUDIO_LIMIT_SECONDS;
+ if(limitReached&&!data.expired&&!isAuthorized())expireGate();
+ return data.expired||limitReached;
 }
 function isCounting(){return gateEnabled()&&!data.gateStartedAtMs&&!isAuthorized()&&!!currentTrack&&!audio.paused&&!audio.ended&&!awaitingData&&!audio.seeking&&audio.readyState>=2&&playingProgress&&!data.expired;}
 function syncListening(){
@@ -827,14 +838,16 @@ function openMusicList(edit=false){
 }
 function playChosenInList(track){
  if(currentTrack?.url===track.url&&!audio.paused){audio.pause();renderSelected();return;}
- if(isLocked()){renderGate();return;}
+ publicAlbumPaths=null;
+ if(isLocked(track)){renderGate();return;}
  playingSelected=true;albumTracks=selectedSongs.slice();
  trackIndex=albumTracks.findIndex(t=>t.path===track.path);
  void startTrack(track);
 }
 function playSelectedList(){
  if(!selectedSongs.length){musicNotice('Choose songs with EDIT before playing.');return;}
- if(isLocked()){renderGate();return;}
+ publicAlbumPaths=null;
+ if(isLocked(selectedSongs[0])){renderGate();return;}
  playingSelected=true;albumTracks=selectedSongs.slice();trackIndex=0;
  void startTrack(albumTracks[0]);
 }
@@ -964,7 +977,8 @@ function openPublicPlaylist(id){
 function playWholeAlbum(name){
  const songs=albums.get(name)||[];
  if(!songs.length){musicNotice('This album has no available songs.');return;}
- if(isLocked()){renderGate();return;}
+ publicAlbumPaths=null;
+ if(isLocked(songs[0])){renderGate();return;}
  selectedAlbum=name;playingSelected=false;albumTracks=songs.slice();trackIndex=0;
  void startTrack(albumTracks[0]);
 }
@@ -1057,14 +1071,14 @@ function geTrackMediaRequest(t){
 async function startTrack(t,cueStartMs=null){
  const requestSerial=++geTrackRequestSerial;
  if(!valid(t)||cueRouting()?.isStoreOnly(cleanMusicPath(t.path||t.url))){musicNotice('This song is unavailable.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'InvalidTrack',message:'Selected song is not valid.'});return;}
- const grant=musicSession();
- if(grant&&!ownerPreview()&&grant.restricted&&!grant.allowed.includes(t.path)&&isLocked()){
+ const grant=musicSession(),publicSong=publicAlbumTrack(t);
+ if(!publicSong&&grant&&!ownerPreview()&&grant.restricted&&!grant.allowed.includes(t.path)&&isLocked(t)){
   musicNotice('This code does not include the selected song.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'RestrictedAccess',message:'Access code does not include this song.'});return;
  }
- if(isLocked()){renderGate();say('33:33 listening complete. Enter the Gate code to continue.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'GateLocked',message:'33:33 listening is complete. Music access is required.'});return;}
+ if(isLocked(t)){renderGate();say('33:33 listening complete. Enter the Gate code to continue.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'GateLocked',message:'33:33 listening is complete. Music access is required.'});return;}
  if(GE_RADIO_MUSIC_EMBED){
   // Synchronous, same-origin handoff retains iPhone's Play user gesture.
-  try{window.parent.GEInlineMusic?.beforePlay?.(label(t))}catch(_e){}
+  try{window.parent.GEInlineMusic?.beforePlay?.(label(t),publicSong)}catch(_e){}
  }
  stopCounting();
  // Retain the native source prepared during the album flight.
@@ -1075,6 +1089,7 @@ async function startTrack(t,cueStartMs=null){
  gePreparedTrackURL='';
  if(!prepared&&!sameCueMaster)audio.pause();
  currentTrack=t;audio.autoplay=false;
+ if(publicSong){window.GEAudioGain?.restore?.();audio.muted=false;audio.defaultMuted=false;if(audio.volume<=0)audio.volume=baseVolume;renderGate();}
  // Do not require CORS for cross-origin MP3 playback. The recording can play
  // natively even if its host does not permit Web Audio inspection.
  if(!prepared&&!sameCueMaster){
@@ -1103,7 +1118,7 @@ async function startTrack(t,cueStartMs=null){
    if(audio.readyState>=1)seekCue();else {try{audio.currentTime=cueStartMs/1000;}catch(_e){}audio.addEventListener('loadedmetadata',seekCue,{once:true});}
   }
   const started=audio.play();
-  if(grant&&!ownerPreview()&&(!grant.restricted||grant.allowed.includes(t.path))){
+  if(!publicSong&&grant&&!ownerPreview()&&(!grant.restricted||grant.allowed.includes(t.path))){
    void verifyMusicTrack(t).then(ok=>{
     if(!ok&&currentTrack===t){
      audio.pause();
@@ -1144,6 +1159,7 @@ async function startTrack(t,cueStartMs=null){
 }
 function chooseTrack(t){
  if(currentTrack?.url===t.url&&!audio.paused){audio.pause();renderSelected();showSongs();return;}
+ publicAlbumPaths=null;
  playingSelected=false;geMusicQueueShuffle=false;albumTracks=(albums.get(selectedAlbum)||[]).slice();
  trackIndex=albumTracks.findIndex(x=>x.url===t.url);
  void startTrack(t);
@@ -1192,12 +1208,14 @@ function geSelectLibraryQueue(paths,startPath){
  else{geShuffleVisitOrder=[];geShuffleVisitPos=-1;}
  return tracks[idx];
 }
-window.GEPrepareLibraryQueue=function(paths,startPath){
- if(!GE_RADIO_MUSIC_EMBED||!Array.isArray(paths)||!paths.includes(startPath)||isLocked())return false;
+window.GEPrepareLibraryQueue=function(paths,startPath,albumSlug=''){
+ if(!GE_RADIO_MUSIC_EMBED||!Array.isArray(paths)||!paths.includes(startPath))return false;
+ const scope=publishedAlbumQueue(albumSlug,paths);
+ if(albumSlug&&!scope)return false;
  const path=cleanMusicPath(startPath),track=path&&(catalogTrackByPath.get(path)||trackFromMusicPath(path));
- if(!valid(track))return false;
+ if(!valid(track)||(!scope&&isLocked(track)))return false;
  const grant=musicSession();
- if(grant&&!ownerPreview()&&grant.restricted&&!grant.allowed.includes(path))return false;
+ if(!scope&&grant&&!ownerPreview()&&grant.restricted&&!grant.allowed.includes(path))return false;
  const requestedURL=geTrackMediaRequest(track);
  if(gePreparedTrackURL===requestedURL&&audio.src===requestedURL&&!audio.error)return true;
  if(currentTrack||!audio.paused)return false;
@@ -1205,11 +1223,16 @@ window.GEPrepareLibraryQueue=function(paths,startPath){
  gePreparedTrackURL=requestedURL;
  return true;
 };
-window.GEStartLibraryQueue=function(paths,startPath,playlistName=''){
+window.GEStartLibraryQueue=function(paths,startPath,playlistName='',albumSlug=''){
+ const scope=publishedAlbumQueue(albumSlug,paths);
+ if(albumSlug&&!scope)return Promise.resolve(false);
  const track=geSelectLibraryQueue(paths,startPath);
- return track?startTrack(track):Promise.resolve(false);
+ if(!track)return Promise.resolve(false);
+ publicAlbumPaths=scope;
+ return startTrack(track);
 };
 window.GEPlayLibraryQueue=function(paths,startPath,playlistName='',cueStartMs=null){
+ publicAlbumPaths=null;
  const track=geSelectLibraryQueue(paths,startPath);
  if(!track)return false;
  void startTrack(track,cueStartMs);
@@ -1241,6 +1264,7 @@ window.GEJumpLibraryQueue=function(index,cueStartMs=null){
  return true;
 };
 window.GEPlayLibraryTrack=function(path){
+ publicAlbumPaths=null;
  const key=cleanMusicPath(path);
  const track=key&&(catalogTrackByPath.get(key)||trackFromMusicPath(key));
  if(!track||!valid(track))return false;
@@ -1288,9 +1312,9 @@ function previousTrack(){
 }
 async function resume(){
  if(!currentTrack){musicNotice('Choose a song to play.');return;}
- const grant=musicSession();
- if(grant&&!ownerPreview()){
-  if(grant.restricted&&!grant.allowed.includes(currentTrack.path)&&isLocked()){
+ const grant=musicSession(),publicSong=publicAlbumTrack(currentTrack);
+ if(!publicSong&&grant&&!ownerPreview()){
+   if(grant.restricted&&!grant.allowed.includes(currentTrack.path)&&isLocked()){
    musicNotice('This code does not include this song.');return;
   }
  }
@@ -1298,7 +1322,7 @@ async function resume(){
  // Begin in the click handler; revalidate the signed receipt in parallel.
  try{
   const playing=audio.paused?audio.play():Promise.resolve();
-  if(grant&&!ownerPreview()&&(!grant.restricted||grant.allowed.includes(currentTrack.path))){
+  if(!publicSong&&grant&&!ownerPreview()&&(!grant.restricted||grant.allowed.includes(currentTrack.path))){
    const target=currentTrack;
    void verifyMusicTrack(target).then(ok=>{
     if(!ok&&target===currentTrack)audio.pause();
@@ -1309,7 +1333,7 @@ async function resume(){
 }
 window.GEControlMusicQueue=function(action){
  if(action==='stop'){
-  audio.pause();stopCounting();gePreparedTrackURL='';currentTrack=null;albumTracks=[];trackIndex=-1;
+  audio.pause();stopCounting();gePreparedTrackURL='';currentTrack=null;publicAlbumPaths=null;albumTracks=[];trackIndex=-1;
   playingSelected=false;geShuffleVisitOrder=[];geShuffleVisitPos=-1;
   updateMusicTransport();geRadioEmbedPlaybackState();return true;
  }

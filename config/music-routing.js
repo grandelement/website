@@ -30,6 +30,21 @@
   return [...new Set(orderedCatalog.filter(path=>typeof path==='string'&&AUDIO.test(path)&&
     approved.has(path)&&!isStoreOnly(path)&&albumOf(path).toLowerCase()===album))];
  }
+ // Published ALBUMS records are independent of PLAYER and RADIO destinations.
+ // Permanent album identity never conveys a private access code or grant.
+ function publicAlbumSelection(slug,records,catalog){
+  const album=albumLink(slug);
+  if(!album||!records||!Object.prototype.hasOwnProperty.call(records,slug)||!Array.isArray(catalog))return null;
+  const record=records[slug],paths=record?.songs;
+  if(!Array.isArray(paths)||!paths.length||new Set(paths).size!==paths.length)return null;
+  const available=new Set(catalog);
+  if(paths.some(path=>typeof path!=='string'||!AUDIO.test(path)||path.split('/').some(part=>part==='.'||part==='..')||
+    isStoreOnly(path)||albumOf(path).toLowerCase()!==album.name.toLowerCase()||!available.has(path)))return null;
+  return {...album,paths:paths.slice(),publicListening:record.publicListening===true};
+ }
+ function matchesAlbumQueue(approved,requested){
+  return Array.isArray(approved)&&approved.length>0&&Array.isArray(requested)&&approved.length===requested.length&&approved.every((p,i)=>p===requested[i]);
+ }
  // One master cue configuration, with separate Store product identities.
  let cueMap=Object.create(null),storeMap=new Map();
  function readCues(manifest,path){
@@ -100,5 +115,5 @@
   if(Array.isArray(routing.playerSongPaths))routing.playerSongPaths=playerPaths(routing.playerSongPaths);
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,albumPaths,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,radioCue,isStoreOnly,playerPaths});
+ global.GEMusicRouting=Object.freeze({albumOf,albumPaths,publicAlbumSelection,matchesAlbumQueue,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,radioCue,isStoreOnly,playerPaths});
 })(window);
