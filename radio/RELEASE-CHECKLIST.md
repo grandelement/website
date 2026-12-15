@@ -36,6 +36,8 @@ Audit basis: owner requests in the December 2026 Radio thread, including the scr
 - [ ] SELECT ALL MUSIC covers every current/future song and album using existing unrestricted Music grant, not a fixed track snapshot. (Source and Vault scoped-session tests passed.)
 - [ ] Existing restricted codes and all expiry, revocation, use limits, offline/download rights and identities remain unchanged. Uncheck all-music must not silently expand privileges. Verify save/reload/readback in real Back Room. (Vault tests passed; browser verification outstanding.)
 - [ ] Album bios publish through existing Back Room settings; no duplicated album description database.
+- [ ] Radio 66 owner screenshots show live /aether/ still lists 13 recordings (master plus separate Journey I/II/III). Verify all permanent /album/ links use the owner-approved ordered album selection, not a storage-folder scan; Aether must show exactly ten master recordings, master Journey first, separate parts retained as Store products only. Candidate currently derives shared albums from the PLAYER selection; this does not establish a dedicated owner-editable album playlist.
+- [ ] Place public /album/ playlist selection and ordering under the existing Back Room ALBUMS section alongside year, energy and biography. Integrate with the existing catalog, playlist and publishing architecture; no duplicate database or audio copies. Preserve independent PLAYER, Radio/BLITZ and Store selections. Verify save/reload and each permanent album link on production.
 
 ## 5. Whole-site verification and release
 - [ ] Distinguish stale test expectations from actual regression defects; preserve meaningful tests rather than deleting checks. Previous run: 9 suites passed, 26 failed, all completed.
