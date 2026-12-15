@@ -191,13 +191,27 @@ try{
     assert.ok(dock.every(e=>e.opacity<.01&&e.pointer==='none'),'every painted bottom control must hide: '+JSON.stringify(dock));
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
+   async function tapOutsidePlanet(){
+    const point=await radioFrame.evaluate(()=>{
+      const sun=document.querySelector('#geFloatingSun'),rect=sun.getBoundingClientRect();
+      for(const [x,y] of [[20,20],[innerWidth-20,20],[20,innerHeight-20],[innerWidth-20,innerHeight-20],[20,innerHeight/2],[innerWidth-20,innerHeight/2]]){
+        if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom)continue;
+        if(document.elementFromPoint(x,y)?.closest('#hudTap'))return {x,y};
+      }
+      return null;
+    });
+    assert(point,'Outside-space hit target must be visible and outside artwork');
+    if(viewport.hasTouch)await page.touchscreen.tap(point.x,point.y);
+    else await page.mouse.click(point.x,point.y);
+   }
    // A center tap changes artwork without leaving the screensaver.
    if(viewport.hasTouch&&await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
    const before=await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.centerMode);
    if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');else await radioFrame.click('#geFloatingSun');
    await radioFrame.waitForFunction(previous=>document.querySelector('#geFloatingSun').dataset.centerMode!==previous,{timeout:3000},before);
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.querySelector('#geFloatingSun').dataset.returning),true,'Center tap preserves the screensaver');
-   if(viewport.hasTouch)await radioFrame.tap('#hudTap');else await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   await tapOutsidePlanet();
+   if(!reduced)await radioFrame.waitForFunction(()=>document.querySelector('#geFloatingSun').dataset.returning==='1',{timeout:2000});
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
       const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);
@@ -205,7 +219,7 @@ try{
     });
     assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text: '+JSON.stringify(returnState));
     if(viewport.hasTouch){
-      await radioFrame.tap('#hudTap');
+      await tapOutsidePlanet();
       await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-revealing')&&Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:1000});
       assert(await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.returning==='1'&&sun.getAnimations().some(a=>a.effect.getTiming().duration===6000)),'Second tap reveals controls immediately without cancelling the flight');
     }else{
@@ -236,7 +250,7 @@ try{
    if(label==='phone')await new Promise(resolve=>setTimeout(resolve,5000));
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'Sun remains visible before six seconds');
    await radioFrame.waitForFunction(()=>document.body.classList.contains('sun-faded'),{timeout:9000});
-   await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   await tapOutsidePlanet();
    if(!reduced)assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded')),true,'Faded Sun returns while text stays hidden');
    await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded'),{timeout:12000});
    console.log('PASS '+label+' · public AUTO HIDE button, centered Sun, opt-in hold and fade, touch restore');

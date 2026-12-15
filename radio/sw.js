@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.15-stable-album-center-v64';
+const VERSION='2026.12.15-album-return-offline-v65';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -258,10 +258,9 @@ async function navigation(request){
   }catch(_){}
   return await cached(request)||new Response('Page not saved offline',{status:503});
  }
- if(self.navigator?.onLine===false)return savedIndex();
+ if(path.endsWith('/radio/offline-home.html')||self.navigator?.onLine===false)return savedIndex();
  try{
-  const onlineRequest=path.endsWith('/radio/offline-home.html')?requestURL('./index.html'):request;
-  const fresh=await timeoutFetch(onlineRequest,{cache:'no-store'});
+  const fresh=await timeoutFetch(request,{cache:'no-store'});
   if(await validIndex(fresh)){
    const cache=await caches.open(SHELL_CACHE);
    await cache.put('./index.html',fresh.clone()).catch(()=>{});
