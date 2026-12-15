@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261215-album-center" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261215-center-controls" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -485,6 +485,7 @@ document.addEventListener('DOMContentLoaded',function(){
     <button type="button" data-sun-action="backgroundPrevious" aria-label="Previous background">BG −</button>
     <button type="button" data-sun-action="backgroundNext" aria-label="Next background">BG +</button>
     <button type="button" data-sun-action="help" aria-label="Gesture instructions">?</button>
+    <button type="button" data-sun-action="centerMode" aria-label="Change center artwork">CENTER</button>
     <button type="button" data-sun-action="return">RETURN</button>
   </div>
 </div>
@@ -5867,9 +5868,22 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     }
     return routing.albumLink(routing.albumSlug(name))?.cover||'';
   }
+  const centerCutouts=Object.freeze({logo:'../ge-images/img/logo.png',body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo%203.png'});
+  const centerModes=['sun','album','logo','body','comet','effects'];
+  function centerOriginScale(){
+    if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
+    if(!['sun','album'].includes(centerArtworkMode))return 0;
+    return Math.max(0,Number(floatingSun.dataset.scale??1));
+  }
+  function cycleCenterMode(){
+    centerArtworkMode=centerModes[(centerModes.indexOf(centerArtworkMode)+1)%centerModes.length];
+    syncCenterArtwork();return ({sun:'Blue Sun',album:'Album artwork',logo:'GE logo',body:'GE body / ship',comet:'Soul comet',effects:'Pure EQ effects'})[centerArtworkMode];
+  }
   function syncCenterArtwork(){
     const blue=sunArt?.currentSrc||sunArt?.src||'';
-    const target=centerArtworkMode==='album'?(currentAlbumCover()||blue):blue;
+    floatingSun.dataset.centerMode=centerArtworkMode;
+    if(centerArtworkMode==='effects'){centerArtworkRevision++;centerArtworkPending='';return;}
+    const target=centerArtworkMode==='album'?(currentAlbumCover()||blue):(centerCutouts[centerArtworkMode]||blue);
     if(!target||!centerImages[0]||!centerImages[1])return;
     const url=new URL(target,location.href).href,active=centerImages[centerArtworkSlot];
     if(active.src===url&&active.getAttribute('src')){
@@ -6036,7 +6050,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     // flight controller. This preserves dragged and pinched positions.
     floatingSun.dispatchEvent(new Event('ge-sun-return'));
     setSunBox(sunBox(current.left,current.top,current.width,current.height));
-    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     body.classList.remove('sun-faded');
     moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD,true);
@@ -6053,7 +6067,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     floatingSun.dataset.baseTop=String(rect.top);
     floatingSun.dataset.baseWidth=String(rect.width);
     floatingSun.dataset.baseHeight=String(rect.height);
-    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     syncCenterArtwork();
   }
@@ -6140,7 +6154,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     centerImages[0].onload=null;centerImages[0].onerror=null;
     centerImages[0].src=cover;centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';
     setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
-    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     body.classList.remove('sun-faded');
     body.classList.add('hud-hidden');syncHiddenSunEffects();
@@ -6222,7 +6236,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,enterAlbumScreensaver,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -8177,6 +8191,7 @@ Vector ${vector}. ${pair[1]}.`;
     }
   }
   function sunNum(key,fallback){const value=Number(sunLab[key]);return Number.isFinite(value)?value:fallback;}
+  const centerRadiusFactor=()=>window.GEHUD?.centerOriginScale?.()??1;
 
   // Native MUSIC bins are logarithmic from 32 Hz to 16 kHz;
   // browser fallback FFT is linear. Remote bin layout is not declared.
@@ -8408,7 +8423,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=.96+position;
+    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
     const compactScale=innerScale+.22+reachNorm*.12;
     const rect=sunEQAura.getBoundingClientRect(),sunWidth=Math.max(1,rect.width),viewport=window.visualViewport;
     const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,w=viewport?.width||window.innerWidth,hh=viewport?.height||window.innerHeight;
@@ -8481,7 +8496,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=.96+position;
+    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
     const compactScale=innerScale+.22+reachNorm*.12;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
     const viewport=window.visualViewport;
@@ -8575,7 +8590,7 @@ Vector ${vector}. ${pair[1]}.`;
     if(history.length>120&&sunSpectrumPhase-history[119].distance>5000)history.splice(0,120);
     const position=clamp(sunNum('position',0),-48,100)/50;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
-    drawTravelingSpectrum(canvas,head,.96+position,sunWidth,thickness);
+    drawTravelingSpectrum(canvas,head,Math.max(0,(.96+position)*centerRadiusFactor()),sunWidth,thickness);
   }
   // Light is cast across the measured radial waveform, as on a sculpted
   // record groove. Hue is the frequency tint; slope and height create depth.
@@ -8662,7 +8677,7 @@ Vector ${vector}. ${pair[1]}.`;
     const innerHue=((sunNum('innerGlowHue',205)%360)+360)%360;
     const outerHue=((sunNum('outerGlowHue',188)%360)+360)%360;
     // The glow starts at the Sun surface; the outer corona expands with audio.
-    const glowScale=Math.max(0,(48+clamp(sunNum('position',0),-48,100))/48);
+    const glowScale=Math.max(0,(48+clamp(sunNum('position',0),-48,100))/48)*centerRadiusFactor();
     const glowRect=sunEQAura.getBoundingClientRect(),glowVP=window.visualViewport;
     const glowX=glowRect.left+glowRect.width/2,glowY=glowRect.top+glowRect.height/2;
     const glowEdge=Math.hypot(Math.max(Math.abs(glowX),Math.abs((glowVP?.width||innerWidth)-glowX)),Math.max(Math.abs(glowY),Math.abs((glowVP?.height||innerHeight)-glowY)));
@@ -8888,8 +8903,8 @@ Vector ${vector}. ${pair[1]}.`;
     const cascadeLines = cascadeGroup ? [...cascadeGroup.children] : [];
     if(barMode && rays.length){
       const angleOffset=-90;
-      const baseRadius=46;
-      const radiusPush=clamp(sunNum('position',0),-46,100);
+      const baseRadius=46*centerRadiusFactor();
+      const radiusPush=clamp(sunNum('position',0),-46,100)*centerRadiusFactor();
       const rect=sunEQAura.getBoundingClientRect(),vp=window.visualViewport;
       const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
       const edge=Math.hypot(Math.max(Math.abs(cx),Math.abs((vp?.width||innerWidth)-cx)),Math.max(Math.abs(cy),Math.abs((vp?.height||innerHeight)-cy)));
@@ -9012,8 +9027,8 @@ Vector ${vector}. ${pair[1]}.`;
       const drift=(energy*(4.8+4.0*effectReach)*wavePreset.travel+Math.sin(t*.84+phase)*1.95) * (.36+.64*mistMul);
       const curl=Math.sin(t*1.18 + phase*3.2) * (1.4+mistMul*1.6);
       const angle=((Number(blob.dataset.rot)||0)-90)*Math.PI/180 + Math.sin(t*.28+phase)*0.14;
-      const baseRadius=Number(blob.dataset.radius)||46.5;
-      const radius=Math.max(0,baseRadius+(barMode?clamp(sunNum('position',0),-46,100):0)+drift+curl*.42);
+      const baseRadius=(Number(blob.dataset.radius)||46.5)*centerRadiusFactor();
+      const radius=Math.max(0,baseRadius+(barMode?clamp(sunNum('position',0),-46,100)*centerRadiusFactor():0)+drift+curl*.42);
       const left=50+Math.cos(angle)*radius;
       const top=50+Math.sin(angle)*radius;
       const scale=(sizeBase*(.86+energy*(.74+mistMul*.46))*breathe).toFixed(3);
@@ -10887,7 +10902,8 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
   function apply(){
     sun.dataset.x=String(x);sun.dataset.y=String(y);sun.dataset.scale=String(scale);
-    sun.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0) scale('+scale.toFixed(3)+')';
+    sun.style.transform='translate3d('+x.toFixed(2)+'px,'+y.toFixed(2)+'px,0)';
+    sun.style.setProperty('--ge-center-art-scale',String(scale));
   }
   function activity(){if(window.GEHUD&&window.GEHUD.sunActivity)window.GEHUD.sunActivity();}
   function clearTrail(){trailNodes.forEach(node=>node.remove());trailNodes=[];trailX=trailY=null;trailLast=0;}
@@ -10909,8 +10925,8 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}lastFrame=0;}
   function wrap(){
     var left=Number(sun.dataset.baseLeft||0),top=Number(sun.dataset.baseTop||0);
-    var w=(Number(sun.dataset.baseWidth||sun.offsetWidth)||sun.offsetWidth)*scale;
-    var h=(Number(sun.dataset.baseHeight||sun.offsetHeight)||sun.offsetHeight)*scale;
+    var w=Number(sun.dataset.baseWidth||sun.offsetWidth)||sun.offsetWidth;
+    var h=Number(sun.dataset.baseHeight||sun.offsetHeight)||sun.offsetHeight;
     var cx=left+x+w/2,cy=top+y+h/2,vw=window.innerWidth||0,vh=window.innerHeight||0;
     if(cx<-w/2)x=(vw+w/2)-left-w/2;
     else if(cx>vw+w/2)x=(-w/2)-left-w/2;
@@ -11040,6 +11056,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(name==='return'){dismiss();window.GEHUD?.returnSun();return;}
     if(name==='controls'){if(controls.hidden)showControls();else hideControls();return;}
     if(name==='help'){showHelp();return;}
+    if(name==='centerMode'){const mode=window.GEHUD?.cycleCenterMode?.();if(mode)feedback(mode);showControls();return;}
     if(name==='effects'||name==='effectPrevious'){const label=window.GECycleSunEffect?.(name==='effectPrevious'?-1:1);if(label)feedback(label);}
     if(name==='backgroundNext'||name==='backgroundPrevious'){
       document.getElementById(name==='backgroundNext'?'bgNext':'bgPrev')?.click();
@@ -11074,7 +11091,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
       if(g.max===1&&g.onSun&&!g.returning)move(t[0].clientX,t[0].clientY);
       if(g.max===2&&g.onSun&&!g.returning&&g.spread>0){
         const kind=classifyGesture(2,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
-        if(g.pinch||kind==='pinch'){g.pinch=true;scale=clamp(pinchScale*(g.lastSpread/g.spread),.35,3.2);apply();activity();}
+        if(g.pinch||kind==='pinch'){g.pinch=true;scale=clamp(Math.max(.12,pinchScale)*(g.lastSpread/g.spread)-Math.max(0,.12-pinchScale),0,3.2);if(scale<.07)scale=0;apply();activity();}
       }
     }
     if(e.cancelable)e.preventDefault();e.stopPropagation();
@@ -11100,7 +11117,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   document.addEventListener('touchcancel',()=>{if(gesture){gesture=null;dragging=false;stop();}},{capture:true,passive:true});
   sun.addEventListener('wheel',function(e){
     if(sun.dataset.returning==='1')return;
-    scale=clamp(scale*(e.deltaY<0?1.08:.92),.35,3.2);moved=true;apply();activity();e.preventDefault();
+    scale=clamp((e.deltaY<0?Math.max(.12,scale)*1.08:scale*.92),0,3.2);if(scale<.07)scale=0;moved=true;apply();activity();e.preventDefault();
   },{passive:false});
 })();
 </script>

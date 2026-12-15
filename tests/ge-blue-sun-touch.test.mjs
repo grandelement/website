@@ -57,3 +57,12 @@ test('Album entrance reuses live HUD effects and does not reveal the ordinary pl
  assert.match(arrival,/if\(!albumHandoff\)root\.GEHUD\?\.show\(\)/);
  assert.match(html,/function enterAlbumScreensaver\(cover,rect,duration\)\{[\s\S]*?centerArtworkMode='album'[\s\S]*?body\.classList\.add\('hud-hidden'\);syncHiddenSunEffects\(\)/);
 });
+
+
+test('Center scaling affects artwork and origin, not live effect container',()=>{
+ assert.match(html,/sun\.style\.setProperty\('--ge-center-art-scale',String\(scale\)\)/);
+ assert.match(html,/centerOriginScale\(\)/);
+ assert.match(html,/const baseRadius=46\*centerRadiusFactor\(\)/);
+ assert.match(html,/centerModes=\['sun','album','logo','body','comet','effects'\]/);
+ assert.match(html,/if\(scale<\.07\)scale=0/);
+});
