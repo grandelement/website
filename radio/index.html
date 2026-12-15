@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20261215-album-center"></script>
+<script src="./arrival-scene.js?v=20261215-stable-album-center"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -5860,7 +5860,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
       if(radio2.active)name=radio2.program?.tracks?.[radio2.index]?.album||'';
       if(!name){
         const title=String(window.GELiveMetadata?.getTitle?.()||'').trim().toLowerCase();
-        name=Object.values(routing.albumLinks).find(n=>title.startsWith(n.toLowerCase()+' • ')||title.startsWith(n.toLowerCase()+' - '))||'';
+        name=window.GEShip?.albumFromNowPlaying?.(title)?.name||Object.values(routing.albumLinks).find(n=>title.startsWith(n.toLowerCase()+' • ')||title.startsWith(n.toLowerCase()+' - '))||'';
       }
     }else{
       const path=canonicalSongPath(audio.currentSrc)||canonicalSongPath(state.currentURL);
@@ -6403,6 +6403,7 @@ async function registerServiceWorker(){
   ];
 
   try{const saved=localStorage.getItem(VIEW_KEY);if(saved==='player'||saved==='ship')landscapeMode=saved;}catch(_e){}
+  if(['album','album_id'].some(key=>new URLSearchParams(location.search).has(key)))landscapeMode='player';
   function isPortrait(){return matchMedia('(orientation: portrait)').matches;}
   let appliedView='',viewSettleFrame=0;
   function applyMode(){
@@ -9733,7 +9734,7 @@ Vector ${vector}. ${pair[1]}.`;
   updateApproachUI();updateRadarBlips();
   requestAnimationFrame(animateGEAudio);
   requestAnimationFrame(animationFrame);
-  applyMode();syncAll();window.GEShip={syncAll,applyMode};
+  applyMode();syncAll();window.GEShip={syncAll,applyMode,albumFromNowPlaying};
 })();
 
 /* INNER GATE CONTROLLER

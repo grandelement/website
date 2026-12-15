@@ -77,7 +77,12 @@ function finish(){
  finished=true;setPhase('done');clearTimeout(timer);if(meterFrame)cancelAnimationFrame(meterFrame);
  // Keep the existing document and its prepared native audio. Replace only the
  // introductory URL; do not navigate or reload once music has started.
- try{root.history.replaceState({geAlbumArrival:album?.slug||null},'',new URL('./',root.location.href).href);}catch(_e){}
+ try{
+  const target=new URL('./',root.location.href);
+  // Remove entrance flags, retain album identity so reload cannot start live Radio.
+  if(album){target.searchParams.set('album_id',album.slug);target.searchParams.set('album',album.name);}
+  root.history.replaceState({geAlbumArrival:album?.slug||null},'',target.href);
+ }catch(_e){}
  stopAnimations();
  try{scene.close();}catch(_e){}
  scene.remove();

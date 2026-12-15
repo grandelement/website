@@ -108,7 +108,8 @@ try{
    const radioFrame=page;
    await page.click('.geArrivalPlay');
    await page.waitForFunction(()=>{const a=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();return a&&!a.paused&&a.currentTime>.25;},{timeout:35000});
-   await page.waitForFunction(()=>!document.querySelector('#geArrivalScene')&&location.pathname==='/radio/'&&!location.search,{timeout:15000});
+   await page.waitForFunction(()=>!document.querySelector('#geArrivalScene')&&location.pathname==='/radio/'&&new URLSearchParams(location.search).get('album_id')==='aether',{timeout:15000});
+   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')&&document.querySelector('#geFloatingSun').dataset.centerMode==='album'),true,'Album enters the existing EQ screensaver');
    assert.equal(new URL(page.url()).pathname,'/radio/');
    await radioFrame.waitForFunction(()=>{
     const bins=window.GEGetLiveSpectrum?.();
@@ -190,11 +191,13 @@ try{
     assert.ok(dock.every(e=>e.opacity<.01&&e.pointer==='none'),'every painted bottom control must hide: '+JSON.stringify(dock));
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
-   // A tap on the visible Sun itself must follow the same return as the background.
-   if(viewport.hasTouch){
-    if(await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
-    await radioFrame.tap('#geFloatingSun');
-   }else await radioFrame.click('#geFloatingSun');
+   // A center tap changes artwork without leaving the screensaver.
+   if(viewport.hasTouch&&await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
+   const before=await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.centerMode);
+   if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');else await radioFrame.click('#geFloatingSun');
+   await radioFrame.waitForFunction(previous=>document.querySelector('#geFloatingSun').dataset.centerMode!==previous,{timeout:3000},before);
+   assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.querySelector('#geFloatingSun').dataset.returning),true,'Center tap preserves the screensaver');
+   if(viewport.hasTouch)await radioFrame.tap('#hudTap');else await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
       const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);
