@@ -6,12 +6,12 @@ const music=await read('../radio/ge-music-v5.js');
 const radio=await read('../radio/index.html');
 const backroom=await read('../backroom/index.html');
 new Script(music,{filename:'ge-music-v5.js'});
-assert.match(radio,/ge-music-v5\.js\?v=20261124-album-layout-v771/);
+assert.match(radio,/ge-music-v5\.js\?v=[^"\s]+/,'Load the versioned authoritative MUSIC script');
 assert.match(backroom,/<option value="planets-touch">PLANETS TOUCHING<\/option>/);
 assert.match(backroom,/<option value="planets-gap">PLANETS WITH GAP<\/option>/);
 assert.match(music,/universe\.dataset\.mode=albumUniverseMode/);
 assert.doesNotMatch(music,/universe\.dataset\.mode='squares'/);
-assert.match(music,/\.geStandaloneAlbumUniverse\[data-mode="planets-gap"\] \.geUniverseAlbums\{gap:10px!important\}/);
+assert.match(music,/\.geStandaloneAlbumUniverse\[data-mode="planets-gap"\] \.geUniverseAlbums\{gap:10px\}/);
 assert.match(music,/\.geStandaloneAlbumUniverse\[data-mode="planets-touch"\] \.geUniverseAlbum/);
 const head=music.indexOf('function fitUniverseAlbums(){');
 const tail=music.indexOf("window.addEventListener('resize'",head);
@@ -21,10 +21,11 @@ function fit(mode,{height=800,width=200,count=4}={}){
  const styles={};
  const universeBoard={clientHeight:height,clientWidth:width,
   querySelectorAll:()=>Array(count).fill(null),
+  getBoundingClientRect:()=>({top:0,left:0,right:width,bottom:height,width,height}),
   style:{setProperty:(k,v)=>{styles[k]=v}}
  };
  const universe={dataset:{mode}};
- const ctx=createContext({universeBoard,universe,setUniverseZoom:()=>{},universeZoom:1,window:{innerHeight:height,innerWidth:width},Math,Number,String});
+ const ctx=createContext({universeBoard,universe,setUniverseZoom:()=>{},universeZoom:1,window:{innerHeight:height,innerWidth:width},getComputedStyle:()=>({paddingTop:'0',paddingBottom:'0',paddingLeft:'0',paddingRight:'0',rowGap:mode==='planets-gap'?'10px':'0px'}),Math,Number,String});
  new Script(fn+'\nfitUniverseAlbums();').runInContext(ctx);
  return styles;
 }

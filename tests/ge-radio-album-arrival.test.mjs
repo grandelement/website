@@ -6,10 +6,17 @@ import puppeteer from 'puppeteer-core';
 const base='http://127.0.0.1:8765';
 const manifest=JSON.parse(readFileSync('radio/manifest.json','utf8')).files;
 const tracks=manifest.filter(p=>p.startsWith('ge-music/music/'));
-const aether=tracks.filter(p=>p.includes(' - Aether/'));
-assert(aether.length>=3&&aether[0].includes('The Journey I.mp3'));
 const routing={window:{}};
 runInNewContext(readFileSync('config/music-routing.js','utf8'),routing);
+const approved=JSON.parse(readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
+const motionScope={window:{}};runInNewContext(readFileSync('radio/arrival-scene.js','utf8'),motionScope);
+const m=motionScope.window.GEArrivalMotion;
+for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){const g=m.geometry(w,h);for(const t of [m.PLANET_START,m.SUN_END,m.APPROACH_END])assert.equal(m.planetAt(g,t,true).x,0,'The incoming album stays centered through the Sun reveal');}
+assert(m.APPROACH_END<22400&&m.ENTER_MS<2800,'Album approach and resume are slightly faster');
+const aether=Array.from(routing.window.GEMusicRouting.albumPaths('Aether',tracks.slice().sort(),approved));
+assert.equal(aether.length,10,'Official Aether master recordings only');
+assert(aether[0].endsWith('Aether_01-The Journey.mp3'));
+assert(aether.every(p=>! /The Journey (I|II|III)\.mp3$/.test(p)));
 for(const [slug,name] of Object.entries(routing.window.GEMusicRouting.albumLinks)){
  const result=await fetch(base+'/'+slug+'/');
  assert.equal(result.status,200,slug+' entrypoint');
@@ -64,59 +71,50 @@ try{
    try{
     await motionPage.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
     await motionPage.goto(base+'/qr/radio/'+(label==='tablet'?'':'?album=aether'),{waitUntil:'domcontentloaded'});
-    await motionPage.waitForFunction(()=>document.getElementById('sunWrap')?.getAnimations().length>0,{timeout:10000});
-    const flight=await motionPage.$eval('#sunWrap',sun=>{
-      const effect=sun.getAnimations()[0].effect;
-      const duration=effect.getTiming().duration;
-      return effect.getKeyframes().map(f=>({
-        time:Math.round(f.computedOffset*duration),
-        scale:Number(f.transform.match(/scale3d\(([0-9.]+)/)?.[1])
-      })).filter(f=>f.time>=2900&&f.time<=17950);
+    await motionPage.waitForFunction(()=>document.getElementById('geArrivalSun')?.getAnimations().length>0,{timeout:15000});
+    const flight=await motionPage.evaluate(()=>{
+      const m=window.GEArrivalMotion;
+      const read=id=>{const effect=document.getElementById(id).getAnimations()[0].effect;
+        return effect.getKeyframes().map(f=>({time:f.computedOffset*effect.getTiming().duration,scale:Number(f.transform.match(/scale3d\(([0-9.]+)/)?.[1]),opacity:Number(f.opacity)}));};
+      return {sun:read('geArrivalSun').filter(f=>f.time>=m.STARS-.001&&f.time<=m.SUN_END+.001),planet:read('geArrivalPlanet').filter(f=>f.time>=m.PLANET_START-.001),sunEnd:m.SUN_END};
     });
-    assert(flight.length>60,label+' complete QR flight keyframes');
-    assert.equal(flight[0].time,2900);
-    assert.equal(flight.at(-1).time,17950);
-    for(let i=1;i<flight.length;i++){
-      assert(flight[i].scale>flight[i-1].scale,label+' forward zoom stopped at '+flight[i].time+'ms');
+    for(const [name,frames] of Object.entries({Sun:flight.sun,Planet:flight.planet})){
+     assert(frames.length>60,label+' '+name+' complete native flight');
+     for(let i=1;i<frames.length;i++)assert(frames[i].scale>frames[i-1].scale,label+' '+name+' stalled at '+frames[i].time+'ms');
     }
-    const horizon=flight.find(f=>f.time===9900),flyStart=flight.find(f=>f.time===10750),flyExit=flight.at(-1);
-    assert(horizon&&flyStart&&flyStart.scale>horizon.scale&&flyExit.scale>flyStart.scale*1.2,label+' zoom continues visibly through corner and flyby');
-    assert(flyExit.scale<=17.5,label+' original mobile compositor limit');
-    console.log('PASS '+label+' · continuous shared QR flyby zoom');
+    assert.equal(flight.sun.at(-1).opacity,0,label+' Sun fades while moving');
+    console.log('PASS '+label+' · continuous shared top-level Radio flight');
    }finally{await motionPage.close();}
    const page=await openPage(context,viewport,blocked);
    if(reduced)await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
    try{await page.goto(base+'/aether/',{waitUntil:'domcontentloaded',timeout:30000})}
    catch(error){if(!String(error).includes('ERR_ABORTED'))throw error;}
-   await page.waitForFunction(()=>document.querySelector('#moon')?.alt==='Aether album artwork',{timeout:30000});
-   assert((await page.$eval('#moon',n=>n.src)).endsWith('Grand%20Element%20-%20Aether.jpg'));
-   await page.waitForFunction(()=>document.querySelector('#site')?.contentWindow?.GEQRIntroAudioReady===true,{timeout:45000});
+   await page.waitForFunction(()=>document.querySelector('#geArrivalPlanet img')?.alt==='Aether album artwork',{timeout:30000});
+   assert((await page.$eval('#geArrivalPlanet img',n=>n.src)).endsWith('Grand%20Element%20-%20Aether.jpg'));
+   await page.waitForFunction(()=>document.querySelector('#geArrivalScene')?.dataset.phase==='intro'&&!document.querySelector('.geArrivalPlay')?.disabled,{timeout:45000});
    const prep=await page.evaluate(()=>{
-    const w=document.querySelector('#site').contentWindow;
-    const frame=w.document.querySelector('#geInlineMusicFrame');
-    const audio=frame?.contentWindow?.GEGetMusicTransport?.();
-    return {selected:new URL(w.location.href).searchParams.get('album'),source:audio?.src||'',paused:audio?.paused,
-      hidden:!document.querySelector('#gate').classList.contains('done')};
+    const audio=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();
+    return {selected:new URL(location.href).searchParams.get('album'),source:audio?.src||'',paused:audio?.paused,
+      path:location.pathname,phase:document.querySelector('#geArrivalScene')?.dataset.phase,
+      wrapper:!!document.querySelector('iframe#site')};
    });
-   assert.equal(prep.selected,'Aether');
+   assert.equal(prep.selected,'Aether');assert.equal(prep.path,'/radio/');assert.equal(prep.wrapper,false);
+   const actualQueue=await page.evaluate(()=>[...document.querySelectorAll('#gePlaylistQuickSongs [data-ge-radio-song-path]')].map(b=>b.dataset.geRadioSongPath));
+   assert.deepEqual(actualQueue,aether,label+' exact published album queue');
    assert(decodeURIComponent(prep.source).includes(aether[0]),label+' prepares first actual album recording');
-   if(prep.hidden)assert.equal(prep.paused,true,'Do not start before the reveal');
-   await page.waitForFunction(()=>document.querySelector('#gate')?.classList.contains('done'),{timeout:45000});
-   const radioFrame=page.frames().find(f=>{try{return new URL(f.url()).pathname==='/radio/'}catch(_){return false}});
-   assert(radioFrame,'The original Radio player must own playback');
-   if(blocked){
-    await radioFrame.waitForFunction(()=>window.GEInlineMusic?.active?.()===false&&document.getElementById('playBtn')?.textContent==='PLAYER',{timeout:15000});
-    await radioFrame.evaluate(()=>window.GEMusicV5.open());
-    await radioFrame.waitForFunction(()=>window.GEMusicV5.state().open);
-    assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'No QR playback overlay over the album universe');
-    await radioFrame.evaluate(()=>window.GEMusicV5.close());
-    await radioFrame.click('#playBtn');
-   }
-   await page.waitForFunction(()=>{
-    const w=document.querySelector('#site').contentWindow;
-    const a=w.document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();
-    return a&&!a.paused&&a.currentTime>.25;
-   },{timeout:35000});
+   assert.equal(prep.paused,true,'Do not start before the listener presses PLAY');
+   const fit=await page.evaluate(()=>{
+    const planet=document.querySelector('#geArrivalPlanet').getBoundingClientRect(),r=document.querySelector('.geArrivalPanel').getBoundingClientRect();
+    const cx=planet.x+planet.width/2,cy=planet.y+planet.height/2;
+    return [[r.left,r.top],[r.right,r.top],[r.left,r.bottom],[r.right,r.bottom]].every(([x,y])=>Math.hypot(x-cx,y-cy)<=planet.width/2+1);
+   });
+   assert(fit,label+' introduction stays within planet boundary');
+   const radioFrame=page;
+   await page.click('.geArrivalPlay');
+   await page.waitForFunction(()=>{const a=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();return a&&!a.paused&&a.currentTime>.25;},{timeout:35000});
+   await page.waitForFunction(()=>!document.querySelector('#geArrivalScene')&&location.pathname==='/radio/'&&new URLSearchParams(location.search).get('album_id')==='aether',{timeout:15000});
+   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')&&document.querySelector('#geFloatingSun').dataset.centerMode==='album'),true,'Album enters the existing EQ screensaver immediately, including reduced motion');
+   assert.equal(new URL(page.url()).pathname,'/radio/');
    await radioFrame.waitForFunction(()=>{
     const bins=window.GEGetLiveSpectrum?.();
     const graph=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEAudioGain?.getStatus?.();
@@ -128,7 +126,7 @@ try{
    if(musicFrame)assert.equal(await musicFrame.evaluate(()=>document.querySelector('.ge-language-dialog')?.hidden),true,label+' nested Music suppresses QR language prompt');
    await radioFrame.evaluate(paths=>{window.GEMusicV5.acceptRadioCatalog(paths);window.GEMusicV5.open();},tracks);
    await radioFrame.waitForFunction(()=>!!document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.geUniverseAlbum[data-album="Aether"]'));
-   assert(await page.$eval('#soundHint',n=>n.hidden&&!n.classList.contains('show')),'Album universe stays free of detached QR controls');
+   assert.equal(await page.$('#geArrivalScene'),null,'Album universe stays free of detached arrival controls');
    await radioFrame.evaluate(()=>document.querySelector('#geMusicV5Host').shadowRoot.querySelector('.geUniverseAlbum[data-album="Aether"]').click());
    await radioFrame.waitForFunction(()=>document.querySelector('#geMusicV5Host')?.shadowRoot?.querySelector('.albumDetailTitle')?.textContent==='Aether');
    const layout=await radioFrame.evaluate(()=>{
@@ -197,20 +195,45 @@ try{
     assert.ok(dock.every(e=>e.opacity<.01&&e.pointer==='none'),'every painted bottom control must hide: '+JSON.stringify(dock));
    }
    const home=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}});
-   // A tap on the visible Sun itself must follow the same return as the background.
-   if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');
-   else await radioFrame.click('#geFloatingSun');
+   async function tapOutsidePlanet(){
+    const point=await radioFrame.evaluate(()=>{
+      const sun=document.querySelector('#geFloatingSun'),rect=sun.getBoundingClientRect();
+      for(const [x,y] of [[20,20],[innerWidth-20,20],[20,innerHeight-20],[innerWidth-20,innerHeight-20],[20,innerHeight/2],[innerWidth-20,innerHeight/2]]){
+        if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom)continue;
+        if(document.elementFromPoint(x,y)?.closest('#hudTap'))return {x,y};
+      }
+      return null;
+    });
+    assert(point,'Outside-space hit target must be visible and outside artwork');
+    if(viewport.hasTouch)await page.touchscreen.tap(point.x,point.y);
+    else await page.mouse.click(point.x,point.y);
+   }
+   // A center tap changes artwork without leaving the screensaver.
+   if(viewport.hasTouch&&await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
+   const before=await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.centerMode);
+   if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');else await radioFrame.click('#geFloatingSun');
+   await radioFrame.waitForFunction(previous=>document.querySelector('#geFloatingSun').dataset.centerMode!==previous,{timeout:5000},before);
+   await radioFrame.waitForFunction(()=>{const active=document.querySelector('#geFloatingSun img[data-current="true"]');return active?.complete&&active.naturalWidth>0&&Number(getComputedStyle(active).opacity)>.95},{timeout:5000});
+   assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.querySelector('#geFloatingSun').dataset.returning),true,'Center tap preserves the screensaver');
+   await tapOutsidePlanet();
+   if(!reduced)await radioFrame.waitForFunction(()=>document.querySelector('#geFloatingSun').dataset.returning==='1',{timeout:2000});
    if(!reduced){
     const returnState=await radioFrame.evaluate(()=>{
       const sun=document.getElementById('geFloatingSun'),a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);
       return {returning:sun.dataset.returning,hidden:document.body.classList.contains('hud-hidden'),duration:a?.effect.getTiming().duration};
     });
-    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text');
-    await new Promise(resolve=>setTimeout(resolve,3000));
-    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('hud-revealing')),true,'Text remains hidden through the first four seconds of return');
-    await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return document.body.classList.contains('hud-revealing')&&document.body.classList.contains('hud-hidden')&&o>0&&o<.98;},{timeout:3000});
-    const overlap=await radioFrame.$eval('#geFloatingSun',sun=>{const a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);return a?.currentTime});
-    assert(overlap>=3900&&overlap<6000,'Fade-in overlaps final two seconds of the return');
+    assert(returnState.returning==='1'&&returnState.hidden&&returnState.duration===6000,'Return must be animated without revealing text: '+JSON.stringify(returnState));
+    if(viewport.hasTouch){
+      await tapOutsidePlanet();
+      await radioFrame.waitForFunction(()=>document.body.classList.contains('hud-revealing')&&Number(getComputedStyle(document.querySelector('header h1')).opacity)>.99,{timeout:1000});
+      assert(await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.returning==='1'&&sun.getAnimations().some(a=>a.effect.getTiming().duration===6000)),'Second tap reveals controls immediately without cancelling the flight');
+    }else{
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('hud-revealing')),true,'Text remains hidden through the first four seconds of return');
+      await radioFrame.waitForFunction(()=>{const o=Number(getComputedStyle(document.querySelector('header h1')).opacity);return document.body.classList.contains('hud-revealing')&&document.body.classList.contains('hud-hidden')&&o>0&&o<.98;},{timeout:3000});
+      const overlap=await radioFrame.$eval('#geFloatingSun',sun=>{const a=sun.getAnimations().find(a=>a.effect.getTiming().duration===6000);return a?.currentTime});
+      assert(overlap>=3900&&overlap<6000,'Fade-in overlaps final two seconds of the return');
+    }
    }
    await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden'),{timeout:12000});
    const restored=await radioFrame.$eval('#homeLink',e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,visibility:getComputedStyle(e).visibility}});
@@ -232,7 +255,7 @@ try{
    if(label==='phone')await new Promise(resolve=>setTimeout(resolve,5000));
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('sun-faded')),false,'Sun remains visible before six seconds');
    await radioFrame.waitForFunction(()=>document.body.classList.contains('sun-faded'),{timeout:9000});
-   await radioFrame.$eval('#hudTap',e=>e.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true})));
+   await tapOutsidePlanet();
    if(!reduced)assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded')),true,'Faded Sun returns while text stays hidden');
    await radioFrame.waitForFunction(()=>!document.body.classList.contains('hud-hidden')&&!document.body.classList.contains('sun-faded'),{timeout:12000});
    console.log('PASS '+label+' · public AUTO HIDE button, centered Sun, opt-in hold and fade, touch restore');
@@ -244,10 +267,9 @@ try{
   const page=await openPage(context,{width:390,height:844,isMobile:true,hasTouch:true});
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
   await page.goto(base+'/qr/radio/',{waitUntil:'domcontentloaded'});
-  assert((await page.$eval('#moon',n=>n.src)).endsWith('/ge-radio-logo.png'));
-  await page.waitForFunction(()=>document.querySelector('#site')?.src.includes('/radio/?qr=1'));
-  const child=await page.$eval('#site',n=>n.src);
-  assert.equal(new URL(child).searchParams.get('album'),null);
+  await page.waitForFunction(()=>location.pathname==='/radio/'&&!document.querySelector('#geArrivalScene'),{timeout:30000});
+  assert.equal(new URL(page.url()).searchParams.get('album'),null);
+  assert.equal(await page.$('iframe#site'),null);
   console.log('PASS original Radio QR unchanged');
  }finally{await context.close();}
 }finally{await browser.close();}

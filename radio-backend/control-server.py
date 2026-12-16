@@ -24,6 +24,7 @@ except Exception:
     zmq = None
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from cue_tracks import cue_fields, cue_source
 
 RUNTIME = Path("/app/runtime")
 DATA = Path(os.environ.get("GE_DATA_DIR", "/app/data"))
@@ -559,6 +560,8 @@ def public_track(meta):
         "kind": meta.get("ge_kind") or "",
         "slot": meta.get("ge_slot") or "",
         "path": meta.get("ge_path") or "",
+        "cue_start_ms": meta.get("ge_cue_start_ms") or 0,
+        "cue_end_ms": meta.get("ge_cue_end_ms") or 0,
         "ascap_work_id": meta.get("ascap_work_id") or "",
         "ascap_title": meta.get("ascap_title") or "",
     }
@@ -672,6 +675,7 @@ def annotation(entry, commit_sha, cross=None, fade_in=None, fade_out=None):
         f'album="{q(entry.get("album",""))}"',
         f'ge_kind="{q(entry.get("kind",""))}"',
         f'ge_slot="{q(entry.get("slot",""))}"',
+        f'ge_path="{q(entry.get("master_path") or entry.get("path",""))}"',
     ]
     if cross is not None:
         fields.append(f'liq_cross_duration="{cross:.1f}"')
@@ -679,7 +683,7 @@ def annotation(entry, commit_sha, cross=None, fade_in=None, fade_out=None):
         fields.append(f'liq_fade_out="{(cross if fade_out is None else fade_out):.1f}"')
         fields.append('liq_fade_in_type="sin"')
         fields.append('liq_fade_out_type="sin"')
-    path = entry.get("path", "")
+    path = cue_source(entry, fields)
     if entry.get("kind") == "temp_upload" or path.startswith("/app/runtime/uploads/"):
         source = path
     else:
@@ -3260,7 +3264,9 @@ class Handler(BaseHTTPRequestHandler):
                 if match:
                     now_path = str(match.get("path", "") or "")
                     now["path"] = now_path
-            now_duration = track_duration_seconds(rot.get("commit", ""), now_path)
+            cue_end = float(now.get("cue_end_ms") or 0)
+            cue_start = float(now.get("cue_start_ms") or 0)
+            now_duration = (cue_end - cue_start) / 1000 if cue_end > cue_start else track_duration_seconds(rot.get("commit", ""), now_path)
 
             upcoming = []
             slot = now.get("slot", "")
@@ -4464,6 +4470,7 @@ class Handler(BaseHTTPRequestHandler):
                     "title": selected.get("title", ""),
                     "album": selected.get("album", ""),
                     "path": selected.get("path", ""),
+                    **cue_fields(selected),
                 }
                 rotation["entries"] = entries
                 write_json(ROTATION, rotation)

@@ -30,6 +30,7 @@ let catalogRouting=null;
 let publishedAlbumMode='planets-touch';
 const validAlbumMode=v=>['squares','planets-touch','planets-gap'].includes(v);
 function playerTracksFromCatalog(all){
+ all=all.filter(track=>!window.GEMusicRouting?.isStoreOnly(track.path));
  if(offlineMode())return all;
  const paths=catalogRouting?.playerSongPaths;
  if(!Array.isArray(paths))return all;
@@ -210,6 +211,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .song input[type=checkbox]{flex:0 0 auto;width:21px;height:21px;accent-color:#087eff}
 .song span{min-width:0;overflow-wrap:normal;font-size:13px}
 .song .songLabel{flex:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
+.song.geHasCues .songInfo{flex-wrap:wrap}.geSongCues{display:flex;flex-direction:column;gap:4px;width:100%;padding:0 4px 4px 12px}.geSongCue{min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere;}
 .legacyToggle{width:100%;margin:10px 0 7px;min-height:47px;background:#0d304d;border:1px solid #6a91ad;color:#eef8ff;letter-spacing:.05em;font-weight:850}
 .legacyHeading{margin-top:6px;color:#b7d9ed;font-size:12px;padding:5px 8px}
 
@@ -2510,7 +2512,7 @@ async function redeemMusicCode(){
    if(offlineResumeAfterAccess)setOfflineMessage(message+' · Checked songs kept.');
  }finally{state.redeemBusy=false;el('.musicCodeUnlock').disabled=false}
 }
-function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
+function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false,cueStartMs=null){
  // Return the actual bridge result synchronously. A Promise previously
  // looked successful to Radio even when the iframe was not ready.
  // A code-restricted Music session can NEVER substitute the public Radio
@@ -2554,7 +2556,7 @@ function playTrack(track,queueOverride,showPlayer=false,shuffleAll=false){
   return song?song.title+' — '+song.album:path.split('/').pop().replace(/\.(mp3|m4a|ogg|wav)$/i,'');
  });
  const outcome=window.GEMusicV5Bridge?.play?.(track.path,queue,playlistName,{
-  custom,labels,allLibrary:!!shuffleAll,shareKind:shuffleAll?'song':listKind,
+  custom,labels,allLibrary:!!shuffleAll,shareKind:shuffleAll?'song':listKind,cueStartMs,
   playlistIdentity:!fullAlbum&&chosenList?
    {source:chosenList.source,id:chosenList.id,name:chosenList.name}:null
  });
@@ -2656,6 +2658,15 @@ function appendSong(parent,track){
    });
   songText.setAttribute('aria-pressed',String(checkbox.checked));
   label.append(songText);
+  const cues=window.GEMusicRouting?.cuesFor(track.path)||[];
+  if(!sorting&&cues.length){
+   const cueList=elem('div','geSongCues');
+   for(const cue of cues){
+    const jump=elem('button','geSongCue',cue.title);jump.type='button';jump.setAttribute('aria-label','Play from '+cue.title);
+    jump.addEventListener('click',()=>playTrack(track,selectableAlbumTracks(track.album).map(t=>t.path),true,false,cue.start_ms));cueList.append(jump);
+   }
+   label.append(cueList);row.classList.add('geHasCues');
+  }
  applyAlbumStyle(row,track.album);
  row.classList.toggle('selectedSong',checkbox.checked);
  // The title is the only per-song selection control; PLAY remains explicit.
@@ -2731,7 +2742,7 @@ function finishDrag(commit=true){
  if(state.open)render();
 }
 scroller.addEventListener('touchstart',event=>{
- if(event.touches.length!==1)return;
+ if(event.touches.length!==1){if(dragSession?.kind==='touch')finishDrag(false);return;}
  const row=sortableRow(event.target);if(!row)return;
  if(dragSession)finishDrag(false);
  const t=event.touches[0];
@@ -3841,11 +3852,7 @@ shareSelectedButton.title='Share';
 shareSelectedButton.type='button';
 shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');
 el('.geFooterCenter').append(shareSelectedButton);
-shareSelectedButton.addEventListener('click',()=>{
- const selected=shareSelection();
- if(!selected){say('Select an album, playlist or songs to share.');return}
- void window.GEShareMusicSelection?.(selected);
-});
+shareSelectedButton.addEventListener('click',()=>window.GEOpenShareMenu?.('music',shareSelection()));
 el('.arrangeSave').addEventListener('click',saveArrangement);
 el('.quickPlaylistName').addEventListener('input',event=>{state.playlistDraftName=event.target.value.slice(0,100)});
 el('.quickPlaylistLoad').addEventListener('click',()=>void openPlaylistPicker());
@@ -3980,12 +3987,16 @@ function shareSelection(){
  return null;
 }
 function shareExplicitAlbum(name){
- const tracks=state.tracks.filter(t=>t.album===name);
- const selection={name,paths:tracks.map(t=>t.path),kind:'album'};
- if(!selection.paths.length){say('This album is not loaded yet.');return}
- void window.GEShareMusicSelection?.(selection);
+ window.GEOpenShareMenu?.('music',{name,kind:'album'});
 }
-window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,showTestLibrary:openTestLibrary,
+function shareChoices(){
+ const result=[],valid=paths=>[...new Set((Array.isArray(paths)?paths:[]).map(canonical).filter(Boolean))];
+ const add=(key,name,songs,kind)=>{const paths=valid(songs);if(paths.length)result.push({key,name,paths,kind,snapshot:true,label:(kind==='selection'?'Selected songs · ':'Playlist · ')+name+' · '+paths.length+' songs'});};
+ add('checked','My checked songs',selectedTracks().map(t=>t.path),'selection');
+ for(const [source,lists] of [['ge',visibleSharedLists()],['fan',state.fanLists],['local',readMine()]])for(const [i,p] of lists.entries())add(source+':'+i,String(p.name||'Playlist').slice(0,80),p.songs,source==='ge'?'playlist':'user');
+ return result;
+}
+window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,shareChoices,showTestLibrary:openTestLibrary,
  acceptRadioCatalog:(urls)=>{
   if(offlineMode()){void fetchCatalog();return state.tracks.length;}
   const paths=[...new Set((Array.isArray(urls)?urls:[]).map(canonical).filter(Boolean))];

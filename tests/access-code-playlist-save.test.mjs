@@ -16,6 +16,7 @@ function run(o={}){
   accessDJLoaded:o.loaded!==false,
   accessPlaylistSource:()=>o.playlists||[playlist],
   catalog:o.catalog||catalog,
+  accessAllMusic:o.allMusic===true,
   assignedSongPaths:o.assigned||[]
  };
  return runInNewContext(script,env);
@@ -40,3 +41,6 @@ assert.equal(x.track_paths.length,songs.length,'hex-named GitHub playlist includ
 const tooMany=Array.from({length:251},(_,i)=>'ge-music/music/Other/Track_'+i+'.mp3');
 assert.throws(()=>run({selected:[playlist.id],assigned:tooMany,catalog:[...catalog,...tooMany.map(track_path=>({track_path}))]}),/at most 250/);
 console.log('PASS: actual Access Code playlist snapshot handles checked save, removal, manual songs, stale catalog and limits');
+
+const unrestricted=run({allMusic:true,selected:[playlist.id],assigned:tooMany,loaded:false});
+assert.equal(unrestricted.playlist_ids.length,0);assert.equal(unrestricted.track_paths.length,0,'dynamic all music never snapshots the inventory or hits the 250-track limit');
