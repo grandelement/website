@@ -1156,6 +1156,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <div class="backroomInlineStatus" id="brPlaylistStatus" role="status" aria-live="polite">Loading GitHub playlists…</div>
 <details id="brPlaylistSongs" open><summary id="brPlaylistSongsSummary" class="brVisuallyHidden">SONGS · 0 CHECKED</summary>
+<button type="button" id="brPlaylistPublic" aria-pressed="false" aria-label="Make this playlist public in GE Music" title="Changes are published when you save this playlist" style="min-height:44px;width:100%;margin:0 0 6px">PUBLIC · OFF</button>
 <div class="brPlaylistFilterRow"><input id="brAllSongsSearch" type="search" placeholder="Search songs" aria-label="Search the full music checklist">
 <select id="brArrangeScope" aria-label="Songs to display in edit mode" hidden><option value="mix">MIX</option><option value="all">ALL SONGS</option></select>
 <select id="brArrangeSort" aria-label="Rearrange playlist" hidden>
@@ -3554,7 +3555,7 @@ $('screenOpacityUp').onclick=()=>{const v=editorVisual();v.panelOpacity=Math.min
    public site configuration, drafts, presets, or localStorage. */
 const backroomVaultManagers=(()=>{
   let initialized=false,playlists=[],catalog=[],playlistTracks=[],playlistEditingId='',playlistLocked=false;
-  let playlistChoiceIds=new Set(),playlistReadGeneration=0,playlistVisibilityBusy=false;
+  let playlistChoiceIds=new Set(),playlistReadGeneration=0,playlistVisibilityBusy=false,playlistPublicDraft=null;
   let playlistArrange=false,arrangeDurationMap=null;
   let accessSelectedPlaylistIds=new Set();
   let playlistLoaded=false,accessLoaded=false,codeRows=[],selectedViewPlaylistId='';
@@ -4193,7 +4194,7 @@ const backroomVaultManagers=(()=>{
     const playlist=playlistCopy(row);
     if(playlist.public===next)return true;
     if(next&&!confirm('Publish "'+playlist.name+'" to all GE Music listeners? This playlist name and songs will be publicly visible.'))return false;
-    playlistVisibilityBusy=true;
+    playlistVisibilityBusy=true;syncPlaylistPublic();
     // Keep the existing chooser open and its load selections/draft intact.
     if(!$('brPlaylistChoices').hidden)showPlaylistChoices();
     const tracks=playlist.tracks.map(t=>({
@@ -4219,11 +4220,22 @@ const backroomVaultManagers=(()=>{
       playlistStatus('PUBLIC SETTING NOT VERIFIED · '+String(error.message||error));
       return false;
     }finally{
-      playlistVisibilityBusy=false;
+      playlistVisibilityBusy=false;syncPlaylistPublic();
       if(!$('brPlaylistChoices').hidden)showPlaylistChoices();
     }
   }
+  function currentPlaylistPublic(){
+    const name=$('brPlaylistName').value.trim().toLowerCase();
+    const prior=playlists.find(p=>p.name.trim().toLowerCase()===name);
+    return playlistPublicDraft===null?playlistCopy(prior).public:playlistPublicDraft;
+  }
+  function syncPlaylistPublic(){
+    const b=$('brPlaylistPublic'),value=currentPlaylistPublic();
+    b.setAttribute('aria-pressed',String(value));b.textContent=value?'PUBLIC · ON':'PUBLIC · OFF';
+    b.classList.toggle('primary',value);b.disabled=playlistVisibilityBusy||$('brPlaylistSave').disabled;
+  }
   function renderPlaylistChooser(){
+    syncPlaylistPublic();
     const sel=$('brPlaylistSelect');sel.replaceChildren();
     sel.appendChild(new Option('NEW PLAYLIST',''));
     for(const p of playlists)sel.appendChild(new Option(p.name,p.id));
@@ -4234,7 +4246,7 @@ const backroomVaultManagers=(()=>{
   function editPlaylist(id){
     const found=playlists.find(x=>String(x.id)===String(id));
     const p=playlistCopy(found);
-    playlistEditingId=p.id;playlistTracks=p.tracks;playlistLocked=p.locked;
+    playlistEditingId=p.id;playlistTracks=p.tracks;playlistLocked=p.locked;playlistPublicDraft=null;
     $('brPlaylistName').value=p.name;$('brPlaylistActive').checked=p.active;
     playlistChoiceIds=p.id?new Set([p.id]):new Set();
     $('brPlaylistDelete').disabled=!p.id||p.locked;
@@ -4251,9 +4263,8 @@ const backroomVaultManagers=(()=>{
     const prior=playlists.find(p=>p.id===playlistEditingId);
     const name=$('brPlaylistName').value.trim();
     const chosen=playlistTracks.filter(t=>!t._excluded).map(t=>String(t.track_path||''));
-    if(!prior)return !!name||chosen.length>0;
-    let metadata={};try{metadata=JSON.parse(prior.metadata_json||'{}')}catch(_e){}
-    return name!==prior.name||
+    if(!prior)return !!name||chosen.length>0||playlistPublicDraft!==null;
+    return name!==prior.name||currentPlaylistPublic()!==playlistCopy(prior).public||
       JSON.stringify(chosen)!==JSON.stringify((prior.tracks||[]).map(t=>String(t.track_path||'')));
   }
   async function refreshPlaylists(preferPublisher=false,preserveView=false){
@@ -4312,11 +4323,13 @@ const backroomVaultManagers=(()=>{
     if(collision&&!confirm('Overwrite the existing playlist "'+collision.name+'"?'))return;
     const id=collision?.id||((selected?.name||'').trim().toLowerCase()===name.toLowerCase()?playlistEditingId:'');
     const prior=playlists.find(p=>p.id===id);
+    const publicValue=fromCatalog?playlistCopy(prior).public:currentPlaylistPublic();
+    if(publicValue&&!playlistCopy(prior).public&&!confirm('Publish "'+name+'" to all GE Music listeners? The playlist name and songs will be publicly visible.'))return;
     const entry={id,name,tracks:tracks.map(t=>({
       track_path:String(t.track_path||''),track_title:String(t.track_title||''),album:String(t.album||'')
-    })),public:prior?playlistCopy(prior).public:false,active:false,locked:false};
+    })),public:publicValue,active:playlistCopy(prior).active,locked:playlistCopy(prior).locked};
     const pendingTracks=playlistTracks.map(t=>({...t}));
-    const button=$('brPlaylistSave');button.disabled=true;playlistStatus('SAVING PLAYLIST TO GITHUB…');
+    const button=$('brPlaylistSave');button.disabled=true;syncPlaylistPublic();playlistStatus('SAVING PLAYLIST TO GITHUB…');
     try{
       const result=await githubPlaylistAction({action:'save',playlist:entry});
       const saved=String(result.id||id);
@@ -4351,7 +4364,7 @@ const backroomVaultManagers=(()=>{
       playlistStatus('SAVED & VERIFIED IN GITHUB · '+name+' · '+tracks.length+' SONGS · COMMIT '+result.commit_sha.slice(0,12));
       return {id:saved,commit:result.commit_sha};
     }catch(e){playlistStatus('GITHUB SAVE FAILED · '+String(e.message||e)+'. DJ BOOTH UNCHANGED.');if(fromCatalog)throw e;}
-    finally{button.disabled=false}
+    finally{button.disabled=false;syncPlaylistPublic()}
   }
   window.GE_BACKROOM_SAVE_CATALOG_PLAYLIST=async(name,tracks)=>{
     if(!authReady())throw Error('Sign in before saving a playlist.');
@@ -5853,7 +5866,7 @@ const backroomVaultManagers=(()=>{
         const typed=$('brPlaylistName').value.trim().toLowerCase();
         const p=playlists.find(row=>row.name.trim().toLowerCase()===typed);
         $('brPlaylistDelete').disabled=!p||!!p.locked;
-        hidePlaylistChoices();
+        syncPlaylistPublic();hidePlaylistChoices();
       });
       $('brPlaylistLoad').addEventListener('click',()=>{
         const typed=$('brPlaylistName').value.trim();
@@ -5880,7 +5893,12 @@ const backroomVaultManagers=(()=>{
           playlistTracks.push({...track});
         renderTrackList();renderDJAlbumChoices();
       });
+      $('brPlaylistPublic').addEventListener('click',()=>{
+        playlistPublicDraft=!currentPlaylistPublic();syncPlaylistPublic();
+        playlistStatus('UNSAVED · '+(playlistPublicDraft?'PUBLIC':'CODE ONLY')+' · SAVE TO PUBLISH');
+      });
       $('brPlaylistSave').addEventListener('click',()=>void savePlaylist());
+      syncPlaylistPublic();
       $('brPlaylistDelete').addEventListener('click',()=>void deletePlaylist());
       $('brAccessMode').addEventListener('change',accessModeUI);
       $('brAccessOpenPlaylists').addEventListener('click',()=>{
