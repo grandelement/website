@@ -5678,17 +5678,39 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     document.documentElement.style.setProperty('--bg-shift-y',focal.shift);
     document.documentElement.style.setProperty('--bg-scale',focal.scale);
   }
+  let bgRequest=0;
   function apply(index){
+    const revision=++bgRequest;
     if(!bg.files.length){ image.style.opacity='0'; return; }
     bg.position=(index%bg.files.length+bg.files.length)%bg.files.length;
     const filename=bg.files[bg.position];
-    applyFocal(filename);
-    image.style.opacity=bg.off?'0':'1';
-    image.src=absolute(CONFIG.IMAGE_BASE+filename);
-    if(fitBackdrop)fitBackdrop.src=image.src;
-    image.style.opacity=bg.off?'0':'1';
-    document.body.classList.toggle('ge-bg-hidden',bg.off);
-    persist();
+    // Keep the last successfully painted background while the next file
+    // loads. The same controller owns both the main image and FIT backdrop.
+    const url=absolute(CONFIG.IMAGE_BASE+filename);
+    const publish=()=>{
+      if(revision!==bgRequest)return;
+      applyFocal(filename);
+      if(image.src!==url)image.src=url;
+      if(fitBackdrop&&fitBackdrop.src!==url)fitBackdrop.src=url;
+      image.style.opacity=bg.off?'0':'1';
+      document.body.classList.toggle('ge-bg-hidden',bg.off);
+      persist();
+    };
+    if(image.src===url&&image.complete&&image.naturalWidth){publish();return;}
+    const pending=new Image();
+    pending.onload=()=>{
+      if(revision!==bgRequest)return;
+      if(typeof pending.decode==='function')pending.decode().then(publish,publish);
+      else publish();
+    };
+    pending.onerror=()=>{
+      if(revision!==bgRequest)return;
+      // Do not replace a healthy background with an unloaded or broken one.
+      if(image.complete&&image.naturalWidth)return;
+      const fallback=absolute(CONFIG.IMAGE_BASE+'31.gif');
+      if(image.src!==fallback){image.src=fallback;if(fitBackdrop)fitBackdrop.src=fallback;}
+    };
+    pending.src=url;
   }
   // If an older image selection cannot be loaded, show the verified cached
   // fallback instead of a broken-image icon on a black Radio screen.
@@ -6149,7 +6171,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(centerTapTimer);centerTapTimer=0;
     clearTimeout(manualHideTimer);manualHideTimer=0;
     clearSunFade();stopSunMotion();clearSunReturn();closeSongMenus();
-    sunPinned=true;centerArtworkMode='album';
+    sunPinned=true;centerArtworkMode='album';floatingSun.dataset.centerMode='album';
     centerArtworkRevision++;centerArtworkPending='';centerArtworkSlot=0;
     centerImages[0].onload=null;centerImages[0].onerror=null;
     centerImages[0].src=cover;centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';

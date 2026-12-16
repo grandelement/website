@@ -109,7 +109,7 @@ try{
    await page.click('.geArrivalPlay');
    await page.waitForFunction(()=>{const a=document.querySelector('#geInlineMusicFrame')?.contentWindow?.GEGetMusicTransport?.();return a&&!a.paused&&a.currentTime>.25;},{timeout:35000});
    await page.waitForFunction(()=>!document.querySelector('#geArrivalScene')&&location.pathname==='/radio/'&&new URLSearchParams(location.search).get('album_id')==='aether',{timeout:15000});
-   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')&&document.querySelector('#geFloatingSun').dataset.centerMode==='album'),true,'Album enters the existing EQ screensaver');
+   assert.equal(await page.evaluate(()=>document.body.classList.contains('hud-hidden')&&document.querySelector('#geFloatingSun').dataset.centerMode==='album'),true,'Album enters the existing EQ screensaver immediately, including reduced motion');
    assert.equal(new URL(page.url()).pathname,'/radio/');
    await radioFrame.waitForFunction(()=>{
     const bins=window.GEGetLiveSpectrum?.();
