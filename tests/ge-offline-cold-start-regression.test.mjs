@@ -19,8 +19,11 @@ test('one worker verifies the startup shell and never deletes music',()=>{
  assert.ok(sw.indexOf('await Promise.all(REQUIRED.map')<sw.indexOf('await self.skipWaiting()'));
  assert.match(sw,/async function savedIndex/);
  assert.match(sw,/return new Response\(document,\{status:200,headers:/,'Saved navigation must not reuse network redirect metadata');
- assert.match(sw,/url\.searchParams\.has\('ge_home'\)&&self\.navigator\?\.onLine===false/,
-   'online homepage Radio links must use live network HTML, not a stale cached shell');
+ const navigation=sw.slice(sw.indexOf('async function navigation('),sw.indexOf('async function media('));
+ assert.match(navigation,/if\(path\.endsWith\('\/radio\/offline-home\.html'\)\|\|self\.navigator\?\.onLine===false\)return savedIndex\(\)/);
+ assert.match(navigation,/const fresh=await timeoutFetch\(request,\{cache:'no-store'\}\)/,'Online Radio links must request current HTML');
+ assert.match(navigation,/if\(await validIndex\(fresh\)\)/,'Only verified Radio HTML replaces the saved shell');
+ assert.match(navigation,/return savedIndex\(\);\s*\}/,'Network failure must fall back to verified saved Radio');
  assert.match(radio,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
    'Radio must update its stable worker URL without HTTP cache');
  assert.match(manager,/serviceWorker\.register\('\.\/sw\.js',\{scope:'\.\/',updateViaCache:'none'\}\)/,
@@ -243,6 +246,7 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  const harness=new Function(`let sunSpectrumSampleAt=0,sunSpectrumPhase=0,sunSpectrumBandHistory=[];
  const SUN_RIPPLE_HISTORY_LIMIT=1200;
  const sunNum=(name,fallback)=>fallback;
+  const centerRadiusFactor=()=>1; // Default center geometry; production reads GEHUD.
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const sunEQAura={offsetWidth:140};
  const audio={paused:false,ended:false};
