@@ -14,8 +14,11 @@ const transform=(x,y,s)=>'translate3d(-50%,-50%,0) translate3d('+x.toFixed(3)+'p
 function sunAt(g,t){
  const p=clamp((t-STARS)/(SUN_END-STARS)),scale=.76*Math.pow(g.sunGoal/.76,p);
  const radius=g.sunBase*scale/2;
- const x=-(g.w*.62+radius)*Math.pow(p,2.15);
- const alpha=smooth((t-STARS)/1100)*(1-smooth((p-.57)/.43));
+ // Bank around the solid Sun: translate its entire visible limb past the
+ // left edge BEFORE fading. The distant album must never show through it.
+ const x=-(g.w*.64+radius)*smooth(p/.72);
+ const clear=x+radius<=-g.w/2;
+ const alpha=smooth((t-STARS)/1100)*(clear?1-smooth((p-.72)/.28):1);
  return {transform:transform(x,0,scale),opacity:alpha,scale,x};
 }
 function planetAt(g,t,album){

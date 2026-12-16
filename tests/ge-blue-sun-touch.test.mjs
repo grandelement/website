@@ -45,7 +45,7 @@ test('Radio and Lite route pause through their existing native transports',()=>{
 test('Center taps select artwork; outside taps still use the existing return flight',()=>{
  assert.match(html,/end\(\);if\(tapped\)window\.GEHUD\?\.centerTap\(\)/);
  assert.match(html,/if\(kind==='return'&&g\.onSun\)\{window\.GEHUD\?\.centerTap\(\);return;\}/);
- assert.match(html,/centerArtworkMode=centerArtworkMode==='sun'\?'album':'sun'/);
+ assert.match(html,/function centerTap\(\)[\s\S]*?cycleCenterMode\(\)/);
  assert.match(html,/active\.dataset\.current='false';next\.dataset\.current='true'/);
  const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');
  assert.match(style,/#geFloatingSun img\[data-current="true"\]\{opacity:1\}/);
@@ -63,6 +63,12 @@ test('Center scaling affects artwork and origin, not live effect container',()=>
  assert.match(html,/sun\.style\.setProperty\('--ge-center-art-scale',String\(scale\)\)/);
  assert.match(html,/centerOriginScale\(\)/);
  assert.match(html,/const baseRadius=46\*centerRadiusFactor\(\)/);
- assert.match(html,/centerModes=\['sun','album','logo','body','comet','effects'\]/);
+ assert.match(html,/centerModes=\['album','sun','logo','body','comet','effects'\]/);
  assert.match(html,/if\(scale<\.07\)scale=0/);
 });
+
+ test('Actual center cycle wraps through all six objects',()=>{
+ const s=html.slice(html.indexOf('const centerModes='),html.indexOf('  function syncCenterArtwork(){'));
+ const run=new Function('syncCenterArtwork',"let centerArtworkMode='album';"+s+";return cycleCenterMode;")(()=>{});
+ assert.deepEqual(Array.from({length:6},()=>run()),['Blue Sun','GE logo','GE body / ship','Soul comet','Pure EQ effects','Album artwork']);
+ });

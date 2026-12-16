@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261215-center-controls" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261215-center-cycle-v67" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20261215-stable-album-center"></script>
+<script src="./arrival-scene.js?v=20261215-solid-flight-v67"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -493,7 +493,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <dialog id="geSunTouchHelp" aria-labelledby="geSunTouchHelpTitle">
   <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
   <p>For a double tap, lift all fingers and tap again quickly.</p>
-  <p><b>1 finger:</b> Tap the planet to fade between Blue Sun and current album artwork. Tap outside to return. Double tap to reveal controls immediately. Drag the planet to move it.</p>
+  <p><b>1 finger:</b> Tap the center to fade through current album, Blue Sun, GE logo, body / ship, Soul comet and pure EQ. Tap outside to return. Double tap to reveal controls immediately. Drag the planet to move it.</p>
   <p><b>2 fingers:</b> Tap once for controls. Tap twice quickly anywhere in Radio to pause. Swipe right / left for next / previous. Swipe up / down for volume. Pinch to resize the Sun.</p>
   <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
   <p><b>4 fingers:</b> Show these instructions.</p>
@@ -5891,7 +5891,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     return routing.albumLink(routing.albumSlug(name))?.cover||'';
   }
   const centerCutouts=Object.freeze({logo:'../ge-images/img/logo.png',body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo%203.png'});
-  const centerModes=['sun','album','logo','body','comet','effects'];
+  const centerModes=['album','sun','logo','body','comet','effects'];
   function centerOriginScale(){
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
     if(!['sun','album'].includes(centerArtworkMode))return 0;
@@ -5902,35 +5902,54 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     syncCenterArtwork();return ({sun:'Blue Sun',album:'Album artwork',logo:'GE logo',body:'GE body / ship',comet:'Soul comet',effects:'Pure EQ effects'})[centerArtworkMode];
   }
   function syncCenterArtwork(){
-    const blue=sunArt?.currentSrc||sunArt?.src||'';
-    floatingSun.dataset.centerMode=centerArtworkMode;
-    if(centerArtworkMode==='effects'){centerArtworkRevision++;centerArtworkPending='';return;}
-    const target=centerArtworkMode==='album'?(currentAlbumCover()||blue):(centerCutouts[centerArtworkMode]||blue);
-    if(!target||!centerImages[0]||!centerImages[1])return;
-    const url=new URL(target,location.href).href,active=centerImages[centerArtworkSlot];
-    if(active.src===url&&active.getAttribute('src')){
-      if(centerArtworkPending&&centerArtworkPending!==url){centerArtworkRevision++;centerArtworkPending='';}
+    const blue=sunArt?.getAttribute('src')||sunArt?.src||'';
+    const mode=centerArtworkMode;
+    if(mode==='effects'){
+      centerArtworkRevision++;centerArtworkPending='';
+      floatingSun.dataset.centerMode=mode;
+      for(const img of centerImages)img.dataset.current='false';
       return;
     }
-    if(centerArtworkPending===url)return;
+    const target=mode==='album'?(currentAlbumCover()||blue):(centerCutouts[mode]||blue);
+    if(!target||!centerImages[0]||!centerImages[1])return;
+    const url=new URL(target,location.href).href,active=centerImages[centerArtworkSlot];
+    const key=mode+'|'+url;
+    if(active.src===url&&active.complete&&active.naturalWidth){
+      if(centerArtworkPending&&centerArtworkPending!==key){centerArtworkRevision++;centerArtworkPending='';}
+      active.dataset.artMode=mode;active.dataset.current='true';
+      floatingSun.dataset.centerMode=mode;
+      return;
+    }
+    if(centerArtworkPending===key)return;
     const revision=++centerArtworkRevision,nextIndex=1-centerArtworkSlot,next=centerImages[nextIndex];
-    centerArtworkPending=url;
+    centerArtworkPending=key;
     const publish=()=>{
-      if(revision!==centerArtworkRevision)return;
+      if(revision!==centerArtworkRevision||next.src!==url||!next.naturalWidth)return;
+      next.onload=next.onerror=null;
       centerArtworkPending='';
+      next.dataset.artMode=mode;
+      // Each image keeps its own circular/cutout styling during the fade.
       active.dataset.current='false';next.dataset.current='true';centerArtworkSlot=nextIndex;
+      floatingSun.dataset.centerMode=mode;
     };
+    next.dataset.current='false';
     next.onload=publish;next.onerror=()=>{if(revision===centerArtworkRevision)centerArtworkPending='';};
+    next.dataset.artMode=mode;
     next.src=url;
     if(next.complete&&next.naturalWidth)publish();
+  }
+  function centerHit(px,py){
+    const r=floatingSun.getBoundingClientRect();
+    const scale=Math.max(0,Number(floatingSun.dataset.scale??1));
+    if(r.width<=0||r.height<=0)return false;
+    return Math.hypot(px-(r.left+r.width/2),py-(r.top+r.height/2))<=Math.max(22,Math.min(r.width,r.height)*Math.max(1,scale)/2);
   }
   function centerTap(){
     if(centerTapTimer){clearTimeout(centerTapTimer);centerTapTimer=0;returnFloatingSun();if(sunReturning)returnFloatingSun();return;}
     centerTapTimer=setTimeout(()=>{
       centerTapTimer=0;
       if(!document.body.classList.contains('hud-hidden')||sunReturning)return;
-      centerArtworkMode=centerArtworkMode==='sun'?'album':'sun';
-      syncCenterArtwork();
+      cycleCenterMode();
     },280);
   }
   const normalSun=$('homeLink'),sunArt=$('geLogo');
@@ -6174,7 +6193,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     sunPinned=true;centerArtworkMode='album';floatingSun.dataset.centerMode='album';
     centerArtworkRevision++;centerArtworkPending='';centerArtworkSlot=0;
     centerImages[0].onload=null;centerImages[0].onerror=null;
-    centerImages[0].src=cover;centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';
+    centerImages[0].src=cover;centerImages[0].dataset.artMode='album';centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';
     setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
@@ -6258,7 +6277,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,centerHit,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,sunActivity,pinSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -11103,7 +11122,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if((!active()&&!returning())||help.open||(!gesture&&!surface(e)))return;
     const t=e.touches;
     if(!t.length)return;
-    if(!gesture){gesture={max:t.length,start:performance.now(),origin:center(t),last:center(t),spread:dist(t),lastSpread:dist(t),onSun:!!e.target.closest('#geFloatingSun'),pinch:false,returning:returning()};if(gesture.onSun&&!gesture.returning){window.GEHUD?.pinSun();stop();pinchScale=scale;if(t.length===1)begin(t[0].clientX,t[0].clientY);}}
+    if(!gesture){gesture={max:t.length,start:performance.now(),origin:center(t),last:center(t),spread:dist(t),lastSpread:dist(t),onSun:!!window.GEHUD?.centerHit(t[0].clientX,t[0].clientY),pinch:false,returning:returning()};if(gesture.onSun&&!gesture.returning){window.GEHUD?.pinSun();stop();pinchScale=scale;if(t.length===1)begin(t[0].clientX,t[0].clientY);}}
     else if(t.length>gesture.max){gesture.max=t.length;gesture.origin=center(t);gesture.last=gesture.origin;gesture.spread=gesture.lastSpread=dist(t);dragging=false;stop();pinchScale=scale;}
     if(e.cancelable)e.preventDefault();e.stopPropagation();
   },{capture:true,passive:false});
@@ -11129,7 +11148,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
       return;
     }
     if(!active()){dragging=false;stop();return;}
-    if(g.max===1&&g.onSun){const dragged=moved;end();if(dragged)return;}
+    if(g.max===1&&g.onSun){const dragged=Math.hypot(g.last.x-g.origin.x,g.last.y-g.origin.y)>16;end();if(dragged)return;}
     if(g.pinch)return;
     const kind=classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
     if(kind==='pinch'&&g.onSun)return;

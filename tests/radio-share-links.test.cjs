@@ -159,6 +159,7 @@ for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){
  for(let t=motion.STARS+1;t<=motion.SUN_END;t++){
   const next=motion.sunAt(g,t);
   assert(next.scale>prior.scale,'Sun never holds its scale during approach: '+w+'x'+h+' at '+t);
+  if(t>motion.STARS+1100&&next.opacity<1)assert(next.x+g.sunBase*next.scale/2<=-w/2,'Solid Sun must clear the viewport before fading');
   prior=next;
  }
  assert.equal(prior.opacity,0,'Sun disappears at the end of its movement');

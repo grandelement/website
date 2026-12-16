@@ -1060,8 +1060,7 @@ body.view-player.portrait-player #liveStatus.show{
   transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity 700ms ease-in-out
 }
 #geFloatingSun img[data-current="true"]{opacity:1}
-#geFloatingSun[data-center-mode=effects] img{opacity:0}
-#geFloatingSun:is([data-center-mode=logo],[data-center-mode=body],[data-center-mode=comet]) img{object-fit:contain;border-radius:0;box-shadow:none}
+#geFloatingSun img:is([data-art-mode=logo],[data-art-mode=body],[data-art-mode=comet]){object-fit:contain;border-radius:0;box-shadow:none}
 @media (prefers-reduced-motion:reduce){#geFloatingSun img{transition:none}}
 body.view-player.hud-hidden #geFloatingSun{display:block;opacity:1;pointer-events:auto}
 body.view-player.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}

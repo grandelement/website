@@ -208,7 +208,8 @@ try{
    if(viewport.hasTouch&&await radioFrame.$eval('#geSunTouchHelp',d=>d.open))await radioFrame.click('#geSunTouchHelpClose');
    const before=await radioFrame.$eval('#geFloatingSun',sun=>sun.dataset.centerMode);
    if(viewport.hasTouch)await radioFrame.tap('#geFloatingSun');else await radioFrame.click('#geFloatingSun');
-   await radioFrame.waitForFunction(previous=>document.querySelector('#geFloatingSun').dataset.centerMode!==previous,{timeout:3000},before);
+   await radioFrame.waitForFunction(previous=>document.querySelector('#geFloatingSun').dataset.centerMode!==previous,{timeout:5000},before);
+   await radioFrame.waitForFunction(()=>{const active=document.querySelector('#geFloatingSun img[data-current="true"]');return active?.complete&&active.naturalWidth>0&&Number(getComputedStyle(active).opacity)>.95},{timeout:5000});
    assert.equal(await radioFrame.evaluate(()=>document.body.classList.contains('hud-hidden')&&!document.querySelector('#geFloatingSun').dataset.returning),true,'Center tap preserves the screensaver');
    await tapOutsidePlanet();
    if(!reduced)await radioFrame.waitForFunction(()=>document.querySelector('#geFloatingSun').dataset.returning==='1',{timeout:2000});
