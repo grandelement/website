@@ -3,17 +3,17 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.11-offline-media-sun-v59';
+const VERSION='2026.12.15-album-stability-v66';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
  'Sessions II','Sessions I','Live','Trio','Fundamental Groove','Singles'];
 const REQUIRED=[
- './radio-base.css','./radio-components.css','./radio-layout.css',
+ './radio-base.css','./radio-components.css','./radio-layout.css','./arrival-scene.css','./arrival-scene.js',
   './ship-control-repair.css','./player-button-effects.css','./player-mobile-fit.css',
   './sun-lab-transparency.css','./sun-lab-transparency.js',
- './offline-home.html','./offline-lite.html','./preview-lab.html','./website-update.js','./website-live.js','./ge-home-gate-stop.js',
+ './offline-home.html','./offline-lite.html','./preview-lab.html','./website-update.js','./website-live.js','./ge-home-gate-stop.js','./ge-touch-pause.js',
  './ge-music-v5.js','./offline-manager.js','./live-spectrum.js',
  './sun-lab-compact.css','./sun-lab-compact.js','./sun-pulse-engine.js','./sun-eq-profile-share.js',
  './ge-purchase-demo.js','./iam-private-studio.js',
@@ -104,12 +104,16 @@ async function validAsset(path,response){
 async function validRepairAsset(path,response){
  if(!(await validAsset(path,response)))return false;
  const markers={
+  './ge-touch-pause.js':['GE_TOUCH_PAUSE_V1'],
+  './arrival-scene.js':['GE_ARRIVAL_SCENE_V1'],
+  '../config/music-routing.js':['function setCueManifest(','function radioCue(','function albumPaths('],
+  './manifest.json':['"cueTracks"','"store_path"'],
   './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected'],
-  './preview-lab.html':['Use the canonical same-origin recording for every album'],
+  './preview-lab.html':['Use the canonical same-origin recording for every album','function syncCueTitle('],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
   './offline-manager.js':['2026.12.11-offline-manager-v20-media-first','openSavedSong','setPlayerMode'],
-  './offline-lite.html':['GE_OFFLINE_LITE_V1','data-ge-playback-only','liteAudio','RADIO 1 · BLITZ'],
+  './offline-lite.html':['GE_OFFLINE_LITE_V1','data-ge-playback-only','liteAudio','RADIO 1 · BLITZ','ge-touch-pause.js'],
   './website-live.js':['GE_HOME_RADIO','liteAudio','GE_RADIO_ENTRY_MODE_V1']
  }[path];
  if(!markers)return true;
@@ -254,10 +258,9 @@ async function navigation(request){
   }catch(_){}
   return await cached(request)||new Response('Page not saved offline',{status:503});
  }
- if(self.navigator?.onLine===false)return savedIndex();
+ if(path.endsWith('/radio/offline-home.html')||self.navigator?.onLine===false)return savedIndex();
  try{
-  const onlineRequest=path.endsWith('/radio/offline-home.html')?requestURL('./index.html'):request;
-  const fresh=await timeoutFetch(onlineRequest,{cache:'no-store'});
+  const fresh=await timeoutFetch(request,{cache:'no-store'});
   if(await validIndex(fresh)){
    const cache=await caches.open(SHELL_CACHE);
    await cache.put('./index.html',fresh.clone()).catch(()=>{});

@@ -89,6 +89,7 @@ end
 
 # Automation remains the always-running backbone and the private music-only cue.
 automation = playlist(id="radio", mode="normal", reload_mode="watch", prefetch=1, check_next=log_next, "/app/runtime/playlist.m3u")
+automation = cue_cut(automation)
 automation.on_track(log_song)
 automation = crossfade(duration=8., fade_in=8., fade_out=8., smart=false, automation)
 automation = mksafe(automation)

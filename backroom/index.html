@@ -23,7 +23,7 @@ button,.button{border:1px solid var(--line);background:#0c2940;color:#fff;border
 section{background:rgba(7,24,39,.9);border:1px solid rgba(115,205,255,.2);border-radius:18px;padding:16px;margin:12px 0}section h2{margin:0 0 5px;font-size:calc(18px * var(--scale))}section>p{margin:0 0 13px;color:var(--muted);font-size:calc(13px * var(--scale))}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}label{display:block;font-size:calc(12px * var(--scale));font-weight:850;color:#d7f0ff}label span{display:block;margin-bottom:5px}
 input[type=text],input[type=email],input[type=number],input[type=password],select,textarea{width:100%;padding:10px;border:1px solid #28516d;border-radius:10px;background:#04111e;color:#fff}textarea{min-height:90px;resize:vertical}.check{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #21435c;border-radius:10px;background:#051521}.check input{width:21px;height:21px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.editScreen{background:#134664;border-color:#77d9ff}.rangeRow{display:grid;grid-template-columns:1fr 80px;gap:8px;align-items:center}.rangeRow input{width:100%}
-.album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}
+.album{border:1px solid #204761;background:#05131f;border-radius:14px;padding:12px;margin-top:10px}.albumHead{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}.albumFields{display:grid;grid-template-columns:100px 130px 1fr;gap:8px;margin-top:9px}.albumMove{display:flex;gap:5px}.albumMove button{padding:5px 9px}.albumPlaylist{margin-top:12px;border-top:1px solid #315776;padding-top:10px}.albumPlaylist summary{cursor:pointer;font-weight:800}.albumPlaylistControls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.albumPlaylistControls select{min-width:0;flex:1 1 200px}.albumPlaylistControls label{display:flex;align-items:center;gap:5px}.albumPlaylistRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #204761}.albumPlaylistRow span{overflow-wrap:anywhere}.albumPlaylistRow button{min-height:44px;padding:4px 8px}
 #brFinancePeriods button[aria-pressed=true]{background:#367da4;border-color:#a3eaff}#brFinanceOrders details{border:1px solid #345d7c;border-radius:9px;padding:10px;margin:8px 0;overflow-wrap:normal}#brFinanceOrders article{padding:10px 0;border-top:1px solid #345d7c}#brFinanceOrders summary{cursor:pointer}#brFinanceMore[hidden]{display:none!important}#brFinanceDiagnostics{margin:12px 0}#brFinanceSearchGo{align-self:end}#brFinanceProducts{display:grid;gap:6px;margin:8px 0}#brFinanceProducts button{text-align:left;white-space:normal;overflow-wrap:normal;min-height:44px}#brFinanceProducts button small{display:block;font-weight:400}#brFinanceProductFilter[hidden],#brFinanceClearProduct[hidden]{display:none!important}
 .brAboutSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.brAboutSections button{min-height:44px;white-space:normal}.brAboutSections button[aria-pressed=true]{background:#1481b3;border-color:#a3eaff}.brAboutCopyGroup[hidden],#brAboutCopyPanel[hidden],#brAboutIntroPanel[hidden]{display:none!important}.brAboutCopyGroup{display:grid;gap:12px}.brAboutCopyGroup label{display:grid;gap:5px}.brAboutCopyGroup textarea{min-height:100px}
 .aboutEditorShell{margin-top:10px;border:1px solid rgba(120,205,255,.28);border-radius:16px;overflow:hidden;background:#000}
@@ -1310,7 +1310,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <select id="brAccessAlbum" aria-label="Filter access-code songs by album" style="min-width:130px;flex:1 1 140px;max-width:100%">
         <option value="">ALL ALBUMS</option>
       </select>
-      <label class="check brAccessToggleAll"><input type="checkbox" id="brAccessSelectAll" aria-label="Select or unselect all shown songs"><span>SELECT ALL SHOWN</span></label>
+      <label class="check brAccessToggleAll"><input type="checkbox" id="brAccessSelectAll" aria-label="Allow all current and future music"><span>SELECT ALL MUSIC · NOW + FUTURE</span></label>
       <button type="button" id="brAccessClearSongs">CLEAR</button>
       <span id="brAccessSongCount">0 selected</span>
     </div>
@@ -2163,17 +2163,145 @@ $('presetSelect').addEventListener('change',()=>{
   if(p)$('presetName').value=p.name;
 });
 
+// The existing ALBUMS configuration is the authoritative album playlist.
+let brAlbumManifest=null,brAlbumManifestRequest=null;
+function brAlbumInventory(){
+  if(brAlbumManifest)return Promise.resolve(brAlbumManifest);
+  if(!brAlbumManifestRequest)brAlbumManifestRequest=Promise.resolve().then(()=>window.GE_BACKROOM_READ_MUSIC_MANIFEST?.()||fetch('../radio/manifest.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Music manifest unavailable');return r.json()})).then(m=>{
+    if(!Array.isArray(m?.files))throw Error('Invalid music manifest');
+    brAlbumManifest=m;return m;
+  }).finally(()=>{brAlbumManifestRequest=null;});
+  return brAlbumManifestRequest;
+}
+function brCollectAlbumFields(){
+  cfg.albums=cfg.albums||{};cfg.albums.bios=cfg.albums.bios||{};
+  cfg.albums.visible=[];
+  $('albums').querySelectorAll('.album').forEach(box=>{
+    const n=box.dataset.album,k=albumKey(n);
+    if(box.querySelector('.albumVisible').checked){
+      if(!cfg.albums.order.includes(n))cfg.albums.order.push(n);
+      cfg.albums.visible.push(n);
+    }
+    const value={year:box.querySelector('.year').value.trim(),energy:box.querySelector('.energy').value.trim(),bio:box.querySelector('.bio').value.trim()};
+    if(cfg.albums.bios[k]||Object.values(value).some(Boolean))cfg.albums.bios[k]=value;
+  });
+}
+// Cue markers stay in radio/manifest.json, the source read by Player and BLITZ.
+function brCueEditor(box,record){
+  const details=document.createElement('details'),summary=document.createElement('summary'),master=document.createElement('select'),rows=document.createElement('div'),tools=document.createElement('div'),add=document.createElement('button'),save=document.createElement('button'),notice=document.createElement('p');
+  details.className='albumPlaylist';summary.textContent='MASTER RECORDING CUE MARKERS';
+  master.setAttribute('aria-label','Master recording');add.type=save.type='button';add.textContent='ADD CUE';save.textContent='SAVE CUE MARKERS';add.disabled=save.disabled=true;notice.setAttribute('role','status');
+  tools.className='albumPlaylistControls';
+  let manifest=null,prior=[],draft=[],selected='',busy=false,changed=false;
+  const title=p=>String(p).split('/').pop().replace(/\.[^.]+$/,'');
+  function render(){
+    rows.replaceChildren();
+    draft.forEach((cue,i)=>{
+      const row=document.createElement('div');row.className='albumPlaylistRow';
+      const text=document.createElement('input'),time=document.createElement('input'),remove=document.createElement('button'),desc=document.createElement('span');
+      text.value=cue.title;text.placeholder='Cue title';text.setAttribute('aria-label','Cue '+(i+1)+' title');
+      time.type='number';time.min='0';time.step='1';time.value=String(cue.start_ms);time.setAttribute('aria-label','Cue '+(i+1)+' start in milliseconds');
+      text.addEventListener('input',()=>{cue.title=text.value;changed=true});time.addEventListener('input',()=>{cue.start_ms=time.value===''?NaN:Number(time.value);changed=true});
+      remove.type='button';remove.textContent='REMOVE';remove.disabled=!!cue.store_path;remove.onclick=()=>{draft.splice(i,1);changed=true;render()};
+      desc.textContent=cue.store_path?'Store: '+title(cue.store_path):'Title marker only';
+      row.append(text,time,remove,desc);rows.append(row);
+    });
+    add.disabled=!selected||busy;save.disabled=!selected||busy;
+  }
+  function select(path){
+    selected=path;prior=clone(manifest?.cueTracks?.[selected]||[]);draft=clone(prior);changed=false;render();
+  }
+  details.addEventListener('toggle',async()=>{
+    if(!details.open||manifest)return;
+    try{manifest=await brAlbumInventory();master.replaceChildren(new Option('CHOOSE MASTER RECORDING',''));for(const path of record.songs)master.add(new Option(title(path),path));notice.textContent='Cue starts are in milliseconds. Existing Store identities are preserved.';}
+    catch(error){notice.textContent=String(error.message||error)}
+  });
+  master.addEventListener('change',()=>{if(changed&&!confirm('Discard unsaved cue edits?')){master.value=selected;return;}select(master.value)});
+  add.onclick=()=>{if(!selected)return;draft.push({title:'',start_ms:draft.length?Number(draft.at(-1).start_ms)+1000:0});changed=true;render()};
+  save.onclick=async()=>{
+    if(busy||!selected)return;
+    if(!changed){notice.textContent='No cue changes.';return;}
+    if(!serverAuthenticated||!token()){notice.textContent='Sign in to save cue markers.';return;}
+    if(draft.length===1||draft.some((c,i)=>!c.title.trim()||!Number.isSafeInteger(c.start_ms)||c.start_ms<0||(i===0?c.start_ms!==0:c.start_ms<=draft[i-1].start_ms))){notice.textContent='Use at least two valid markers, beginning at zero, in ascending order.';return;}
+    if(!confirm('Publish these cue markers? Existing linked Store recordings stay unchanged.'))return;
+    busy=true;render();
+    try{
+      const response=await api('/manage/player-profile',{method:'POST',timeoutMs:28000,body:JSON.stringify({action:'save_master_cues',master:selected,cues:draft,expectedCues:prior})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.ok||!result.commit)throw Error(result.error||'Cue commit not confirmed.');
+      brAlbumManifest=null;
+      const proof=await brAlbumInventory(),saved=proof.cueTracks?.[selected]||[];
+      if(JSON.stringify(saved)!==JSON.stringify(result.cues))throw Error('Commit '+result.commit.slice(0,12)+' saved, but readback differs. Reload before retrying.');
+      manifest=proof;window.GEMusicRouting?.setCueManifest(proof);select(selected);notice.textContent='PUBLISHED AND VERIFIED · '+result.commit.slice(0,12);
+    }catch(error){notice.textContent=String(error.message||error)}finally{busy=false;render()}
+  };
+  tools.append(master,add,save);details.append(summary,tools,rows,notice);box.append(details);
+}
+function brAlbumPlaylistEditor(box,slug){
+  const record=cfg.albums?.publicPlaylists?.[slug];
+  if(!record||!Array.isArray(record.songs))return;
+  const details=document.createElement('details'),summary=document.createElement('summary');
+  const controls=document.createElement('div'),list=document.createElement('div'),add=document.createElement('select'),button=document.createElement('button'),notice=document.createElement('p');
+  const label=document.createElement('label'),access=document.createElement('input'),link=document.createElement('a');
+  details.className='albumPlaylist';controls.className='albumPlaylistControls';list.className='albumPlaylistSongs';
+  access.type='checkbox';access.checked=record.publicListening===true;label.append(access,document.createTextNode(' Public listening · no access code'));
+  link.href='../'+slug+'/';link.target='_blank';link.rel='noopener';link.textContent='OPEN /'+slug+'/';
+  access.addEventListener('change',()=>{record.publicListening=access.checked;mark()});
+  add.setAttribute('aria-label','Add a recording to this album');button.type='button';button.textContent='ADD RECORDING';button.disabled=true;
+  notice.setAttribute('role','status');
+  const title=path=>String(path).split('/').pop().replace(/\.[^.]+$/,'').replace(/^.*?_\d+[ _-]+/,'').replace(/_/g,' ');
+  let inventory=[];
+  function render(){
+    summary.textContent='PUBLIC ALBUM PLAYLIST · '+record.songs.length+' RECORDINGS';
+    list.replaceChildren();record.songs.forEach((path,index)=>{
+      const row=document.createElement('div');row.className='albumPlaylistRow';
+      const text=document.createElement('span');text.textContent=(index+1)+'. '+title(path);text.title=path;row.append(text);
+      const control=(name,caption,disabled,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=caption;b.setAttribute('aria-label',name+' '+title(path));b.disabled=disabled;b.addEventListener('click',()=>{fn();mark();render()});row.append(b)};
+      control('Move up','↑',index===0,()=>{[record.songs[index-1],record.songs[index]]=[record.songs[index],record.songs[index-1]]});
+      control('Move down','↓',index===record.songs.length-1,()=>{[record.songs[index+1],record.songs[index]]=[record.songs[index],record.songs[index+1]]});
+      control('Remove','REMOVE',record.songs.length===1,()=>record.songs.splice(index,1));
+      list.append(row);
+    });
+    add.replaceChildren(new Option('CHOOSE RECORDING',''));
+    for(const path of inventory.filter(p=>!record.songs.includes(p)))add.add(new Option(title(path),path));
+    button.disabled=!add.value;
+  }
+  add.addEventListener('change',()=>{button.disabled=!add.value});
+  button.addEventListener('click',()=>{const path=add.value;if(!inventory.includes(path)||record.songs.includes(path))return;record.songs.push(path);mark();render()});
+  details.addEventListener('toggle',async()=>{
+    if(!details.open)return;
+    notice.textContent='Loading music catalog…';
+    try{
+      const m=await brAlbumInventory(),routing=window.GEMusicRouting;
+      if(!routing)throw Error('Music routing unavailable');
+      const name=routing.albumLink(slug)?.name;
+      routing.setCueManifest(m);
+      inventory=m.files.filter(p=>typeof p==='string'&&/\.(mp3|wav|m4a|ogg|flac)$/i.test(p)&&routing.albumOf(p)===name&&!routing.isStoreOnly(p));
+      if(!details.isConnected)return;
+      notice.textContent='Changes publish through SAVE TO GITHUB. Store, PLAYER and RADIO selections are independent.';
+      render();
+    }catch(error){notice.textContent=String(error.message||error)+' · existing playlist kept.';}
+  });
+  controls.append(label,link,add,button);details.append(summary,controls,list,notice);box.append(details);render();brCueEditor(box,record);
+}
 function renderAlbums(){
   const wrap=$('albums');wrap.innerHTML='';
-  const order=cfg.albums?.order||[],visible=new Set(cfg.albums?.visible||order),bios=cfg.albums?.bios||{};
-  order.forEach((name,i)=>{
-    const k=albumKey(name),b=bios[k]||{},box=document.createElement('div');box.className='album';box.dataset.album=name;
-    box.innerHTML='<div class="albumHead"><input class="albumVisible" type="checkbox"><strong></strong><div class="albumMove"><button class="up" type="button">↑</button><button class="down" type="button">↓</button></div></div><div class="albumFields"><label><span>Year</span><input class="year" type="text"></label><label><span>Energy</span><input class="energy" type="text"></label><label><span>Album text</span><textarea class="bio"></textarea></label></div>';
+  cfg.albums=cfg.albums||{};cfg.albums.order=cfg.albums.order||[];
+  const order=cfg.albums.order,visible=new Set(cfg.albums.visible||order),bios=cfg.albums.bios||{};
+  const records=cfg.albums.publicPlaylists||{},routing=window.GEMusicRouting;
+  // Include all permanent albums here, without changing homepage order or visibility.
+  const permanent=Object.entries(records).map(([slug,record])=>routing?.albumLink(slug)?.name||String(record?.songs?.[0]||'').split('/')[2]?.replace(/^Grand Element - (?:\d{4} - )?/,'')).filter(Boolean);
+  const names=[...new Set([...order,...permanent])];
+  names.forEach(name=>{
+    const i=order.indexOf(name),k=albumKey(name),b=bios[k]||{},box=document.createElement('div');box.className='album';box.dataset.album=name;
+    box.innerHTML='<div class="albumHead"><input class="albumVisible" type="checkbox" aria-label="Show album on website"><strong></strong><div class="albumMove"><button class="up" type="button">↑</button><button class="down" type="button">↓</button></div></div><div class="albumFields"><label><span>Year</span><input class="year" type="text"></label><label><span>Energy</span><input class="energy" type="text"></label><label><span>Album text</span><textarea class="bio"></textarea></label></div>';
     box.querySelector('.albumVisible').checked=visible.has(name);box.querySelector('strong').textContent=name;box.querySelector('.year').value=b.year||'';box.querySelector('.energy').value=b.energy||'';box.querySelector('.bio').value=b.bio||'';
-    box.querySelector('.up').disabled=i===0;box.querySelector('.down').disabled=i===order.length-1;
-    box.querySelector('.up').onclick=()=>{[cfg.albums.order[i-1],cfg.albums.order[i]]=[cfg.albums.order[i],cfg.albums.order[i-1]];renderAlbums();mark()};
-    box.querySelector('.down').onclick=()=>{[cfg.albums.order[i+1],cfg.albums.order[i]]=[cfg.albums.order[i],cfg.albums.order[i+1]];renderAlbums();mark()};
-    box.querySelectorAll('input,textarea').forEach(e=>e.addEventListener('input',mark));wrap.appendChild(box);
+    box.querySelector('.up').disabled=i<=0;box.querySelector('.down').disabled=i<0||i===order.length-1;
+    const move=delta=>{brCollectAlbumFields();const current=order.indexOf(name),other=current+delta;if(current<0||other<0||other>=order.length)return;[order[other],order[current]]=[order[current],order[other]];renderAlbums();mark()};
+    box.querySelector('.up').onclick=()=>move(-1);box.querySelector('.down').onclick=()=>move(1);
+    const slug=routing?.albumSlug(name)||Object.keys(records).find(id=>String(records[id]?.songs?.[0]||'').split('/')[2]?.replace(/^Grand Element - (?:\d{4} - )?/,'')===name);
+    if(slug)brAlbumPlaylistEditor(box,slug);
+    box.querySelectorAll('.albumFields input,.albumFields textarea,.albumVisible').forEach(e=>e.addEventListener('input',mark));wrap.appendChild(box);
   });
 }
 function escapeHtml(text){
@@ -2413,8 +2541,7 @@ function collect(){
     else delete cfg.visual.sunEQ;
   }
   cfg.visual.welcome=Object.assign(cfg.visual.welcome||{},{panelOpacity:Number($('welcomeOpacity').value)||78});cfg.visual.about=Object.assign(cfg.visual.about||{},{panelOpacity:Number($('aboutOpacity').value)||96});
-  cfg.albums=cfg.albums||{};cfg.albums.layout=$('planetLayout').value;cfg.albums.visible=[];cfg.albums.bios=cfg.albums.bios||{};
-  $('albums').querySelectorAll('.album').forEach(box=>{const n=box.dataset.album,k=albumKey(n);if(box.querySelector('.albumVisible').checked)cfg.albums.visible.push(n);cfg.albums.bios[k]={year:box.querySelector('.year').value.trim(),energy:box.querySelector('.energy').value.trim(),bio:box.querySelector('.bio').value.trim()}});
+  cfg.albums=cfg.albums||{};cfg.albums.layout=$('planetLayout').value;brCollectAlbumFields();
   cfg.easySettings=cfg.easySettings||{};numberIds.forEach(id=>cfg.easySettings[id]=Number($(id).value)||0);
   // Gear settings are published only by the scoped Gear handler.
   cfg.games={...(cfg.games||{}),
@@ -4296,7 +4423,19 @@ const backroomVaultManagers=(()=>{
   // One selected code and one editor: no repeated control rows or permanent open forms.
   const codeMaster=$('brAccessMaster');
   let selectedCodeId='',editingCodeId='',assignedSongPaths=[],visibleCodes=[],savingCode=false;
-  let replacementLegacyScopes=[],replacementExperience=null;
+  let replacementLegacyScopes=[],replacementExperience=null,accessAllMusic=false;
+  // Vault already treats Music/Albums/Website with no song or playlist restrictions
+  // as unrestricted. A dynamic grant is not a snapshot of the current inventory.
+  const broadMusicScope=scopes=>(scopes||[]).some(scope=>['music','albums','website'].includes(scope));
+  const unrestrictedMusic=row=>!!row&&broadMusicScope(row.scopes)&&!(row.track_paths||[]).length&&!(row.playlist_ids||[]).length;
+  function setAccessAllMusic(on){
+    accessAllMusic=!!on;
+    if(accessAllMusic){
+      assignedSongPaths=[];accessSelectedPlaylistIds.clear();appliedPlaylistIds.clear();accessDefaultsPending=false;
+      const music=scopeBoxes().find(box=>box.value==='music');if(music)music.checked=true;
+    }
+    accessPlaylistOptions();accessSongOptions();assignedSongsUI();
+  }
   let appliedPlaylistIds=new Set();
   const scopeBoxes=()=>[...document.querySelectorAll('[name="brAccessScope"]')];
   function accessModeUI(){
@@ -4348,20 +4487,20 @@ const backroomVaultManagers=(()=>{
   }
   function accessPlaylistOptions(){
     const source=accessPlaylistSource(),select=$('brAccessPlaylist'),current=select.value;
-    if(accessDefaultsPending&&accessDJLoaded){
+    if(accessDefaultsPending&&accessDJLoaded&&!accessAllMusic){
       accessSelectedPlaylistIds=new Set(source.map(p=>p.id));
       accessDefaultsPending=false;
     }
     select.replaceChildren(new Option('GITHUB PLAYLIST',''));
     for(const p of source)select.appendChild(new Option(p.name,p.id));
     select.value=[...select.options].some(o=>o.value===current)?current:'';
-    select.disabled=!source.length;
+    select.disabled=accessAllMusic||!source.length;
     const count=source.filter(p=>accessSelectedPlaylistIds.has(p.id)).length;
     const all=$('brAccessPlaylistAll');
-    all.checked=!!source.length&&count===source.length;
-    all.indeterminate=count>0&&count<source.length;
-    all.disabled=!accessDJLoaded||!source.length;
-    $('brAccessPlaylistCount').textContent=count+' / '+source.length+' ALLOWED';
+    all.checked=accessAllMusic||!!source.length&&count===source.length;
+    all.indeterminate=!accessAllMusic&&count>0&&count<source.length;
+    all.disabled=accessAllMusic||!accessDJLoaded||!source.length;
+    $('brAccessPlaylistCount').textContent=accessAllMusic?'ALL MUSIC · NO PLAYLIST RESTRICTION':count+' / '+source.length+' ALLOWED';
     const host=$('brAccessPlaylistChoices'),priorScroll=host.scrollTop;host.replaceChildren();
     if(!accessDJLoaded){
       host.appendChild(create('p',accessDJError?'DJ PLAYLIST CONNECTION ERROR · '+accessDJError:
@@ -4381,7 +4520,7 @@ const backroomVaultManagers=(()=>{
       const label=create('label','','check brAccessPlaylistRow');
       label.style.cssText='display:flex;align-items:center;gap:10px;min-height:51px;padding:9px;margin:4px 0;border:1px solid #315776;border-radius:9px;background:#0a2539';
       const box=document.createElement('input');box.type='checkbox';
-      box.checked=accessSelectedPlaylistIds.has(p.id);
+      box.checked=accessAllMusic||accessSelectedPlaylistIds.has(p.id);box.disabled=accessAllMusic;
       box.setAttribute('aria-label','Allow GitHub playlist '+p.name);
       box.addEventListener('change',()=>{
         box.checked?accessSelectedPlaylistIds.add(p.id):accessSelectedPlaylistIds.delete(p.id);
@@ -4402,11 +4541,10 @@ const backroomVaultManagers=(()=>{
     const view=$('brAccessSongView').value;
     const found=catalog.filter(x=>(!album||(x.album||'Other')===album)&&
       (x.track_title+' '+x.album).toLowerCase().includes(query)&&
-      (view==='all'||assignedSongPaths.includes(x.track_path)));
-    const selectAll=$('brAccessSelectAll'),numberSelected=found.filter(x=>assignedSongPaths.includes(x.track_path)).length;
-    selectAll.disabled=view==='playlist'||!found.length;
-    selectAll.checked=found.length>0&&numberSelected===found.length;
-    selectAll.indeterminate=numberSelected>0&&numberSelected<found.length;
+      (accessAllMusic||view==='all'||assignedSongPaths.includes(x.track_path)));
+    const selectAll=$('brAccessSelectAll');
+    selectAll.disabled=false;selectAll.checked=accessAllMusic;
+    selectAll.indeterminate=!accessAllMusic&&assignedSongPaths.length>0;
     host.hidden=view==='playlist';host.style.display=view==='playlist'?'none':'';
     $('brAccessOrderSection').open=view==='playlist';
     // Preserve opened albums when checkboxes rebuild the list.
@@ -4425,23 +4563,24 @@ const backroomVaultManagers=(()=>{
       const head=create('label','','check');
       const all=document.createElement('input');all.type='checkbox';
       all.setAttribute('aria-label','Select all '+album+' songs');
-      all.checked=tracks.every(t=>assignedSongPaths.includes(t.track_path));
-      all.indeterminate=!all.checked&&tracks.some(t=>assignedSongPaths.includes(t.track_path));
+      all.checked=accessAllMusic||tracks.every(t=>assignedSongPaths.includes(t.track_path));all.disabled=accessAllMusic;
+      all.indeterminate=!accessAllMusic&&!all.checked&&tracks.some(t=>assignedSongPaths.includes(t.track_path));
       all.addEventListener('change',()=>{const set=new Set(assignedSongPaths);tracks.forEach(t=>all.checked?set.add(t.track_path):set.delete(t.track_path));assignedSongPaths=[...set];accessSongOptions();assignedSongsUI();});
       head.append(all,create('span','SELECT ENTIRE '+album.toUpperCase()+' ALBUM'));group.appendChild(head);
       for(const track of tracks){
         const label=create('label','','check brAccessSongChoice'),check=document.createElement('input');
-        check.type='checkbox';check.checked=assignedSongPaths.includes(track.track_path);
+        check.type='checkbox';check.checked=accessAllMusic||assignedSongPaths.includes(track.track_path);check.disabled=accessAllMusic;
         check.addEventListener('change',()=>{const set=new Set(assignedSongPaths);check.checked?set.add(track.track_path):set.delete(track.track_path);assignedSongPaths=[...set];accessSongOptions();assignedSongsUI();});
         label.append(check,create('span',track.track_title));group.appendChild(label);
       }
       host.appendChild(group);
     }
     if(!found.length)host.appendChild(create('p','No matching songs.'));
-    status('brAccessSongCount',assignedSongPaths.length+' selected');
+    status('brAccessSongCount',accessAllMusic?'ALL CURRENT + FUTURE SONGS':assignedSongPaths.length+' selected');
   }
   async function saveAccessSelectionAsPlaylist(){
     const name=$('brAccessNewPlaylistName').value.trim();
+    if(accessAllMusic)return accessStatus('ALL MUSIC IS A DYNAMIC PERMISSION, NOT A FIXED PLAYLIST. Uncheck ALL MUSIC to create a song selection.');
     if(!name)return accessStatus('NAME THE NEW PLAYLIST FIRST.');
     if(!assignedSongPaths.length)return accessStatus('CHECK SONGS BEFORE SAVING A PLAYLIST.');
     if(!playlistLoaded)return accessStatus('GITHUB PLAYLISTS NOT CONNECTED. REFRESH FIRST.');
@@ -4475,6 +4614,7 @@ const backroomVaultManagers=(()=>{
   // Ordered-song rows are the access-code playlist, not a second independent playlist store.
   function assignedSongsUI(){
     const host=$('brAccessSongs');host.replaceChildren();
+    if(accessAllMusic){host.appendChild(create('p','ALL MUSIC · Every current and future album and song. No fixed track order or song limit.'));return;}
     if(!assignedSongPaths.length){host.appendChild(create('p','No songs checked yet.'));return;}
     const move=(from,to)=>{
       if(to<0||to>=assignedSongPaths.length||from===to)return;
@@ -4557,14 +4697,15 @@ const backroomVaultManagers=(()=>{
     $('brAccessIssue').hidden=!!row;
     $('brAccessSave').hidden=!row;
     assignedSongPaths=[...(row?.track_paths||[])];
+    accessAllMusic=unrestrictedMusic(row);
     accessSelectedPlaylistIds=new Set(row?.playlist_ids||[]);
     appliedPlaylistIds=new Set(row?.playlist_ids||[]);
-    accessDefaultsPending=!row;
+    accessDefaultsPending=!row&&!accessAllMusic;
     accessPlaylistOptions();
     $('brAccessPlaylist').value=row?.playlist_ids?.[0]||'';
     // A code that currently grants RADIO must still be able to acquire MUSIC
     // or playlist permissions. Do not hide the only relevant controls.
-    $('brAccessMusicCategory').open=false;
+    $('brAccessMusicCategory').open=accessAllMusic;
     // Old playlist grants are expanded into explicit tracks for editing, so
     // removing a song actually removes its access instead of leaving an
     // unrestricted playlist ID entitlement in place.
@@ -4683,7 +4824,7 @@ const backroomVaultManagers=(()=>{
       accessPlaylistSource().find(p=>p.id===id)?.name||id);
     wrapper.appendChild(create('p','PLAYLIST · '+(names.length?names.join(', '):'No playlist restriction')));
     const songs=(selected.track_paths||[]).map(accessSongTitle);
-    wrapper.appendChild(create('p','SONGS · '+(songs.length?songs.join(' / '):'No individual song restriction')));
+    wrapper.appendChild(create('p','SONGS · '+(unrestrictedMusic(selected)?'ALL CURRENT + FUTURE MUSIC':songs.length?songs.join(' / '):'No individual song restriction')));
     host.appendChild(wrapper);
     renderSavedCodeCards();updateSourceAudit();
   }
@@ -4721,6 +4862,7 @@ const backroomVaultManagers=(()=>{
     }
   }
   function selectedAccessAssignments(){
+    if(accessAllMusic)return {playlist_ids:[],track_paths:[]};
     const selected=[...accessSelectedPlaylistIds],previous=[...appliedPlaylistIds];
     const changed=selected.length!==previous.length||selected.some(id=>!appliedPlaylistIds.has(id));
     // Editing a name or duration must not revoke an old playlist while the DJ is offline.
@@ -4761,8 +4903,11 @@ const backroomVaultManagers=(()=>{
     const mode=$('brAccessMode').value,raw=$('brAccessFixed').value;
     const fixed=mode==='fixed'?Math.floor(new Date(raw).getTime()/1000):null;
     if(mode==='fixed'&&!Number.isFinite(fixed))throw Error('Choose a valid expiration date.');
-    if(!existing&&!accessDJLoaded)throw Error('GitHub playlists must load before creating a new access code.');
+    if(!existing&&!accessAllMusic&&!accessDJLoaded)throw Error('GitHub playlists must load before creating a new access code.');
     const assignments=selectedAccessAssignments();
+    if(!accessAllMusic&&broadMusicScope(scopes)&&!assignments.playlist_ids.length&&!assignments.track_paths.length)
+      throw Error('Choose specific songs or SELECT ALL MUSIC · NOW + FUTURE. An empty Music grant would otherwise allow the entire library.');
+    if(accessAllMusic&&!broadMusicScope(scopes))throw Error('ALL MUSIC requires a Music permission.');
     return {label,display_name:displayName,scopes,duration_mode:mode,duration_hours:Number($('brAccessHours').value),
       fixed_expires_at:fixed,max_uses:Number($('brAccessMaxUses').value),
       activate_now:$('brAccessStartNow').checked,
@@ -4785,7 +4930,7 @@ const backroomVaultManagers=(()=>{
     const button=$(isEdit?'brAccessSave':'brAccessIssue');
     // A saved code is never issued against unknown playlist permissions.
     // Load directly from GitHub on SAVE if initial Back Room startup failed.
-    if(!accessDJLoaded){
+    if(!accessAllMusic&&!accessDJLoaded){
       accessStatus('CHECKING GITHUB PLAYLISTS BEFORE SAVE…');
       const ready=await refreshDJAccessPlaylists();
       if(!ready){
@@ -4897,7 +5042,7 @@ const backroomVaultManagers=(()=>{
         replacementLegacyScopes=[];replacementExperience=null;
         appliedPlaylistIds=new Set(payload.playlist_ids);
         accessSelectedPlaylistIds=new Set(payload.playlist_ids);
-        assignedSongPaths=payload.track_paths.slice();
+        assignedSongPaths=payload.track_paths.slice();accessAllMusic=unrestrictedMusic(saved);
         accessPlaylistOptions();accessSongOptions();assignedSongsUI();
         accessStatus(isEdit?'CODE UPDATED AND VERIFIED IN VAULT.':
           'NAMED CODE SAVED AND VERIFIED IN VAULT · The code shown below is what guests enter.');
@@ -5007,9 +5152,9 @@ const backroomVaultManagers=(()=>{
     $('brAccessMaxUses').value=old.max_uses||0;
     appliedPlaylistIds=new Set(old.playlist_ids||[]);
     $('brAccessStartNow').checked=true;
-    assignedSongPaths=[...(old.track_paths||[])];
+    assignedSongPaths=[...(old.track_paths||[])];accessAllMusic=unrestrictedMusic(old);
     accessSelectedPlaylistIds=new Set(old.playlist_ids||[]);
-    $('brAccessMusicCategory').open=assignedSongPaths.length>0;
+    $('brAccessMusicCategory').open=accessAllMusic||assignedSongPaths.length>0;
     accessSongOptions();assignedSongsUI();accessModeUI();
     accessStatus('REPLACEMENT DRAFT · Choose a new 12+ character code (or generate one), then SAVE NEW. Test it before suspending '+old.label+'.');
   }
@@ -5812,14 +5957,16 @@ const backroomVaultManagers=(()=>{
       for(const checkbox of scopeBoxes()){
         checkbox.addEventListener('change',()=>{
           if(checkbox.value==='music'&&checkbox.checked)$('brAccessMusicCategory').open=true;
+          if(accessAllMusic&&!broadMusicScope(scopeBoxes().filter(box=>box.checked).map(box=>box.value)))setAccessAllMusic(false);
         });
       }
       $('brAccessPlaylistAll').addEventListener('change',event=>{
-        if(!accessDJLoaded){event.target.checked=false;return;}
+        if(accessAllMusic||!accessDJLoaded){event.target.checked=accessAllMusic;return;}
         accessSelectedPlaylistIds=new Set(event.target.checked?accessPlaylistSource().map(p=>p.id):[]);
         accessDefaultsPending=false;accessPlaylistOptions();
       });
       $('brAccessLoadPlaylists').addEventListener('click',()=>{
+        if(accessAllMusic)return accessStatus('Uncheck ALL MUSIC before assigning a fixed playlist.');
         const chosen=accessPlaylistSource().filter(p=>accessSelectedPlaylistIds.has(p.id));
         if(!accessDJLoaded){accessStatus('NOT LOADED · Original DJ Booth is not connected.');return;}
         if(!chosen.length){accessStatus('CHECK ONE OR MORE GE PLAYLISTS FIRST');return;}
@@ -5849,17 +5996,11 @@ const backroomVaultManagers=(()=>{
           ' · '+paths.length+' SONGS · SAVE CODE TO APPLY');
       });
       $('brAccessSelectAll').addEventListener('change',event=>{
-        const q=$('brAccessSongSearch').value.trim().toLowerCase(),album=$('brAccessAlbum').value;
-        const view=$('brAccessSongView').value;
-        const shown=catalog.filter(x=>(!album||(x.album||'Other')===album)&&
-          (x.track_title+' '+x.album).toLowerCase().includes(q)&&
-          (view==='all'||assignedSongPaths.includes(x.track_path)));
-        const selected=new Set(assignedSongPaths);
-        for(const song of shown)event.target.checked?selected.add(song.track_path):selected.delete(song.track_path);
-        assignedSongPaths=[...selected];accessSongOptions();assignedSongsUI();
+        setAccessAllMusic(event.target.checked);
+        accessStatus(accessAllMusic?'ALL CURRENT AND FUTURE MUSIC · SAVE CODE TO APPLY':'CHOOSE SPECIFIC SONGS OR A PLAYLIST · SAVE CODE TO APPLY');
       });
       $('brAccessClearSongs').addEventListener('click',()=>{
-        assignedSongPaths=[];appliedPlaylistIds.clear();
+        accessAllMusic=false;assignedSongPaths=[];appliedPlaylistIds.clear();
         accessSelectedPlaylistIds.clear();accessPlaylistOptions();
         accessSongOptions();assignedSongsUI();
       });
@@ -6278,7 +6419,7 @@ $('gatePassword').focus();
 <script>
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
-<script src="../config/music-routing.js?v=20261116-playlists-v2"></script>
+<script src="../config/music-routing.js?v=20261214-cue-master"></script>
 <script src="./music-router.js?v=20261209-catalog-radio-split"></script>
 <script src="./music-section-nav.js?v=20261209-catalog-radio-split"></script>
 <script src="./save-center.js?v=20261209-persistent-header"></script>

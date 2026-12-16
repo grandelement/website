@@ -17,18 +17,23 @@
 <script src="./ge-gate-settings.js"></script>
 <script src="./website-live.js?v=20261209-lite-radio"></script>
 <script src="./ge-home-gate-stop.js"></script>
+<script src="../config/music-routing.js?v=20261214-cue-master"></script>
+<script src="./ge-touch-pause.js?v=20261214-double-pause"></script>
 <script>
 (function(){
 'use strict';
 const byId=id=>document.getElementById(id),engine=window.GEOfflineDownloads,live=window.GE_HOME_RADIO,audio=byId('liteAudio'),select=byId('songs'),play=byId('litePlay'),seek=byId('seek'),status=byId('geHomeRadioStatus');
-let mode='radio',tracks=[],position=-1,objectURL='',generation=0,metadataPending=false,lastMetadata=0;
+let mode='radio',tracks=[],position=-1,objectURL='',generation=0,metadataPending=false,lastMetadata=0,pauseEpoch=0;
+const cueReady=fetch('./manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(m=>{if(m)window.GEMusicRouting?.setCueManifest(m);}).catch(()=>{});
+function pauseMusic(){pauseEpoch++;if(mode==='radio')live?.pause();else audio.pause();update();}
+window.GETouchPause?.create({pause:pauseMusic}).bind(document);
 function full(music=false){const target=new URL('./',location.href);target.searchParams.set('ge_player','full');if(music)try{sessionStorage.setItem('GE_MUSIC_OPEN_AFTER_ACCESS_V1','1')}catch(_){}location.assign(target.href);}
 byId('fullPlayer').addEventListener('click',()=>full());
 byId('music').addEventListener('click',()=>full(true));
 byId('download').addEventListener('click',()=>full(true));
 function title(path){return path.split('/').pop().replace(/\.[^.]+$/,'').replace(/^[^_]+_\d+[-_]?/,'').replace(/_/g,' ');}
 function clock(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
-function update(){play.textContent=audio.paused?'PLAY':'PAUSE';const duration=mode==='saved'&&Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}
+function update(){if(mode==='saved'&&tracks[position]){const path=tracks[position].path,cue=window.GEMusicRouting?.cueAt(path,audio.currentTime);byId('track').textContent=cue?.title||title(path);}play.textContent=audio.paused?'PLAY':'PAUSE';const duration=mode==='saved'&&Number.isFinite(audio.duration)?audio.duration:0;seek.max=String(duration);seek.disabled=!duration;seek.value=String(audio.currentTime||0);byId('time').textContent=clock(audio.currentTime)+' / '+clock(duration);}
 function clearBlob(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL='';}}
 function controls(){const saved=mode==='saved';byId('play').setAttribute('aria-pressed',String(!saved));byId('savedMode').setAttribute('aria-pressed',String(saved));byId('savedPanel').hidden=!saved;seek.hidden=!saved;byId('time').hidden=!saved;byId('previous').disabled=byId('next').disabled=!saved||tracks.length<2;select.disabled=!saved||!tracks.length;play.disabled=saved&&!tracks.length;}
 function radio(start=true){generation++;if(mode==='saved'){audio.pause();audio.removeAttribute('src');audio.load();clearBlob();}mode='radio';audio.dataset.geSource='radio';byId('sourceLabel').textContent='RADIO 1 · BLITZ';byId('track').textContent='Grand Element Radio';byId('album').textContent='Live broadcast';controls();if(start){if(navigator.onLine===false)status.textContent='No connection · Choose SAVED to listen offline.';else live?.play();}update();}
@@ -36,7 +41,8 @@ byId('play').onclick=()=>radio();
 async function saved(){
  live?.stop();generation++;mode='saved';audio.dataset.geSource='saved';byId('sourceLabel').textContent='ON THIS DEVICE';byId('track').textContent='Saved music';byId('album').textContent='';status.textContent='Reading saved music…';controls();
  try{
-  tracks=engine?.active()?(await engine.listSaved()).filter(file=>!file.station):[];
+  await cueReady;
+  tracks=engine?.active()?(await engine.listSaved()).filter(file=>!file.station&&!window.GEMusicRouting?.isStoreOnly(file.path)):[];
   if(mode!=='saved')return;
   select.replaceChildren();if(!tracks.length){select.add(new Option('No saved songs',''));byId('savedHint').textContent='Download music once in MUSIC. Then listen without internet.';status.textContent='No saved songs. RADIO is available online.';controls();return;}
   tracks.forEach((file,i)=>select.add(new Option(title(file.path),String(i))));
@@ -47,18 +53,18 @@ async function saved(){
 byId('savedMode').addEventListener('click',()=>void saved());
 async function load(i,autoplay){
  if(!tracks.length||mode!=='saved')return;
- const token=++generation;position=(i+tracks.length)%tracks.length;const file=tracks[position];
+ const token=++generation,pauseStamp=pauseEpoch;position=(i+tracks.length)%tracks.length;const file=tracks[position];
  audio.pause();play.disabled=true;select.value=String(position);
  byId('track').textContent=title(file.path);byId('album').textContent=file.path.split('/').at(-2)||'';status.textContent='Opening saved song…';
  try{
   const blob=await engine.openSavedSong(file.path);if(token!==generation||mode!=='saved')return;
   if(!blob){audio.removeAttribute('src');audio.load();clearBlob();status.textContent='This saved song is incomplete. Choose another.';return;}
   clearBlob();objectURL=URL.createObjectURL(blob);audio.src=objectURL;audio.load();play.disabled=false;status.textContent='Saved music · No internet needed';
-  if(autoplay){try{await audio.play();}catch(_){status.textContent='Tap PLAY to start the saved song.';}}
+  if(autoplay&&pauseStamp===pauseEpoch){try{await audio.play();}catch(_){status.textContent='Tap PLAY to start the saved song.';}}
  }catch(_){if(token===generation)status.textContent='Cannot read this saved song.';}
 }
-play.addEventListener('click',()=>{if(mode==='radio'){if(navigator.onLine===false){status.textContent='No connection · Choose SAVED.';return;}live?.playPause();}else if(audio.src){if(audio.paused)audio.play().catch(()=>{status.textContent='Unable to play this saved song.';});else audio.pause();}});
-byId('stop').addEventListener('click',()=>{if(mode==='radio')live?.stop();else{audio.pause();try{audio.currentTime=0}catch(_){}status.textContent='Stopped';}update();});
+play.addEventListener('click',()=>{if(mode==='radio'){if(navigator.onLine===false){status.textContent='No connection · Choose SAVED.';return;}live?.playPause();}else if(audio.src){if(audio.paused)audio.play().catch(()=>{status.textContent='Unable to play this saved song.';});else pauseMusic();}});
+byId('stop').addEventListener('click',()=>{if(mode==='radio')live?.stop();else{pauseMusic();try{audio.currentTime=0}catch(_){}status.textContent='Stopped';}update();});
 byId('previous').addEventListener('click',()=>void load(position-1,true));
 byId('next').addEventListener('click',()=>void load(position+1,true));
 select.addEventListener('change',()=>void load(Number(select.value),!audio.paused));

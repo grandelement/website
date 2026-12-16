@@ -1055,9 +1055,14 @@ body.view-player.portrait-player #liveStatus.show{
   opacity:0;transition:opacity 1.25s ease;cursor:grab
 }
 #geFloatingSun img{
-  width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;pointer-events:none;
-  box-shadow:0 0 18px rgba(63,190,255,.38),0 0 42px rgba(0,128,255,.18)
+  position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;pointer-events:none;
+  box-shadow:0 0 18px rgba(63,190,255,.38),0 0 42px rgba(0,128,255,.18);
+  transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity 700ms ease-in-out
 }
+#geFloatingSun img[data-current="true"]{opacity:1}
+#geFloatingSun[data-center-mode=effects] img{opacity:0}
+#geFloatingSun:is([data-center-mode=logo],[data-center-mode=body],[data-center-mode=comet]) img{object-fit:contain;border-radius:0;box-shadow:none}
+@media (prefers-reduced-motion:reduce){#geFloatingSun img{transition:none}}
 body.view-player.hud-hidden #geFloatingSun{display:block;opacity:1;pointer-events:auto}
 body.view-player.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}
 body.view-player.hud-hidden #geFloatingSun[data-returning='1']{pointer-events:none;cursor:default}
@@ -2603,6 +2608,10 @@ body.view-player:not(.iam-studio-open) #bottomActions > button{
 
 /* Hidden Player touch controls; use existing Sun and player controllers. */
 #geSunTouchControls[hidden],#geSunTouchNotice[hidden]{display:none}
+@keyframes geSunControlReveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+#geSunTouchControls:not([hidden]) .ge-sun-touch-buttons:not(.ge-sun-touch-secondary){animation:geSunControlReveal .18s ease-out both}
+#geSunTouchControls:not([hidden]) :is(.ge-sun-touch-secondary,#geSunTouchTrack){animation:geSunControlReveal .3s .22s ease-out both}
+@media(prefers-reduced-motion:reduce){#geSunTouchControls:not([hidden]) :is(.ge-sun-touch-buttons,#geSunTouchTrack){animation:none}}
 #geSunTouchControls{position:fixed;z-index:32001;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,390px);max-height:calc(100dvh - 24px);overflow:auto;text-align:center;color:white;padding:10px;border-radius:18px;background:rgba(0,9,24,.84);box-sizing:border-box}
 #geSunTouchTrack{font-size:16px;overflow-wrap:normal;margin-bottom:8px}
 .ge-sun-touch-buttons{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}

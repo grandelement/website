@@ -19,6 +19,9 @@ const sandbox={
  URL,URLSearchParams,Math,Date,Set,Map,
  location:{href:'https://grandelement.com/radio/'},
  state:{catalog:musicPaths.slice()},
+ configuredPlayerSongs:new Set(musicPaths),
+ configuredPublicAlbums:{aether:{publicListening:true,songs:musicPaths.slice(0,2)},fire:{publicListening:true,songs:[musicPaths[2]]}},
+ offlinePlaybackMode:()=>false,
  window:{},
  navigator:{clipboard:{writeText:async()=>{}}},
  prompt:()=>{},setStatus:()=>{},
@@ -94,31 +97,78 @@ console.log('PASS: GE music shares preserve song order, background, album and us
 const registry=sandbox.window.GEMusicRouting;
 const catalog=JSON.parse(fs.readFileSync('radio/manifest.json','utf8')).files.filter(p=>p.startsWith('ge-music/music/'));
 const qr=fs.readFileSync('qr/radio/index.html','utf8');
+const approved=JSON.parse(fs.readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
+sandbox.configuredPlayerSongs=new Set(approved);
+sandbox.configuredPublicAlbums=JSON.parse(fs.readFileSync('config/site-live.json','utf8')).albums.publicPlaylists;
+registry.setCueManifest(JSON.parse(fs.readFileSync('radio/manifest.json','utf8')));
 for(const [slug,name] of Object.entries(registry.albumLinks)){
- const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=catalog.filter(p=>registry.albumOf(p)===name);
+ const album=registry.albumLink(slug),page=fs.readFileSync(slug+'/index.html','utf8'),tracks=sandbox.configuredPublicAlbums[slug].songs;
+ assert(registry.publicAlbumSelection(slug,sandbox.configuredPublicAlbums,catalog));
  assert.ok(tracks.length>0,slug+' catalog');
  assert.equal(registry.albumSlug(name),slug);
  assert.ok(page.includes('content="https://grandelement.com'+album.cover+'"'));
  assert.ok(page.includes('href="../qr/radio/?album='+slug+'"'));
  sandbox.state.catalog=catalog.slice();sandbox.location.href='https://grandelement.com/radio/?album='+encodeURIComponent(name)+'&kind=album';
  assert.deepEqual(Array.from(api.read().paths),tracks);
+ assert.equal(api.read().publicAlbumSlug,slug);
  assert.equal(api.share({kind:'album',name,paths:tracks}),'https://grandelement.com'+album.path);
 }
+sandbox.location.href='https://grandelement.com/radio/?album=Aether';
+const official=Array.from(api.read().paths);
+assert.equal(official.length,10);
+assert(official.some(p=>p.endsWith('Aether_01-The Journey.mp3')));
+assert(!official.some(p=>/The Journey (I|II|III)\.mp3$/.test(p)));
+sandbox.location.href=api.share({kind:'playlist',name:'mix',paths:[official[0]]});
+assert.equal(api.read().publicAlbumSlug,'','Arbitrary mixes never gain album public listening');
+sandbox.location.href='https://grandelement.com/radio/?album_id=aether&album=Fire';
+assert.match(api.read().error,/Unknown album address/);
+sandbox.location.href='https://grandelement.com/radio/?album=Aether';
+sandbox.configuredPublicAlbums=null;
+assert.match(api.read().error,/Album selection unavailable/);
 assert.equal(registry.albumLink('ether'),null);
 assert.equal(registry.albumLink('live'),null);
 assert.equal(registry.albumLink('__proto__'),null);
-assert.match(qr,/planet.src=new URL/);
-assert.match(qr,/if\(sharedAlbum\)setTimeout\(loadRadio,STARS_ONLY\)/);
-
-assert.match(qr,/if\(sharedAlbum\)\{startAlbumAudio\(\);return;\}/);
-assert.match(qr,/if\(!sharedAlbum\|\|!finished\|\|albumAttempted\)return;/);
-assert.match(qr,/albumAttempted=true;[\s\S]*?hideHint\(\);/);
-assert.match(qr,/Promise.resolve\(w.GEStartSharedAlbum\(\)\)/);
-assert.doesNotMatch(qr,/showHint\('PLAY '\+sharedAlbum.name.toUpperCase\(\),'play'\)/);
-assert.match(qr,/if\(!w\?\.GEStartSharedAlbum\)\{location.replace\(directRadioURL\(\)\);return;\}/);
-assert.match(html,/setStatus\('Tap PLAYER to listen to '\+shared.name\+'\.'\)/);
-assert.match(html,/if\(geIncomingShare\?\.kind==='album'&&geIncomingShare.paths\?\.length\)geFinishSharedAlbumPreparation\(\)/);
+// Public QR and album links now enter the real top-level Radio document.
+const arrival=fs.readFileSync('radio/arrival-scene.js','utf8');
+assert.doesNotMatch(qr,/<iframe\b/i,'No wrapper Radio iframe');
+assert.match(qr,/new URL\('\.\.\/\.\.\/radio\/',location.href\)/);
+assert.match(qr,/target.searchParams.set\('intro','1'\)/);
+assert.match(qr,/location.replace\(target.href\)/);
+assert.match(html,/src="\.\/arrival-scene\.js\?v=/);
+assert.match(arrival,/picture.src=album\?album.cover/);
+assert.match(arrival,/target\.searchParams\.set\('album_id',album\.slug\)/);
+assert.match(arrival,/root.history.replaceState\([^;]+target.href\)/);
+assert.match(arrival,/GEStartSharedAlbum\?\.\(\{userGesture:true\}\)/);
+assert.match(arrival,/if\(!event.isTrusted\|\|!ready\|\|phase!=='intro'\)return/);
+assert.match(arrival,/function syncReady\(\)[\s\S]*?play.disabled=!ready\|\|phase!=='intro'/);
+assert.match(arrival,/b.onfinish=showIntroduction/);
+assert.match(arrival,/fade.onfinish=finish/);
+assert.doesNotMatch(arrival,/<(?:iframe|audio)\b/i,'Arrival owns visuals, not another player');
 const preview=fs.readFileSync('radio/preview-lab.html','utf8');
 assert.match(preview,/window.GEPrepareLibraryQueue=function/);
-assert.match(preview,/if\(!prepared\)\{[\s\S]*?audio.src=requestedURL/);
+assert.match(preview,/if\(!prepared&&!sameCueMaster\)\{[\s\S]*?audio.src=requestedURL/);
 assert.match(preview,/window.GEStartLibraryQueue=function/);
+assert.match(preview,/const scope=publishedAlbumQueue\(albumSlug,paths\)/);
+assert.match(preview,/function isAuthorized\(track=currentTrack\)\{return publicAlbumTrack\(track\)\|\|ownerPreview\(\)\|\|!!musicSession\(\)\}/);
+assert.match(preview,/window.GEPlayLibraryQueue=function[^\n]*\{\s*publicAlbumPaths=null/);
+assert.match(arrival,/then\(ok=>\{if\(ok\)enter\(true\);else retry\(\);\}\)/);
+const motion=vm.runInNewContext(arrival+';window.GEArrivalMotion',{window:{}});
+for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){
+ const g=motion.geometry(w,h);
+ let prior=motion.sunAt(g,motion.STARS);
+ for(let t=motion.STARS+1;t<=motion.SUN_END;t++){
+  const next=motion.sunAt(g,t);
+  assert(next.scale>prior.scale,'Sun never holds its scale during approach: '+w+'x'+h+' at '+t);
+  prior=next;
+ }
+ assert.equal(prior.opacity,0,'Sun disappears at the end of its movement');
+ prior=motion.planetAt(g,motion.PLANET_START,true);
+ for(let t=motion.PLANET_START+1;t<=motion.APPROACH_END;t++){
+  const next=motion.planetAt(g,t,true);
+  assert(next.scale>prior.scale,'Album planet never holds scale before introduction');
+  prior=next;
+ }
+ assert(g.planetBase*g.introGoal<=Math.min(w,h)*.86+.01,'Album fits inside viewport');
+ assert(g.enterGoal>g.introGoal,'Final entrance always enlarges planet');
+}
+console.log('PASS: top-level Radio entry, gesture-bound album play, no duplicate transport, continuous Sun and planet motion at four viewport sizes.');

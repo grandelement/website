@@ -34,13 +34,7 @@ const songOrder=(a,b)=>order(a.album,b.album)||
  a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'});
 const status=message=>{if(window.GE_BACKROOM_MUSIC_STATUS)window.GE_BACKROOM_MUSIC_STATUS('brRouteStatus',message);else $('brRouteStatus').textContent=String(message)};
 const RAW_GITHUB='https://raw.githubusercontent.com/grandelement/website/';
-function readCues(manifest,path){
- const cues=manifest?.cueTracks?.[path];
- if(!Array.isArray(cues)||cues.length<2||cues[0]?.start_ms!==0||
-   !cues.every((c,i)=>typeof c?.title==='string'&&c.title.trim()&&Number.isSafeInteger(c.start_ms)&&
-     c.start_ms>=0&&(i===0||c.start_ms>cues[i-1].start_ms)))return [];
- return cues.map(c=>({title:c.title,start_ms:c.start_ms}));
-}
+function readCues(manifest,path){return shared.readCues(manifest,path);}
 async function readManifest(ref='main',allowPublished=false,expectedCount=null){
  const urls=[RAW_GITHUB+encodeURIComponent(ref)+'/radio/manifest.json?fresh='+Date.now()];
  if(allowPublished)urls.push('../radio/manifest.json?router='+Date.now());
@@ -206,7 +200,7 @@ function routingCheckbox(kind,values,aria,select){
  const box=document.createElement('input');box.type='checkbox';box.setAttribute('aria-label',aria);
  const selected=effective(kind),count=values.filter(value=>selected.has(value)).length;
  const destination=Object.keys(DEST_KEYS).find(d=>DEST_KEYS[d].includes(kind));
- const canSelect=value=>kind!=='radioSongPaths'||!entries.some(row=>row.path===value&&row.cues?.length)||flags[kind].has(value);
+ const canSelect=value=>kind==='playerSongPaths'?!shared.isStoreOnly(value):kind!=='radioSongPaths'||!entries.some(row=>row.path===value&&row.cues?.length)||flags[kind].has(value);
  box.disabled=!!assignments[destination]||!values.length||(values.length===1&&!canSelect(values[0]));
  box.checked=values.length>0&&count===values.length;box.indeterminate=count>0&&count<values.length;
  if(box.disabled&&kind==='radioSongPaths'&&!assignments[destination])hit.title='Private cue test available; on-air cue approval pending.';
@@ -223,7 +217,8 @@ function render(){
  const kind=viewFields[view]||viewFields.radio;
  const albumOnly=view==='storeAlbums';
  const selected=effective(kind);
- const values=albumOnly?names:entries.map(row=>row.path);
+ const visibleEntries=kind==='playerSongPaths'?entries.filter(row=>!shared.isStoreOnly(row.path)):entries;
+ const values=albumOnly?names:visibleEntries.map(row=>row.path);
  const master=document.createElement('div');master.className='brPlaylistAlbumHead brPlaylistMaster';
  const masterTitle=document.createElement('span');masterTitle.textContent='ALL ALBUMS · '+values.filter(value=>selected.has(value)).length+'/'+values.length;
  if(albumOnly){
@@ -238,7 +233,7 @@ function render(){
  const term=$('brRouteSearch').value.trim().toLowerCase(),albumFilter=$('brRouteAlbum').value;
  for(const album of names){
   if(albumFilter&&albumFilter!==album)continue;
-  const allSongs=entries.filter(row=>row.album===album);
+  const allSongs=visibleEntries.filter(row=>row.album===album);
   const songs=allSongs.filter(row=>!term||(album+' '+row.title+' '+row.path).toLowerCase().includes(term));
   if(!songs.length)continue;
   const albumValues=albumOnly?[album]:allSongs.map(row=>row.path);
@@ -289,6 +284,7 @@ async function load(force=false,freshManifest=null){
  status('READING MASTER MUSIC MANIFEST…');
  try{
   const manifest=freshManifest||await readManifest('main',true);
+  shared.setCueManifest(manifest);
   // Stage inventory and routing before replacing visible selections.
   const nextEntries=[...new Set(manifest.files.filter(path=>typeof path==='string'&&SONG.test(path)&&!path.includes('..')))]
    .map(path=>({path,album:albumOf(path),title:songOf(path),cues:readCues(manifest,path)}))
