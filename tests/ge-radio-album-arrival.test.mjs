@@ -9,6 +9,10 @@ const tracks=manifest.filter(p=>p.startsWith('ge-music/music/'));
 const routing={window:{}};
 runInNewContext(readFileSync('config/music-routing.js','utf8'),routing);
 const approved=JSON.parse(readFileSync('config/site-live.json','utf8')).music.catalogRouting.playerSongPaths;
+const motionScope={window:{}};runInNewContext(readFileSync('radio/arrival-scene.js','utf8'),motionScope);
+const m=motionScope.window.GEArrivalMotion;
+for(const [w,h] of [[390,844],[768,1024],[1280,800],[844,390]]){const g=m.geometry(w,h);for(const t of [m.PLANET_START,m.SUN_END,m.APPROACH_END])assert.equal(m.planetAt(g,t,true).x,0,'The incoming album stays centered through the Sun reveal');}
+assert(m.APPROACH_END<22400&&m.ENTER_MS<2800,'Album approach and resume are slightly faster');
 const aether=Array.from(routing.window.GEMusicRouting.albumPaths('Aether',tracks.slice().sort(),approved));
 assert.equal(aether.length,10,'Official Aether master recordings only');
 assert(aether[0].endsWith('Aether_01-The Journey.mp3'));

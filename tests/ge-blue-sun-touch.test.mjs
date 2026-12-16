@@ -46,10 +46,11 @@ test('Center taps select artwork; outside taps still use the existing return fli
  assert.match(html,/end\(\);if\(tapped\)window\.GEHUD\?\.centerTap\(\)/);
  assert.match(html,/if\(kind==='return'&&g\.onSun\)\{window\.GEHUD\?\.centerTap\(\);return;\}/);
  assert.match(html,/function centerTap\(\)[\s\S]*?cycleCenterMode\(\)/);
- assert.match(html,/active\.dataset\.current='false';next\.dataset\.current='true'/);
+ assert.match(html,/for\(const img of centerImages\)img\.dataset\.current='false';[\s\S]*?next\.dataset\.current='true'/);
+ assert.match(html,/centerFadeTimer=setTimeout\(show,360\)/,'Outgoing artwork finishes fading before the new image appears');
  const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');
  assert.match(style,/#geFloatingSun img\[data-current="true"\]\{opacity:1\}/);
- assert.match(style,/transition:opacity 700ms ease-in-out/);
+ assert.match(style,/transition:opacity 340ms ease-in-out/);
 });
 test('Album entrance reuses live HUD effects and does not reveal the ordinary player',()=>{
  const arrival=fs.readFileSync(new URL('../radio/arrival-scene.js',import.meta.url),'utf8');
@@ -63,12 +64,14 @@ test('Center scaling affects artwork and origin, not live effect container',()=>
  assert.match(html,/sun\.style\.setProperty\('--ge-center-art-scale',String\(scale\)\)/);
  assert.match(html,/centerOriginScale\(\)/);
  assert.match(html,/const baseRadius=46\*centerRadiusFactor\(\)/);
- assert.match(html,/centerModes=\['album','sun','logo','body','comet','effects'\]/);
+ assert.match(html,/centerModes=\['album','sun','body','comet','effects'\]/);
  assert.match(html,/if\(scale<\.07\)scale=0/);
 });
 
- test('Actual center cycle wraps through all six objects',()=>{
+ test('Actual center cycle wraps through five approved states including no image',()=>{
  const s=html.slice(html.indexOf('const centerModes='),html.indexOf('  function syncCenterArtwork(){'));
  const run=new Function('syncCenterArtwork',"let centerArtworkMode='album';"+s+";return cycleCenterMode;")(()=>{});
- assert.deepEqual(Array.from({length:6},()=>run()),['Blue Sun','GE logo','GE body / ship','Soul comet','Pure EQ effects','Album artwork']);
+ assert.deepEqual(Array.from({length:5},()=>run()),['Blue Sun','GE body / ship','Soul comet','No image / Pure EQ','Album artwork']);
  });
+
+ test('Removed rectangular artwork, reachable close and explicit single-tap instructions',()=>{assert.doesNotMatch(html.slice(html.indexOf('const centerCutouts='),html.indexOf('function centerOriginScale()')), /ge-images\/img\/logo\.png/);assert.match(html,/id="geSunTouchHelpClose" aria-label="Close Blue Sun controls"/);assert.match(html,/Single tap the center to change artwork/);});

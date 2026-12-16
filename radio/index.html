@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261216-share-menu-v68" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261216-centered-flight-v69" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20261214-top-level"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20261215-solid-flight-v67"></script>
+<script src="./arrival-scene.js?v=20261216-centered-flight-v69"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -491,15 +491,14 @@ document.addEventListener('DOMContentLoaded',function(){
 </div>
 <div id="geSunTouchNotice" hidden role="status" aria-live="polite"></div>
 <dialog id="geSunTouchHelp" aria-labelledby="geSunTouchHelpTitle">
-  <h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2>
+  <header class="geSunHelpHeader"><h2 id="geSunTouchHelpTitle">BLUE SUN CONTROLS</h2><button type="button" id="geSunTouchHelpClose" aria-label="Close Blue Sun controls">×</button></header>
   <p>For a double tap, lift all fingers and tap again quickly.</p>
-  <p><b>1 finger:</b> Tap the center to fade through current album, Blue Sun, GE logo, body / ship, Soul comet and pure EQ. Tap outside to return. Double tap to reveal controls immediately. Drag the planet to move it.</p>
-  <p><b>2 fingers:</b> Tap once for controls. Tap twice quickly anywhere in Radio to pause. Swipe right / left for next / previous. Swipe up / down for volume. Pinch to resize the Sun.</p>
+  <p><b>1 finger:</b> Single tap the center to change artwork: current album, Blue Sun, GE body / ship logo, Soul comet, then no image / pure EQ. Single tap outside to return. Double tap to reveal controls immediately. Drag the planet to move it.</p>
+  <p><b>2 fingers:</b> Tap once for controls. Tap twice quickly anywhere in Radio to pause. Swipe right / left for next / previous. Swipe up / down for volume. Pinch to resize the artwork all the way to zero; pinch outward to restore it.</p>
   <p><b>3 fingers:</b> Tap or swipe up for the next EQ effect; swipe down for the previous effect. Swipe right / left for the next / previous background.</p>
   <p><b>4 fingers:</b> Show these instructions.</p>
   <p>Device accessibility gestures may take priority. Use the large controls if needed; hardware buttons control device volume.</p>
   <label><input type="checkbox" id="geSunTouchNoHelp"> Don't show this again automatically</label>
-  <button type="button" id="geSunTouchHelpClose">OK</button>
 </dialog>
 <button id="viewToggle" type="button">Ship View</button>
 <div id="shipStage" aria-hidden="true">
@@ -5923,7 +5922,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   const floatingSunImg=$('geFloatingSunImg'),floatingSunNextImg=$('geFloatingSunNextImg');
   // One center-artwork state. Two image layers crossfade while the existing
   // live EQ, background, geometry and audio transport remain untouched.
-  let centerArtworkMode='sun',centerArtworkSlot=0,centerArtworkPending='',centerArtworkRevision=0,centerTapTimer=0;
+  let centerArtworkMode='sun',centerArtworkSlot=0,centerArtworkPending='',centerArtworkRevision=0,centerTapTimer=0,centerFadeTimer=0;
   const centerImages=[floatingSunImg,floatingSunNextImg];
   function currentAlbumCover(){
     const routing=window.GEMusicRouting;
@@ -5945,8 +5944,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     }
     return routing.albumLink(routing.albumSlug(name))?.cover||'';
   }
-  const centerCutouts=Object.freeze({logo:'../ge-images/img/logo.png',body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo%203.png'});
-  const centerModes=['album','sun','logo','body','comet','effects'];
+  const centerCutouts=Object.freeze({body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo%203.png'});
+  const centerModes=['album','sun','body','comet','effects'];
   function centerOriginScale(){
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
     if(!['sun','album'].includes(centerArtworkMode))return 0;
@@ -5954,13 +5953,13 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function cycleCenterMode(){
     centerArtworkMode=centerModes[(centerModes.indexOf(centerArtworkMode)+1)%centerModes.length];
-    syncCenterArtwork();return ({sun:'Blue Sun',album:'Album artwork',logo:'GE logo',body:'GE body / ship',comet:'Soul comet',effects:'Pure EQ effects'})[centerArtworkMode];
+    syncCenterArtwork();return ({sun:'Blue Sun',album:'Album artwork',body:'GE body / ship',comet:'Soul comet',effects:'No image / Pure EQ'})[centerArtworkMode];
   }
   function syncCenterArtwork(){
     const blue=sunArt?.getAttribute('src')||sunArt?.src||'';
     const mode=centerArtworkMode;
     if(mode==='effects'){
-      centerArtworkRevision++;centerArtworkPending='';
+      centerArtworkRevision++;centerArtworkPending='';clearTimeout(centerFadeTimer);centerFadeTimer=0;
       floatingSun.dataset.centerMode=mode;
       for(const img of centerImages)img.dataset.current='false';
       return;
@@ -5969,26 +5968,36 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(!target||!centerImages[0]||!centerImages[1])return;
     const url=new URL(target,location.href).href,active=centerImages[centerArtworkSlot];
     const key=mode+'|'+url;
-    if(active.src===url&&active.complete&&active.naturalWidth){
-      if(centerArtworkPending&&centerArtworkPending!==key){centerArtworkRevision++;centerArtworkPending='';}
-      active.dataset.artMode=mode;active.dataset.current='true';
+    if(centerArtworkPending===key)return;
+    if(active.src===url&&active.complete&&active.naturalWidth&&active.dataset.current==='true'){
+      centerArtworkRevision++;centerArtworkPending='';clearTimeout(centerFadeTimer);centerFadeTimer=0;
+      for(const img of centerImages)if(img!==active)img.dataset.current='false';
+      active.dataset.artMode=mode;
       floatingSun.dataset.centerMode=mode;
       return;
     }
-    if(centerArtworkPending===key)return;
     const revision=++centerArtworkRevision,nextIndex=1-centerArtworkSlot,next=centerImages[nextIndex];
+    clearTimeout(centerFadeTimer);centerFadeTimer=0;
     centerArtworkPending=key;
     const publish=()=>{
       if(revision!==centerArtworkRevision||next.src!==url||!next.naturalWidth)return;
       next.onload=next.onerror=null;
-      centerArtworkPending='';
-      next.dataset.artMode=mode;
-      // Each image keeps its own circular/cutout styling during the fade.
-      active.dataset.current='false';next.dataset.current='true';centerArtworkSlot=nextIndex;
-      floatingSun.dataset.centerMode=mode;
+      const painted=centerImages.some(img=>Number(getComputedStyle(img).opacity)>.01);
+      // Fade through transparent space, rather than overlaying two logos.
+      // Keep the existing EQ canvas and audio untouched during the transition.
+      for(const img of centerImages)img.dataset.current='false';
+      const show=()=>{
+        if(revision!==centerArtworkRevision||next.src!==url)return;
+        centerFadeTimer=0;centerArtworkPending='';
+        next.dataset.artMode=mode;next.dataset.current='true';centerArtworkSlot=nextIndex;
+        floatingSun.dataset.centerMode=mode;
+      };
+      if(painted&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        centerFadeTimer=setTimeout(show,360);
+      else show();
     };
     next.dataset.current='false';
-    next.onload=publish;next.onerror=()=>{if(revision===centerArtworkRevision)centerArtworkPending='';};
+    next.onload=publish;next.onerror=()=>{if(revision===centerArtworkRevision){centerArtworkPending='';}};
     next.dataset.artMode=mode;
     next.src=url;
     if(next.complete&&next.naturalWidth)publish();
@@ -6246,8 +6255,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(manualHideTimer);manualHideTimer=0;
     clearSunFade();stopSunMotion();clearSunReturn();closeSongMenus();
     sunPinned=true;centerArtworkMode='album';floatingSun.dataset.centerMode='album';
-    centerArtworkRevision++;centerArtworkPending='';centerArtworkSlot=0;
-    centerImages[0].onload=null;centerImages[0].onerror=null;
+    centerArtworkRevision++;centerArtworkPending='';centerArtworkSlot=0;clearTimeout(centerFadeTimer);centerFadeTimer=0;
+    for(const img of centerImages){img.onload=img.onerror=null;img.dataset.current='false';}
     centerImages[0].src=cover;centerImages[0].dataset.artMode='album';centerImages[0].dataset.current='true';centerImages[1].dataset.current='false';
     setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');

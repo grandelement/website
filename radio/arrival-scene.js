@@ -3,7 +3,7 @@
 'use strict';
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,p)=>a+(b-a)*p;
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
-const STARS=1200,SUN_END=16400,PLANET_START=7600,APPROACH_END=22400,ENTER_MS=2800;
+const STARS=1200,SUN_END=16400,PLANET_START=7600,APPROACH_END=20800,ENTER_MS=2500;
 function geometry(w,h){
  const v=Math.min(w,h);
  const sunBase=Math.min(.5*v,430),planetBase=Math.min(.29*v,255);
@@ -25,7 +25,8 @@ function planetAt(g,t,album){
  const p=clamp((t-PLANET_START)/(APPROACH_END-PLANET_START));
  const goal=album?g.introGoal:Math.max(g.introGoal,Math.min(g.enterGoal,g.introGoal*1.6));
  const scale=.27*Math.pow(goal/.27,p);
- return {transform:transform(g.w*.19*(1-p),0,scale),opacity:smooth(p/.2),scale};
+ // The planet is centered before the Sun's limb reveals it and never drifts sideways.
+ return {transform:transform(0,0,scale),opacity:smooth(p/.2),scale,x:0};
 }
 function frames(duration,at,marks=[]){
  const times=new Set([0,duration,...marks]);
@@ -60,7 +61,7 @@ function setInfo(bios,path){
  const key=album.name.toLowerCase().replace(/[^a-z0-9]/g,'');
  const entry=bios?.[key]||{};
  const year=String(entry.year||String(path||'').match(/Grand Element - (\d{4}) - /)?.[1]||'');
- q('.geArrivalHeading p').textContent=[year,entry.energy].filter(Boolean).join(' · ');
+ q('.geArrivalHeading p').textContent=[year,entry.tagline||entry.energy].filter(Boolean).join(' · ');
  q('.geArrivalBio').textContent=typeof entry.bio==='string'?entry.bio:'';
 }
 function syncReady(){
