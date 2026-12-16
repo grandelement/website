@@ -53,7 +53,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261215-center-cycle-v67" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261216-share-menu-v68" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -4742,21 +4742,21 @@ function geShareURLForSelection(selection){
  const paths=[...new Set((selection?.paths||[]).map(canonicalSongPath).filter(Boolean))];
  if(!paths.length)throw Error('Choose at least one song or album to share.');
  if(paths.length>250)throw Error('This playlist exceeds the 250-song share limit. Choose a smaller playlist.');
- const slug=selection.kind==='album'?window.GEMusicRouting?.albumSlug(selection.name):'';
+ const slug=selection.kind==='album'&&!selection.snapshot?window.GEMusicRouting?.albumSlug(selection.name):'';
  if(slug){
-  const album=window.GEMusicRouting.albumLink(slug);
-  if(album)return 'https://grandelement.com'+album.path;
+  const album=window.GEMusicRouting.publicAlbumSelection(slug,configuredPublicAlbums,state.catalog.map(canonicalSongPath));
+  if(album&&window.GEMusicRouting.matchesAlbumQueue(album.paths,paths))return new URL(album.path,location.href).href;
  }
+ // PLAYER snapshots must never be replaced by a named album or its future edits.
  const tokens=paths.map(geShareSongHash);
  if(new Set(tokens).size!==tokens.length)throw Error('Song identity collision. Cannot safely share this playlist.');
  const url=appendShareState(new URL('./',location.href));
- const kind=['album','playlist','user','selection'].includes(selection.kind)?selection.kind:'playlist';
+ const kind=selection.kind==='album'?'selection':(['song','playlist','user','selection'].includes(selection.kind)?selection.kind:'playlist');
  url.searchParams.set('mix',tokens.join('.'));
  url.searchParams.set('name',String(selection.name||'My music').trim().slice(0,80)||'My music');
  url.searchParams.set('kind',kind);
  if(kind==='album')url.searchParams.set('album',String(selection.name||'').trim().slice(0,80));
- if(kind==='playlist'&&/^[a-zA-Z0-9_-]{1,100}$/.test(selection.id||''))
-  url.searchParams.set('playlist_id',selection.id);
+ // Snapshot paths alone identify the selection; do not export private playlist IDs.
  // Preserve the currently selected song as the start of the queue.
  const starting=canonicalSongPath(selection.startPath);
  if(starting&&paths.includes(starting))url.searchParams.set('song',fileName(starting));
@@ -4826,7 +4826,7 @@ async function geSendShare(url,title){
 window.GEShareMusicSelection=async selection=>{
  try{
   const url=geShareURLForSelection(selection);
-  await geSendShare(url,String(selection.name||'Grand Element Music'));
+  geOpenShareMenu('music',selection);
   return url;
  }catch(error){
   setStatus('SHARE NOT READY · '+String(error?.message||error));
@@ -5314,29 +5314,84 @@ function geActiveShareSelection(){
     const selectedPath=canonicalSongPath(geInlineMusicCurrentPath||gePlaylistQuickPath);
     return {name,paths,
       kind:gePlaylistQuickShareKind==='song'&&paths.length>1?'selection':gePlaylistQuickShareKind,
-      id:gePlaylistQuickIdentity?.id||'',
+      snapshot:true,
       startPath:paths.includes(selectedPath)?selectedPath:paths[0]};
   }
-  const music=window.GEMusicV5?.shareSelection?.();
-  if(music?.paths?.length)return music;
-  const played=canonicalSongPath(geInlineMusicCurrentPath);
+   const played=canonicalSongPath(geInlineMusicCurrentPath);
   if(played)return {name:geInlineMusicTitle||'Grand Element song',paths:[played],kind:'song',startPath:played};
   const native=canonicalSongPath(state.currentURL);
   if(native&&!isStationID(state.currentURL))return {name:parseTrack(state.currentURL).song||'Grand Element song',paths:[native],kind:'song',startPath:native};
   return null;
 }
-$('shareBtn').addEventListener('click',async()=>{
-  const selected=geActiveShareSelection();
-  if(selected?.paths?.length){
-    await window.GEShareMusicSelection(selected);
-    return;
-  }
-  if(state.live||state.livePreparing){
-    await geSendShare(liveShareURL(),CONFIG.LIVE_STREAM_TITLE||'Grand Element Radio');
-    return;
-  }
-  setStatus('SHARE NEEDS A SONG OR ACTIVE PLAYLIST · Choose a playlist in MUSIC or start a song, then tap SHARE.');
-});
+// One share menu for Radio, the active Player queue and browsing MUSIC.
+function geShareOptions(context,preferred){
+ const radio={key:'radio',name:'Grand Element Radio',kind:'radio',label:'Default Radio website'};
+ const active=geActiveShareSelection();
+ const player=active?.paths?.length?{...active,key:'player',snapshot:true,label:'Current PLAYER · '+active.name+' · '+active.paths.length+' songs'}:null;
+ if(context!=='music')return {options:[...(player&&!(state.live||state.livePreparing)?[player]:[]),radio],initial:player&&!(state.live||state.livePreparing)?'player':'radio'};
+ const options=[];
+ const add=entry=>{if(entry&&entry.paths?.length&&!options.some(x=>x.key===entry.key))options.push(entry);};
+ const routing=window.GEMusicRouting;
+ const albums=Object.keys(routing?.albumLinks||{}).map(slug=>routing.publicAlbumSelection(slug,configuredPublicAlbums,state.catalog.map(canonicalSongPath))).filter(Boolean);
+ for(const album of albums)add({key:'album:'+album.slug,name:album.name,paths:album.paths,kind:'album',label:'Album · '+album.name+' · '+album.paths.length+' songs'});
+ for(const item of window.GEMusicV5?.shareChoices?.()||[])add(item);
+ if(preferred?.paths?.length&&preferred.kind!=='album')add({...preferred,key:'view',snapshot:true,label:'Current MUSIC selection · '+preferred.name+' · '+preferred.paths.length+' songs'});
+ add(player);options.push(radio);
+ const slug=preferred?.kind==='album'?routing?.albumSlug(preferred.name):'';
+ const initial=slug&&options.some(x=>x.key==='album:'+slug)?'album:'+slug:options.some(x=>x.key==='view')?'view':options.some(x=>x.key==='checked')?'checked':options[0].key;
+ return {options,initial};
+}
+let geShareDialog=null;
+function geOpenShareMenu(context='player',preferred=null){
+ const {options,initial}=geShareOptions(context,preferred);
+ if(!geShareDialog){
+  geShareDialog=document.createElement('dialog');geShareDialog.id='geShareDialog';
+  geShareDialog.setAttribute('aria-labelledby','geShareHeading');
+  geShareDialog.innerHTML='<div class="geShareHead"><h2 id="geShareHeading">SHARE</h2><button type="button" data-share="close" aria-label="Close sharing">×</button></div><label>WHAT TO SHARE<select data-share="selection"></select></label><p data-share="summary"></p><label>IMAGE<select data-share="image"></select></label><img data-share="preview" alt="Selected share artwork"><p class="geShareNote">The link keeps its published website preview. The chosen image can be sent as an attachment in supported apps.</p><div class="geShareActions"><button type="button" data-share="link">SHARE LINK</button><button type="button" data-share="copy">COPY LINK</button><button type="button" data-share="attach">SHARE IMAGE + LINK</button></div><p data-share="status" role="status"></p>';
+  document.body.append(geShareDialog);
+ }
+ const dialog=geShareDialog,q=name=>dialog.querySelector('[data-share="'+name+'"]');
+ const select=q('selection'),images=q('image'),preview=q('preview'),summary=q('summary'),status=q('status'),attach=q('attach');
+ let url='',title='',imageFile=null,revision=0;
+ select.replaceChildren(...options.map(x=>new Option(x.label,x.key)));select.value=initial;
+ const coverOptions=[{label:'Blue Sun',src:'/ge-images/images/favicon-square.jpg'},{label:'GE logo',src:'/ge-images/img/logo.png'},{label:'Body / Ship logo',src:'/ge-images/images/ge-logo-4-cutout.png'},{label:'Soul comet',src:'/ge-images/images/ge-logo%203.png'},...Object.keys(window.GEMusicRouting?.albumLinks||{}).map(slug=>{const a=window.GEMusicRouting.albumLink(slug);return {label:a.name,src:a.cover}})];
+ images.replaceChildren(...coverOptions.map(x=>new Option(x.label,x.src)));
+ function imageChanged(){
+  const rev=++revision,src=images.value;imageFile=null;attach.disabled=true;
+  preview.src=src;preview.alt=images.selectedOptions[0]?.textContent||'Share artwork';
+  if(!navigator.share||!navigator.canShare){status.textContent='Image attachments are not supported here. You can still share or copy the link.';return;}
+  status.textContent='Preparing image…';
+  fetch(src,{credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('Image unavailable');return r.blob()}).then(blob=>{
+   if(rev!==revision||!dialog.open)return;
+   if(!/^image\//.test(blob.type))throw Error('Invalid image');
+   const file=new File([blob],decodeURIComponent(src.split('/').pop()),{type:blob.type});
+   if(!navigator.canShare({files:[file]}))throw Error('Image sharing is not supported');
+   imageFile=file;attach.disabled=!url;status.textContent='';
+  }).catch(()=>{if(rev===revision)status.textContent='Image attachment unavailable. Share the link instead.'});
+ }
+ function selectionChanged(){
+  const chosen=options.find(x=>x.key===select.value);url='';title=chosen?.name||'Grand Element';
+  try{url=chosen?.kind==='radio'?new URL('./',location.href).href:geShareURLForSelection(chosen);}
+  catch(error){status.textContent=String(error.message||error);}
+  q('link').disabled=q('copy').disabled=!url;
+  summary.textContent=chosen?.kind==='radio'?'Open the default Radio website.':chosen?.kind==='album'&&!chosen.snapshot?'Entire published album · '+chosen.paths.length+' recordings':(chosen?.paths?.length||0)+' recordings · exact selection and order';
+  const routing=window.GEMusicRouting;
+  const album=chosen?.kind==='album'?chosen.name:routing?.albumOf(chosen?.startPath||chosen?.paths?.[0]);
+  images.value=routing?.albumLink(routing.albumSlug(album))?.cover||coverOptions[0].src;
+  if(!images.value)images.selectedIndex=0;
+  imageChanged();
+ }
+ select.onchange=selectionChanged;images.onchange=imageChanged;
+ q('close').onclick=()=>dialog.close();
+ q('link').onclick=()=>{if(url)void geSendShare(url,title);};
+ q('copy').onclick=async()=>{if(!url)return;try{await navigator.clipboard.writeText(url);status.textContent='Link copied.';}catch(_){prompt('Copy this link:',url);}};
+ attach.onclick=async()=>{if(!url||!imageFile)return;try{await navigator.share({title,text:title,url,files:[imageFile]});}catch(error){if(error?.name!=='AbortError')status.textContent='This app cannot share the image and link together. Use SHARE LINK.';}};
+ dialog.onclose=()=>{revision++;imageFile=null;};
+ if(!dialog.open)dialog.showModal();
+ selectionChanged();
+}
+window.GEOpenShareMenu=geOpenShareMenu;
+$('shareBtn').addEventListener('click',()=>geOpenShareMenu('player'));
 $('homeLink').addEventListener('click',()=>{
   // The blue Sun is ordinary website navigation, never a hidden audio toggle.
   try{ audio.pause(); }catch(_e){}
@@ -10910,7 +10965,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261209-installed-update"></script>
-<script defer src="./ge-music-v5.js?v=20261211-offline-choices"></script>
+<script defer src="./ge-music-v5.js?v=20261216-share-menu-v68"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{

@@ -3852,11 +3852,7 @@ shareSelectedButton.title='Share';
 shareSelectedButton.type='button';
 shareSelectedButton.setAttribute('aria-label','Share selected songs or current playlist');
 el('.geFooterCenter').append(shareSelectedButton);
-shareSelectedButton.addEventListener('click',()=>{
- const selected=shareSelection();
- if(!selected){say('Select an album, playlist or songs to share.');return}
- void window.GEShareMusicSelection?.(selected);
-});
+shareSelectedButton.addEventListener('click',()=>window.GEOpenShareMenu?.('music',shareSelection()));
 el('.arrangeSave').addEventListener('click',saveArrangement);
 el('.quickPlaylistName').addEventListener('input',event=>{state.playlistDraftName=event.target.value.slice(0,100)});
 el('.quickPlaylistLoad').addEventListener('click',()=>void openPlaylistPicker());
@@ -3991,12 +3987,16 @@ function shareSelection(){
  return null;
 }
 function shareExplicitAlbum(name){
- const tracks=state.tracks.filter(t=>t.album===name);
- const selection={name,paths:tracks.map(t=>t.path),kind:'album'};
- if(!selection.paths.length){say('This album is not loaded yet.');return}
- void window.GEShareMusicSelection?.(selection);
+ window.GEOpenShareMenu?.('music',{name,kind:'album'});
 }
-window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,showTestLibrary:openTestLibrary,
+function shareChoices(){
+ const result=[],valid=paths=>[...new Set((Array.isArray(paths)?paths:[]).map(canonical).filter(Boolean))];
+ const add=(key,name,songs,kind)=>{const paths=valid(songs);if(paths.length)result.push({key,name,paths,kind,snapshot:true,label:(kind==='selection'?'Selected songs · ':'Playlist · ')+name+' · '+paths.length+' songs'});};
+ add('checked','My checked songs',selectedTracks().map(t=>t.path),'selection');
+ for(const [source,lists] of [['ge',visibleSharedLists()],['fan',state.fanLists],['local',readMine()]])for(const [i,p] of lists.entries())add(source+':'+i,String(p.name||'Playlist').slice(0,80),p.songs,source==='ge'?'playlist':'user');
+ return result;
+}
+window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,shareSelection,shareChoices,showTestLibrary:openTestLibrary,
  acceptRadioCatalog:(urls)=>{
   if(offlineMode()){void fetchCatalog();return state.tracks.length;}
   const paths=[...new Set((Array.isArray(urls)?urls:[]).map(canonical).filter(Boolean))];

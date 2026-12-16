@@ -55,7 +55,7 @@ sandbox.location.href='https://grandelement.com/radio/?mix=not-valid';
 assert.match(api.read().error,/Invalid shared playlist/);
 sandbox.location.href='https://grandelement.com/radio/?song=Aether_02_Drift.mp3';
 assert.deepEqual(Array.from(api.read().paths),[musicPaths[1]]);
-assert.match(html,/const selected=geActiveShareSelection\(\)/);
+assert.match(html,/const active=geActiveShareSelection\(\)/);
 assert.match(html,/geIncomingShare=geReadSharedSelection\(\)/);
 assert.match(html,/frame\.GEPlayLibraryQueue\(songs,start,title\)/);
 assert.match(html,/sharedFirstBackgroundPending/);
@@ -79,10 +79,11 @@ const chooseActive=vm.runInNewContext(html.slice(shareFnStart,shareFnEnd)+';geAc
 let active=chooseActive();
 assert.deepEqual(Array.from(active.paths),[musicPaths[1],musicPaths[0]],'Active playlist takes priority');
 assert.equal(active.kind,'user');
-assert.equal(active.id,'fan-example');
+assert.equal(active.snapshot,true);
+assert.equal(active.id,undefined,'Private playlist identity is not exported');
 activeShareVM.gePlaylistQuickQueue=[];
 active=chooseActive();
-assert.equal(active.name,'Stale browser selection','MUSIC selection only used when no active queue');
+assert.equal(active.name,'Song','No stale MUSIC selection replaces PLAYER');
 assert(!html.slice(shareFnEnd,html.indexOf("$('homeLink').addEventListener",shareFnEnd)).includes('resolvedShareURL()'),
  'Main SHARE never replaces music with the generic homepage link');
 for(const [name,content] of [['ge-music-v5',music]]){
@@ -112,6 +113,8 @@ for(const [slug,name] of Object.entries(registry.albumLinks)){
  assert.deepEqual(Array.from(api.read().paths),tracks);
  assert.equal(api.read().publicAlbumSlug,slug);
  assert.equal(api.share({kind:'album',name,paths:tracks}),'https://grandelement.com'+album.path);
+ const snapshot=api.share({kind:'album',name,paths:tracks.slice().reverse(),snapshot:true,startPath:tracks.at(-1)});
+ sandbox.location.href=snapshot;assert.deepEqual(Array.from(api.read().paths),tracks.slice().reverse());assert.equal(api.read().publicAlbumSlug,'');
 }
 sandbox.location.href='https://grandelement.com/radio/?album=Aether';
 const official=Array.from(api.read().paths);
