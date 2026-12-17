@@ -1057,10 +1057,10 @@ body.view-player.portrait-player #liveStatus.show{
 #geFloatingSun img{
   position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;pointer-events:none;
   box-shadow:0 0 18px rgba(63,190,255,.38),0 0 42px rgba(0,128,255,.18);
-  transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity 340ms ease-in-out
+  transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity 180ms ease-in-out
 }
 #geFloatingSun img[data-current="true"]{opacity:1}
-#geFloatingSun img:is([data-art-mode=body],[data-art-mode=comet]){object-fit:contain;border-radius:0;box-shadow:none}
+#geFloatingSun img:is([data-art-mode=body],[data-art-mode=comet]){object-fit:contain;border-radius:50%;box-shadow:none}
 @media (prefers-reduced-motion:reduce){#geFloatingSun img{transition:none}}
 body.view-player.hud-hidden #geFloatingSun{display:block;opacity:1;pointer-events:auto}
 body.view-player.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}
@@ -2618,7 +2618,7 @@ body.view-player:not(.iam-studio-open) #bottomActions > button{
 .ge-sun-touch-buttons [data-sun-action=play]{min-width:72px;min-height:72px;font-size:32px}
 .ge-sun-touch-secondary{margin-top:8px;gap:6px}.ge-sun-touch-secondary button{font-size:15px;min-height:44px;min-width:44px}
 #geSunTouchNotice{position:fixed;z-index:32002;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);max-width:90vw;color:#fff;background:rgba(0,9,24,.9);font-size:18px;padding:10px 16px;border-radius:14px;pointer-events:none;text-align:center}
-#geSunTouchHelp{color:#fff;background:#07182d;border:1px solid #8faac8;border-radius:18px;max-width:min(90vw,420px);max-height:84vh;overflow:auto;padding:18px;box-sizing:border-box;font-size:16px;line-height:1.45}#geSunTouchHelp::backdrop{background:rgba(0,0,0,.65)}#geSunTouchHelp .geSunHelpHeader{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#07182d;z-index:1;padding:0 0 8px}#geSunTouchHelp h2{font-size:21px;margin:0}#geSunTouchHelp label{display:block;margin:12px 0}#geSunTouchHelp #geSunTouchHelpClose{display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;font-size:26px;padding:0}
+#geSunTouchHelp{color:#fff;background:rgba(7,24,45,.64);border:1px solid #8faac8;border-radius:12px;width:min(90vw,360px);max-width:90vw;max-height:80dvh;overflow:auto;padding:12px;box-sizing:border-box;font:14px/1.35 system-ui;text-shadow:0 1px 3px #000}#geSunTouchHelp::backdrop{background:rgba(0,0,0,.12)}#geSunTouchHelp .geSunHelpHeader{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:0 0 4px}#geSunTouchHelp h2{font-size:16px;margin:0}#geSunTouchHelp p{margin:8px 0}#geSunTouchHelp label{display:flex;align-items:center;gap:5px;margin:8px 0 0;font-size:12px}#geSunTouchHelp #geSunTouchHelpClose{display:grid;place-items:center;flex:0 0 36px;width:36px;min-width:36px;height:36px;min-height:36px;font-size:20px;padding:0}
 
 /* Shared Radio/Player/MUSIC share dialog, independent of the playback UI. */
 #geShareDialog{color:#fff;background:#07182d;border:1px solid #8faac8;border-radius:18px;width:min(92vw,460px);max-width:92vw;max-height:88dvh;overflow:auto;padding:16px;box-sizing:border-box;font:16px/1.35 system-ui}

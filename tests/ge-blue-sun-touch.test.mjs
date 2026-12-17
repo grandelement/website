@@ -46,11 +46,11 @@ test('Center taps select artwork; outside taps still use the existing return fli
  assert.match(html,/end\(\);if\(tapped\)window\.GEHUD\?\.centerTap\(\)/);
  assert.match(html,/if\(kind==='return'&&g\.onSun\)\{window\.GEHUD\?\.centerTap\(\);return;\}/);
  assert.match(html,/function centerTap\(\)[\s\S]*?cycleCenterMode\(\)/);
- assert.match(html,/for\(const img of centerImages\)img\.dataset\.current='false';[\s\S]*?next\.dataset\.current='true'/);
- assert.match(html,/centerFadeTimer=setTimeout\(show,360\)/,'Outgoing artwork finishes fading before the new image appears');
+ assert.match(html,/const floatingSunImg=\$\('geFloatingSunImg'\)/);assert.doesNotMatch(html,/geFloatingSunNextImg/);
+ assert.match(html,/centerFadeTimer=setTimeout\(show,200\)/,'Only one artwork fades before its source changes');
  const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');
  assert.match(style,/#geFloatingSun img\[data-current="true"\]\{opacity:1\}/);
- assert.match(style,/transition:opacity 340ms ease-in-out/);
+ assert.match(style,/transition:opacity 180ms ease-in-out/);
 });
 test('Album entrance reuses live HUD effects and does not reveal the ordinary player',()=>{
  const arrival=fs.readFileSync(new URL('../radio/arrival-scene.js',import.meta.url),'utf8');
@@ -65,7 +65,7 @@ test('Center scaling affects artwork and origin, not live effect container',()=>
  assert.match(html,/centerOriginScale\(\)/);
  assert.match(html,/const baseRadius=46\*centerRadiusFactor\(\)/);
  assert.match(html,/centerModes=\['album','sun','body','comet','effects'\]/);
- assert.match(html,/if\(scale<\.07\)scale=0/);
+ assert.match(html,/if\(scale<\.015\)scale=0/);assert.match(html,/if\(g\.max===2&&!g\.returning&&g\.spread>0\)/);
 });
 
  test('Actual center cycle wraps through five approved states including no image',()=>{

@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.16-cue-layout-v70';
+const VERSION='2026.12.17-center-single-v71';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -22,7 +22,7 @@ const REQUIRED=[
  './manifest.json','./track-durations.json','./loudness.json','./offline-assets.json',
  '../playlists/registry.json','../config/site-live.json','../config/album-colors.js','../config/music-routing.js',
  './manifest.webmanifest',
- '../ge-images/images/ge-logo-2.jpg','../ge-images/img/31.gif',
+ '../ge-images/images/ge-logo-2.jpg','../ge-images/images/favicon-square.jpg','../ge-images/images/ge-logo-4-cutout.png','../ge-images/images/ge-logo%203.png','../ge-images/img/31.gif',
  ...ARTWORK.map(name=>'../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg')
 ];
 const OPTIONAL=['./favicon.ico',
