@@ -22,7 +22,8 @@ const active=()=>{try{return localStorage.getItem(ACTIVATED)==='yes'}catch(_){re
 const installed=()=>!!(window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true);
 const ios=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const canDownload=()=>navigator.onLine!==false&&bridge().canDownload?.()===true;
+const forced=()=>window.GEForcedOffline?.()===true;
+const canDownload=()=>!forced()&&navigator.onLine!==false&&bridge().canDownload?.()===true;
 const address=path=>new URL('../'+path.split('/').map(encodeURIComponent).join('/'),location.href).href;
 let lastStatus={state:'missing',percent:0,etaSeconds:null,message:''};
 try{
@@ -96,7 +97,7 @@ async function alreadySaved(url){
 async function catalog(){
  const url=new URL('./manifest.json',location.href).href;
  let response;
- if(navigator.onLine!==false){
+ if(!forced()&&!forced()&&navigator.onLine!==false){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),8000);
   try{response=await fetch(url,{cache:'no-store',signal:abort.signal})}catch(_){}
   finally{clearTimeout(timeout)}
@@ -121,10 +122,10 @@ async function shell({refresh=false}={}){
   let reg=await navigator.serviceWorker.getRegistration('./');
   // getRegistration can return the website's broader root worker.
   // That is not an installed Radio worker and must never count as one.
-  if((!reg||reg.scope!==new URL('./',location.href).href)&&navigator.onLine!==false)
+  if((!reg||reg.scope!==new URL('./',location.href).href)&&!forced()&&navigator.onLine!==false)
    reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
   if(!reg)return {ready:false,missing:['Offline startup not installed']};
-  if(refresh&&navigator.onLine!==false)await reg.update().catch(()=>{});
+  if(refresh&&!forced()&&navigator.onLine!==false)await reg.update().catch(()=>{});
   if(reg.installing){
    const worker=reg.installing;
    await Promise.race([new Promise(done=>{
@@ -140,7 +141,7 @@ async function shell({refresh=false}={}){
   const expectedScript=new URL('./sw.js',location.href).href;
   const controlled=()=>reg.scope===expectedScope&&reg.active?.state==='activated'&&
    navigator.serviceWorker.controller===reg.active&&reg.active.scriptURL===expectedScript;
-  if(!controlled()&&navigator.onLine!==false){
+  if(!controlled()&&!forced()&&navigator.onLine!==false){
    const deadline=Date.now()+25000;
    while(!controlled()&&Date.now()<deadline){
     await new Promise(resolve=>setTimeout(resolve,250));
@@ -154,11 +155,11 @@ async function shell({refresh=false}={}){
   const rootScope=new URL('../',location.href).href;
   const bareURL=new URL('../radio',location.href).href;
   let root=await navigator.serviceWorker.getRegistration(bareURL);
-  if((!root||root.scope!==rootScope)&&navigator.onLine!==false)
+  if((!root||root.scope!==rootScope)&&!forced()&&navigator.onLine!==false)
    root=await navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'});
   const rootReady=()=>root?.scope===rootScope&&root.active?.state==='activated'&&
    root.active.scriptURL===new URL('../sw.js',location.href).href;
-  if(!rootReady()&&navigator.onLine!==false){
+  if(!rootReady()&&!forced()&&navigator.onLine!==false){
    const deadline=Date.now()+30000;
    while(!rootReady()&&Date.now()<deadline){
     await new Promise(resolve=>setTimeout(resolve,250));
@@ -179,7 +180,7 @@ async function shell({refresh=false}={}){
   let status=await ask('GE_RADIO_SHELL_STATUS',15000);
   // Repair verified application files once in the SAME download request;
   // never clear access, selection or media, and never pretend offline is ready.
-  if(refresh&&navigator.onLine!==false&&status?.ready!==true&&!stopped){
+  if(refresh&&!forced()&&navigator.onLine!==false&&status?.ready!==true&&!stopped){
    const repaired=await ask('GE_RADIO_SHELL_REPAIR',65000);
    if(repaired?.type==='GE_RADIO_SHELL_REPAIR_RESULT'&&repaired.ready===true)
     status=await ask('GE_RADIO_SHELL_STATUS',15000);
@@ -254,7 +255,10 @@ async function downloadAudio(path,cache,{force=false}={}){
    const response=await fetch(fresh.href,{cache:'no-store',signal:controller.signal,
     headers:{'X-GE-Offline-Download':'1'}});
    if(!audioResponse(response))throw Error('Music download returned HTTP '+response.status+' ('+(response.headers.get('content-type')||'unknown type')+')');
-   const blob=await response.blob();
+   let blob;
+   const received=bytes=>{try{window.dispatchEvent(new CustomEvent('ge-offline-download-bytes',{detail:{bytes}}));}catch(_){}};
+   if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];for(;;){const part=await reader.read();if(part.done)break;chunks.push(part.value);received(part.value.byteLength);}blob=new Blob(chunks,{type:response.headers.get('content-type')||'audio/mpeg'});}
+   else{blob=await response.blob();received(blob.size);}
    const declared=Number(response.headers.get('content-length'));
    if(blob.size<=128||(!response.headers.get('content-encoding')&&declared>0&&declared!==blob.size))throw Error('Music file is incomplete');
    const headers=new Headers(response.headers);
@@ -274,7 +278,7 @@ async function save({mode='all',paths=[],onProgress}={}){
  if(busy)return {error:'busy',message:'Download already running'};
  if(!['all','checked','playlist','update'].includes(mode))
   return {error:'selection',message:'Choose a valid download option.'};
- if(navigator.onLine===false)return {error:'offline',message:'Connect online to download new music'};
+ if(forced()||navigator.onLine===false)return {error:'offline',message:'Turn OFFLINE off and connect online to download new music'};
  if(!canDownload())return {error:'access',message:'Enter your OFFLINE access code before downloading. Saved music stays available.'};
  // Best-effort browser persistence, requested only during an explicit download.
  // A denied request must not interrupt downloads or imply storage is guaranteed.
@@ -405,7 +409,8 @@ async function storageEstimate(){
 async function entryBytes(cache,request){
  const response=await cache.match(request,{ignoreSearch:false,ignoreVary:true});
  const n=Number(response?.headers.get('content-length'));
- return Number.isFinite(n)&&n>0?n:0;
+ if(Number.isFinite(n)&&n>0)return n;
+ return response&&recordingPath(request)?(await response.blob()).size:0;
 }
 async function inspectStorage(){
  const errors=[],entries=await recordingEntries(errors),files=new Map();
@@ -565,7 +570,7 @@ async function resume(){
 // The saved choice applies to the next normal offline launch, not to the
 // act of choosing it. Explicit FULL navigation always takes precedence.
 async function openPreferredOfflinePlayer(){
- if(playbackOnly||playerMode()!=='lite'||!active())return;
+ if(playbackOnly||forced()||playerMode()!=='lite'||!active())return;
  if(navigator.onLine!==false&&!window.GEOfflinePlaybackMode?.())return;
  const current=new URL(location.href);
  if(current.searchParams.get('ge_player')==='full')return;
@@ -609,7 +614,18 @@ try{
  }
 }catch(_){}
 window.GEOffline={isActive:active};
-window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,playerMode,setPlayerMode,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
+async function setForcedMode(on){
+ if(busy)throw Error('Stop the current download first.');
+ const worker=navigator.serviceWorker?.controller;
+ const expected=new URL('./sw.js',location.href).href;
+ if(!worker||worker.scriptURL!==expected)throw Error('Radio offline worker is not active. Update Radio online first.');
+ const result=await new Promise((resolve,reject)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('Offline switch not supported by this installed release. Update online first.'));},8000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};worker.postMessage({type:'GE_RADIO_FORCE_OFFLINE',on},[channel.port2]);});
+ if(!result?.ok||result.on!==on)throw Error(result?.error||'Offline switch was not verified.');
+ try{localStorage.setItem('GE_RADIO_FORCE_OFFLINE_V1',on?'1':'0');sessionStorage.setItem('GE_MUSIC_OPEN_AFTER_ACCESS_V1','1')}catch(_){}
+ const target=new URL('./',location.href);if(on){target.searchParams.set('ge_offline','1');target.searchParams.set('ge_player','full');}
+ location.replace(target.href);
+}
+window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,playerMode,setPlayerMode,setForcedMode,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
  promptCode:()=>bridge().promptCode?.()};
 })();

@@ -3,10 +3,14 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.17-center-single-v71';
+const VERSION='2026.12.17-forced-offline-v72';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
+const MODE_CACHE='ge-radio-connectivity-v1',MODE_URL=new URL('./__ge_offline_mode__',self.location.href).href;
+let modeTask=null,knownMode=null;
+function forcedOffline(){return modeTask||(modeTask=caches.open(MODE_CACHE).then(c=>c.match(MODE_URL)).then(r=>knownMode=!!r).catch(()=>true));}
+async function setForcedOffline(on){const c=await caches.open(MODE_CACHE);if(on)await c.put(MODE_URL,new Response('on'));else await c.delete(MODE_URL);knownMode=on;modeTask=Promise.resolve(on);return on;}
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
  'Sessions II','Sessions I','Live','Trio','Fundamental Groove','Singles'];
 const REQUIRED=[
@@ -70,6 +74,7 @@ async function albumCover(request){
 }
 function requestURL(path){return new URL(path,self.location.href).href;}
 async function timeoutFetch(request,options={},ms=4200){
+ if(await forcedOffline())throw Error('GE offline mode: network disabled');
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),ms);
  try{return await fetch(request,{...options,signal:controller.signal})}
  finally{clearTimeout(timeout)}
@@ -207,7 +212,7 @@ async function cached(request,{media=false}={}){
  const old=await caches.match(url,{ignoreSearch:true});
  return old?.ok?old:null;
 }
-async function savedIndex(offline=true){
+async function savedIndex(offline=true,forced=false){
  const shell=await caches.open(SHELL_CACHE);
  for(const response of [
   await shell.match('./index.html',{ignoreSearch:true}),
@@ -218,7 +223,7 @@ async function savedIndex(offline=true){
   // Recreate the saved document without the network response's final URL
   // or redirect metadata. Relative resources stay at the requested address.
   const html=await response.text();
-  const document=offline?html.replace(/<html(?=[\s>])/i,'<html data-ge-offline-boot="1"'):html;
+  const document=offline?html.replace(/<html(?=[\s>])/i,(forced?'<html data-ge-offline-boot="1" data-ge-forced-offline="1"':'<html data-ge-offline-boot="1"')):html;
   return new Response(document,{status:200,headers:{
    'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'
   }});
@@ -384,6 +389,13 @@ async function repairShell(){
 }
 self.addEventListener('message',event=>{
  const type=event.data?.type;
+ if(type==='GE_RADIO_FORCE_OFFLINE'){
+  event.waitUntil((async()=>{try{
+   if(typeof event.data.on!=='boolean')throw Error('Invalid offline mode');
+   if(event.data.on&&!(await savedIndex()).ok)throw Error('Saved Radio shell not available. Update online first.');
+   const on=await setForcedOffline(event.data.on);event.ports?.[0]?.postMessage({ok:true,on,version:VERSION});
+  }catch(error){event.ports?.[0]?.postMessage({ok:false,error:String(error.message||error)});}})());return;
+ }
  if(type!=='GE_RADIO_SHELL_STATUS'&&type!=='GE_RADIO_SHELL_REPAIR')return;
  event.waitUntil((async()=>{
   let result;
@@ -394,58 +406,50 @@ self.addEventListener('message',event=>{
   try{event.ports?.[0]?.postMessage(result)}catch(_){}
  })());
 });
-self.addEventListener('fetch',event=>{
- const request=event.request;
- if(request.method!=='GET')return;
+// Enforce cache-only mode before any request routing.
+async function offlineResponse(request){
  const url=new URL(request.url);
- if(url.origin!==self.location.origin)return;
- // Release checks must never return a cached version or stale fallback.
- if(url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check')){
-  event.respondWith(timeoutFetch(request,{cache:'no-store'},12000));return;
+ if(request.method!=='GET'||url.origin!==self.location.origin)return Response.error();
+ if(request.mode==='navigate'&&/\/radio\/(?:index\.html|offline-home\.html)?$/.test(url.pathname))return savedIndex(true,true);
+ if(url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check'))return Response.error();
+ if(['X-GE-Offline-Download','X-GE-Reload-Media','X-GE-Template-Reload','X-GE-Reload'].some(h=>request.headers.get(h)==='1'))return Response.error();
+ if(url.searchParams.get('ge_offline_boot_check')==='1'&&/\/radio\/(?:index\.html|offline-home\.html)?$/.test(url.pathname)){
+  const saved=await savedIndex(true,true);if(!saved.ok)return saved;
+  const headers=new Headers(saved.headers);headers.set('X-GE-Offline-Boot',VERSION);
+  return new Response(await saved.text(),{status:200,headers});
  }
- // The one MUSIC offline engine alone writes explicit downloaded audio.
- if(request.headers.get('X-GE-Offline-Download')==='1'){
-  event.respondWith(timeoutFetch(request,{cache:'no-store'},90000));
-  return;
- }
+ const audio=AUDIO.test(url.pathname)||request.destination==='audio';
+ const saved=await cached(request,{media:audio});
+ return saved?(audio?rangeResponse(request,saved):saved):new Response('Not saved offline',{status:503});
+}
+async function normalResponse(request){
+ const url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin)return fetch(request);
+ if(url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check'))return timeoutFetch(request,{cache:'no-store'},12000);
+ if(request.headers.get('X-GE-Offline-Download')==='1')return timeoutFetch(request,{cache:'no-store'},90000);
  if(request.headers.get('X-GE-Reload-Media')==='1'){
-  event.respondWith((async()=>{
    const fresh=await timeoutFetch(request,{cache:'no-store'},90000);
-   if(fresh.ok&&fresh.status===200){
-    const cache=await caches.open(MEDIA_CACHE);
-    await cache.put(request.url,fresh.clone()).catch(()=>{});
-   }
+   if(fresh.ok&&fresh.status===200){const cache=await caches.open(MEDIA_CACHE);await cache.put(request.url,fresh.clone()).catch(()=>{});}
    return fresh;
-  })());
-  return;
  }
  if(request.headers.get('X-GE-Template-Reload')==='1'||request.headers.get('X-GE-Reload')==='1'){
-  event.respondWith((async()=>{
    const fresh=await timeoutFetch(request,{cache:'no-store'},15000);
-   if(fresh.ok){
-    const cache=await caches.open(SHELL_CACHE);
-    await cache.put(request.url,fresh.clone()).catch(()=>{});
-   }
+   if(fresh.ok){const cache=await caches.open(SHELL_CACHE);await cache.put(request,fresh.clone()).catch(()=>{});}
    return fresh;
-  })());
-  return;
  }
- // Cache-only launch proof uses the same saved page as offline navigation.
  if(url.searchParams.get('ge_offline_boot_check')==='1'&&
     [requestURL('./'),requestURL('./index.html'),requestURL('./offline-home.html')].some(entry=>new URL(entry).pathname===url.pathname)){
-  event.respondWith((async()=>{
-   const saved=await savedIndex();
-   if(!saved.ok)return saved;
-   const headers=new Headers(saved.headers);
-   headers.set('X-GE-Offline-Boot',VERSION);
-   headers.set('Cache-Control','no-store');
-   return new Response(await saved.text(),{status:200,headers});
-  })());return;
+    const saved=await savedIndex();if(!saved.ok)return saved;
+    const headers=new Headers(saved.headers);headers.set('X-GE-Offline-Boot',VERSION);headers.set('Cache-Control','no-store');
+    return new Response(await saved.text(),{status:200,headers});
  }
- if(request.mode==='navigate'){event.respondWith(navigation(request));return}
- if(isAlbumCover(url.pathname)){event.respondWith(albumCover(request));return;}
- if(AUDIO.test(url.pathname)||IMAGE.test(url.pathname)||request.destination==='audio'||request.destination==='image'){
-  event.respondWith(media(request));return;
- }
- event.respondWith(staticFile(request));
+ if(request.mode==='navigate')return navigation(request);
+ if(isAlbumCover(url.pathname))return albumCover(request);
+ if(AUDIO.test(url.pathname)||IMAGE.test(url.pathname)||request.destination==='audio'||request.destination==='image')return media(request);
+ return staticFile(request);
+}
+self.addEventListener('fetch',event=>{
+ const request=event.request;
+ if(knownMode===false&&(request.method!=='GET'||new URL(request.url).origin!==self.location.origin))return;
+ event.respondWith((async()=>await forcedOffline()?offlineResponse(request):normalResponse(request))());
 });

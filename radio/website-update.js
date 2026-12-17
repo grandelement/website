@@ -14,7 +14,7 @@ function notify(){const state={current,latest,busy,available:!!(latest&&current!
 function get(store,key){try{return window[store].getItem(key)||''}catch(_){return ''}}
 function put(store,key,value){try{window[store].setItem(key,value)}catch(_){}}
 async function remote(){
- if(navigator.onLine===false)throw Error('Connect online to check for updates.');
+ if(window.GEForcedOffline?.()||navigator.onLine===false)throw Error('Connect online to check for updates.');
  const url=new URL('./release-version.json',location.href);url.searchParams.set('ge_release_check',String(Date.now()));
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
@@ -67,7 +67,7 @@ async function settle(reg){
 async function update(show=()=>{}){
  if(busy)return;
  if(window.GEOfflineDownloads?.isBusy?.()){show('Finish or stop your current offline download first.');return}
- if(navigator.onLine===false){show('Connect online to check for updates. Saved music and settings kept.');return}
+ if(window.GEForcedOffline?.()||navigator.onLine===false){show('Connect online to check for updates. Saved music and settings kept.');return}
  busy=true;notify();show('CHECKING VERSION…');
  try{
   if(pendingCheck)await pendingCheck;

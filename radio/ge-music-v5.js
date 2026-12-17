@@ -1465,7 +1465,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .geOfflineStatus.geOfflineDetailedStatus{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
 .geOfflinePercent{flex:0 0 auto;color:#e8fbff;font:800 12px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .geOfflineEta{flex:0 0 auto;color:#b9dbed;font:600 10px/1.2 system-ui,sans-serif}
-.geOfflineProgress{display:block;width:100%;height:5px;min-height:5px;accent-color:#2ccc94;margin:1px 0 0}
+.geOfflineProgress{display:block;width:100%;height:5px;min-height:5px;accent-color:#2ccc94;margin:1px 0 0}.geOfflineProgress[hidden]{display:none!important}.geOfflineTraffic{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px 8px;color:#cde7f4;font:600 10px/1.3 system-ui}.geOfflineChoices>.geOfflineModeSwitch{grid-column:1/-1}.geOfflineChoices>.geOfflineModeSwitch[aria-pressed=true],.geOfflineDockToggle[data-ge-mode=on]{background:#14694d!important;border-color:#9cf7cb!important;color:white!important;box-shadow:0 0 7px #2ccc9466}
 .geOfflineStop{flex:0 0 auto;min-height:36px;min-width:50px;background:#592d38;border-color:#ecacb3;font-size:11px;padding:4px 6px}
 .geOfflineStop[hidden]{display:none!important}
 .geOfflineChoices{
@@ -1603,7 +1603,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button type="button" class="geOfflineStop" hidden>STOP</button>
   </div>
   <progress class="geOfflineProgress" value="0" max="100" aria-label="Offline download progress"></progress>
+  <div class="geOfflineTraffic" aria-label="Saved music and measured data traffic"><span class="geOfflineCache">SAVED —</span><span class="geOfflineRate">RX — · TX —</span></div>
   <div class="geOfflineChoices" id="geOfflineChoices" role="group" aria-label="Start an offline download" hidden>
+   <button type="button" class="geOfflineModeSwitch" aria-pressed="false">OFFLINE OFF</button>
    <p class="geOfflineStorageContext"></p>
    <button type="button" data-ge-offline="all">ALL MUSIC</button>
    <button type="button" data-ge-offline="checked">CHECKED SONGS</button>
@@ -3306,6 +3308,17 @@ const offlineStop=el('.geOfflineStop');
 const offlineProgress=el('.geOfflineProgress');
 const offlineToggle=el('.geOfflineDockToggle');
 const offlineChoices=el('.geOfflineChoices');
+const modeSwitch=el('.geOfflineModeSwitch');
+let measuredRX=0,previousRX=0,previousSample=performance.now(),savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0;
+const formatBytes=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?(n/1e3).toFixed(1)+' KB':Math.round(n)+' B';
+function collectTiming(entries){for(const e of entries){if(e.name.includes('ge_recording_update='))continue;measuredRX+=Math.max(0,Number(e.transferSize)||0);}}
+try{const observer=new PerformanceObserver(list=>collectTiming(list.getEntries()));observer.observe({type:'resource',buffered:true});}catch(_){}
+window.addEventListener('ge-offline-download-bytes',e=>{measuredRX+=Math.max(0,Number(e.detail?.bytes)||0);});
+function syncMode(){const on=offlineMode();modeSwitch.setAttribute('aria-pressed',String(on));modeSwitch.textContent=on?'OFFLINE ON':'OFFLINE OFF';offlineToggle.dataset.geMode=on?'on':'off';}
+async function scanMeter(force=false){if(storageBusy||!window.GEOfflineDownloads?.inspectStorage||(!force&&Date.now()-lastStorageScan<15000))return;storageBusy=true;try{const scan=await window.GEOfflineDownloads.inspectStorage();savedBytes=scan.bytes;savedUnknown=scan.unknown;lastStorageScan=Date.now();}catch(_){}finally{storageBusy=false;}}
+function renderTraffic(){const now=performance.now(),rate=Math.max(0,(measuredRX-previousRX)*1000/Math.max(1,now-previousSample));previousRX=measuredRX;previousSample=now;syncMode();const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));el('.geOfflineRate').textContent=offlineMode()?'RX 0 · TX 0 · SESSION '+formatBytes(measuredRX):'RX ~'+formatBytes(rate)+'/s · TX — · SESSION '+formatBytes(measuredRX);if(state.open)void scanMeter();}
+modeSwitch.addEventListener('click',async()=>{const engine=window.GEOfflineDownloads;if(!engine?.setForcedMode)return setOfflineMessage('UPDATE RADIO ONLINE FIRST');const on=!(window.GEForcedOffline?.()===true);if(navigator.onLine===false)return setOfflineMessage('Reconnect before changing the saved offline switch.');if(!confirm(on?'Reload Grand Element in OFFLINE mode? Only saved songs and cached artwork will be used.':'Reload Grand Element in ONLINE mode? Network data will be used again.'))return;modeSwitch.disabled=true;try{await engine.setForcedMode(on);}catch(error){setOfflineMessage(String(error.message||error));modeSwitch.disabled=false;}});
+setInterval(renderTraffic,1000);syncMode();
 const offlineSetup=el('.geOfflineSetup');
 let safariChoiceAccepted=false,setupRequest=null;
 function appleMobile(nav=navigator){
@@ -3360,7 +3373,7 @@ function showOfflineChoices(open){
  const visible=Boolean(open);
  offlineChoices.hidden=!visible;
  offlineToggle.setAttribute('aria-expanded',String(visible));
- if(visible){offlineChoices.scrollTop=0;el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();renderOfflinePlayerChoice();fillOfflinePlaylists();}
+ if(visible){offlineChoices.scrollTop=0;el('.geOfflineStorageContext').textContent='Downloads: '+storageContext();renderOfflinePlayerChoice();fillOfflinePlaylists();syncMode();void scanMeter(true);}
  else{resetOfflineSetup();el('.geOfflineLibrary').hidden=true;el('.geOfflineListBtn').setAttribute('aria-expanded','false');}
 }
 function openOffline(){
@@ -3468,7 +3481,7 @@ async function refreshOfflineLibrary(){
     try{
      const result=await engine.removeSaved([file.path]);
      libraryMessage(result.error?result.message:'Removed '+result.removed+' file(s).');
-     await refreshOfflineLibrary();void offlineCheck();
+     await refreshOfflineLibrary();void scanMeter(true);void offlineCheck();
     }finally{inventoryBusy=false;}
    });
    row.append(label,remove);list.append(row);
@@ -3485,7 +3498,7 @@ el('.geOfflineRefreshRecordings').addEventListener('click',async()=>{
  try{
   const result=await engine.reloadSaved({onProgress:event=>libraryMessage('REFRESHING RECORDINGS · '+Math.min(100,event.percent||0)+'%')});
   libraryMessage(result.error||result.stopped||result.failures?.length||result.skipped?result.message||'Recording refresh incomplete.':'Saved recordings refreshed.');
-  await refreshOfflineLibrary();void offlineCheck();
+  await refreshOfflineLibrary();void scanMeter(true);void offlineCheck();
  }catch(error){libraryMessage(String(error?.message||error));}
  finally{inventoryBusy=false;}
 });
@@ -3535,7 +3548,7 @@ el('.geOfflineRemoveAll').addEventListener('click',async()=>{
   offlineLibrary.hidden=false;el('.geOfflineListBtn').setAttribute('aria-expanded','true');
   libraryMessage(message+(Number.isFinite(result.afterUsage)?' · total website storage '+(result.afterUsage/1048576).toFixed(1)+' MB':'')+'. Android system/browser cache may require device settings.');
   await refreshOfflineLibrary();
-  void offlineCheck();
+  void scanMeter(true);void offlineCheck();
  }finally{inventoryBusy=false;}
 });
 offlineToggle.addEventListener('click',()=>showOfflineChoices(offlineChoices.hidden));
@@ -3668,6 +3681,7 @@ function chooseOfflinePlayer(mode){
 el('.geOfflineFullPlayer').addEventListener('click',()=>chooseOfflinePlayer('full'));
 el('.geOfflineLitePlayer').addEventListener('click',()=>chooseOfflinePlayer('lite'));
 el('.geLiteShortcut').addEventListener('click',()=>{
+ if(window.GEForcedOffline?.())return setOfflineMessage('Turn OFFLINE off before switching players.');
  if(offlineBusy||window.GEOfflineDownloads?.isBusy?.()){setOfflineMessage('Finish or stop the download before opening LITE.');return;}
  location.assign(new URL('./offline-lite.html',location.href).href);
 });
