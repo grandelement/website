@@ -74,4 +74,4 @@ test('Center scaling affects artwork and origin, not live effect container',()=>
  assert.deepEqual(Array.from({length:5},()=>run()),['Blue Sun','GE body / ship','Soul comet','No image / Pure EQ','Album artwork']);
  });
 
- test('Removed rectangular artwork, reachable close and explicit single-tap instructions',()=>{assert.doesNotMatch(html.slice(html.indexOf('const centerCutouts='),html.indexOf('function centerOriginScale()')), /ge-images\/img\/logo\.png/);assert.match(html,/id="geSunTouchHelpClose" aria-label="Close Blue Sun controls"/);assert.match(html,/Single tap the center to change artwork/);});
+ test('Removed rectangular artwork, reachable close and explicit single-tap instructions',()=>{assert.doesNotMatch(html.slice(html.indexOf('const centerCutouts='),html.indexOf('function centerOriginScale()')), /ge-images\/img\/logo\.png/);assert.match(html,/id="geSunTouchHelpClose" aria-label="Close Blue Sun controls"/);assert.match(html,/Single tap center: change artwork/);});

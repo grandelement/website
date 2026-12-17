@@ -266,7 +266,7 @@ test('enabled Sun effects keep their measured wavefronts after music stops',()=>
  assert.deepEqual(harness.frames[3].levels,[0,0,0]);
  assert.ok(harness.frames[3].history.some(frame=>frame.levels[0]===.8));
  assert.match(radio,/const on=sunEnabledModes\.size>0;/);
- assert.match(radio,/if\(!on\)for\(const key of mode==='spectrum'\?\['spectrum','rainbow'\]:\[mode\]\)\{const layer=sunRenderLayers.get\(key\);if\(layer\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(key\);\}\}/);
+ assert.match(radio,/if\(!on&&!sunEnabledModes\.has\(mode\)\)for\(const key of mode==='spectrum'\?\['spectrum','rainbow'\]:\[mode\]\)\{const layer=sunRenderLayers.get\(key\);if\(layer\)\{layer\.aura\.remove\(\);layer\.fog\.remove\(\);sunRenderLayers\.delete\(key\);\}\}/);
 });
 
 test('ordinary online listening prefers downloaded recordings; explicit reload replaces only the selected canonical file',()=>{
@@ -279,4 +279,32 @@ test('ordinary online listening prefers downloaded recordings; explicit reload r
  assert.match(preview,/if\(offline\)request\.searchParams\.set\('ge_offline','1'\)/);
  assert.match(manager,/fresh\.searchParams\.set\('ge_recording_update'/);
  assert.match(manager,/await cache\.put\(url,new Response\(blob/);
+});
+
+test('manual OFFLINE lock persists across worker restarts and never fetches missing or external resources',async()=>{
+ const maps=new Map();let network=0;
+ const canonical=(key,ignoreSearch=false)=>{const u=new URL(typeof key==='string'?key:key.url,'https://example.test/radio/');if(ignoreSearch)u.search='';return u.href;};
+ const cacheAPI={async open(name){if(!maps.has(name))maps.set(name,new Map());const rows=maps.get(name);return {async match(key,{ignoreSearch=false}={}){const target=canonical(key,ignoreSearch);for(const [url,r] of rows)if(canonical(url,ignoreSearch)===target)return r.clone();},async put(key,r){rows.set(canonical(key),r.clone());},async delete(key){return rows.delete(canonical(key));}};},async match(key,opts){for(const name of maps.keys()){const result=await (await this.open(name)).match(key,opts);if(result)return result;}},async keys(){return [...maps.keys()];}};
+ const context=()=>{const handlers={};const self={location:{href:'https://example.test/radio/sw.js',origin:'https://example.test'},navigator:{onLine:true},addEventListener:(type,fn)=>handlers[type]=fn};const api=vm.runInNewContext(sw+'\n;({setForcedOffline,forcedOffline,timeoutFetch,offlineResponse})',{self,URL,Response,Headers,caches:cacheAPI,fetch:async()=>{network++;return new Response('network');},AbortController,setTimeout,clearTimeout});return {...api,handlers};};
+ let worker=context();
+ assert.equal(await worker.forcedOffline(),false);
+ await worker.setForcedOffline(true);
+ worker=context();
+ assert.equal(await worker.forcedOffline(),true,'Saved lock survives service worker restart');
+ const request=(url,options={})=>new Request(url,options);
+ const route=async req=>{let response;worker.handlers.fetch({request:req,respondWith:p=>response=p});assert.ok(response,'Locked worker must intercept request');return await response;};
+ assert.equal((await route(request('https://outside.test/telemetry'))).type,'error');
+ assert.equal((await route(request('https://example.test/radio/api',{method:'POST'}))).type,'error');
+ assert.equal((await route(request('https://example.test/radio/manifest.json'))).status,503);
+ assert.equal((await route(request('https://example.test/radio/release-version.json?ge_release_check=1'))).type,'error');
+ const audio='https://example.test/ge-music/music/Test.mp3';
+ await (await cacheAPI.open('ge-radio-media-v4')).put(audio,new Response(new Uint8Array(256).fill(42),{headers:{'content-type':'audio/mpeg'}}));
+ const response=await route(request(audio,{headers:{Range:'bytes=0-63'}}));
+ assert.equal(response.status,206);assert.equal((await response.arrayBuffer()).byteLength,64);
+ await assert.rejects(worker.timeoutFetch('https://example.test/radio/index.html'),/network disabled/);
+ assert.equal(network,0);
+ await worker.setForcedOffline(false);worker=context();
+ assert.equal(await worker.forcedOffline(),false);
+ assert.equal((await worker.timeoutFetch('https://example.test/radio/index.html')).status,200);
+ assert.equal(network,1);
 });

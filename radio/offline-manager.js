@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.12.11-offline-manager-v20-media-first';
+const VERSION='2026.12.17-offline-manager-v21';
 const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
@@ -97,7 +97,7 @@ async function alreadySaved(url){
 async function catalog(){
  const url=new URL('./manifest.json',location.href).href;
  let response;
- if(!forced()&&!forced()&&navigator.onLine!==false){
+ if(!forced()&&navigator.onLine!==false){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),8000);
   try{response=await fetch(url,{cache:'no-store',signal:abort.signal})}catch(_){}
   finally{clearTimeout(timeout)}
@@ -621,7 +621,7 @@ async function setForcedMode(on){
  if(!worker||worker.scriptURL!==expected)throw Error('Radio offline worker is not active. Update Radio online first.');
  const result=await new Promise((resolve,reject)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('Offline switch not supported by this installed release. Update online first.'));},8000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};worker.postMessage({type:'GE_RADIO_FORCE_OFFLINE',on},[channel.port2]);});
  if(!result?.ok||result.on!==on)throw Error(result?.error||'Offline switch was not verified.');
- try{localStorage.setItem('GE_RADIO_FORCE_OFFLINE_V1',on?'1':'0');sessionStorage.setItem('GE_MUSIC_OPEN_AFTER_ACCESS_V1','1')}catch(_){}
+ try{sessionStorage.setItem('GE_MUSIC_OFFLINE_REOPEN_V1','1')}catch(_){}
  const target=new URL('./',location.href);if(on){target.searchParams.set('ge_offline','1');target.searchParams.set('ge_player','full');}
  location.replace(target.href);
 }

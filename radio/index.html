@@ -33,7 +33,8 @@ LIVE no longer rebuilds the station from 85 local files. The LIVE button now tun
 <meta name="ge-release-revision" content="{{ site.github.build_revision }}">
 <script id="ge-offline-first-paint">
 /* Load saved-package activation before the normal Radio boot runs. */
-window.GEForcedOffline=()=>document.documentElement.dataset.geForcedOffline==='1'||new URLSearchParams(location.search).get('ge_offline')==='1'||(()=>{try{return localStorage.getItem('GE_RADIO_FORCE_OFFLINE_V1')==='1'}catch(_){return false}})();
+// Only the controlling worker's cached navigation can attest manual OFFLINE ON.
+window.GEForcedOffline=()=>document.documentElement.dataset.geForcedOffline==='1';
 if(window.GEForcedOffline()||navigator.onLine===false||document.documentElement.dataset.geOfflineBoot==='1')
  document.documentElement.dataset.geOfflineStarting='1';
 window.GEOffline=window.GEOffline||{isActive:()=>{
@@ -10955,7 +10956,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261217-offline-v72"></script>
-<script defer src="./ge-music-v5.js?v=20261217-offline-v72"></script>
+<script defer src="./ge-music-v5.js?v=20261217-offline-v73"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -11547,13 +11548,14 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  function render(detail){
   const state=['ready','downloading','partial','missing'].includes(detail?.state)?detail.state:'checking';
   const percent=Number.isFinite(detail?.percent)?Math.max(0,Math.min(99,Math.round(detail.percent))):0;
-  button.dataset.geState=state;button.dataset.geMode=offlinePlaybackMode()?'on':'off';
-  const statusText=offlinePlaybackMode()?'OFFLINE ON':state==='ready'?'OFFLINE READY':
+  const locked=window.GEForcedOffline();
+  button.dataset.geState=state;button.dataset.geMode=locked?'on':'off';
+  const statusText=locked?'OFFLINE ON':navigator.onLine===false?'NO CONNECTION':offlinePlaybackMode()?'CACHE MODE':state==='ready'?'OFFLINE READY':
    state==='downloading'?'OFFLINE '+percent+'%':'OFFLINE';
   const visibleLabel=button.querySelector('.ge-radio-icon-label');
   if(visibleLabel)visibleLabel.textContent=statusText;
   else button.textContent=statusText;
-  const label=offlinePlaybackMode()?'OFFLINE ON · saved songs only':state==='ready'?'OFFLINE READY · Radio is saved for Airplane Mode':
+  const label=locked?'OFFLINE ON · saved songs only':navigator.onLine===false?'No network connection · saved songs only':offlinePlaybackMode()?'Cached fallback · network is not locked':state==='ready'?'OFFLINE READY · Radio is saved for Airplane Mode':
    state==='downloading'?'OFFLINE DOWNLOADING '+percent+' percent':
    state==='partial'?'OFFLINE PARTIAL · Update missing files':
    'OFFLINE NOT YET VERIFIED';
@@ -11574,7 +11576,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261217-offline-v72"></script>
+<script defer src="./offline-manager.js?v=20261217-offline-v73"></script>
 
 
 

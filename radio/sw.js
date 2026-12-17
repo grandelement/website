@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.17-forced-offline-v72';
+const VERSION='2026.12.17-forced-offline-v73';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -113,11 +113,11 @@ async function validRepairAsset(path,response){
   './arrival-scene.js':['GE_ARRIVAL_SCENE_V1'],
   '../config/music-routing.js':['function setCueManifest(','function radioCue(','function albumPaths('],
   './manifest.json':['"cueTracks"','"store_path"'],
-  './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected'],
+  './ge-music-v5.js':['geOfflineListBtn','geRepairWebsite','albumFullySelected','geOfflineModeSwitch'],
   './preview-lab.html':['Use the canonical same-origin recording for every album','function syncCueTitle('],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.12.11-offline-manager-v20-media-first','openSavedSong','setPlayerMode'],
+  './offline-manager.js':['2026.12.17-offline-manager-v21','openSavedSong','setPlayerMode','setForcedMode'],
   './offline-lite.html':['GE_OFFLINE_LITE_V1','data-ge-playback-only','liteAudio','RADIO 1 · BLITZ','ge-touch-pause.js'],
   './website-live.js':['GE_HOME_RADIO','liteAudio','GE_RADIO_ENTRY_MODE_V1']
  }[path];
@@ -392,7 +392,14 @@ self.addEventListener('message',event=>{
  if(type==='GE_RADIO_FORCE_OFFLINE'){
   event.waitUntil((async()=>{try{
    if(typeof event.data.on!=='boolean')throw Error('Invalid offline mode');
-   if(event.data.on&&!(await savedIndex()).ok)throw Error('Saved Radio shell not available. Update online first.');
+   if(event.data.on){
+    const saved=await savedIndex();
+    if(!saved.ok||!(await saved.text()).includes('window.GEForcedOffline='))throw Error('Current saved Radio shell not available. Update online first.');
+    for(const [path,marker] of [['./offline-manager.js','async function setForcedMode('],['./ge-music-v5.js','geOfflineModeSwitch']]){
+     const file=await cached(requestURL(path));
+     if(!file?.ok||!(await file.text()).includes(marker))throw Error('Saved offline switch is incomplete. Update Radio online first.');
+    }
+   }
    const on=await setForcedOffline(event.data.on);event.ports?.[0]?.postMessage({ok:true,on,version:VERSION});
   }catch(error){event.ports?.[0]?.postMessage({ok:false,error:String(error.message||error)});}})());return;
  }
