@@ -47,10 +47,10 @@ test('Center taps select artwork; outside taps still use the existing return fli
  assert.match(html,/if\(kind==='return'&&g\.onSun\)\{window\.GEHUD\?\.centerTap\(\);return;\}/);
  assert.match(html,/function centerTap\(\)[\s\S]*?cycleCenterMode\(\)/);
  assert.match(html,/const floatingSunImg=\$\('geFloatingSunImg'\)/);assert.doesNotMatch(html,/geFloatingSunNextImg/);
- assert.match(html,/centerFadeTimer=setTimeout\(show,200\)/,'Only one artwork fades before its source changes');
+ assert.match(html,/centerFadeTimer=setTimeout\(show,520\)/,'Only one artwork fades before its source changes');
  const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');
  assert.match(style,/#geFloatingSun img\[data-current="true"\]\{opacity:1\}/);
- assert.match(style,/transition:opacity 180ms ease-in-out/);
+ assert.match(style,/transition:opacity 500ms ease-in-out/);
 });
 test('Album entrance reuses live HUD effects and does not reveal the ordinary player',()=>{
  const arrival=fs.readFileSync(new URL('../radio/arrival-scene.js',import.meta.url),'utf8');
@@ -75,3 +75,5 @@ test('Center scaling affects artwork and origin, not live effect container',()=>
  });
 
  test('Removed rectangular artwork, reachable close and explicit single-tap instructions',()=>{assert.doesNotMatch(html.slice(html.indexOf('const centerCutouts='),html.indexOf('function centerOriginScale()')), /ge-images\/img\/logo\.png/);assert.match(html,/id="geSunTouchHelpClose" aria-label="Close Blue Sun controls"/);assert.match(html,/Single tap center: change artwork/);});
+
+test('Empty artwork is hidden and transparent logos are not clipped',()=>{assert.match(html,/img\.hidden=true;img\.removeAttribute\('src'\);delete img\.dataset\.artMode/);assert.match(html,/ge-logo-3-transparent\.png/);const style=fs.readFileSync(new URL('../radio/radio-base.css',import.meta.url),'utf8');assert.match(style,/object-fit:contain;border-radius:0;box-shadow:none/);});

@@ -4,7 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
-const VERSION='2026.12.17-offline-manager-v21';
+const VERSION='2026.12.18-offline-manager-v22';
 const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
 const PLAN='GE_RADIO_OFFLINE_PLAN_V1';
@@ -569,35 +569,8 @@ async function resume(){
 }
 // The saved choice applies to the next normal offline launch, not to the
 // act of choosing it. Explicit FULL navigation always takes precedence.
-async function openPreferredOfflinePlayer(){
- if(playbackOnly||forced()||playerMode()!=='lite'||!active())return;
- if(navigator.onLine!==false&&!window.GEOfflinePlaybackMode?.())return;
- const current=new URL(location.href);
- if(current.searchParams.get('ge_player')==='full')return;
- // A cached-shell read may complete after the listener starts using FULL.
- // Once a user interacts or music starts, never replace the active document.
- let interacted=false;
- const protect=()=>{interacted=true};
- const started=()=>interacted||window.GESavedMusic?.hasStarted?.()===true||
-  Array.from(document.querySelectorAll('audio')).some(a=>!a.paused||a.currentTime>0);
- if(started())return;
- document.addEventListener('pointerdown',protect,{capture:true,once:true});
- document.addEventListener('keydown',protect,{capture:true,once:true});
- document.addEventListener('touchstart',protect,{capture:true,once:true,passive:true});
- try{
-  const target=new URL('./offline-lite.html',current.href);
-  const response=await caches.match(target.href,{ignoreSearch:true});
-  if(!response?.ok||!(await response.text()).includes('GE_OFFLINE_LITE_V1'))return;
-  if(started()||playerMode()!=='lite'||!active()||
-     (navigator.onLine!==false&&!window.GEOfflinePlaybackMode?.()))return;
-  location.replace(target.href);
- }catch(_){/* Keep FULL usable if the lightweight shell is not yet installed. */}
- finally{
-  document.removeEventListener('pointerdown',protect,true);
-  document.removeEventListener('keydown',protect,true);
-  document.removeEventListener('touchstart',protect,true);
- }
-}
+// Player changes require an explicit user action.
+
 function onReturn(){
  // iOS can suspend JS when switching apps. Reopening resumes missing files,
  // but never bypasses a new or expired code authorization.
@@ -610,7 +583,7 @@ try{
  window.addEventListener?.('online',onReturn);
  document?.addEventListener?.('visibilitychange',()=>{if(!document.hidden)onReturn()});
  if(document?.readyState==='complete')setTimeout(onReturn,0);
- void openPreferredOfflinePlayer();
+
  }
 }catch(_){}
 window.GEOffline={isActive:active};

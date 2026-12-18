@@ -55,7 +55,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261217-center-single-v71" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261218-center-fade-v74" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -5920,7 +5920,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   const floatingSunImg=$('geFloatingSunImg');
   // One painted artwork, one requested mode, and a revision-guarded fade.
   // No second image can ever cover the current artwork.
-  let centerArtworkMode='album',centerArtworkPending='',centerArtworkRevision=0,centerTapTimer=0,centerFadeTimer=0;
+  let centerArtworkMode='album',centerArtworkPending='',centerArtworkSettled='',centerArtworkRevision=0,centerTapTimer=0,centerFadeTimer=0;
   function currentAlbumCover(){
     const routing=window.GEMusicRouting;
     if(!routing)return '';
@@ -5942,11 +5942,11 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(!name){const title=String(titleBtn?.textContent||'').trim().toLowerCase();name=Object.values(routing.albumLinks).find(n=>title===n.toLowerCase()||title.startsWith(n.toLowerCase()+' · ')||title.startsWith(n.toLowerCase()+' • ')||title.startsWith(n.toLowerCase()+' - '))||'';}
     return routing.albumLink(routing.albumSlug(name))?.cover||'';
   }
-  const centerCutouts=Object.freeze({body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo%203.png'});
+  const centerCutouts=Object.freeze({body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo-3-transparent.png'});
   const centerModes=['album','sun','body','comet','effects'];
   function centerOriginScale(){
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
-    if(floatingSunImg.dataset.current!=='true')return 0;
+    if(centerArtworkMode==='effects'||floatingSunImg.dataset.current!=='true')return 0;
     return Math.max(0,Number(floatingSun.dataset.scale??1));
   }
   function cycleCenterMode(){
@@ -5955,32 +5955,34 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function syncCenterArtwork(){
     const mode=centerArtworkMode,blue=sunArt?.getAttribute('src')||sunArt?.src||'';
-    const target=mode==='effects'?'':mode==='album'?currentAlbumCover():(centerCutouts[mode]||blue);
-    const img=floatingSunImg,url=target?new URL(target,location.href).href:'';
-    const key=mode+'|'+url;
+    const target=mode==='effects'?'':mode==='album'?currentAlbumCover():mode==='sun'?blue:centerCutouts[mode];
+    const img=floatingSunImg,url=target?new URL(target,location.href).href:'',key=mode+'|'+url;
     floatingSun.dataset.centerMode=mode;
-    if(centerArtworkPending===key)return;
-    if(url&&img.src===url&&img.dataset.current==='true'&&img.dataset.artMode===mode)return;
-    if(!url&&img.dataset.current==='false'&&!centerArtworkPending)return;
+    if(centerArtworkPending===key||(!centerArtworkPending&&centerArtworkSettled===key))return;
     const revision=++centerArtworkRevision;
     clearTimeout(centerFadeTimer);centerFadeTimer=0;centerArtworkPending=key;
+    const finish=()=>{centerArtworkPending='';centerArtworkSettled=key;};
     const show=()=>{
       if(revision!==centerArtworkRevision)return;
-      centerFadeTimer=0;centerArtworkPending='';
-      if(!url){img.dataset.current='false';img.removeAttribute('src');return;}
-      img.dataset.artMode=mode;img.src=url;img.dataset.current='true';
+      centerFadeTimer=0;
+      if(!url){img.hidden=true;img.removeAttribute('src');delete img.dataset.artMode;finish();return;}
+      img.dataset.artMode=mode;img.src=url;img.hidden=false;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(revision!==centerArtworkRevision)return;
+        img.dataset.current='true';finish();
+      }));
     };
     const fade=()=>{
       if(revision!==centerArtworkRevision)return;
-      const painted=Number(getComputedStyle(img).opacity)>.01;
+      const painted=!img.hidden&&Number(getComputedStyle(img).opacity)>.01;
       img.dataset.current='false';
-      if(painted&&!matchMedia('(prefers-reduced-motion: reduce)').matches)centerFadeTimer=setTimeout(show,200);
+      if(painted&&!matchMedia('(prefers-reduced-motion: reduce)').matches)centerFadeTimer=setTimeout(show,520);
       else show();
     };
     if(!url){fade();return;}
     const preload=new Image();
     preload.onload=fade;
-    preload.onerror=()=>{if(revision===centerArtworkRevision){centerArtworkPending='';img.dataset.current='false';img.removeAttribute('src');}};
+    preload.onerror=()=>{if(revision===centerArtworkRevision){img.dataset.current='false';img.hidden=true;img.removeAttribute('src');delete img.dataset.artMode;centerArtworkPending='';centerArtworkSettled='';}};
     preload.src=url;
     if(preload.complete&&preload.naturalWidth){preload.onload=null;fade();}
   }
@@ -6238,7 +6240,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearSunFade();stopSunMotion();clearSunReturn();closeSongMenus();
     sunPinned=true;centerArtworkMode='album';floatingSun.dataset.centerMode='album';
     centerArtworkRevision++;centerArtworkPending='';clearTimeout(centerFadeTimer);centerFadeTimer=0;
-    floatingSunImg.src=cover;floatingSunImg.dataset.artMode='album';floatingSunImg.dataset.current='true';
+    centerArtworkSettled='album|'+new URL(cover,location.href).href;floatingSunImg.hidden=false;floatingSunImg.src=cover;floatingSunImg.dataset.artMode='album';floatingSunImg.dataset.current='true';
     setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
@@ -6446,7 +6448,7 @@ async function registerServiceWorker(){
     if(!window.__geWorkerUpdateWatch){
       window.__geWorkerUpdateWatch=true;
       let lastCheck=0;
-      const check=()=>{if(offlinePlaybackMode()||document.hidden||Date.now()-lastCheck<30000)return;
+      const check=()=>{if(offlinePlaybackMode()||document.hidden||window.GESavedMusic?.hasStarted?.()||Date.now()-lastCheck<30000)return;
         lastCheck=Date.now();registration.update().catch(()=>{});};
       window.addEventListener('online',check);
       window.addEventListener('pageshow',check);
@@ -11576,7 +11578,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261217-offline-v73"></script>
+<script defer src="./offline-manager.js?v=20261218-v74"></script>
 
 
 

@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.17-forced-offline-v73';
+const VERSION='2026.12.18-center-fade-v74';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -26,7 +26,7 @@ const REQUIRED=[
  './manifest.json','./track-durations.json','./loudness.json','./offline-assets.json',
  '../playlists/registry.json','../config/site-live.json','../config/album-colors.js','../config/music-routing.js',
  './manifest.webmanifest',
- '../ge-images/images/ge-logo-2.jpg','../ge-images/images/favicon-square.jpg','../ge-images/images/ge-logo-4-cutout.png','../ge-images/images/ge-logo%203.png','../ge-images/img/31.gif',
+ '../ge-images/images/ge-logo-2.jpg','../ge-images/images/favicon-square.jpg','../ge-images/images/ge-logo-4-cutout.png','../ge-images/images/ge-logo-3-transparent.png','../ge-images/img/31.gif',
  ...ARTWORK.map(name=>'../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg')
 ];
 const OPTIONAL=['./favicon.ico',
@@ -117,7 +117,7 @@ async function validRepairAsset(path,response){
   './preview-lab.html':['Use the canonical same-origin recording for every album','function syncCueTitle('],
   './live-spectrum.js':['GE_SUN_EQ_EXPLICIT_OFF_V1','window.GELiveAudioEQ={','getSpectrumFrame','function recover()'],
   './radio-components.css':['Published EQ editor:','#sunEQAura{inset:0!important}','.sun-hue-swatch'],
-  './offline-manager.js':['2026.12.17-offline-manager-v21','openSavedSong','setPlayerMode','setForcedMode'],
+  './offline-manager.js':['2026.12.18-offline-manager-v22','openSavedSong','setPlayerMode','setForcedMode'],
   './offline-lite.html':['GE_OFFLINE_LITE_V1','data-ge-playback-only','liteAudio','RADIO 1 · BLITZ','ge-touch-pause.js'],
   './website-live.js':['GE_HOME_RADIO','liteAudio','GE_RADIO_ENTRY_MODE_V1']
  }[path];
