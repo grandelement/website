@@ -603,7 +603,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <section id="shipArrivalContact" aria-live="polite" aria-label="Inner horizon reflection">
     <h2>Welcome</h2>
     <p class="arrival-sub">You have reached the inner horizon. Leave any thoughts, awakenings, perspectives, realizations, or reflections the experience brought forward.</p>
-    <textarea id="arrivalComment" placeholder="Write what came forward…"></textarea>
+    <textarea id="arrivalComment" style="color:#fff;caret-color:#fff" placeholder="Write what came forward…"></textarea>
     <div class="arrival-options">
       <label id="arrivalPrivateLabel" hidden><input id="arrivalPrivate" type="checkbox"> Private message to Grand Element</label>
       <label id="arrivalPostLabel" hidden><input id="arrivalPost" type="checkbox"> Post as a Soul Reflection</label>
@@ -8513,7 +8513,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
+    const innerScale=0; // EQ originates at the icon center, not an outer ring.
     const compactScale=innerScale+.22+reachNorm*.12;
     const rect=sunEQAura.getBoundingClientRect(),sunWidth=Math.max(1,rect.width),viewport=window.visualViewport;
     const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,w=viewport?.width||window.innerWidth,hh=viewport?.height||window.innerHeight;
@@ -8586,7 +8586,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
+    const innerScale=0; // EQ originates at the icon center, not an outer ring.
     const compactScale=innerScale+.22+reachNorm*.12;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
     const viewport=window.visualViewport;
