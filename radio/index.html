@@ -2657,7 +2657,7 @@ function clearLiveReconnect(){
 // Public station: the existing same-origin Bangers clock, with the GE Backup schedule.
 // Legacy provider recovery is only applicable when static primary is disabled.
 const GE_RADIO2_DISABLED=false;
-const GE_STATIC_RADIO_PRIMARY=true;
+const GE_STATIC_RADIO_PRIMARY=false;
 let geRadio1RetryTimer=0,geRadio1RetryAttempts=0;
 // The live BLITZ /wake-radio route still returns 404. Never redirect a
 // listener to that broken route. Their RADIO tap always retries MP3 here.
@@ -2823,8 +2823,9 @@ const GE_STATIC_DURATIONS='./track-durations.json';
 let geStaticProgram=null,geStaticLoading=null;
 let geRadioStandbyPulseTimer=0,geRadioStandbyEndTimer=0;
 function radioStandbyAllowed(){
- return !document.body.classList.contains('ge-radio-on')&&navigator.onLine!==false&&!document.hidden&&
-  !offlinePlaybackMode()&&!window.GEIAmStudio?.isRadioSuspended?.()&&!window.GEGate?.isExpiredLocked?.();
+ // Signal graphics represent confirmed playback, never standby or network availability.
+ return radioTransportConfirmed()&&!document.hidden&&!offlinePlaybackMode()&&
+  !window.GEIAmStudio?.isRadioSuspended?.()&&!window.GEGate?.isExpiredLocked?.();
 }
 function syncRadioStandbyCue(){
  const ready=radioStandbyAllowed(),body=document.body;
@@ -2833,7 +2834,7 @@ function syncRadioStandbyCue(){
   clearTimeout(geRadioStandbyPulseTimer);clearTimeout(geRadioStandbyEndTimer);
   geRadioStandbyPulseTimer=geRadioStandbyEndTimer=0;body.classList.remove('ge-radio-standby-flash');return;
  }
- body.classList.toggle('ge-radio-standby-flash',!!((state.live||state.livePreparing)&&liveState.signalReady));
+ body.classList.toggle('ge-radio-standby-flash',radioTransportConfirmed());
 }
 function verifyRadioStandby(){
   // Normal arrivals already own a schedule request. Explicit Music arrivals
@@ -9182,7 +9183,7 @@ Vector ${vector}. ${pair[1]}.`;
       }
       // Slow, bounded glow; no strobe or high-contrast flash.
       const ready=document.body.classList.contains('ge-radio-standby-flash');
-      const target=bins?.length?signal:(ready ? .10+.08*Math.sin(now/1300)+.04*Math.sin(now/510) : 0);
+      const target=ready?(bins?.length?signal:.10+.08*Math.sin(now/1300)+.04*Math.sin(now/510)):0;
       geRadioR21Envelope+=(target-geRadioR21Envelope)*(1-Math.exp(-dt*2));
       if(now>=geRadioR21Next){
         geRadioR21Waves.push({progress:0,energy:bins?.length?geRadioR21Envelope:.18+Math.random()*.18,duration:4+Math.random()*2});
