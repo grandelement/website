@@ -211,7 +211,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .song input[type=checkbox]{flex:0 0 auto;width:21px;height:21px;accent-color:#087eff}
 .song span{min-width:0;overflow-wrap:normal;font-size:13px}
 .song .songLabel{flex:1;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:750}
-.song.geHasCues .songInfo{flex-wrap:nowrap}.song .geSongCueOpen{flex:0 0 auto;min-width:44px;min-height:30px;font-size:10px;padding:3px 6px;white-space:nowrap}.geSongCues{display:flex;flex-direction:column;gap:8px}.geSongCue{min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}.geSongCueDialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow:auto;background:#07182d;color:white;border:1px solid #8faac8;border-radius:12px;padding:16px}.geSongCueDialog::backdrop{background:#0009}.geSongCueDialog h2{margin:0 0 12px;font-size:20px}.geSongCueDialog .geSongCueClose{min-height:44px;width:100%;margin-top:12px}
+.geSongCues{display:flex;flex-direction:column;gap:8px}.geSongCue{min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}.geSongCueDialog{box-sizing:border-box;width:min(92vw,420px);max-height:85dvh;overflow:auto;background:#07182d;color:white;border:1px solid #8faac8;border-radius:12px;padding:16px}.geSongCueDialog::backdrop{background:#0009}.geSongCueDialog h2{margin:0 0 12px;font-size:20px}.geSongCueDialog .geSongCueClose{min-height:44px;width:100%;margin-top:12px}
 .legacyToggle{width:100%;margin:10px 0 7px;min-height:47px;background:#0d304d;border:1px solid #6a91ad;color:#eef8ff;letter-spacing:.05em;font-weight:850}
 .legacyHeading{margin-top:6px;color:#b7d9ed;font-size:12px;padding:5px 8px}
 
@@ -2660,25 +2660,6 @@ function appendSong(parent,track){
    });
   songText.setAttribute('aria-pressed',String(checkbox.checked));
   label.append(songText);
-  const cues=window.GEMusicRouting?.cuesFor(track.path)||[];
-  if(!sorting&&cues.length){
-   const openCues=elem('button','geSongCueOpen','SECTIONS');openCues.type='button';
-   openCues.setAttribute('aria-label','Sections of '+track.title);
-   openCues.addEventListener('click',()=>{
-    const dialog=elem('dialog','geSongCueDialog');dialog.setAttribute('aria-label','Sections of '+track.title);
-    const cueList=elem('div','geSongCues'),close=elem('button','geSongCueClose','CLOSE');
-    const dismiss=()=>{if(dialog.open)dialog.close();dialog.remove();};
-    dialog.append(elem('h2','',track.title),cueList,close);
-    for(const cue of cues){
-     const jump=elem('button','geSongCue',cue.title);jump.type='button';jump.setAttribute('aria-label','Play from '+cue.title);
-     jump.addEventListener('click',()=>{dismiss();playTrack(track,selectableAlbumTracks(track.album).map(t=>t.path),true,false,cue.start_ms);});cueList.append(jump);
-    }
-    close.type='button';close.addEventListener('click',dismiss);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    root.append(dialog);dialog.showModal();
-   });
-   label.append(openCues);row.classList.add('geHasCues');
-  }
  applyAlbumStyle(row,track.album);
  row.classList.toggle('selectedSong',checkbox.checked);
  // The title is the only per-song selection control; PLAY remains explicit.
