@@ -5946,7 +5946,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   const centerModes=['album','sun','body','comet','effects'];
   function centerOriginScale(){
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
-    if(centerArtworkMode==='effects'||floatingSunImg.dataset.current!=='true')return 0;
+    if(centerArtworkMode==='effects'||centerArtworkMode==='body'||centerArtworkMode==='comet'||floatingSunImg.dataset.current!=='true')return 0;
     return Math.max(0,Number(floatingSun.dataset.scale??1));
   }
   function cycleCenterMode(){
@@ -8513,7 +8513,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=0; // EQ originates at the icon center, not an outer ring.
+    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
     const compactScale=innerScale+.22+reachNorm*.12;
     const rect=sunEQAura.getBoundingClientRect(),sunWidth=Math.max(1,rect.width),viewport=window.visualViewport;
     const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2,w=viewport?.width||window.innerWidth,hh=viewport?.height||window.innerHeight;
@@ -8586,7 +8586,7 @@ Vector ${vector}. ${pair[1]}.`;
     const distance=sunNum('distance',-220);
     const reachNorm=clamp((distance+440)/660,0,1);
     const position=clamp(sunNum('position',0),-48,100)/50;
-    const innerScale=0; // EQ originates at the icon center, not an outer ring.
+    const innerScale=Math.max(0,(.96+position)*centerRadiusFactor());
     const compactScale=innerScale+.22+reachNorm*.12;
     const sunWidth=Math.max(1,sunEQAura.offsetWidth||sunEQAura.parentElement?.offsetWidth||140);
     const viewport=window.visualViewport;
