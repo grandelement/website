@@ -18,9 +18,9 @@ assert.doesNotMatch(html+allCss,/shipGateTestBtn|shipOwnerActions|shipSunLabBtn/
 assert.match(html,/gateTestBtn\?\.addEventListener\('click',\(\)=>\{\s*if\(!geRadioLocalTestAccess\(\)\)return;/);
 assert.match(html,/id="sunLabAdvancedTools" hidden/);
 assert.doesNotMatch(allCss,/ge-offline-entitled[^{}]*#accessLaunchBtn\s*\{\s*display:none/);
-assert.match(base,/body\.view-ship\s+#bgImage\{display:none\}/);
+assert.match(base,/body\.view-ship:not\(\.hud-hidden\):not\(\.ge-eq-overlay\)\s+#bgImage\{display:none\}/);
 assert.match(base,/body\.view-ship\{background:#000!important\}/);
-assert.match(base,/#shipWindowViewport\{[^}]*overflow:hidden[^}]*clip-path:polygon/);
+assert.match(base,/#shipWindowViewport\{[^}]*overflow:hidden[^}]*clip-path:var\(--ge-ship-window-mask\)/);
 assert.match(base,/body\.view-ship #shipStage\{[^}]*aspect-ratio:1672\/941;overflow:hidden/);
 assert.doesNotMatch(allCss,/ge-mobile-device[^{}]*#shipWindowBg\{[^}]*display:none/);
 assert.match(base,/body\.view-ship\.ge-bg-hidden #shipWindowBg\{visibility:hidden\}/);

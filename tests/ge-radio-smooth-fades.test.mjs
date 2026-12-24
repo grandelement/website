@@ -57,7 +57,7 @@ assert.match(css,/body:not\(\.ge-music-v5-open\) #geMusicV5Host\{pointer-events:
 assert.match(music,/host\.style\.display='block';host\.inert=false/);assert.match(music,/host\.inert=true;host\.style\.display='none'/);
 assert.match(music,/musicWindow\.inert=albumUniverseActive/);assert.match(music,/universe\.inert=!albumUniverseActive/);
 assert.match(html,/\[role="dialog"\]\[aria-modal="true"\]:not\(\[hidden\]\):not\(\[inert\]\)/,'closed persistent preview is not a foreground modal');
-assert.match(html,/radio-base\.css\?v=20261224-smooth-fades/);assert.match(html,/radio-components\.css\?v=20261224-smooth-fades/);assert.match(html,/ge-music-v5\.js\?v=20261224-smooth-fades/);
+assert.match(html,/radio-base\.css\?v=20261224-rotation-eq/);assert.match(html,/radio-components\.css\?v=20261224-rotation-eq/);assert.match(html,/ge-music-v5\.js\?v=20261224-smooth-fades/);
 assert.match(html,/sun-lab-transparency\.css\?v=20261224-smooth-fades/);
-assert.match(read('radio/sw.js'),/2026\.12\.24-radio-smooth-fades/);
+assert.match(read('radio/sw.js'),/2026\.12\.24-radio-rotation-eq/);
 console.log('PASS: preloaded overlap, latest-request coalescing, no-image and failure handling, cleanup, reduced motion and shared dialog state transitions.');

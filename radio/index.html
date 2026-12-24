@@ -56,7 +56,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261224-smooth-fades" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261224-rotation-eq" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -147,7 +147,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261223-ship-controls">
-<link rel="stylesheet" href="./radio-components.css?v=20261224-smooth-fades" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261224-rotation-eq" data-ge-css="components">
 
 
 
@@ -459,6 +459,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <button id="qrIntroClose" type="button" aria-label="Close QR intro test">×</button>
 </div>
 
+<div id="geRadioBackdrop">
 <img id="bgFitBackdrop" alt="" aria-hidden="true">
 <img id="bgImage" alt="" aria-hidden="true">
 <div id="liveCameraLayer" aria-hidden="true">
@@ -470,6 +471,7 @@ document.addEventListener('DOMContentLoaded',function(){
   </div>
   <div id="liveCameraGrid"></div>
 </div>
+</div><!-- geRadioBackdrop -->
 <div id="shade"></div>
 <div id="hudTap" title="Tap to show controls"></div>
 <div id="geFloatingSun" aria-hidden="true"><img id="geFloatingSunImg" alt="" data-current="false"></div>
@@ -649,7 +651,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <span id="sunEQAura" aria-hidden="true" style="inset:0!important"></span>
       <img class="logo" id="geLogo" alt="Grand Element">
     </a>
-    <h1><span class="ge-radio-wordmark"><span class="ge-radio-wordmark-text">Grand Element Radio</span></span></h1>
+    <h1><a class="ge-radio-home-title" href="https://www.grandelement.com/" rel="noopener"><span class="ge-radio-wordmark"><span class="ge-radio-wordmark-text">Grand Element Radio</span></span></a></h1>
     <div class="tag">music to set your soul free</div>
   </header>
 
@@ -5956,7 +5958,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   let autoEnabled=params.has('hudhide')?params.get('hudhide')==='1':savedHud===null?true:savedHud==='1';
   let shipAutoEnabled=localStorage.getItem('GE_SHIP_AUTO_HIDE_V1')==='1';
   let lastActivity=Date.now();
-  let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0;
+  let sunFadeTimer=0,sunPinned=false,manualHideTimer=0,rotationUntil=0,floatingViewport=null;
   const SUN_GRACE_MS=6000,SUN_CENTER_MS=6000,HUD_FADE_MS=2000,SUN_HIDE_KEY='GE_SUN_AUTO_HIDE_V1';
   const sunAutoButton=$('sunLabAutoHide');
   let sunAutoHide=false,sunMotion=null,sunReturning=false,hudRevealFrame=0,pendingSunHelp=false;
@@ -5992,7 +5994,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   const centerCutouts=Object.freeze({body:'../ge-images/images/ge-logo-4-cutout.png',comet:'../ge-images/images/ge-logo-3-transparent.png'});
   const centerModes=['album','sun','body','comet','effects'];
   function centerOriginScale(){
-    if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
+    if(!floatingPresentation())return 1;
     // Keep the radial origin tied to painted circular artwork during an overlap,
     // not to a requested icon that has not appeared yet.
     const round=img=>img&&!img.hidden&&['album','sun'].includes(img.dataset.artMode)&&
@@ -6087,11 +6089,49 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   const normalSun=$('homeLink'),sunArt=$('geLogo');
   const effectLayers=[$('sunEQFog'),$('sunEQAura')].filter(Boolean);
+  const landscape=()=>!matchMedia('(orientation: portrait)').matches;
+  // The screensaver is its own presentation state. View choice only decides
+  // which controls will be revealed; rotation never owns the live EQ canvas.
+  function floatingPresentation(){
+    const body=document.body;
+    return !body.classList.contains('iam-studio-open')&&
+      (body.classList.contains('hud-hidden')||body.classList.contains('ge-eq-overlay'));
+  }
+  function readSunViewport(){
+    const vv=window.visualViewport;
+    return {width:Math.max(1,vv?.width||innerWidth),height:Math.max(1,vv?.height||innerHeight),
+      left:vv?.offsetLeft||0,top:vv?.offsetTop||0};
+  }
+  function resizeFloatingSun(){
+    if(!floatingPresentation()||!floatingSun)return;
+    const next=readSunViewport(),prev=floatingViewport||next;
+    if(prev.width===next.width&&prev.height===next.height&&prev.left===next.left&&prev.top===next.top)return;
+    stopSunMotion(true);clearSunReturn();
+    const oldWidth=Number(floatingSun.dataset.baseWidth)||floatingSun.offsetWidth;
+    const oldHeight=Number(floatingSun.dataset.baseHeight)||floatingSun.offsetHeight;
+    if(oldWidth<=0||oldHeight<=0){floatingViewport=next;return;}
+    const ratio=Math.min(next.width,next.height)/Math.min(prev.width,prev.height);
+    const width=oldWidth*ratio,height=oldHeight*ratio;
+    const x=Number(floatingSun.dataset.x)||0,y=Number(floatingSun.dataset.y)||0;
+    const left=Number(floatingSun.dataset.baseLeft)||0,top=Number(floatingSun.dataset.baseTop)||0;
+    // Centered art stays centered; dragged art retains its relative location.
+    // Do not reset the existing scale, drag state, effect mode or history.
+    const ux=sunPinned?Math.max(0,Math.min(1,(left+oldWidth/2+x-prev.left)/prev.width)):.5;
+    const uy=sunPinned?Math.max(0,Math.min(1,(top+oldHeight/2+y-prev.top)/prev.height)):.5;
+    setSunBox(sunBox(next.left+next.width*ux-width/2-x,next.top+next.height*uy-height/2-y,width,height));
+    floatingViewport=next;
+  }
   // Keep the actual live effect nodes, not a static copy of the Sun.
   function syncHiddenSunEffects(){
     const body=document.body;
-    const floating=body.classList.contains('view-player')&&body.classList.contains('hud-hidden')&&!body.classList.contains('iam-studio-open');
-    const ship=body.classList.contains('view-ship')&&!body.classList.contains('iam-studio-open');
+    const floating=floatingPresentation();
+    const stage=$('shipStage');
+    if(stage){
+      const disabled=!body.classList.contains('view-ship')||body.classList.contains('hud-hidden');
+      if(stage.inert!==disabled)stage.inert=disabled;
+      if(stage.getAttribute('aria-hidden')!==String(disabled))stage.setAttribute('aria-hidden',String(disabled));
+    }
+    const ship=!floating&&body.classList.contains('view-ship')&&!body.classList.contains('iam-studio-open');
     const target=ship?$('shipSunEffectAnchor'):floating?floatingSun:normalSun;
     const anchor=ship?$('shipSunEffectEnd'):floating?floatingSunImg:sunArt;
     if(ship&&target){
@@ -6120,7 +6160,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   new MutationObserver(()=>{
     if(foregroundBlocked())pendingSunHelp=false;
-    if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player')||document.body.classList.contains('iam-studio-open')){
+    if(!floatingPresentation()){
       sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
     }
     syncHiddenSunEffects();
@@ -6134,11 +6174,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     animation.onfinish=null;
     if(keepPosition){
       const style=getComputedStyle(floatingSun);
-      const left=parseFloat(style.left),top=parseFloat(style.top);
-      if(Number.isFinite(left)&&Number.isFinite(top)){
-        floatingSun.style.left=left+'px';floatingSun.style.top=top+'px';
-        floatingSun.dataset.baseLeft=String(left);floatingSun.dataset.baseTop=String(top);
-      }
+      const left=parseFloat(style.left),top=parseFloat(style.top),width=parseFloat(style.width),height=parseFloat(style.height);
+      if([left,top,width,height].every(Number.isFinite))setSunBox(sunBox(left,top,width,height));
     }
     animation.cancel();
   }
@@ -6193,10 +6230,11 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(!floatingSun)return;
     const width=parseFloat(floatingSun.style.width)||floatingSun.offsetWidth;
     const height=parseFloat(floatingSun.style.height)||floatingSun.offsetHeight;
-    moveSun(sunBox((innerWidth-width)/2,(innerHeight-height)/2,width,height),SUN_CENTER_MS,()=>{
+    const vp=readSunViewport();floatingViewport=vp;
+    moveSun(sunBox(vp.left+(vp.width-width)/2,vp.top+(vp.height-height)/2,width,height),SUN_CENTER_MS,()=>{
       if(document.body.classList.contains('hud-hidden')&&!sunPinned)scheduleSunFade(SUN_GRACE_MS);
       // Idle hiding is visual only. Offer first-use guidance only after an intentional Hide Controls action.
-      const showHelp=pendingSunHelp&&canUseHiddenSun();pendingSunHelp=false;
+      const showHelp=pendingSunHelp&&canUseHiddenSun()&&document.body.classList.contains('view-player');pendingSunHelp=false;
       if(showHelp)window.GESunTouch?.centered();
     });
   }
@@ -6205,6 +6243,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(centerTapTimer);centerTapTimer=0;
     window.GESunTouch?.dismiss();
     const body=document.body;
+    if(body.classList.contains('hud-hidden')&&landscape()&&floatingPresentation()){revealLandscapeOverlay();return;}
     if(sunReturning){
       // A second single tap reveals controls without stopping the Sun.
       if(hudRevealFrame){cancelAnimationFrame(hudRevealFrame);hudRevealFrame=0;}
@@ -6236,8 +6275,9 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     moveSun(sunBox(home.left,home.top,home.width,home.height),duration,revealHUD,true);
   }
   function positionFloatingSunFromLogo(){
-    const logo=$('homeLink');
+    const logo=document.body.classList.contains('view-ship')?$('shipLogo'):$('homeLink');
     if(!logo||!floatingSun)return;
+    floatingViewport=readSunViewport();
     const rect=logo.getBoundingClientRect();
     floatingSun.style.width=Math.max(64,rect.width)+'px';
     floatingSun.style.height=Math.max(64,rect.height)+'px';
@@ -6257,7 +6297,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     document.body.classList.remove('sun-faded');
     sunFadeTimer=setTimeout(()=>{
       sunFadeTimer=0;
-      if(sunAutoHide&&!sunPinned&&!document.body.classList.contains('iam-studio-open')&&document.body.classList.contains('view-player')&&document.body.classList.contains('hud-hidden')){
+      if(sunAutoHide&&!sunPinned&&floatingPresentation()&&document.body.classList.contains('hud-hidden')){
         document.body.classList.add('sun-faded');
       }
     },Math.max(0,Number(delay)||0));
@@ -6274,20 +6314,51 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(centerTapTimer);centerTapTimer=0;
     clearTimeout(manualHideTimer);manualHideTimer=0;
     sunPinned=false;clearSunFade();stopSunMotion();clearSunReturn();
-    document.body.classList.remove('hud-hidden','sun-faded');
+    floatingViewport=null;
+    if(floatingPresentation())floatingSun?.dispatchEvent(new Event('ge-sun-return'));
+    document.body.classList.remove('hud-hidden','sun-faded','ge-eq-overlay');
     window.GESunTouch?.dismiss();
     syncHiddenSunEffects();
     lastActivity=Date.now();
   }
+  function revealLandscapeOverlay(){
+    pendingSunHelp=false;clearTimeout(centerTapTimer);centerTapTimer=0;
+    clearTimeout(manualHideTimer);manualHideTimer=0;clearSunFade();stopSunMotion(true);clearSunReturn();
+    floatingSun?.dispatchEvent(new Event('ge-sun-viewport-change'));
+    // Reveal the selected controls at the same time as the existing EQ stays
+    // on the floating surface. No reparent, new canvases, or history reset.
+    document.body.classList.add('ge-eq-overlay');
+    document.body.classList.remove('hud-hidden','sun-faded');
+    window.GESunTouch?.dismiss();syncHiddenSunEffects();lastActivity=Date.now();
+  }
   function show(){
-    if(document.body.classList.contains('hud-hidden')&&document.body.classList.contains('view-player')&&!document.body.classList.contains('iam-studio-open'))returnFloatingSun();
+    if(document.body.classList.contains('hud-hidden')&&floatingPresentation())returnFloatingSun();
+    else if(document.body.classList.contains('ge-eq-overlay'))lastActivity=Date.now();
     else revealHUD();
+  }
+  function rotationStarted(){
+    rotationUntil=Date.now()+900;
+    if(!floatingPresentation()){revealHUD();return;}
+    pendingSunHelp=false;clearTimeout(centerTapTimer);centerTapTimer=0;
+    clearTimeout(manualHideTimer);manualHideTimer=0;window.GESunTouch?.dismiss();
+    stopSunMotion(true);clearSunReturn();floatingSun?.dispatchEvent(new Event('ge-sun-viewport-change'));lastActivity=Date.now();
   }
   function resetForView(){
     rotationUntil=Date.now()+900;
+    if(floatingPresentation()){
+      rotationStarted();resizeFloatingSun();
+      // A visible portrait dashboard returns to its normal Sun position.
+      // A hidden dashboard is never revealed by turning the phone.
+      if(!landscape()&&document.body.classList.contains('ge-eq-overlay'))revealHUD();
+      else syncHiddenSunEffects();
+      return;
+    }
     revealHUD();
   }
-  function requestHide(){clearTimeout(manualHideTimer);manualHideTimer=setTimeout(()=>hideNow(true),120);}
+  function requestHide(){
+    window.GEBackgroundOptions?.close();
+    clearTimeout(manualHideTimer);manualHideTimer=setTimeout(()=>hideNow(true),120);
+  }
   function songMenuOpen(){
     return !!(window.GEMusicV5?.state?.().open||
       $('geInlineMusicPanel')?.classList.contains('ge-open')||
@@ -6307,7 +6378,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   function hiddenPlayerContext(){
     const body=document.body;
-    return body.classList.contains('view-player')&&body.classList.contains('hud-hidden')&&!foregroundBlocked();
+    return floatingPresentation()&&body.classList.contains('hud-hidden')&&!foregroundBlocked();
   }
   function canUseHiddenSun(){
     return hiddenPlayerContext()&&!sunReturning&&!document.body.classList.contains('hud-revealing');
@@ -6326,7 +6397,8 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     closeSongMenus(kind);
     // Cancel an in-flight idle Sun journey immediately when a user opens a picker.
     // The automatic timer restarts only after the final menu closes.
-    revealHUD();
+    if(landscape()&&floatingPresentation()){if(document.body.classList.contains('hud-hidden'))revealLandscapeOverlay();}
+    else revealHUD();
     return true;
   }
   function menuClosed(){lastActivity=Date.now();}
@@ -6358,33 +6430,37 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
     body.classList.remove('sun-faded');
     body.classList.add('hud-hidden');syncHiddenSunEffects();
-    const target=sunBox((innerWidth-home.width)/2,(innerHeight-home.height)/2,home.width,home.height);
+    const vp=readSunViewport();floatingViewport=vp;
+    const target=sunBox(vp.left+(vp.width-home.width)/2,vp.top+(vp.height-home.height)/2,home.width,home.height);
     moveSun(target,duration,()=>{lastActivity=Date.now();});
     return {width:home.width,height:home.height};
   }
   function hideNow(offerHelp=false){
     if(Date.now()<rotationUntil||foregroundBlocked()){lastActivity=Date.now();return;}
     if(document.body.classList.contains('hud-hidden'))return;
-    sunPinned=false;
-    if(document.body.classList.contains('view-player')){
-      const rect=normalSun?.getBoundingClientRect();
+    const continuing=document.body.classList.contains('ge-eq-overlay');
+    if(!continuing){
+      sunPinned=false;
+      const logo=document.body.classList.contains('view-ship')?$('shipLogo'):normalSun;
+      const rect=logo?.getBoundingClientRect();
       if(!rect||rect.width<1||rect.height<1||rect.left<0||rect.right>innerWidth+1||rect.top<0||rect.bottom>innerHeight+1){lastActivity=Date.now();return;}
       positionFloatingSunFromLogo();
     }
     document.body.classList.add('hud-hidden');
-    document.body.classList.remove('sun-faded');
+    document.body.classList.remove('sun-faded','ge-eq-overlay');
     syncHiddenSunEffects();
-    if(document.body.classList.contains('view-player'))centerFloatingSun(offerHelp===true);
+    if(!continuing)centerFloatingSun(offerHelp===true&&document.body.classList.contains('view-player'));
+    else if(!sunPinned)scheduleSunFade(SUN_GRACE_MS);
   }
   function pinSun(){
     const body=document.body;
-    if(sunReturning||!body.classList.contains('view-player')||!body.classList.contains('hud-hidden')||body.classList.contains('iam-studio-open'))return;
+    if(sunReturning||!floatingPresentation()||!body.classList.contains('hud-hidden'))return;
     sunPinned=true;clearSunFade();stopSunMotion(true);body.classList.remove('sun-faded');lastActivity=Date.now();
   }
   function sunActivity(){
     if(sunReturning||document.body.classList.contains('iam-studio-open')||sunPinned)return;
     lastActivity=Date.now();
-    if(document.body.classList.contains('view-player')&&document.body.classList.contains('hud-hidden')){
+    if(floatingPresentation()&&document.body.classList.contains('hud-hidden')){
       scheduleSunFade(SUN_GRACE_MS);
     }
   }
@@ -6422,18 +6498,18 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
 
   ['pointerdown','keydown'].forEach(name=>document.querySelector('.wrap')?.addEventListener(name,event=>{if(event.target?.closest?.('#hudCombined'))return;show();},{passive:true}));
   $('shipStage')?.addEventListener('pointerdown',event=>{if(event.target?.closest?.('#shipHideControl'))return;show();},{passive:true});
-  $('hudTap')?.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'&&document.body.classList.contains('view-player'))return;event.preventDefault();returnFloatingSun();});
-  $('hudTap')?.addEventListener('touchend',event=>{if(document.body.classList.contains('view-player'))return;event.preventDefault();returnFloatingSun();},{passive:false});
+  $('hudTap')?.addEventListener('pointerdown',event=>{if(event.pointerType==='touch'&&floatingPresentation())return;event.preventDefault();returnFloatingSun();});
+  $('hudTap')?.addEventListener('touchend',event=>{if(floatingPresentation())return;event.preventDefault();returnFloatingSun();},{passive:false});
 
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pendingSunHelp=false;lastActivity=Date.now();});
   setInterval(()=>{
     if(foregroundBlocked()){pendingSunHelp=false;window.GESunTouch?.dismiss();lastActivity=Date.now();return;}
-    if(document.body.classList.contains('hud-hidden')&&!sunReturning)syncCenterArtwork();
+    if(floatingPresentation()&&!sunReturning)syncCenterArtwork();
     const shouldAutoHide=document.body.classList.contains('view-ship')?shipAutoEnabled:autoEnabled;
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,centerHit,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,sunActivity,pinSun,hiddenPlayerContext,canUseHiddenSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
+  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,centerHit,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,rotationStarted,resizeFloatingSun,sunActivity,pinSun,hiddenPlayerContext,canUseHiddenSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -6613,7 +6689,7 @@ async function registerServiceWorker(){
     body.classList.toggle('view-ship',ship);
     body.classList.toggle('view-player',!ship);
     body.classList.toggle('portrait-player',portrait);
-    if(stage)stage.setAttribute('aria-hidden',String(!ship));
+    if(stage)stage.setAttribute('aria-hidden',String(!ship||body.classList.contains('hud-hidden')));
     if(toggle){toggle.style.removeProperty('display');toggle.textContent=ship?'Player View':'Ship View';}
     if(changed){
       // Rotation is activity, not a continuation of the old idle deadline.
@@ -6624,7 +6700,7 @@ async function registerServiceWorker(){
       syncAll();
     }
     cancelAnimationFrame(viewSettleFrame);
-    viewSettleFrame=requestAnimationFrame(()=>window.GEHUD?.syncEffects());
+    viewSettleFrame=requestAnimationFrame(()=>{window.GEHUD?.resizeFloatingSun();window.GEHUD?.syncEffects();});
   }
   toggle?.addEventListener('click',()=>{
     if(isPortrait())return;
@@ -6632,7 +6708,7 @@ async function registerServiceWorker(){
     try{localStorage.setItem(VIEW_KEY,landscapeMode);}catch(_e){}
     applyMode();
   });
-  window.addEventListener('ge-radio-rotation-start',()=>window.GEHUD?.resetForView());
+  window.addEventListener('ge-radio-rotation-start',()=>window.GEHUD?.rotationStarted());
   window.addEventListener('ge-radio-viewport',applyMode);
   window.addEventListener('pageshow',applyMode);
 
@@ -11175,6 +11251,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     samples=[];inertia();activity();
   }
 
+  // Rotation cancels a stale finger/inertia path in old screen coordinates,
+  // but never resets the current effect artwork, scale or EQ history.
+  sun.addEventListener('ge-sun-viewport-change',function(){
+    stop();clearTrail();dragging=false;pinchDistance=0;vx=vy=0;samples=[];
+  });
   sun.addEventListener('ge-sun-return',function(){
     stop();clearTrail();dragging=false;pinchDistance=0;vx=vy=0;samples=[];x=y=0;scale=1;
   });
@@ -11189,7 +11270,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   sun.addEventListener('pointerup',function(e){
     if(e.pointerType==='touch')return;
     const tapped=dragging&&!moved;
-    end();if(tapped)window.GEHUD?.centerTap();
+    end();if(tapped){if(matchMedia('(orientation: portrait)').matches)window.GEHUD?.centerTap();else window.GEHUD?.returnSun();}
   });
 
   // All hidden Player touch gestures are interpreted once, at final release.
@@ -11312,7 +11393,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     if(g.pinch)return;
     const kind=classifyGesture(g.max,g.last.x-g.origin.x,g.last.y-g.origin.y,g.lastSpread-g.spread,performance.now()-g.start);
     if(kind==='pinch'&&g.onSun)return;
-    if(kind==='return'&&g.onSun){window.GEHUD?.centerTap();return;}
+    if(kind==='return'&&g.onSun){if(matchMedia('(orientation: portrait)').matches)window.GEHUD?.centerTap();else window.GEHUD?.returnSun();return;}
     if(kind==='controls'&&touchPause){if(touchPause.handled(e))touchPause.deferSingle(e,()=>action(kind));return;}
     if(kind!=='none'&&kind!=='pinch')action(kind);
   },{capture:true,passive:false});
@@ -11620,6 +11701,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
     document.body.classList.toggle('ge-bg-options-open',!!open);
     options.setAttribute('aria-expanded',String(!!open));
   };
+  window.GEBackgroundOptions={close:()=>setOpen(false)};
   options.addEventListener('click',()=>{
     setOpen(!document.body.classList.contains('ge-bg-options-open'));
   });
@@ -11633,7 +11715,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="../ge-accessibility.js?v=20261221-data-dock"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261223-ship-controls" data-ge-css="layout">
+<link rel="stylesheet" href="./radio-layout.css?v=20261224-rotation-eq" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261223-ship-controls" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261224-smooth-fades" data-ge-css="sun-lab-transparency">

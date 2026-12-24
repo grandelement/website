@@ -7,7 +7,7 @@ const hud=html.slice(html.indexOf('(function createHUDController(){'),html.index
 const touch=html.match(/<script id="ge-floating-sun-interaction-v2">([\s\S]*?)<\/script>/)[1];
 function harness({touchPoints=5,skip=false}={}){
  const observers=[],timers=new Map(),elements=new Map(),store=new Map();
- let now=0,timerId=0,idle,flight,modal=false;
+ let now=0,timerId=0,idle,flight,modal=false,portrait=true,moves=0;
  const rect={left:20,top:20,width:80,height:80,right:100,bottom:100};
  function node(id){
    const classes=new Set(),attrs=new Map();
@@ -19,13 +19,14 @@ function harness({touchPoints=5,skip=false}={}){
      },getBoundingClientRect:()=>rect,getClientRects:()=>[rect],getAttribute:k=>attrs.get(k),
      setAttribute(k,v){attrs.set(k,v);if(k==='open')this.open=true;},removeAttribute(k){attrs.delete(k);if(k==='open')this.open=false;},
      showModal(){this.open=true;},close(){this.open=false;this.dispatchEvent(new Event('close'));},
-     querySelector:()=>node(id+'-child'),animate(){flight={cancel(){},onfinish:null};return flight;}
+     querySelector:()=>node(id+'-child'),querySelectorAll:()=>[],insertBefore(layer){layer.parentNode=this;moves++;},animate(){flight={cancel(){},onfinish:null};return flight;}
    });
    return el;
  }
  function $(id){return elements.get(id)||null;}
- for(const id of ['hudCombined','hudAutoHide','shipHideControl','shipAutoHide','geFloatingSun','geFloatingSunImg','homeLink','geLogo','hudTap','geGate','geSunTouchControls','geSunTouchHelp','geSunTouchNotice','geSunTouchNoHelp','geSunTouchHelpClose','titleBtn','playBtn'])elements.set(id,node(id));
+ for(const id of ['hudCombined','hudAutoHide','shipHideControl','shipAutoHide','geFloatingSun','geFloatingSunImg','homeLink','geLogo','shipLogo','shipStage','shipSunEffectAnchor','shipSunEffectEnd','sunEQFog','sunEQAura','hudTap','geGate','geSunTouchControls','geSunTouchHelp','geSunTouchNotice','geSunTouchNoHelp','geSunTouchHelpClose','titleBtn','playBtn'])elements.set(id,node(id));
  $('geSunTouchControls').hidden=$('geSunTouchNotice').hidden=true;
+ $('sunEQFog').parentNode=$('sunEQAura').parentNode=$('homeLink');
  const body=node('body');body.classList.add('view-player');
  const doc=Object.assign(new EventTarget(),{body,hidden:false,getElementById:$,querySelector:()=>null,querySelectorAll:()=>modal?[node('modal')]:[]});
  const window=new EventTarget();
@@ -34,7 +35,7 @@ function harness({touchPoints=5,skip=false}={}){
   localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},Date:{now:()=>now},navigator:{maxTouchPoints:touchPoints},
   geSharedAlbumArrivalPending:false,geInlineMusicPanel:null,geInlineMusicActive:false,gePlaylistQuickDismiss(){},requestActiveMusicPause(){},
   MutationObserver:class{constructor(cb){this.cb=cb}observe(target){if(target===body)observers.push(this.cb)}},
-  innerWidth:390,innerHeight:844,matchMedia:()=>({matches:false}),getComputedStyle:e=>({...e.style,visibility:'visible',opacity:'1'}),
+  innerWidth:390,innerHeight:844,matchMedia:q=>({matches:q==='(orientation: portrait)'&&portrait}),getComputedStyle:e=>({...e.style,visibility:'visible',opacity:'1'}),
   setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>timers.delete(id),setInterval:fn=>{idle=fn;},
   requestAnimationFrame:()=>1,cancelAnimationFrame(){},Event,performance:{now:()=>now}};
  vm.runInNewContext(hud,ctx);vm.runInNewContext(touch,ctx);
@@ -46,7 +47,9 @@ function harness({touchPoints=5,skip=false}={}){
  }
  function notify(){for(const cb of observers)cb();}
  return {window,body,doc,$,manual,notify,finish(){flight?.onfinish?.();},idle(ms=16000){now+=ms;idle();},
-  setModal(v){modal=v;},help:$('geSunTouchHelp'),hidden:()=>body.classList.contains('hud-hidden')};
+  setModal(v){modal=v;},
+  rotate(w,h,ship=false){window.GEHUD.rotationStarted();portrait=h>w;ctx.innerWidth=w;ctx.innerHeight=h;window.visualViewport={width:w,height:h,offsetLeft:0,offsetTop:0};body.classList.remove('view-player','view-ship');body.classList.add(ship?'view-ship':'view-player');window.GEHUD.resetForView();notify();},
+  moves:()=>moves,help:$('geSunTouchHelp'),hidden:()=>body.classList.contains('hud-hidden')};
 }
 
 let h=harness();
@@ -77,6 +80,35 @@ h=harness();h.manual();h.window.GEHUD.claimGate();h.finish();assert.equal(h.help
 h=harness({skip:true});h.manual();h.finish();assert.equal(h.help.open,false,'saved dismissal remains honored');
 h=harness({touchPoints:0});h.manual();h.finish();assert.equal(h.help.open,false,'desktop never receives touch instructions');
 
+// Rotate both ways without recreating or reparenting either live renderer.
+h=harness();h.manual();h.finish();const floating=h.$('geFloatingSun'),fog=h.$('sunEQFog'),aura=h.$('sunEQAura');
+const initialMoves=h.moves();assert.equal(fog.parentNode,floating);assert.equal(aura.parentNode,floating);
+floating.dataset.scale='1.7';
+h.rotate(844,390,true);
+assert.ok(h.hidden(),'landscape Ship must remain in screensaver');
+assert.equal(h.help.open,false,'rotation cancels pending instructions');
+assert.equal(h.moves(),initialMoves,'no renderer moves on portrait-to-ship');
+assert.equal(floating.dataset.scale,'1.7','pinch scale persists');
+assert.equal(+floating.dataset.baseLeft+ +floating.dataset.baseWidth/2,422);
+assert.equal(+floating.dataset.baseTop+ +floating.dataset.baseHeight/2,195);
+h.window.GEHUD.returnSun();h.notify();
+assert.equal(h.hidden(),false);assert.ok(h.body.classList.contains('ge-eq-overlay'));
+assert.equal(h.moves(),initialMoves,'reveal cockpit over the same live effects');
+h.rotate(844,390,false);assert.ok(h.body.classList.contains('ge-eq-overlay'));
+assert.equal(h.moves(),initialMoves,'switch landscape view without moving effects');
+h.idle();assert.ok(h.hidden(),'auto-hide still works from overlay');
+assert.equal(h.moves(),initialMoves);
+h.rotate(390,844);
+assert.ok(h.hidden(),'rotation back to portrait must not reveal HUD');
+assert.equal(h.moves(),initialMoves);
+assert.equal(fog.parentNode,floating);assert.equal(aura.parentNode,floating);
+assert.equal(+floating.dataset.baseLeft+ +floating.dataset.baseWidth/2,195);
+assert.equal(+floating.dataset.baseTop+ +floating.dataset.baseHeight/2,422);
+const layout=readFileSync('radio/radio-layout.css','utf8'),base=readFileSync('radio/radio-base.css','utf8');
+assert.match(base,/body\.ge-eq-overlay #geFloatingSun\{display:block;opacity:1;z-index:2;pointer-events:none\}/);
+assert.match(base,/body\.view-ship\.hud-hidden #shipStage\{opacity:0!important;visibility:hidden!important/);
+assert.match(base,/body\.view-ship\.ge-eq-overlay #geRadioBackdrop\{[^}]*clip-path:var\(--ge-ship-window-mask\)/);
+assert.match(layout,/Compact landscape:[\s\S]*?@media \(orientation:landscape\) and \(max-height:650px\) and \(max-width:1099px\)\{[\s\S]*?height:var\(--ge-radio-visible-h,100dvh\)!important;min-height:0!important;overflow:hidden!important/);
 assert.match(touch,/if\(name==='help'\)\{showHelp\(\);return;\}/,'explicit help remains wired');
 assert.match(readFileSync('radio/sw.js','utf8'),/const VERSION='\d{4}\.\d{2}\.\d{2}-radio-[\w-]+'/);
 console.log('PASS: idle vs intentional hide, overlay cancellation, screen and tab transitions, preserved gesture help and saved preference.');
