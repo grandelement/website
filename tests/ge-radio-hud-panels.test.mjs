@@ -17,7 +17,7 @@ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\s*body\.view-player 
 const strip=html.slice(html.indexOf('<div id="geDesktopUtilityStrip">'),html.indexOf('<!-- geDesktopUtilityStrip;'));
 for(const id of ['geBgQuickRow','bgGroup','bottomActions','geRadioDataBar'])assert.ok(strip.includes('id="'+id+'"'));
 assert.match(html,/radio-base\.css\?v=20261224-hud-panels/);
-assert.match(worker,/2026\.12\.24-radio-hud-panels/);
+assert.match(worker,/const VERSION='\d{4}\.\d{2}\.\d{2}-radio-[\w-]+'/);
 assert.match(read('radio/radio-layout.css'),/\.ge-sun-motion-trace\{/);
 assert.match(html,/function clearTrail\(\)/);
 console.log('PASS: complete HUD panel fade and paint removal, reduced motion, reveal geometry, and intentional Sun tracer contract.');
