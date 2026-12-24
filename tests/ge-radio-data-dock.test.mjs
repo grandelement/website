@@ -24,15 +24,15 @@ assert.match(index,/if\(wasPlaying&&window\.GEOffline\?\.isActive\?\.\(\)\)/);
 assert.match(worker,/const MEDIA_CACHE='ge-radio-media-v4'/);
 assert.match(worker,/\.\/ge-radio-data\.js/);
 
-function harness(type,{online=true,manual=false,consent=null}={}){
+function harness(type,{online=true,manual=false,consent=null,hasAPI=true,hasSaved=false}={}){
  const window=new EventTarget(),connection=Object.assign(new EventTarget(),{type,effectiveType:'4g'});
- const data=new Map(),elements=new Map(),posts=[],signals=[];
+ const data=new Map(),elements=new Map(),posts=[],signals=[];let offlineOpened=0;
  const el=id=>{if(!elements.has(id)){const e=Object.assign(new EventTarget(),{id,dataset:{},open:false,hidden:false,textContent:'',paused:true,
    setAttribute(){},removeAttribute(){},showModal(){this.open=true},close(){this.open=false}});elements.set(id,e)}return elements.get(id)};
- if(consent)data.set('GE_RADIO_DATA_CONSENT_V1:'+type,consent);
- window.GEForcedOffline=()=>manual;
+ if(consent)data.set('GE_RADIO_DATA_CONSENT_V1:'+(['wifi','ethernet','cellular'].includes(type)?type:'unknown'),consent);
+ window.GEForcedOffline=()=>manual;window.GEOffline={isActive:()=>hasSaved};window.GEMusicV5={openOffline:()=>offlineOpened++};
  const serviceWorker=Object.assign(new EventTarget(),{controller:{postMessage:v=>posts.push(v)}});
- const navigator={onLine:online,connection,serviceWorker};
+ const navigator={onLine:online,serviceWorker};if(hasAPI)navigator.connection=connection;
  const document=Object.assign(new EventTarget(),{readyState:'loading',hidden:false,getElementById:el});
  window.addEventListener('ge-radio-data-policy',e=>signals.push(e.detail));
  let clock=0,tick,observer;
@@ -43,7 +43,7 @@ function harness(type,{online=true,manual=false,consent=null}={}){
  vm.runInNewContext(policy,sandbox);
  document.dispatchEvent(new Event('DOMContentLoaded'));
  const p=window.GERadioData;
- return {p,el,signals,posts,navigator,connection,window,
+ return {p,el,signals,posts,navigator,connection,window,document,offlineOpened:()=>offlineOpened,
    switchTo:t=>{connection.type=t;connection.dispatchEvent(new Event('change'))},
    click:id=>el(id).dispatchEvent(new Event('click')),
    sample:n=>{observer({getEntries:()=>[{name:'resource',transferSize:n}]});clock+=1000;tick()}};
@@ -58,15 +58,68 @@ wifi.click('geRadioNetworkAllow');assert.equal(wifi.p.blocked(),false);assert.eq
 wifi.switchTo('wifi');wifi.switchTo('cellular');assert.equal(wifi.p.blocked(),true,'consent may not survive a reported handoff');
 wifi.click('geRadioNetworkSaved');assert.equal(wifi.p.blocked(),true);
 wifi.switchTo('wifi');assert.equal(wifi.p.blocked(),false,'temporary saved choice releases on Wi-Fi return');
-const unknown=harness(undefined);
-assert.equal(unknown.p.snapshot().kind,'unknown');assert.equal(unknown.p.blocked(),true,'4g speed is not proof of cellular or Wi-Fi');
-assert.match(unknown.el('geRadioNetworkMessage').textContent,/cannot tell Wi-Fi from cellular/);
-unknown.p.open({radio:true});unknown.click('geRadioNetworkAllow');assert.equal(unknown.signals.at(-1).radioRequested,true);
-assert.equal(unknown.p.blocked(),false);
+// Safari/iOS has no connection API. Browsers with an API may only report
+// speeds, which provide no evidence of connection type. Both stay online.
+for(const options of [{hasAPI:false},{hasAPI:true}]){
+ const unknown=harness(undefined,options);
+ assert.equal(unknown.p.snapshot().kind,'unknown');
+ assert.equal(unknown.p.blocked(),false,'unknown online connection must not require consent');
+ assert.equal(unknown.el('geRadioNetworkDialog').open,false,'no unsolicited Safari prompt');
+ assert.equal(unknown.posts.at(-1).blocked,false,'worker must not block ordinary Safari traffic');
+ assert.equal(unknown.el('geRadioDataBar').dataset.network,'unknown');
+ assert.match(unknown.el('geRadioNetworkBtn').textContent,/^Online ·/);
+ assert.match(unknown.el('geRadioNetworkBtn').title,/not identifiable/);
+ unknown.window.dispatchEvent(new Event('pageshow'));
+ unknown.document.dispatchEvent(new Event('visibilitychange'));
+ assert.equal(unknown.el('geRadioNetworkDialog').open,false,'reopening the tab must not create a warning');
+ unknown.click('geRadioNetworkBtn');
+ assert.equal(unknown.el('geRadioNetworkDialog').open,true,'explicit data options remain available');
+ assert.match(unknown.el('geRadioNetworkMessage').textContent,/cannot tell Wi-Fi from cellular.*may use your mobile data/);
+ assert.equal(unknown.el('geRadioNetworkAllow').textContent,'CONTINUE ONLINE');
+ unknown.el('geRadioNetworkDialog').dispatchEvent(new Event('cancel',{cancelable:true}));
+ assert.equal(unknown.p.blocked(),false,'dismissing options cannot silently choose saved-only');
+ assert.equal(unknown.el('geRadioNetworkDialog').open,false);
+ unknown.click('geRadioNetworkBtn');unknown.click('geRadioNetworkSaved');
+ assert.equal(unknown.p.blocked(),true,'explicit saved choice is respected');
+ assert.equal(unknown.posts.at(-1).blocked,true);
+ assert.equal(unknown.offlineOpened(),1,'one authoritative music workspace');
+ assert.equal(unknown.el('geRadioDataBar').dataset.network,'saved');
+ unknown.p.open({radio:true});unknown.click('geRadioNetworkAllow');
+ assert.equal(unknown.signals.at(-1).radioRequested,true);
+ assert.equal(unknown.p.blocked(),false);
+ unknown.navigator.onLine=false;unknown.window.dispatchEvent(new Event('offline'));
+ assert.equal(unknown.p.blocked(),true);
+ assert.equal(unknown.el('geRadioNetworkDialog').open,false,'disconnection hands off to saved music without modal');
+ assert.equal(unknown.signals.at(-1).kind,'disconnected');assert.equal(unknown.signals.at(-1).blocked,true);
+ unknown.navigator.onLine=true;unknown.window.dispatchEvent(new Event('online'));
+ assert.equal(unknown.p.blocked(),false);
+ assert.equal(unknown.el('geRadioNetworkDialog').open,false,'return to unknown online must not prompt');
+}
+const priorSaved=harness(undefined,{hasAPI:false,consent:'saved'});
+assert.equal(priorSaved.p.blocked(),true,'preserve any previously stored saved-only choice');
+assert.equal(priorSaved.el('geRadioNetworkDialog').open,false);
+assert.equal(priorSaved.el('geRadioDataBar').dataset.network,'saved');
+const handoff=harness('wifi',{hasSaved:true});
+handoff.switchTo('unknown');assert.equal(handoff.p.blocked(),false);assert.equal(handoff.el('geRadioNetworkDialog').open,false);
+handoff.switchTo('cellular');assert.equal(handoff.p.blocked(),true);assert.equal(handoff.el('geRadioNetworkDialog').open,true);
+assert.match(handoff.el('geRadioNetworkMessage').textContent,/Cellular data detected.*Saved music is preferred/);
+assert.equal(handoff.el('geRadioNetworkAllow').textContent,'ALLOW DATA');
+handoff.el('geRadioNetworkDialog').dispatchEvent(new Event('cancel',{cancelable:true}));
+assert.equal(handoff.p.blocked(),true,'dismissing confirmed cellular warning never grants data access');
+handoff.switchTo('cellular');assert.equal(handoff.el('geRadioNetworkDialog').open,false,'unchanged cellular report must not repeatedly reopen dialog');
+handoff.switchTo('wifi');assert.equal(handoff.p.blocked(),false);
+const cellular=harness('cellular');assert.equal(cellular.p.blocked(),true);assert.equal(cellular.el('geRadioNetworkDialog').open,true);
+const allowedCell=harness('cellular',{consent:'allow'});assert.equal(allowedCell.p.blocked(),false);assert.equal(allowedCell.el('geRadioNetworkDialog').open,false);
 const manual=harness('wifi',{manual:true});assert.equal(manual.p.blocked(),true);
-manual.switchTo('cellular');manual.switchTo('wifi');assert.equal(manual.p.blocked(),true,'manual mode must not be overridden');
+manual.switchTo('cellular');manual.switchTo('unknown');manual.switchTo('wifi');assert.equal(manual.p.blocked(),true,'manual mode must not be overridden');
+assert.equal(manual.el('geRadioNetworkDialog').open,false);
+const manualSafari=harness(undefined,{manual:true,hasAPI:false});assert.equal(manualSafari.p.blocked(),true);assert.equal(manualSafari.el('geRadioNetworkDialog').open,false);
 const offline=harness('wifi',{online:false});assert.equal(offline.p.blocked(),true);assert.equal(offline.p.snapshot().kind,'disconnected');
 offline.navigator.onLine=true;offline.window.dispatchEvent(new Event('online'));assert.equal(offline.p.blocked(),false);
+assert.doesNotMatch(css,/#geRadioDataBar\[data-network="cellular"\],#geRadioDataBar\[data-network="unknown"\]/,'unknown connection cannot use cellular warning color');
+assert.match(index,/ge-radio-data\.js\?v=20261224-network-choice/);
+assert.match(index,/radio-layout\.css\?v=20261224-network-choice/);
+assert.match(worker,/2026\.12\.24-radio-network-choice/);
 
 // Test actual worker entry-point: a protected tab cannot fetch an
 // uncached recording or another-origin request, but another tab is unaffected.

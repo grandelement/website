@@ -59,5 +59,5 @@ assert.match(music,/musicWindow\.inert=albumUniverseActive/);assert.match(music,
 assert.match(html,/\[role="dialog"\]\[aria-modal="true"\]:not\(\[hidden\]\):not\(\[inert\]\)/,'closed persistent preview is not a foreground modal');
 assert.match(html,/radio-base\.css\?v=20261224-rotation-eq/);assert.match(html,/radio-components\.css\?v=20261224-rotation-eq/);assert.match(html,/ge-music-v5\.js\?v=20261224-smooth-fades/);
 assert.match(html,/sun-lab-transparency\.css\?v=20261224-smooth-fades/);
-assert.match(read('radio/sw.js'),/2026\.12\.24-radio-rotation-eq/);
+assert.match(read('radio/sw.js'),/2026\.12\.24-radio-network-choice/);
 console.log('PASS: preloaded overlap, latest-request coalescing, no-image and failure handling, cleanup, reduced motion and shared dialog state transitions.');
