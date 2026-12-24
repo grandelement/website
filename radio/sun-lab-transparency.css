@@ -9,8 +9,7 @@
 }
 /* Only the sun artwork fades; audio-reactive rays/fog remain independently visible. */
 html.ge-radio-ui body #geLogo,
-html.ge-radio-ui body #shipLogo,
-html.ge-radio-ui body #geFloatingSunImg{
+html.ge-radio-ui body #shipLogo{
  opacity:var(--ge-sun-art-opacity,1)!important;
 }
 
@@ -123,7 +122,7 @@ html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][cla
 
 /* The hidden-HUD Sun contains the same live EQ nodes as the normal Sun. */
 #geFloatingSun{isolation:isolate;overflow:visible}
-#geFloatingSun #geFloatingSunImg{position:relative;z-index:4;box-shadow:none}
+#geFloatingSun > img{position:absolute;z-index:4;box-shadow:none}
 
 /* Final public control palette: same blue glass for every utility icon,
    with status outlines only. No merchandise drop shadow. */

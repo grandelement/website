@@ -56,7 +56,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261224-hud-panels" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261224-smooth-fades" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -147,7 +147,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261223-ship-controls">
-<link rel="stylesheet" href="./radio-components.css?v=20261223-ship-controls" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261224-smooth-fades" data-ge-css="components">
 
 
 
@@ -5964,9 +5964,10 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   try{sunAutoHide=localStorage.getItem(SUN_HIDE_KEY)==='1';}catch(_e){}
   const floatingSun=$('geFloatingSun');
   const floatingSunImg=$('geFloatingSunImg');
-  // One painted artwork, one requested mode, and a revision-guarded fade.
-  // No second image can ever cover the current artwork.
+  // One authoritative artwork, with one temporary outgoing image during a
+  // crossfade. New requests coalesce to the latest mode; no stacked trails.
   let centerArtworkMode='album',centerArtworkPending='',centerArtworkSettled='',centerArtworkRevision=0,centerTapTimer=0,centerFadeTimer=0;
+  let centerArtworkOutgoing=null,centerArtworkTransitioning=false;
   function currentAlbumCover(){
     const routing=window.GEMusicRouting;
     if(!routing)return '';
@@ -5992,45 +5993,83 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   const centerModes=['album','sun','body','comet','effects'];
   function centerOriginScale(){
     if(!document.body.classList.contains('hud-hidden')||!document.body.classList.contains('view-player'))return 1;
-    if(centerArtworkMode==='effects'||centerArtworkMode==='body'||centerArtworkMode==='comet'||floatingSunImg.dataset.current!=='true')return 0;
+    // Keep the radial origin tied to painted circular artwork during an overlap,
+    // not to a requested icon that has not appeared yet.
+    const round=img=>img&&!img.hidden&&['album','sun'].includes(img.dataset.artMode)&&
+      (img.dataset.current==='true'||centerArtworkTransitioning);
+    if(!round(floatingSunImg)&&!round(centerArtworkOutgoing))return 0;
     return Math.max(0,Number(floatingSun.dataset.scale??1));
   }
   function cycleCenterMode(){
     centerArtworkMode=centerModes[(centerModes.indexOf(centerArtworkMode)+1)%centerModes.length];
     syncCenterArtwork();return ({sun:'Blue Sun',album:'Album artwork',body:'GE body / ship',comet:'Soul comet',effects:'No image / Pure EQ'})[centerArtworkMode];
   }
+  function clearCenterArtworkFade(){
+    centerArtworkRevision++;clearTimeout(centerFadeTimer);centerFadeTimer=0;
+    centerArtworkOutgoing?.remove();centerArtworkOutgoing=null;centerArtworkTransitioning=false;
+    centerArtworkPending='';centerArtworkSettled='';
+    delete floatingSunImg.dataset.preparing;
+    floatingSunImg.dataset.current=String(!floatingSunImg.hidden&&!!floatingSunImg.getAttribute('src'));
+  }
   function syncCenterArtwork(){
     const mode=centerArtworkMode,blue=sunArt?.getAttribute('src')||sunArt?.src||'';
     const target=mode==='effects'?'':mode==='album'?currentAlbumCover():mode==='sun'?blue:centerCutouts[mode];
     const img=floatingSunImg,url=target?new URL(target,location.href).href:'',key=mode+'|'+url;
     floatingSun.dataset.centerMode=mode;
-    if(centerArtworkPending===key||(!centerArtworkPending&&centerArtworkSettled===key))return;
+    // Finish one overlap before switching to the latest requested icon.
+    if(centerArtworkTransitioning||centerArtworkPending===key||(!centerArtworkPending&&centerArtworkSettled===key))return;
     const revision=++centerArtworkRevision;
-    clearTimeout(centerFadeTimer);centerFadeTimer=0;centerArtworkPending=key;
-    const finish=()=>{centerArtworkPending='';centerArtworkSettled=key;};
-    const show=()=>{
+    centerArtworkPending=key;
+    const finish=()=>{
       if(revision!==centerArtworkRevision)return;
-      centerFadeTimer=0;
-      if(!url){img.hidden=true;img.removeAttribute('src');delete img.dataset.artMode;finish();return;}
-      img.dataset.artMode=mode;img.src=url;img.hidden=false;
+      clearTimeout(centerFadeTimer);centerFadeTimer=0;
+      centerArtworkOutgoing?.remove();centerArtworkOutgoing=null;
+      if(!url){img.hidden=true;img.removeAttribute('src');delete img.dataset.artMode;}
+      delete img.dataset.preparing;
+      centerArtworkTransitioning=false;centerArtworkPending='';centerArtworkSettled=key;
+      syncCenterArtwork();
+    };
+    const begin=()=>{
+      if(revision!==centerArtworkRevision)return;
+      const painted=!img.hidden&&img.dataset.current==='true'&&!!img.getAttribute('src');
+      const immediate=matchMedia('(prefers-reduced-motion: reduce)').matches||document.hidden;
+      if(!url&&!painted){finish();return;}
+      if(immediate){
+        if(url){img.dataset.artMode=mode;img.src=url;img.hidden=false;img.dataset.current='true';}
+        else img.dataset.current='false';
+        finish();return;
+      }
+      centerArtworkTransitioning=true;
+      const duration=parseFloat(getComputedStyle(floatingSun).getPropertyValue('--ge-icon-fade'))||650;
+      if(url){
+        if(painted){
+          const outgoing=img.cloneNode(false);
+          outgoing.removeAttribute('id');outgoing.setAttribute('aria-hidden','true');
+          outgoing.dataset.current='true';centerArtworkOutgoing=outgoing;
+          floatingSun.insertBefore(outgoing,img);
+        }
+        img.dataset.preparing='true';img.dataset.current='false';
+        img.dataset.artMode=mode;img.src=url;img.hidden=false;
+      }
+      // Establish the new transparent frame before starting both fades.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(revision!==centerArtworkRevision)return;
-        img.dataset.current='true';finish();
+        delete img.dataset.preparing;
+        img.dataset.current=String(!!url);
+        if(centerArtworkOutgoing)centerArtworkOutgoing.dataset.current='false';
+        centerFadeTimer=setTimeout(finish,duration+60);
       }));
     };
-    const fade=()=>{
-      if(revision!==centerArtworkRevision)return;
-      const painted=!img.hidden&&Number(getComputedStyle(img).opacity)>.01;
-      img.dataset.current='false';
-      if(painted&&!matchMedia('(prefers-reduced-motion: reduce)').matches)centerFadeTimer=setTimeout(show,520);
-      else show();
-    };
-    if(!url){fade();return;}
+    if(!url){begin();return;}
     const preload=new Image();
-    preload.onload=fade;
-    preload.onerror=()=>{if(revision===centerArtworkRevision){img.dataset.current='false';img.hidden=true;img.removeAttribute('src');delete img.dataset.artMode;centerArtworkPending='';centerArtworkSettled='';}};
+    preload.onload=begin;
+    preload.onerror=()=>{
+      // Keep the last healthy icon if a new asset is unavailable.
+      if(revision!==centerArtworkRevision)return;
+      centerArtworkPending='';centerArtworkSettled=key;
+    };
     preload.src=url;
-    if(preload.complete&&preload.naturalWidth){preload.onload=null;fade();}
+    if(preload.complete&&preload.naturalWidth){preload.onload=null;begin();}
   }
   function centerHit(px,py){
     const r=floatingSun.getBoundingClientRect();
@@ -6230,6 +6269,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     sunAutoButton?.setAttribute('aria-pressed',String(sunAutoHide));
   }
   function revealHUD(){
+    clearCenterArtworkFade();
     pendingSunHelp=false;
     clearTimeout(centerTapTimer);centerTapTimer=0;
     clearTimeout(manualHideTimer);manualHideTimer=0;
@@ -6262,7 +6302,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(document.hidden||geSharedAlbumArrivalPending||window.GEArrivalScene?.active()||
       ['iam-studio-open','ge-eq-open','ge-bg-options-open','arrival-mode'].some(name=>body.classList.contains(name))||
       songMenuOpen()||gateOpen())return true;
-    return [...document.querySelectorAll('dialog[open]:not(#geSunTouchHelp),[role="dialog"][aria-modal="true"]:not([hidden]):not([aria-hidden="true"]):not(#geSunTouchHelp)')]
+    return [...document.querySelectorAll('dialog[open]:not(#geSunTouchHelp),[role="dialog"][aria-modal="true"]:not([hidden]):not([inert]):not([aria-hidden="true"]):not(#geSunTouchHelp)')]
       .some(el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden');
   }
   function hiddenPlayerContext(){
@@ -6311,7 +6351,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     clearTimeout(manualHideTimer);manualHideTimer=0;
     clearSunFade();stopSunMotion();clearSunReturn();closeSongMenus();
     sunPinned=true;centerArtworkMode='album';floatingSun.dataset.centerMode='album';
-    centerArtworkRevision++;centerArtworkPending='';clearTimeout(centerFadeTimer);centerFadeTimer=0;
+    clearCenterArtworkFade();
     centerArtworkSettled='album|'+new URL(cover,location.href).href;floatingSunImg.hidden=false;floatingSunImg.src=cover;floatingSunImg.dataset.artMode='album';floatingSunImg.dataset.current='true';
     setSunBox(sunBox(rect.left,rect.top,rect.width,rect.height));
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';floatingSun.style.setProperty('--ge-center-art-scale','1');
@@ -11027,7 +11067,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261217-offline-v72"></script>
-<script defer src="./ge-music-v5.js?v=20261221-data-dock"></script>
+<script defer src="./ge-music-v5.js?v=20261224-smooth-fades"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -11596,7 +11636,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <link rel="stylesheet" href="./radio-layout.css?v=20261223-ship-controls" data-ge-css="layout">
 <link rel="stylesheet" href="./ship-control-repair.css?v=20261223-ship-controls" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
-<link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">
+<link rel="stylesheet" href="./sun-lab-transparency.css?v=20261224-smooth-fades" data-ge-css="sun-lab-transparency">
 
 <!-- Portrait sizing now lives only in radio-layout.css; retired player-mobile-fit.css overrides. -->
 

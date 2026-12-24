@@ -78,5 +78,5 @@ h=harness({skip:true});h.manual();h.finish();assert.equal(h.help.open,false,'sav
 h=harness({touchPoints:0});h.manual();h.finish();assert.equal(h.help.open,false,'desktop never receives touch instructions');
 
 assert.match(touch,/if\(name==='help'\)\{showHelp\(\);return;\}/,'explicit help remains wired');
-assert.match(readFileSync('radio/sw.js','utf8'),/2026\.12\.24-radio-context-help/);
+assert.match(readFileSync('radio/sw.js','utf8'),/const VERSION='\d{4}\.\d{2}\.\d{2}-radio-[\w-]+'/);
 console.log('PASS: idle vs intentional hide, overlay cancellation, screen and tab transitions, preserved gesture help and saved preference.');

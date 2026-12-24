@@ -83,9 +83,9 @@ html.ge-radio-ui body.view-player:not(.iam-studio-open) footer{font-size:clamp(1
  width:min(940px,96vw);height:min(88dvh,920px);max-height:calc(100dvh - 20px);
  display:flex;flex-direction:column;overflow:hidden;min-height:0;
  background:#05182c;color:#eafaff;border:1px solid #62bce9;border-radius:15px;
- box-shadow:0 16px 70px #000b;opacity:0;pointer-events:none}
+ box-shadow:0 16px 70px #000b;pointer-events:none}
 #geInlineMusicBackdrop.ge-open{display:block}
-#geInlineMusicPanel.ge-open{opacity:1;pointer-events:auto}
+#geInlineMusicPanel.ge-open{pointer-events:auto}
 #geInlineMusicPanel .geMusicModalHead{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
  gap:12px;padding:9px 12px;background:#0b2840;border-bottom:1px solid #326589}
 #geInlineMusicPanel .geMusicModalHead strong{font:850 15px system-ui,sans-serif;letter-spacing:.07em}
@@ -2208,3 +2208,51 @@ html.ge-radio-ui body #sunLabPanel.show #sunLabControlPages button{min-height:32
 html.ge-radio-ui body #sunLabPanel.show #sunLabControlPages button[aria-pressed="true"]{background:#174967;border-color:#63dfff}
 html.ge-radio-ui body #sunLabPanel.show #sunLabGrid > .ge-sun-page-hidden{display:none!important}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #spectrumMeter{display:none!important}
+
+/* Shared Radio panel fade. Keep native and existing custom open states authoritative.
+   Discrete display/overlay transitions preserve paint only for the exit duration;
+   closed custom panels immediately stop accepting touches. */
+:root{--ge-dialog-fade:320ms;--ge-dialog-ease:cubic-bezier(.25,.7,.35,1)}
+:is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog,#geSunTouchControls,#geSunTouchNotice,#sunLabPanel,#geQuickSongPanel,#geQuickSongBackdrop,#gePlaylistQuickSongs,#geInlineMusicPanel,#geInlineMusicBackdrop,#geRadioContactPanel,#geOnAirIntro,#geHeadphoneNotice,#geGateAccessForm,#arrivalReplyPrompt,#geMusicV5Host){
+ opacity:0;
+ transition:opacity var(--ge-dialog-fade) var(--ge-dialog-ease);
+ transition:opacity var(--ge-dialog-fade) var(--ge-dialog-ease),display var(--ge-dialog-fade) allow-discrete,overlay var(--ge-dialog-fade) allow-discrete;
+}
+:is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open],
+:is(#geSunTouchControls,#geSunTouchNotice,#geQuickSongPanel,#geQuickSongBackdrop,#gePlaylistQuickSongs,#geHeadphoneNotice):not([hidden]),
+:is(#sunLabPanel,#geGateAccessForm).show,
+:is(#geInlineMusicPanel,#geInlineMusicBackdrop).ge-open,
+:is(#geRadioContactPanel,#geOnAirIntro,#arrivalReplyPrompt).open,
+body.ge-music-v5-open #geMusicV5Host{opacity:1}
+:is(#geSunTouchControls,#geQuickSongPanel,#geQuickSongBackdrop,#gePlaylistQuickSongs,#geHeadphoneNotice)[hidden],
+:is(#sunLabPanel,#geGateAccessForm):not(.show),
+:is(#geInlineMusicPanel,#geInlineMusicBackdrop):not(.ge-open),
+:is(#geRadioContactPanel,#geOnAirIntro,#arrivalReplyPrompt):not(.open),
+body:not(.ge-music-v5-open) #geMusicV5Host{pointer-events:none}
+:is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)::backdrop{
+ opacity:0;
+ transition:opacity var(--ge-dialog-fade) var(--ge-dialog-ease);
+ transition:opacity var(--ge-dialog-fade) var(--ge-dialog-ease),display var(--ge-dialog-fade) allow-discrete,overlay var(--ge-dialog-fade) allow-discrete;
+}
+:is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open]::backdrop{opacity:1}
+@starting-style{
+ :is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open],
+ :is(#geSunTouchControls,#geSunTouchNotice,#geQuickSongPanel,#geQuickSongBackdrop,#gePlaylistQuickSongs,#geHeadphoneNotice):not([hidden]),
+ :is(#sunLabPanel,#geGateAccessForm).show,
+ :is(#geInlineMusicPanel,#geInlineMusicBackdrop).ge-open,
+ :is(#geRadioContactPanel,#geOnAirIntro,#arrivalReplyPrompt).open,
+ body.ge-music-v5-open #geMusicV5Host,
+ :is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open]::backdrop{opacity:0}
+}
+/* Older engines that cannot retain display during exit still get a soft entry. */
+@supports not (transition-behavior:allow-discrete){
+ @keyframes geDialogEnter{from{opacity:0}to{opacity:1}}
+ :is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open],
+ :is(#geSunTouchControls,#geSunTouchNotice,#geQuickSongPanel,#geQuickSongBackdrop,#gePlaylistQuickSongs,#geHeadphoneNotice):not([hidden]),
+ :is(#sunLabPanel,#geGateAccessForm).show,
+ :is(#geInlineMusicPanel,#geInlineMusicBackdrop).ge-open,
+ :is(#geRadioContactPanel,#geOnAirIntro,#arrivalReplyPrompt).open,
+ body.ge-music-v5-open #geMusicV5Host,
+ :is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open]::backdrop{animation:geDialogEnter var(--ge-dialog-fade) var(--ge-dialog-ease) both}
+}
+@media(prefers-reduced-motion:reduce){:root{--ge-dialog-fade:0ms}}

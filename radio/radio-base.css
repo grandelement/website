@@ -1056,6 +1056,7 @@ body.view-player.portrait-player #liveStatus.show{
   body.view-player.portrait-player header{transform:none!important}
 }
 #geFloatingSun{
+  --ge-icon-fade:650ms;
   position:fixed;z-index:31010;display:none;left:0;top:0;width:180px;height:180px;
   border-radius:50%;pointer-events:none;touch-action:none;-webkit-user-select:none;user-select:none;
   transform:translate3d(0,0,0) scale(1);transform-origin:center center;
@@ -1064,9 +1065,10 @@ body.view-player.portrait-player #liveStatus.show{
 #geFloatingSun img{
   position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:50%;object-fit:cover;pointer-events:none;
   box-shadow:0 0 18px rgba(63,190,255,.38),0 0 42px rgba(0,128,255,.18);
-  transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity 500ms ease-in-out
+  transform:scale(var(--ge-center-art-scale,1));opacity:0;transition:opacity var(--ge-icon-fade) ease-in-out
 }
-#geFloatingSun img[data-current="true"]{opacity:1}
+#geFloatingSun img[data-current="true"]{opacity:var(--ge-sun-art-opacity,1)}
+#geFloatingSun img[data-preparing="true"]{opacity:0;transition:none}
 #geFloatingSun img[hidden]{display:none}
 #geFloatingSun img:is([data-art-mode=body],[data-art-mode=comet]){object-fit:contain;border-radius:0;box-shadow:none}
 @media (prefers-reduced-motion:reduce){#geFloatingSun img{transition:none}}
@@ -2540,10 +2542,6 @@ body.view-player:not(.iam-studio-open) #bottomActions > button{
 
 /* Hidden Player touch controls; use existing Sun and player controllers. */
 #geSunTouchControls[hidden],#geSunTouchNotice[hidden]{display:none}
-@keyframes geSunControlReveal{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-#geSunTouchControls:not([hidden]) .ge-sun-touch-buttons:not(.ge-sun-touch-secondary){animation:geSunControlReveal .18s ease-out both}
-#geSunTouchControls:not([hidden]) :is(.ge-sun-touch-secondary,#geSunTouchTrack){animation:geSunControlReveal .3s .22s ease-out both}
-@media(prefers-reduced-motion:reduce){#geSunTouchControls:not([hidden]) :is(.ge-sun-touch-buttons,#geSunTouchTrack){animation:none}}
 #geSunTouchControls{position:fixed;z-index:32001;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(94vw,390px);max-height:calc(100dvh - 24px);overflow:auto;text-align:center;color:white;padding:10px;border-radius:18px;background:rgba(0,9,24,.84);box-sizing:border-box}
 #geSunTouchTrack{font-size:16px;overflow-wrap:normal;margin-bottom:8px}
 .ge-sun-touch-buttons{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}

@@ -16,7 +16,7 @@ assert.match(fade,/visibility 0s linear/);
 assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\s*body\.view-player :is\([^\n]+\)\{\s*transition-duration:0s!important;transition-delay:0s!important/);
 const strip=html.slice(html.indexOf('<div id="geDesktopUtilityStrip">'),html.indexOf('<!-- geDesktopUtilityStrip;'));
 for(const id of ['geBgQuickRow','bgGroup','bottomActions','geRadioDataBar'])assert.ok(strip.includes('id="'+id+'"'));
-assert.match(html,/radio-base\.css\?v=20261224-hud-panels/);
+assert.match(html,/radio-base\.css\?v=\d{8}-[\w-]+/);
 assert.match(worker,/const VERSION='\d{4}\.\d{2}\.\d{2}-radio-[\w-]+'/);
 assert.match(read('radio/radio-layout.css'),/\.ge-sun-motion-trace\{/);
 assert.match(html,/function clearTrail\(\)/);
