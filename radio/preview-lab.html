@@ -288,6 +288,20 @@ body.ge-site-music-embedded #geSitePreviewRemaining{display:block;text-align:cen
  #geGateWord,#geGateEnter{min-height:40px!important}
 }
 
+/* The Lite host has its own transport; only three native selects are shown. */
+body.ge-lite-music-embedded{min-height:0;background:#030c16}
+body.ge-lite-music-embedded>header,body.ge-lite-music-embedded #musicBrowser>*:not(#liteMusicPicker){display:none!important}
+body.ge-lite-music-embedded>main{padding:0;margin:0;max-width:none}
+body.ge-lite-music-embedded #musicBrowser{padding:7px;border:0;border-radius:0}
+body.ge-lite-music-embedded #liteMusicPicker{display:grid;gap:4px}
+#liteSongRows{display:grid;gap:2px}#liteSongRows button{text-align:left;min-height:35px;width:100%;font:650 14px system-ui;padding:5px 8px;border-radius:4px;color:#eaf7ff;background:#0d2437;border:1px solid #3b728e}#liteSongRows button span{display:block;color:#a8c9dc;font-size:11px;font-weight:400}
+#litePickerControls{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4px;position:sticky;top:0;background:#030c16;padding:3px 0;z-index:5}#litePickerControls label{display:grid;gap:2px}
+@media(orientation:landscape){#liteSongRows{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}}
+#liteMusicPicker[hidden]{display:none!important}
+#liteMusicPicker label{font-size:11px;font-weight:800;color:#a8c9dc}
+#liteMusicPicker select{width:100%;min-height:40px;font:700 14px system-ui;text-align:left;color:#eaf7ff;background:#0d2437;border:1px solid #3b728e;border-radius:7px;padding:4px 6px}
+#liteMusicPicker p{margin:0;font-size:12px;color:#a8c9dc}
+body.ge-lite-music-embedded:has(#geGate.open)>main{visibility:hidden!important;pointer-events:none!important}
 </style>
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261022-a11y3">
 </head>
@@ -295,6 +309,11 @@ body.ge-site-music-embedded #geSitePreviewRemaining{display:block;text-align:cen
 <header><div><h1>GRAND ELEMENT · MUSIC</h1><small>ALBUMS · PLAYLISTS · MUSIC LIST</small></div><a class="button" href="./">RETURN TO RADIO</a></header>
 <main>
 <section class="card" id="musicBrowser">
+  <section id="liteMusicPicker" hidden aria-label="Lite music selection">
+    <div id="litePickerControls"><label>PLAYLIST<select id="litePlaylist" disabled><option value="all">All Songs</option></select></label><label>ORDER<select id="liteOrder"><option value="sequence">Sequential</option><option value="shuffle">Shuffle</option></select></label></div>
+    <div id="liteSongRows" aria-label="Songs"></div>
+    <p id="liteMusicNotice" role="status" aria-live="polite"></p>
+  </section>
   <div class="musicTopBar"><h2>CHOOSE MUSIC</h2><button id="musicListBtn" type="button">SELECT SONGS / MUSIC LIST</button></div>
   <div id="musicTransport" class="musicCompactTransport" hidden><span id="musicPlayingTitle" aria-live="polite"></span><button id="musicPrevious" type="button">PREV</button><button id="musicPause" type="button">PAUSE</button><button id="musicNext" type="button">NEXT</button></div>
   <div id="geSitePreviewRemaining" hidden>FREE LISTENING · 33:33</div>
@@ -362,12 +381,14 @@ const audio=$('audio');
 const GE_EMBED_MODE=new URLSearchParams(location.search).get('embed');
 const GE_RADIO_MUSIC_EMBED=GE_EMBED_MODE==='radio'&&window.parent!==window;
 const GE_SITE_MUSIC_EMBED=GE_EMBED_MODE==='website'&&window.parent!==window;
-const GE_ANY_MUSIC_EMBED=GE_RADIO_MUSIC_EMBED||GE_SITE_MUSIC_EMBED;
+const GE_LITE_MUSIC_EMBED=GE_EMBED_MODE==='lite'&&window.parent!==window;
+const GE_ANY_MUSIC_EMBED=GE_RADIO_MUSIC_EMBED||GE_SITE_MUSIC_EMBED||GE_LITE_MUSIC_EMBED;
 function cueRouting(){try{if(GE_RADIO_MUSIC_EMBED&&window.parent.GEMusicRouting)return window.parent.GEMusicRouting;}catch(_e){}return window.GEMusicRouting;}
 function trackCue(t){return t?cueRouting()?.cueAt(cleanMusicPath(t.path||t.url),audio.currentTime):null;}
 function playingLabel(t){const cue=trackCue(t);return cue?label({...t,title:cue.title}):label(t);}
 if(GE_RADIO_MUSIC_EMBED)document.body.classList.add('ge-radio-music-embedded');
 if(GE_SITE_MUSIC_EMBED)document.body.classList.add('ge-site-music-embedded');
+if(GE_LITE_MUSIC_EMBED){document.body.classList.add('ge-lite-music-embedded');$('liteMusicPicker').hidden=false;}
 function geRadioEmbedNotify(type,fields={}){
  if(!GE_ANY_MUSIC_EMBED)return;
  try{window.parent.postMessage({type,...fields},location.origin)}catch(_e){}
@@ -659,7 +680,7 @@ const PERSONAL_PLAYLIST_KEY='GE_MUSIC_PERSONAL_PLAYLISTS_V1';
 const MUSIC_ALBUM_ORDER=['Singles','Aether','Fire','Spirit','Soul','Love','Intergy','Sessions II','Sessions I','Live','Trio','Fundamental Groove'];
 let selectedSongs=[],playingSelected=false,editingMusicList=false,musicListSource='',musicListSourceId='';
 let personalPlaylists=readPersonalPlaylists(),pendingMusicPlaylist='';
-function musicNotice(message=''){$('musicNotice').textContent=message}
+function musicNotice(message=''){$('musicNotice').textContent=message;if(GE_LITE_MUSIC_EMBED)$('liteMusicNotice').textContent=message;}
 function readPersonalPlaylists(){
  try{
   const rows=JSON.parse(localStorage.getItem(PERSONAL_PLAYLIST_KEY)||'[]');
@@ -760,6 +781,7 @@ function syncEditorCheckboxes(){
  });
 }
 function renderSelected(){
+ if(GE_LITE_MUSIC_EMBED)return;
  // The public selector never displays playlist or catalog totals.
  renderMusicListRows();syncAlbumWholeCheck();syncEditorCheckboxes();
  document.querySelectorAll('input[data-ge-album-tile]').forEach(cb=>{
@@ -1076,6 +1098,7 @@ async function startTrack(t,cueStartMs=null){
   musicNotice('This code does not include the selected song.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'RestrictedAccess',message:'Access code does not include this song.'});return;
  }
  if(isLocked(t)){renderGate();say('33:33 listening complete. Enter the Gate code to continue.');geRadioEmbedNotify('ge-radio-music-playback-error',{reason:'GateLocked',message:'33:33 listening is complete. Music access is required.'});return;}
+ if(GE_LITE_MUSIC_EMBED){try{window.parent.GELiteMusic?.beforePlay?.(label(t))}catch(_e){}}
  if(GE_RADIO_MUSIC_EMBED){
   // Synchronous, same-origin handoff retains iPhone's Play user gesture.
   try{window.parent.GEInlineMusic?.beforePlay?.(label(t),publicSong)}catch(_e){}
@@ -1109,7 +1132,7 @@ async function startTrack(t,cueStartMs=null){
  // a separate load() cycle that can interrupt the gesture-bound playback.
  audio.playsInline=true;
  renderVolume();resetMediaSample();
- mediaSession(t);if(!$('albumView').hidden)showSongs();renderSelected();updateMusicTransport();say('Connecting…');
+ mediaSession(t);if(!GE_LITE_MUSIC_EMBED){if(!$('albumView').hidden)showSongs();renderSelected();updateMusicTransport();}say('Connecting…');
  try{
   // Safari requires play() in the original user's gesture. Do not await Vault
   // verification first: the code was already redeemed for this session.
@@ -1333,6 +1356,7 @@ async function resume(){
 }
 window.GEControlMusicQueue=function(action){
  if(action==='stop'){
+  if(GE_LITE_MUSIC_EMBED){geTrackRequestSerial++;audio.pause();audio.removeAttribute('src');audio.load();}
   audio.pause();stopCounting();gePreparedTrackURL='';currentTrack=null;publicAlbumPaths=null;albumTracks=[];trackIndex=-1;
   playingSelected=false;geShuffleVisitOrder=[];geShuffleVisitPos=-1;
   updateMusicTransport();geRadioEmbedPlaybackState();return true;
@@ -1360,8 +1384,8 @@ function syncCueTitle(){
  if(currentTrack){updateMusicTransport();mediaSession(currentTrack);geRadioEmbedPlaybackState();}
 }
 for(const event of ['timeupdate','seeked','loadedmetadata','playing'])audio.addEventListener(event,syncCueTitle);
-audio.addEventListener('playing',()=>{renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()});
-audio.addEventListener('pause',()=>{renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()});
+audio.addEventListener('playing',()=>{if(GE_LITE_MUSIC_EMBED)return;renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()});
+audio.addEventListener('pause',()=>{if(!GE_LITE_MUSIC_EMBED){renderSelected();if(!$('albumView').hidden)showSongs();updateMusicTransport()}});
 $('musicPause').addEventListener('click',()=>{if(audio.paused)void resume();else audio.pause()});
 $('musicPrevious').addEventListener('click',previousTrack);
 $('musicNext').addEventListener('click',nextTrack);
@@ -1548,8 +1572,60 @@ async function loadCompleteMusicCatalog(){
    }
  }catch(error){console.warn('Using saved music listing:',error);}
 }
-void loadCompleteMusicCatalog();
-void loadPublicPlaylists();
+async function loadLiteMusicCatalog(){
+ try{
+  const get=async path=>{const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw Error('Catalog unavailable');return response.json();};
+  const [manifest,settings,registry]=await Promise.all([
+   window.parent.GELiteMusic?.manifest?.()||get('./manifest.json'),
+   get('../config/site-live.json'),get('../playlists/registry.json')
+  ]);
+  if(!manifest||!Array.isArray(manifest.files)||!Array.isArray(registry.playlists))throw Error('Catalog unavailable');
+  cueRouting()?.setCueManifest(manifest);
+  let routing=settings.music?.catalogRouting||null;
+  // Same routing resolver as Full MUSIC; do not guess playlist membership.
+  const resolved=routing&&cueRouting()?.resolve(routing,registry);
+  if(resolved&&!resolved.missing?.length)routing=resolved.routing;
+  const allowed=Array.isArray(routing?.playerSongPaths)?new Set(routing.playerSongPaths):null;
+  const paths=[...new Set(manifest.files.map(cleanMusicPath).filter(p=>p&&!cueRouting()?.isStoreOnly(p)&&(!allowed||allowed.has(p))))];
+  const tracks=paths.map(trackFromMusicPath).filter(valid);
+  const lookup=new Map(tracks.map(t=>[t.path,t]));
+  catalogTrackByPath=lookup;
+  const lists=new Map([['all',{name:'All Songs',paths:tracks.map(t=>t.path)}]]);
+  for(const [source,rows] of [['public',registry.playlists],['device',readPersonalPlaylists()]]){
+   for(const row of rows){
+    if(!row||typeof row.name!=='string'||!Array.isArray(row.songs)||(source==='public'&&row.visibility==='private'))continue;
+    const songs=[...new Set(row.songs.map(cleanMusicPath))].filter(path=>lookup.has(path));
+    if(songs.length)lists.set(source+':'+row.id,{name:row.name,paths:songs});
+   }
+  }
+  const playlists=$('litePlaylist'),songs=$('liteSongRows'),order=$('liteOrder');
+  playlists.replaceChildren(...[...lists].map(([id,row])=>new Option(row.name,id)));
+  const bangers=[...lists].find(([id,row])=>id.startsWith('public:')&&row.name.toLowerCase()==='bangers');
+  if(bangers)playlists.value=bangers[0];
+  function choose(path){
+   const list=lists.get(playlists.value);if(!path||!list?.paths.includes(path))return;
+   const grant=musicSession();
+   const queue=grant?.restricted?list.paths.filter(p=>grant.allowed.includes(p)):list.paths;
+   if(!queue.includes(path)){musicNotice('This access code does not include this song.');return;}
+   window.GESetMusicQueueShuffle(order.value==='shuffle');
+   window.GEPlayLibraryQueue(queue,path,list.name);
+  }
+  function updateSongs(){
+   const list=lists.get(playlists.value);songs.replaceChildren();
+   for(const path of list?.paths||[]){
+    const track=lookup.get(path),button=document.createElement('button');button.type='button';button.textContent=track.title;
+    const album=document.createElement('span');album.textContent=track.album;button.append(album);
+    button.addEventListener('click',()=>choose(path));songs.append(button);
+   }
+  }
+  playlists.disabled=false;updateSongs();
+  playlists.addEventListener('change',updateSongs);
+  order.addEventListener('change',()=>window.GESetMusicQueueShuffle(order.value==='shuffle'));
+  musicNotice(tracks.length?'':'No available songs.');
+ }catch(_){musicNotice('Music catalog unavailable. Return to the player and try MUSIC again.');geRadioEmbedNotify('ge-lite-catalog-error');}
+}
+if(GE_LITE_MUSIC_EMBED)void loadLiteMusicCatalog();
+else{void loadCompleteMusicCatalog();void loadPublicPlaylists();}
 if(GE_RADIO_MUSIC_EMBED)openMusicList(true);
 baseVolume=Math.max(.01,Number(audio.volume)||1);
 if(!data.expired&&!isAuthorized()&&effectiveListeningSeconds()>=AUDIO_LIMIT_SECONDS)expireGate();

@@ -47,3 +47,9 @@ Automated Node/worker tests certify design invariants only. They cannot certify 
 - Check the background on/off, per-song change, rotation, hidden HUD and reappearance. No star image may paint outside the stage; Player View must still use the selected full-viewport background.
 - Open MUSIC from the cockpit, close it, and confirm it is the same catalog/queue and that playback and access state are unchanged. Test CODE and SHARE separately.
 - Confirm there is no TEST GATE or SUN LAB utility strip in the cockpit for guests, coded users or owners. The remaining owner test in the EQ editor must require the explicit local owner demo grant.
+
+### Lite player song lists
+- On a short landscape car stereo and portrait phone, verify compact full-width controls, no RADIO / MUSIC subtitle or redundant device label, and no extra pickers below playback.
+- Browse SAVED and tap a song. Only saved files should be listed and no online catalog request should be made. BACK without selection does not stop the current song.
+- Browse MUSIC on a connected device. Confirm Bangers, All Songs, available playlists, song buttons and order. Selection plays through the existing protected preview transport, returns to the main Lite controls, and does not bypass expired or restricted Vault access.
+- Confirm switching RADIO / SAVED / MUSIC stops the prior source, selection continues in the chosen order, and FULL and explicit DOWNLOAD MUSIC still route to the full player.
