@@ -79,10 +79,10 @@
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #musicGroup > :is(#prevBtn,#nextBtn,#shuffleBtn[aria-pressed="false"]){
    background:linear-gradient(180deg,#35658e,#142f53)!important;color:#effaff!important;
  }
- /* The compact background rail follows MUSIC and precedes the six utilities. */
+ /* The compact background rail follows MUSIC and precedes the permission-aware utility row. */
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip{
-   display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
-   grid-auto-flow:row dense!important;align-items:stretch!important;
+   display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+   align-items:stretch!important;
    width:100%!important;max-width:100%!important;min-width:0!important;
    height:auto!important;min-height:0!important;overflow:visible!important;
    position:relative!important;inset:auto!important;transform:none!important;
@@ -128,41 +128,33 @@
    padding:3px!important;font-size:var(--ge-radio-secondary-font,12px)!important;
  }
  html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #supportText{display:none!important}
- /* The original two DOM wrappers contribute their native buttons directly
-    to ONE grid. No duplicate click handlers, no new buttons with fake actions. */
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bottomActions,#geUtilityRow){
-   display:contents!important;
+ /* One flex row; hidden entitlement controls cannot reserve empty cells. */
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions{
+   display:flex!important;flex-flow:row nowrap!important;justify-content:center!important;align-items:stretch!important;
+   grid-column:1/-1!important;grid-row:var(--ge-utility-row,2)!important;
+   position:relative!important;inset:auto!important;transform:none!important;box-sizing:border-box!important;
+   width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;
+   margin:0!important;padding:0!important;gap:5px!important;
  }
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bottomActions,#geUtilityRow) > :is(button,a.bc-btn){
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > :is(button,a.bc-btn){
    position:relative!important;inset:auto!important;transform:none!important;
    display:flex!important;align-items:center!important;justify-content:center!important;
-   box-sizing:border-box!important;min-width:0!important;max-width:100%!important;width:100%!important;
+   box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;max-width:100%!important;width:auto!important;
    height:var(--ge-utility-h)!important;min-height:var(--ge-utility-h)!important;
    max-height:var(--ge-utility-h)!important;margin:0!important;padding:3px!important;
    font-size:13px!important;line-height:1.1!important;text-align:center!important;
    border-radius:11px!important;color:#f5fdff!important;white-space:nowrap!important;
-   grid-row:var(--ge-utility-row,2)!important;
+   grid-area:auto!important;order:0!important;
+   background:rgba(9,34,68,.84)!important;border:1px solid #67b8e5!important;text-decoration:none!important;
  }
- /* Owner ARRANGE and install affordances are intentionally not part of
-    the approved six-icon public dock. They must never intercept icon taps. */
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > :is(#arrangeBtn,#installBtn){
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > :is(#arrangeBtn,#installBtn,[hidden],[aria-hidden="true"]){
    display:none!important;visibility:hidden!important;pointer-events:none!important;
-   width:0!important;height:0!important;min-width:0!important;min-height:0!important;
  }
  html.ge-radio-ui body.view-player.portrait-player.ge-bg-options-open:not(.iam-studio-open) #geDesktopUtilityStrip{
    --ge-utility-row:3;
  }
- /* High-specificity slots replace older CODE/CONTACT/SHARE grid-area
-    declarations. Every control occupies ONE cell on the SAME row. */
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > #sunLabBtn{grid-area:var(--ge-utility-row,2)/1/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > #offlineLaunchBtn{grid-area:var(--ge-utility-row,2)/5/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #contactLaunchBtn{grid-area:var(--ge-utility-row,2)/3/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geUtilityRow > a.bc-btn{grid-area:var(--ge-utility-row,2)/4/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #accessLaunchBtn{grid-area:var(--ge-utility-row,2)/2/span 1/span 1!important}
- html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > #shareBtn{grid-area:var(--ge-utility-row,2)/6/span 1/span 1!important}
- html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #geUtilityRow > a.bc-btn{
-   background:rgba(15,97,68,.86)!important;border:1px solid #00ffa8!important;
-   box-shadow:0 0 8px rgba(0,255,168,.26)!important;
+ html.ge-radio-ui[class] body.view-player.portrait-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geRadioDataBar{
+   grid-column:1/-1!important;grid-row:calc(var(--ge-utility-row,2) + 1)!important;
  }
  html.ge-radio-ui body.view-player.portrait-player:not(.iam-studio-open) #bottomActions > #shareBtn{
    background:rgba(9,34,68,.84)!important;border-color:#67b8e5!important;
@@ -258,7 +250,7 @@
 }
 
 
-/* Three desktop groups only. Fit to viewport; no legacy hidden buttons. */
+/* Desktop groups fit to viewport; no legacy hidden buttons. */
 @media (min-width:1100px) and (orientation:landscape){
  html.ge-radio-ui body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip{
   display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
@@ -270,7 +262,7 @@
   margin:auto auto 4px!important;padding:0!important;
   overflow:visible!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
   display:flex!important;flex-flow:row nowrap!important;justify-content:center!important;
   align-items:center!important;box-sizing:border-box!important;
   width:auto!important;min-width:0!important;max-width:100%!important;
@@ -282,7 +274,7 @@
   display:flex!important;flex-flow:row nowrap!important;min-width:0!important;
   gap:3px!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
   flex:0 1 auto!important;box-sizing:border-box!important;
   width:auto!important;min-width:0!important;max-width:none!important;
   height:37px!important;min-height:0!important;
@@ -346,7 +338,7 @@
    margin:0!important;padding:0!important;gap:5px!important;
    box-sizing:border-box!important;overflow:hidden!important;
  }
- body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
    display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
    justify-content:center!important;align-items:center!important;
    flex:0 1 auto!important;width:max-content!important;min-width:0!important;
@@ -359,7 +351,7 @@
    width:max-content!important;min-width:0!important;max-width:100%!important;
    margin:0!important;padding:0!important;overflow:hidden!important;
  }
- body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
    display:flex!important;flex:0 1 auto!important;position:relative!important;
    width:auto!important;min-width:0!important;max-width:none!important;
    height:35px!important;min-height:0!important;
@@ -391,19 +383,19 @@
    the two footer lines below it, and untouched iPhone/mobile/Ship layouts. */
 @media (min-width:1100px) and (orientation:landscape) {
  html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip {
-   display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+   display:grid!important;grid-template-columns:auto auto!important;
    align-items:center!important;justify-content:center!important;
    position:fixed!important;inset:auto 12px 55px 12px!important;
    left:12px!important;right:12px!important;bottom:55px!important;top:auto!important;
    width:calc(100vw - 24px)!important;max-width:calc(100vw - 24px)!important;
    min-width:0!important;height:auto!important;min-height:0!important;
    transform:none!important;margin:0!important;padding:0!important;
-   gap:clamp(3px,.45vw,8px)!important;
+   gap:3px clamp(3px,.45vw,8px)!important;
    border:0!important;background:none!important;
    box-sizing:border-box!important;overflow:visible!important;z-index:120!important;
  }
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow) {
-   display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions) {
+   display:grid!important;grid-template-columns:auto auto!important;
    align-items:center!important;justify-content:center!important;
    flex:0 1 auto!important;position:relative!important;inset:auto!important;
    transform:none!important;box-sizing:border-box!important;
@@ -416,12 +408,12 @@
    display:none!important;
  }
  html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #bgGroup .bg-row {
-   display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+   display:grid!important;grid-template-columns:auto auto!important;
    align-items:center!important;justify-content:center!important;
    width:max-content!important;min-width:0!important;max-width:100%!important;
    gap:3px!important;margin:0!important;padding:0!important;overflow:visible!important;
  }
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined) {
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined) {
    display:flex!important;flex:0 1 auto!important;align-items:center!important;justify-content:center!important;
    position:relative!important;inset:auto!important;transform:none!important;
    grid-area:auto!important;width:auto!important;min-width:0!important;max-width:none!important;
@@ -436,8 +428,8 @@
  /* The general desktop flex rule must NEVER expose access-gated or
     hidden buttons. Match its full selector specificity, plus [hidden].
     This also collapses the blank flex slots between visible buttons. */
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined)[hidden],
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined)[aria-hidden="true"] {
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined)[hidden],
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined)[aria-hidden="true"] {
    display:none!important;visibility:hidden!important;pointer-events:none!important;
  }
  /* ARRANGE was permanently hidden in the protected original.
@@ -451,6 +443,9 @@
  html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #bgGroup .section-label {
    position:absolute!important;top:-13px!important;left:50%!important;right:auto!important;
    transform:translateX(-50%)!important;white-space:nowrap!important;
+ }
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #geRadioDataBar{
+   grid-column:1/-1;justify-self:center;width:min(520px,100%);margin:0 auto;
  }
  /* These have to outrank the older high-specificity relative footer rules. */
  html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > footer {
@@ -486,54 +481,63 @@ html.ge-radio-ui body.view-player:not(.iam-studio-open) #bottomActions > #shareB
 }
 
 
-html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > :is(#offlineLaunchBtn,.bc-btn,#sunLabBtn){
- display:flex!important;align-items:center!important;justify-content:center!important;
- box-sizing:border-box!important;
- position:static!important;inset:auto!important;transform:none!important;
- flex:initial!important;grid-area:auto!important;order:initial!important;
- font-weight:800!important;
- color:#fff!important;text-align:center!important;text-decoration:none!important;
- white-space:normal!important;border-radius:10px!important;
- background:rgba(9,34,68,.84)!important;border:1px solid #67b8e5!important;
-}
-html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > .bc-btn{
- background:#cb381f!important;border-color:#fa805c!important;
-}
-html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > #sunLabBtn[data-locked="true"]{
- opacity:.78!important;
-}
-html.ge-radio-ui body:not(.view-player) #geUtilityRow{display:none!important}
-
-
-/* Offline readiness changes color only. HUD opacity belongs to radio-base.css. */
-html.ge-radio-ui body.view-player #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"],
-html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"]{
- background:#126c47!important;background-image:none!important;
- border:2px solid #a4ffd1!important;color:#fff!important;
- box-shadow:0 0 0 2px rgba(27,190,114,.45),0 0 14px rgba(25,223,126,.65)!important;
-}
-html.ge-radio-ui body.view-player #geUtilityRow > #offlineLaunchBtn[data-ge-state="downloading"],
-html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="downloading"]{
- background:#9b5c10!important;border:2px solid #ffe2a1!important;color:#fff!important
-}
-html.ge-radio-ui body.view-player #geUtilityRow > #offlineLaunchBtn[data-ge-state="partial"],
-html body #geUtilityRow > #offlineLaunchBtn[data-ge-state="partial"]{
- background:#825611!important;border:2px solid #d8b369!important;color:#fff!important
-}
-
-
-/* Wide-screen utility trio: consistent widths without changing six-icon phone dock. */
-@media (min-width:1100px) and (orientation:landscape){
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip > #geUtilityRow{
-  display:grid!important;grid-template-columns:repeat(3,92px)!important;column-gap:3px!important;
-  justify-content:center!important;align-items:stretch!important;flex:0 0 282px!important;
-  width:282px!important;min-width:282px!important;max-width:282px!important;
+/* Tablet portrait uses the same compact row instead of fixed legacy cells. */
+@media (orientation:portrait) and (min-width:701px){
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions{
+   display:flex!important;flex-flow:row nowrap!important;justify-content:center!important;
+   align-items:stretch!important;gap:6px!important;width:min(760px,94vw)!important;
+   margin:4px auto!important;position:relative!important;inset:auto!important;transform:none!important;
  }
- html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > #geDesktopUtilityStrip > #geUtilityRow > :is(#offlineLaunchBtn,a.bc-btn,#sunLabBtn){
-  display:flex!important;flex:0 0 92px!important;width:92px!important;min-width:92px!important;max-width:92px!important;
-  align-self:stretch!important;justify-self:stretch!important;
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > :is(button,a.bc-btn){
+   flex:1 1 0!important;grid-area:auto!important;order:0!important;min-width:0!important;width:auto!important;
+ }
+ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #bottomActions > :is([hidden],[aria-hidden="true"],#arrangeBtn,#installBtn:not([style*="flex"])){
+   display:none!important;
  }
 }
+/* Compact data dock. Equal side tracks center OFFLINE independent of label length. */
+#geRadioDataBar{
+ box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+ align-items:center;gap:4px;width:min(100%,520px);min-width:0;max-width:100%;
+ padding:1px 5px;margin:0 auto;border:1px solid #406881;border-radius:8px;
+ background:rgba(0,14,25,.75);color:#eafaff;font:600 clamp(9px,2.4vw,12px)/1.2 system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;flex:none;
+}
+#geRadioDataBar[data-network="wifi"],#geRadioDataBar[data-network="ethernet"]{
+ border-color:#3dd2c0;box-shadow:0 0 6px rgba(48,222,194,.35);
+}
+#geRadioDataBar[data-network="cellular"],#geRadioDataBar[data-network="unknown"]{border-color:#e4ae65;box-shadow:0 0 6px rgba(228,174,101,.35)}
+#geRadioDataBar[data-network="paused"],#geRadioDataBar[data-network="disconnected"],#geRadioDataBar[data-network="saved"]{border-color:#86a8d1;box-shadow:none}
+html.ge-radio-ui body.view-player #geRadioDataBar > button{
+ box-sizing:border-box;position:relative;display:block;width:auto;min-width:0;min-height:22px;height:auto;
+ padding:1px 3px;margin:0;border:0;border-radius:6px;box-shadow:none;
+ background:transparent;color:inherit;font:inherit;line-height:1.2;text-transform:none;
+ white-space:nowrap;overflow:visible;
+}
+html.ge-radio-ui body.view-player #geRadioDataBar > #geRadioNetworkBtn{
+ text-align:left;justify-self:stretch;
+}
+html.ge-radio-ui body.view-player #geRadioDataBar > #offlineLaunchBtn{
+ align-self:center;justify-self:center;min-height:24px;padding:2px 6px;border:1px solid #71c8f4;border-radius:20px;
+ font-weight:800;letter-spacing:0;
+}
+html.ge-radio-ui body.view-player #geRadioDataBar #offlineLaunchBtn[data-ge-state="ready"]{border-color:#9cf7cb}
+html.ge-radio-ui body.view-player #geRadioDataBar #offlineLaunchBtn[data-ge-mode="on"]{border-color:#9cf7cb;background:#145341}
+html.ge-radio-ui body.view-player #geRadioDataBar #offlineLaunchBtn[data-ge-state="downloading"],
+html.ge-radio-ui body.view-player #geRadioDataBar #offlineLaunchBtn[data-ge-state="partial"]{border-color:#eac37e;background:#704b16}
+#geRadioDataTotal{text-align:right;white-space:nowrap;min-width:0}
+body:not(.view-player) #geRadioDataBar,body.iam-studio-open #geRadioDataBar{display:none!important}
+#geRadioNetworkDialog{
+ color:#f0f8ff;background:#0a2335;border:1px solid #77cce9;border-radius:14px;
+ box-sizing:border-box;width:min(92vw,420px);max-width:92vw;padding:16px;
+ font:500 14px/1.45 system-ui,sans-serif;overflow-wrap:normal;z-index:32000;
+}
+#geRadioNetworkDialog::backdrop{background:rgba(0,0,0,.68)}
+#geRadioNetworkDialog h2{margin:0 0 8px;font-size:17px}
+#geRadioNetworkDialog p{margin:0 0 12px}
+#geRadioNetworkDialog > div{display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+#geRadioNetworkDialog button{flex:1 1 auto;min-height:44px;padding:6px 9px;font:700 12px/1.2 system-ui}
+#geRadioNetworkDialog button[hidden]{display:none!important}
 
 /* RADIO CONTROL: a verified standby signal flashes before playback only. */
 html.ge-radio-ui[class] body[class] #musicGroup > #liveBtn,
@@ -577,12 +581,6 @@ html.ge-radio-ui #shipStage button[data-proxy="liveBtn"] .ge-radio-broadcast-r21
   html.ge-radio-ui .ge-radio-broadcast-r21{display:none!important}
 }
 
-/* The EQ switch indicates playback effects, not panel visibility. */
-html.ge-radio-ui body.view-player:not(.iam-studio-open) #geUtilityRow > #sunLabBtn[aria-pressed="true"]{
- outline:2px solid #23ffd0!important;border-color:#23ffd0!important;
- background:rgba(15,74,88,.48)!important;box-shadow:0 0 16px rgba(35,255,208,.30) inset,0 0 8px rgba(35,255,208,.22)!important;
-}
-
 /* Radio presentation contract: EQ stays attached to the Sun, below readable
    text. Do not move the analyser, change EQ parameters, or cover the artwork gap. */
 html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) > .wrap > header{
@@ -608,8 +606,7 @@ html.ge-radio-ui[class] body.view-player:not(.iam-studio-open){
  --accent:#42d9ff;
 }
 html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) :is(#musicGroup,#geDesktopUtilityStrip) button[aria-pressed="true"]:not(#liveBtn):not(#offlineLaunchBtn),
-html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #accessLaunchBtn[data-ge-code-active="true"],
-html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geUtilityRow > #offlineLaunchBtn[data-ge-state="ready"]{
+html.ge-radio-ui[class] body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #accessLaunchBtn[data-ge-code-active="true"]{
  outline:2px solid #42d9ff!important;outline-offset:-2px!important;border-color:#42d9ff!important;
  background:rgba(13,77,114,.72)!important;background-image:none!important;
  box-shadow:0 0 12px rgba(66,217,255,.35),inset 0 0 12px rgba(66,217,255,.20)!important;
@@ -710,10 +707,9 @@ html.ge-radio-ui[class][class] body.view-player:not(.iam-studio-open)[class][cla
  font-size:clamp(14px,2.5vw,19px)!important;font-weight:800!important;letter-spacing:.04em!important;
 }
 
-/* One persistent mobile background behind both frames. Restore the
-   original viewport-cover dimensions and intrinsic image aspect ratio.
-   Rotation changes only the visible crop, never the source or focal settings. */
-html.ge-radio-ui.ge-mobile-device body:not(.ge-live-video):not(.ge-bg-hidden) #bgImage{
+/* Player View uses the full mobile viewport. Ship View uses its own clipped
+   window layer with the same selected source and focal settings. */
+html.ge-radio-ui.ge-mobile-device body.view-player:not(.ge-live-video):not(.ge-bg-hidden) #bgImage{
  /* Extend the existing mobile background crop past thin source-image edges. */
  --ge-background-bleed:8px;
  top:calc(0px - var(--ge-background-bleed))!important;bottom:auto!important;

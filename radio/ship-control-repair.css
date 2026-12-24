@@ -1,5 +1,5 @@
-/* Ship cockpit repair (2026-11-16). Isolated from the protected audio / transport engine.
-   SHARE lives on the right. Exactly three actions stay along the bottom. */
+/* Cockpit controls: MUSIC and SHARE live on the right. CONTACT | SUPPORT | CODE
+   stay along the bottom. The side grid auto-fits its actual public controls. */
 html.ge-radio-ui body.view-ship #shipBottomActions{
   position:absolute!important;
   left:22.2%!important;top:82.4%!important;width:55.7%!important;height:9%!important;
@@ -42,19 +42,6 @@ html.ge-radio-ui body.view-ship #shipBottomActions > [data-ge-symbol]::after{
   font:850 clamp(9px,1.4dvh,13px)/1.05 system-ui,sans-serif!important;
   white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
   min-width:0!important;
-}
-/* Fill the unused right-hand slot with SHARE, keeping Hide Ship reachable. */
-html.ge-radio-ui body.view-ship #shipRightControls{
-  grid-template-rows:repeat(6,minmax(0,1fr))!important;
-  gap:1.25%!important;
-}
-html.ge-radio-ui body.view-ship #shipRightControls [data-proxy="shareBtn"]{
-  grid-row:5!important;display:flex!important;visibility:visible!important;
-  align-items:center!important;justify-content:center!important;
-  font-size:clamp(10px,1.7dvh,14px)!important;
-}
-html.ge-radio-ui body.view-ship #shipRightControls #shipHideControl{
-  grid-row:6!important;
 }
 /* Ship View uses the same live effect nodes and profiles as Player View.
    Match the actual transformed Sun bounds, without scaling the canvas twice. */

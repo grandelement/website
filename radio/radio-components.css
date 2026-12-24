@@ -1087,16 +1087,6 @@ html.ge-radio-ui #geRadioWakeLink{display:none!important}
     gap:5px!important;
   }
 }
-/* Landscape Ship proxy has the same code-lock behavior. */
-@media (orientation:landscape){
-  html.ge-radio-ui body.view-ship #shipOwnerActions{
-    position:absolute!important;z-index:12!important;left:22.2%!important;
-    top:92%!important;width:55.7%!important;height:5.8%!important;
-    display:flex!important;align-items:stretch!important;justify-content:center!important;
-  }
-}
-
-
 /* Owner revision: the old connection/status bubble is NOT a player row.
    Keep its text available to screen readers, but remove the entire visible
    bar, border, padding and grid footprint. RADIO itself is the indicator. */
@@ -1297,7 +1287,7 @@ html.ge-radio-ui body.view-ship #musicGroup > #liveStatus.show {
   display:flex!important;flex:0 0 auto!important;
   max-height:22dvh!important;overflow-y:auto!important;
  }
- #sunLabPanel #sunLabAdvancedToggle{
+ #sunLabPanel #sunLabAdvancedToggle:not([hidden]){
   flex:0 0 auto!important;display:block!important;
   width:100%!important;min-height:35px!important;
   margin-top:5px!important;white-space:normal!important;
@@ -1325,8 +1315,7 @@ html body #iamLaunchBtn#iamLaunchBtn {
   flex:0 0 0!important;
 }
 html body #bottomActions #legacyBtn#legacyBtn,
-html body #musicGroup #legacyBtn#legacyBtn,
-html body #shipStage [data-proxy="legacyBtn"] {
+html body #musicGroup #legacyBtn#legacyBtn {
   display:none!important;
   visibility:hidden!important;
   pointer-events:none!important;
@@ -1773,7 +1762,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
 #gePlaylistQuickSongs button[data-ge-album-color][aria-current="true"]{outline:2px solid #fff!important;outline-offset:-3px}
 
 
-#sunLabBtn[hidden],#shipSunLabBtn[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#sunLabBtn[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
 
 
 /* Desktop-only: one viewport-anchored row with three content-sized bubbles.
@@ -1794,7 +1783,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > #supportText{
    display:none!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
    display:flex!important;flex-flow:row nowrap!important;
    flex:0 1 auto!important;align-items:center!important;justify-content:center!important;
    gap:clamp(3px,.32vw,6px)!important;
@@ -1814,7 +1803,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
    width:max-content!important;min-width:0!important;max-width:none!important;
    margin:0!important;padding:0!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
    display:flex!important;align-items:center!important;justify-content:center!important;
    position:relative!important;grid-area:auto!important;
    flex:0 1 auto!important;
@@ -1826,7 +1815,7 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
    font-size:clamp(10px,.85vw,14px)!important;line-height:1.1!important;
    text-align:center!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > [hidden]{
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > [hidden]{
    display:none!important;
  }
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip #bgGroup .bg-row > #hudCombined{
@@ -1847,10 +1836,10 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
  html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip{
    gap:4px!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions,#geUtilityRow){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip > :is(#bgGroup,#bottomActions){
    padding:3px!important;gap:3px!important;
  }
- html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions,#geUtilityRow) > :is(button,a.bc-btn,#hudCombined){
+ html.ge-radio-ui body.view-player:not(.iam-studio-open) #geDesktopUtilityStrip :is(#bgGroup .bg-row,#bottomActions) > :is(button,a.bc-btn,#hudCombined){
    min-width:0!important;padding-inline:5px!important;font-size:clamp(10px,.78vw,12px)!important;
  }
 }
@@ -1861,11 +1850,6 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
 #sunLabPanel.ge-sunlab-public #sunLabAdvancedTools{display:none!important}
 
 
-#offlineLaunchBtn[data-ge-state="ready"][data-ge-mode="off"]{background:#10446c!important;border:2px solid #9cd6f7!important;color:#fff!important}
-#offlineLaunchBtn[data-ge-state="downloading"]{background:#94611a!important;border:2px solid #ffe0a0!important;color:#fff!important}
-#offlineLaunchBtn[data-ge-state="partial"]{background:#704b16!important;border:2px solid #eac37e!important;color:#fff!important}
-#offlineLaunchBtn[data-ge-state="missing"],#offlineLaunchBtn[data-ge-state="checking"]{background:#10446c!important}
-#offlineLaunchBtn[data-ge-mode="on"]{background:#14694d!important;border:2px solid #9cf7cb!important;color:#fff!important;box-shadow:0 0 10px rgba(42,229,140,.5)!important}
 
 
 /* Sun Lab compact control workspace: viewport-safe on iPhone Safari.
@@ -1998,6 +1982,8 @@ html.ge-radio-ui #shipStage button[data-proxy="nextBtn"]{
  }
 }
 
+/* Hidden testing controls remain hidden until the local owner test grant. */
+#sunLabAdvancedTools:not([hidden]){display:contents}
 /* Keep this safeguard after later mobile/portrait specificity overrides. */
 html body #sunLabPanel.ge-sunlab-public.show #sunLabAdvancedToggle,
 html body #sunLabPanel.ge-sunlab-public.show #sunLabAdvancedTools{display:none!important}
@@ -2029,7 +2015,7 @@ html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #geSunLabScrollArea{ord
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabGrid{flex:1 1 auto!important;min-height:0!important;padding:0!important;gap:0!important;background:transparent!important}
 html.ge-radio-ui body #sunLabPanel.ge-sunlab-public.show #sunLabGrid .sunlab-row:not([style*="display: none"]){min-height:34px!important;padding:0!important}
 html.ge-radio-ui body.ge-eq-open > .wrap > :not(header):not(#geDesktopUtilityStrip),
-html.ge-radio-ui body.ge-eq-open #geDesktopUtilityStrip > :not(#bottomActions):not(#geUtilityRow),
+html.ge-radio-ui body.ge-eq-open #geDesktopUtilityStrip > :not(#bottomActions):not(#bgGroup),
 html.ge-radio-ui body.ge-eq-open > .wrap > header > :is(h1,.tag),
 html.ge-radio-ui body.ge-eq-open #viewToggle,
 html.ge-radio-ui body.ge-eq-open #shipStage :is(#shipTrackTitle,#shipLeftControls,#shipRightControls,#shipProgress,#shipProgressHit,.ship-time,.ship-transport,#shipApproachPanel,#shipAttitudePanel,#autoPilotBtn,#shipHideControl,#shipBottomActions,#shipSensorLayer,#shipSpeedAlert){visibility:hidden!important;pointer-events:none!important}

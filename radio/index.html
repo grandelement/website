@@ -41,6 +41,7 @@ window.GEOffline=window.GEOffline||{isActive:()=>{
  try{return localStorage.getItem('GE_RADIO_OFFLINE_ACTIVATED_V1')==='yes'}catch(_){return false}
 }};
 </script>
+<script src="./ge-radio-data.js?v=20261221-data-dock"></script>
 <script id="ge-playback-error-capture">
 // Runs before the main Radio scripts, so even early startup failures are captured.
 window.__GE_PLAYER_ERRORS=[];
@@ -55,7 +56,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261218-center-fade-v74" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261223-ship-controls" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -145,8 +146,8 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 
-<link rel="stylesheet" href="../ge-accessibility.css?v=20261209-player-entry">
-<link rel="stylesheet" href="./radio-components.css?v=20261217-offline-v72" data-ge-css="components">
+<link rel="stylesheet" href="../ge-accessibility.css?v=20261223-ship-controls">
+<link rel="stylesheet" href="./radio-components.css?v=20261223-ship-controls" data-ge-css="components">
 
 
 
@@ -557,8 +558,8 @@ document.addEventListener('DOMContentLoaded',function(){
   <div id="shipRightControls" class="ship-side ship-right">
     <button data-proxy="nextBtn">Next</button><button data-proxy="prevBtn">Prev</button>
     <button data-proxy="shuffleBtn"><svg class="ge-mode-symbol" viewBox="0 0 24 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ge-mode-shuffle" transform="translate(0 32) rotate(-90)"><path d="M3 5h4c7 0 11 14 18 14h4m-5-5 5 5-5 4M3 19h4c7 0 11-14 18-14h4m-5-4 5 4-5 5"/></g><g class="ge-mode-ordered" transform="translate(0 32) rotate(-90)"><path d="M3 6h26m-5-5 5 5-5 5M3 18h26m-5-5 5 5-5 5"/></g></svg></button><button data-proxy="liveBtn" aria-label="Start Grand Element Radio"><span class="ge-radio-control-label">RADIO</span><canvas class="ge-radio-broadcast-r21" aria-hidden="true"></canvas></button>
+    <button type="button" data-proxy="geMusicV5Button" aria-label="Open Music" aria-controls="geMusicV5Host" aria-expanded="false">MUSIC</button>
     <button type="button" data-proxy="shareBtn" aria-label="Share Grand Element Radio">SHARE</button>
-    <button data-proxy="legacyBtn">Legacy</button>
     <div id="shipHideControl" class="ship-hide-combined" role="button" tabindex="0" aria-label="Hide ship; checkbox controls automatic hiding">
       <input id="shipAutoHide" type="checkbox" aria-label="Automatically hide ship controls">
       <span>Hide Ship</span>
@@ -594,10 +595,6 @@ document.addEventListener('DOMContentLoaded',function(){
     <button type="button" data-proxy="contactLaunchBtn" aria-label="Contact Grand Element">CONTACT</button>
     <a href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Support Grand Element at the GE Store">SUPPORT</a>
     <button type="button" data-proxy="accessLaunchBtn" aria-label="Enter your Inner Frequency access code">CODE</button>
-  </div>
-  <div id="shipOwnerActions">
-    <button id="shipSunLabBtn" type="button" hidden>SUN LAB</button>
-    <button id="shipGateTestBtn" type="button" hidden>TEST GATE</button>
   </div>
 
   <section id="shipArrivalContact" aria-live="polite" aria-label="Inner horizon reflection">
@@ -838,28 +835,34 @@ document.addEventListener('DOMContentLoaded',function(){
       <span>Hide Text</span>
     </div>
       <button id="bgFitFull" type="button" aria-pressed="false" title="Currently FULL; click to FIT the whole background picture" aria-label="Background FULL; switch to FIT">FULL</button>
+      <button id="sunLabBtn" class="tgl" type="button" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">EQ EFFECTS</span></button>
     </div>
   </section>
 
   <div id="supportText">Support the project below.</div>
-  <div id="bottomActions">
-    <button id="shareBtn" type="button" aria-label="Share Radio" title="Share Radio"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="m8 11 8-5M8 13l8 5"/></svg><span class="ge-radio-icon-label">SHARE</span></button>
-    <button id="contactLaunchBtn" type="button" aria-label="Contact Grand Element" title="Contact Grand Element"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg><span class="ge-radio-icon-label">CONTACT</span></button>
+  <div id="bottomActions" aria-label="Radio utility controls">
     <button id="accessLaunchBtn" type="button" aria-label="Enter your Inner Frequency access code" title="Enter access code"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8.5" cy="9.5" r="4"/><path d="M11.5 12.5 21 22M17 18l2-2M14 15l2-2"/></svg><span class="ge-radio-icon-label">CODE</span></button>
+    <button id="contactLaunchBtn" type="button" aria-label="Contact Grand Element" title="Contact Grand Element"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg><span class="ge-radio-icon-label">CONTACT</span></button>
+    <a class="bc-btn" href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Buy Grand Element music at the GE Store" title="Buy Grand Element music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-1 13h-13l-1-13Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="ge-radio-icon-label">BUY MUSIC</span></a>
+    <button id="shareBtn" type="button" aria-label="Share Radio" title="Share Radio"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="19" r="2"/><path d="m8 11 8-5M8 13l8 5"/></svg><span class="ge-radio-icon-label">SHARE</span></button>
     <button id="arrangeBtn" type="button" hidden>Arrange Buttons</button>
     <button id="installBtn">Install App</button>
   </div>
-
-  <div id="geUtilityRow" aria-label="Radio utility controls">
-    <button id="offlineLaunchBtn" type="button" aria-controls="geMusicV5Host" aria-label="Offline music" title="Offline music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 19v2h16v-2"/></svg><span class="ge-radio-icon-label">OFFLINE</span></button>
-    <a class="bc-btn" href="../support/" target="_blank" rel="noopener noreferrer" aria-label="Buy Grand Element music at the GE Store" title="Buy Grand Element music"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 8h15l-1 13h-13l-1-13Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="ge-radio-icon-label">BUY MUSIC</span></a>
-    <button id="sunLabBtn" class="tgl" type="button" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">EQ EFFECTS</span></button>
+  <div id="geRadioDataBar" data-network="unknown" role="group" aria-label="Network and data usage">
+    <button id="geRadioNetworkBtn" type="button" aria-label="Network and data options" title="Network and data options">Network · —</button>
+    <button id="offlineLaunchBtn" type="button" aria-controls="geMusicV5Host" aria-label="Offline music" title="Offline music">OFFLINE</button>
+    <span id="geRadioDataTotal" title="Estimated transfer since connection change / session total">— / —</span>
   </div>
   </div><!-- geDesktopUtilityStrip; display:contents on mobile -->
   <div id="status" role="status" aria-live="polite"></div>
   <footer>Much Love!!</footer>
   <div id="radioCopyright">Copyright GE Studios and Grand Element. All rights reserved.</div>
 </main>
+<dialog id="geRadioNetworkDialog" aria-labelledby="geRadioNetworkTitle">
+  <h2 id="geRadioNetworkTitle">Data connection</h2>
+  <p id="geRadioNetworkMessage"></p>
+  <div><button id="geRadioNetworkSaved" type="button">SAVED MUSIC</button><button id="geRadioNetworkAllow" type="button">ALLOW DATA</button></div>
+</dialog>
   <section id="sunLabPanel" class="sunlab-panel" aria-label="EQ Effects and authorized advanced Sun Lab controls" hidden>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
     <div id="sunLabPersonalActions" hidden><span id="sunLabPersonalStatus" role="status">0 = original · SAVE to keep</span></div>
@@ -957,8 +960,8 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="ge-eq-reset-slot"><button id="sunLabLocalReset" type="button" class="sunlab-mini" hidden>RESET</button><button id="sunLabReset" type="button" class="sunlab-mini" hidden>RESET</button></div>
       <button id="sunLabAutoHide" type="button" class="sunlab-mini" aria-pressed="false" title="Automatically hide the Sun after it reaches the center and holds for six seconds">AUTO HIDE</button>
     </div>
-    <button id="sunLabAdvancedToggle" type="button" aria-expanded="false" aria-controls="sunLabAdvancedTools">TESTING & RESET TOOLS ▾</button>
-    <div id="sunLabAdvancedTools" style="display:contents">
+    <button id="sunLabAdvancedToggle" type="button" hidden aria-expanded="false" aria-controls="sunLabAdvancedTools">TESTING & RESET TOOLS ▾</button>
+    <div id="sunLabAdvancedTools" hidden>
     <div class="sunlab-actions">
       <button id="sunLabAllMusicTest" type="button" class="sunlab-mini" title="Test the 33-minute song preview player">ALL MUSIC · PREVIEW TEST</button>
       <button id="gateTestBtn" type="button" class="sunlab-mini">Test Gate</button>
@@ -1928,17 +1931,19 @@ function saveOfflineAvailability(){
 // The worker knows when it supplied the saved application, even if the
 // browser reports a connected interface without actual internet access.
 function offlinePlaybackMode(){
- return window.GEForcedOffline()||navigator.onLine===false||document.documentElement.dataset.geOfflineBoot==='1';
+ return window.GEForcedOffline()||window.GERadioData?.blocked()===true||navigator.onLine===false||document.documentElement.dataset.geOfflineBoot==='1';
 }
 window.GEOfflinePlaybackMode=offlinePlaybackMode;
-window.addEventListener('online',()=>{
- if(window.GEForcedOffline()||document.documentElement.dataset.geOfflineBoot!=='1')return;
+function refreshCachedConnection(){
+ if(window.GEForcedOffline()||window.GERadioData?.blocked()||document.documentElement.dataset.geOfflineBoot!=='1')return;
  const probe=new URL('./release-version.json',location.href);
  probe.searchParams.set('ge_release_check',String(Date.now()));
  fetch(probe.href,{cache:'no-store'}).then(response=>{
-  if(response.ok&&navigator.onLine!==false)delete document.documentElement.dataset.geOfflineBoot;
+  if(response.ok&&navigator.onLine!==false){delete document.documentElement.dataset.geOfflineBoot;window.dispatchEvent(new CustomEvent('ge-radio-data-policy',{detail:{blocked:false}}));}
  }).catch(()=>{});
-});
+}
+window.addEventListener('online',refreshCachedConnection);
+window.addEventListener('ge-radio-data-policy',refreshCachedConnection);
 
 let offlineScanTask=null,offlineScanReady=false;
 function discoverOfflineMediaFromCaches(){
@@ -2668,7 +2673,7 @@ function wakeBlitzFromPageVisit(){
   // from a scripted MP3/health request, which the host refuses while sleeping.
   // One best-effort iframe navigation per page visit, not a background monitor.
   // BLITZ may block third-party framing, so stream retries remain essential.
-  if(geBlitzVisitorWakeAttempted||navigator.onLine===false)return;
+  if(geBlitzVisitorWakeAttempted||offlinePlaybackMode())return;
   geBlitzVisitorWakeAttempted=true;
   try{
     const frame=document.createElement('iframe');
@@ -3042,7 +3047,7 @@ function radio2PlayCurrent({forceReload=false,userGesture=false}={}){
 async function switchToRadio2(reason='radio1_unavailable'){
   if(GE_RADIO2_DISABLED)return retryRadio1Only(reason);
   if(radio2.loading||radio2.active||(!state.live&&!state.livePreparing))return;
-  if(window.GEIAmStudio?.isRadioSuspended?.()||navigator.onLine===false)return;
+  if(window.GEIAmStudio?.isRadioSuspended?.()||offlinePlaybackMode())return;
   radio2.loading=true;const run=++radio2.run;
   clearLiveReconnect();clearRadioWatch();
   setLiveStatus('RADIO 2 · CONNECTING…');
@@ -3146,7 +3151,7 @@ function activateRadioOnUserGesture(){
   }catch(error){radioPlayFailure(error);return false;}
 }
 function requestRadioStart({deferPlay=false,userGesture=false}={}){
-  if(offlinePlaybackMode()){setStatus('OFFLINE · live radio unavailable. Choose a saved song.');return Promise.resolve(false);}
+  if(offlinePlaybackMode()){if(userGesture&&window.GERadioData?.blocked()&&!window.GEForcedOffline())window.GERadioData.open({radio:true});setStatus('OFFLINE · live radio unavailable. Choose a saved song.');return Promise.resolve(false);}
   if(userGesture)geLeavePublicAlbumPresentation();
   if(GE_STATIC_RADIO_PRIMARY)return startStaticRadio({deferPlay,userGesture});
   // On iPhone, a trusted tap MUST NOT enter the asynchronous reconnection
@@ -3390,8 +3395,10 @@ async function enterLiveMode({deferPlay=false}={}){
     return;
   }
 
+  const liveToken=state.playToken;
   try{
     await audio.play();
+    if(liveToken!==state.playToken||offlinePlaybackMode())return;
     // Audio must not wait for the optional visualizer to initialize.
     void window.GEResumeLiveEQ?.();
     state.livePreparing=false;
@@ -3401,6 +3408,7 @@ async function enterLiveMode({deferPlay=false}={}){
     setLiveStatus('RADIO 1 · CONNECTING…');
     setStatus('Grand Element Radio');
   }catch(error){
+    if(liveToken!==state.playToken||offlinePlaybackMode())return;
     // The LIVE source is still selected and loaded. Some browsers, especially
     // iPhone Safari, require one direct tap before audible autoplay is allowed.
     // Keep LIVE checked so the native Play control starts the station rather
@@ -3421,6 +3429,7 @@ function exitLiveMode(message='RADIO ended.'){
   clearRadio1Retry();resetRadio2();radioReconnectFailures=0;
   clearRadioWatch();
   clearLiveReconnect();
+  state.playToken++;
   state.live=false;
   state.livePreparing=false;
   liveState.hadVerifiedStream=false;
@@ -3590,7 +3599,6 @@ function syncRadioOfflineAccessUI(){
   setUtility($('iamLaunchRow'),permissions.iam);
   if(!permissions.iam&&document.body.classList.contains('iam-studio-open'))
     $('iamExitBtn')?.click();
-  setUtility(document.querySelector('#shipStage [data-proxy="legacyBtn"]'),permissions.legacy);
   // Indicator reflects an accepted, unexpired code, not public EQ access.
   let codeActive=false;
   try{
@@ -3609,7 +3617,7 @@ function syncRadioOfflineAccessUI(){
   }
   // Public effects remain accessible; private controls are scoped in the editor.
 }
-// Keep all three existing control buttons, moving Legacy alongside the
+// Keep the existing scoped Legacy control alongside the
 // bottom utilities rather than adding another player or duplicate button.
 const utilityBar=$('bottomActions'),legacyUtility=$('legacyBtn');
 if(utilityBar&&legacyUtility)utilityBar.insertBefore(legacyUtility,$('shareBtn'));
@@ -3962,7 +3970,7 @@ function geInlineMusicBeforePlay(title,publicAlbum=false){
   geInlineMusicSyncTransport();
 }
 function geInlineMusicInit(){
-  if(geInlineMusicPanel)return;
+  if(geInlineMusicPanel||offlinePlaybackMode())return;
   geInlineMusicBackdrop=document.createElement('div');
   geInlineMusicBackdrop.id='geInlineMusicBackdrop';
   geInlineMusicBackdrop.addEventListener('click',geInlineMusicHide);
@@ -4075,6 +4083,7 @@ function geInlineMusicInit(){
 }
 function geInlineMusicShow(force=false){
   geInlineMusicInit();
+  if(!geInlineMusicPanel)return;
   if(!force&&geInlineMusicPanel.classList.contains('ge-open'))return;
   if(window.GEHUD?.prepareSongMenu?.('inline')===false)return;
   geInlineMusicBackdrop.classList.add('ge-open');
@@ -4101,9 +4110,9 @@ function geShowMainPlaylistPlayer(){
 window.GEInlineMusic={active:()=>geInlineMusicActive,paused:()=>geInlineMusicPaused,sync:geInlineMusicSyncTransport,beforePlay:geInlineMusicBeforePlay};
 // Prepare the music iframe on page load, not on the first song tap.
 // This keeps the selection tap in the same iPhone user gesture as audio.play().
-window.addEventListener('load',()=>{if(offlinePlaybackMode()&&window.GEOffline?.isActive?.())return;try{geInlineMusicInit();}catch(error){console.error('GE player initialization failed',error);}}, {once:true});
+window.addEventListener('load',()=>{if(offlinePlaybackMode())return;try{geInlineMusicInit();}catch(error){console.error('GE player initialization failed',error);}}, {once:true});
 window.GEMusicV5Bridge={
- prepare:()=>offlinePlaybackMode()&&window.GEOffline?.isActive?.()?null:geInlineMusicInit(),
+ prepare:()=>offlinePlaybackMode()?null:geInlineMusicInit(),
  shuffleEnabled:()=>state.shuffle,
  showMainPlayer:()=>geShowMainPlaylistPlayer(),
  play:(input,orderedPaths,playlistName='',playlistDetails=null)=>{
@@ -4199,7 +4208,7 @@ async function resumePlayerAfterLive(){
 }
 function reconnectLiveStream(){
   if(window.GEIAmStudio?.isMusicStopped?.())return;
-  if(!state.live||navigator.onLine===false||radioTimedOut)return;
+  if(!state.live||offlinePlaybackMode()||radioTimedOut)return;
   if(radio2.active||radio2.loading)return;
   if(radioReconnectFailures>=2){
     clearLiveReconnect();clearRadioWatch();radioTimedOut=true;
@@ -4477,7 +4486,14 @@ async function playURL(url,{record=false,backgroundChange=false,userAction=false
     audio.volume=desiredPlaybackVolume(url);
     audio.autoplay=false;
     const localRequest=offlinePlaybackMode()&&window.GEOffline?.isActive?.()?new URL(url,location.href):null;
-    if(localRequest)localRequest.searchParams.set('ge_offline','1');
+    if(localRequest){
+      const worker=navigator.serviceWorker?.controller;
+      if(window.GERadioData?.blocked()&&worker?.scriptURL!==new URL('./sw.js',location.href).href){
+        setStatus('Saved playback needs the installed Radio offline worker. Connect on Wi-Fi to repair.');
+        return;
+      }
+      localRequest.searchParams.set('ge_offline','1');
+    }
     const onlineRequest=!localRequest&&!isStationID(url)?new URL(url,location.href):null;
     // Normal listening prefers an already downloaded recording. Explicit
     // MUSIC Reload remains the only operation that replaces saved media.
@@ -4604,7 +4620,7 @@ function previousTrack(userAction=false){
 async function loadMusicManifest(forceFresh=false){
   const cacheKey='GE_MUSIC_LIST_CLEAN_V1';
   if(offlinePlaybackMode()){
-    try{const response=await fetch(absolute(CONFIG.MUSIC_MANIFEST));if(response.ok)window.GEMusicRouting?.setCueManifest(await response.json());}catch(_e){}
+    try{const response=await caches.match(absolute(CONFIG.MUSIC_MANIFEST),{ignoreSearch:true});if(response?.ok)window.GEMusicRouting?.setCueManifest(await response.json());}catch(_e){}
     return [...offlineAvailability.songs];
   }
   try{
@@ -5639,22 +5655,51 @@ audio.addEventListener('canplay',()=>{
     audio.play().catch(()=>{});
   }
 });
-window.addEventListener('offline',()=>{
-  offlineScanReady=false;void discoverOfflineMediaFromCaches();
-  if(!(state.live||state.livePreparing))return;
-  if(document.hidden){
-    liveState.backgroundReconnectNeeded=true;
+// Automatic data protection uses the same native transport and verified saved library.
+let geDataResumeRadio=false;
+function onRadioDataPolicy(event){
+  const detail=event.detail||{};
+  if(detail.blocked){
+    window.GEOfflineDownloads?.isBusy?.()&&window.GEOfflineDownloads.stop();
+    const wasLive=state.live||state.livePreparing;
+    const wasPlaying=wasLive?liveState.wantedPlayback||!audio.paused:
+      geInlineMusicActive?!geInlineMusicPaused:!audio.paused;
+    if(wasLive)geDataResumeRadio=wasPlaying;
+    // Do not tear down an already local recording or force play after PAUSE.
+    const source=audio.getAttribute('src')||'';
+    const local=source&&new URL(source,location.href).searchParams.has('ge_offline');
+    if(wasLive||geInlineMusicActive||(!local&&source)){
+      if(wasLive)exitLiveMode('');
+      if(geInlineMusicActive){
+        try{const transport=geInlineMusicFrame?.contentWindow?.GEGetMusicTransport?.();if(transport){transport.pause();transport.removeAttribute('src');transport.load();}}catch(_){}
+        geInlineMusicStop();
+      }
+      state.playToken++;requestUserPause();audio.removeAttribute('src');audio.load();
+      if(wasPlaying&&window.GEOffline?.isActive?.()){
+        state.userStarted=true;geDataResumeRadio=false;startSavedPlayer();
+      }
+    }
+    offlineScanReady=false;void discoverOfflineMediaFromCaches();
+    setStatus('OFFLINE · saved music only. Open OFFLINE to choose your downloads.');
     return;
   }
-  exitLiveMode('RADIO ended because the Internet connection is offline.');
-});
-window.addEventListener('online',()=>{
-  if(document.hidden)return;
-  if(state.live && liveState.wantedPlayback && !window.GEIAmStudio?.isMusicStopped?.() && !recentUserPause() && (audio.paused||liveState.backgroundReconnectNeeded)){
-    liveState.backgroundReconnectNeeded=false;
-    void requestRadioStart();
+  if(window.GEForcedOffline())return;
+  // Continue a saved song until the listener explicitly requests RADIO;
+  // automatic return to Radio only when no saved playback took over.
+  if(offlinePlaybackMode())return;
+  if(detail.radioRequested){
+    geDataResumeRadio=false;void requestRadioStart({userGesture:true});
+  }else if(geDataResumeRadio&&audio.paused&&!window.GEIAmStudio?.isRadioSuspended?.()){
+    geDataResumeRadio=false;void requestRadioStart({userGesture:detail.userGesture===true});
+  }else if(!state.userStarted&&!state.live&&!geInlineMusicActive&&!['song','mix','album'].some(key=>new URLSearchParams(location.search).has(key))){
+    void requestRadioStart({userGesture:detail.userGesture===true});
   }
-});
+  geDataResumeRadio=false;
+  geInlineMusicInit();
+  void registerServiceWorker();
+  window.GEMusicV5?.refresh?.();
+}
+window.addEventListener('ge-radio-data-policy',onRadioDataPolicy);
 
 // One trusted interaction recovery for the scheduled station. Never hijack
 // a control explicitly selecting personal music, navigation, Gate or STOP.
@@ -5670,7 +5715,7 @@ function recoverRadioGesture(event){
   if(event.type==='touchend'&&!target?.closest?.('#hudTap,#geFloatingSun'))return;
   // Harmless visual interactions may supply Safari's first real activation.
   // Never consume a music selection, pause, navigation, code or purchase tap.
-  const visual=target?.closest?.('#sunLabBtn,#shipSunLabBtn,#sunLabModeBar,#sunLabControlPages,#sunSpectrumBlend,#geBgQuickRow,#bgGroup');
+  const visual=target?.closest?.('#sunLabBtn,#sunLabModeBar,#sunLabControlPages,#sunSpectrumBlend,#geBgQuickRow,#bgGroup');
   if(!visual&&target?.closest?.('button,a,input,select,textarea,[role="button"],#geMusicV5Host,#geInlineMusicPanel,#geGate,#iamStudio'))return;
   if(!radio2.active||!radio2.url)return;
   void requestRadioStart({userGesture:true});
@@ -6439,7 +6484,7 @@ $('installBtn').addEventListener('click',async()=>{
 });
 async function registerServiceWorker(){
   if(!('serviceWorker' in navigator)) return null;
-  if(window.GEForcedOffline())return navigator.serviceWorker.getRegistration('./');
+  if(offlinePlaybackMode())return navigator.serviceWorker.getRegistration('./');
   try{
     const registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
     // Register the existing website worker too, for bare /radio bookmarks
@@ -6643,7 +6688,9 @@ async function registerServiceWorker(){
       sunIsPermanent:true,arrivalUnchanged:true})};
 
   function syncBackground(){
-    if(document.documentElement.classList.contains('ge-mobile-device'))return;
+    // The selected background has one controller; every cockpit displays
+    // its source inside the clipped viewport, regardless of device type.
+    if(!document.body.classList.contains('view-ship'))return;
     const source=$('bgImage');if(source?.src&&stageBg&&stageBg.src!==source.src)stageBg.src=source.src;
   }
   function syncTitle(){if(shipTitle)shipTitle.textContent=titleBtn.textContent;}
@@ -6651,6 +6698,7 @@ async function registerServiceWorker(){
     document.querySelectorAll('#shipStage [data-proxy]').forEach(button=>{
       const source=$(button.dataset.proxy);if(!source)return;
       const pressed=source.getAttribute('aria-pressed');if(pressed!==null)button.setAttribute('aria-pressed',pressed);else button.removeAttribute('aria-pressed');
+      const expanded=source.getAttribute('aria-expanded');if(expanded!==null)button.setAttribute('aria-expanded',expanded);
       button.classList.toggle('active',source.classList.contains('active'));
       if(source.id==='shuffleBtn'){
         button.setAttribute('aria-label',source.getAttribute('aria-label')||'Shuffle or album order');
@@ -6689,8 +6737,6 @@ async function registerServiceWorker(){
   }
   function syncAll(){syncBackground();syncTitle();syncProxyStates();syncTransport();updateRadarBlips();updateEQ();updateApproachUI();if(document.body.classList.contains('view-ship'))void window.GEResumeLiveEQ?.();}
   document.querySelectorAll('#shipStage [data-proxy]').forEach(button=>button.addEventListener('click',()=>{const source=$(button.dataset.proxy);source?.click();setTimeout(syncProxyStates,0);}));
-  $('shipSunLabBtn')?.addEventListener('click',()=>$('sunLabBtn')?.click());
-  $('shipGateTestBtn')?.addEventListener('click',()=>{if(geRadioLocalTestAccess())$('gateTestBtn')?.click();});
   shipTitle?.addEventListener('click',()=>titleBtn.click());shipPrev?.addEventListener('click',()=>previousTrack(true));shipNext?.addEventListener('click',()=>nextTrack(true));shipPlay?.addEventListener('click',()=>{state.userStarted=true;if(audio.paused){if(state.live||state.livePreparing)void requestRadioStart({userGesture:true});else resumeAudio();}else requestUserPause();});
   autoPilotBtn?.addEventListener('click',()=>{autopilot=!autopilot;autopilotReason='manual';setPressed(autoPilotBtn,autopilot);if(autopilot)window.GEHUD?.show();});
 
@@ -6699,7 +6745,7 @@ async function registerServiceWorker(){
   shipProgressHit?.addEventListener('pointermove',event=>{if(event.buttons||event.pointerType==='touch')seekFromClientX(event.clientX);});
   const bgObserver=new MutationObserver(syncBackground);try{bgObserver.observe($('bgImage'),{attributes:true,attributeFilter:['src']});}catch(_e){}$('bgImage')?.addEventListener('load',syncBackground);
   const titleObserver=new MutationObserver(syncTitle);try{titleObserver.observe(titleBtn,{childList:true,characterData:true,subtree:true});}catch(_e){}
-  ['shuffleBtn','liveBtn','legacyBtn','bgOff','bgPer','bgShuf','bgAuto','hudAutoHide'].forEach(id=>{const source=$(id);if(!source)return;new MutationObserver(syncProxyStates).observe(source,{attributes:true,childList:true,subtree:true,attributeFilter:['aria-pressed','class']});});
+  ['shuffleBtn','liveBtn','geMusicV5Button','bgOff','bgPer','bgShuf','bgAuto','hudAutoHide'].forEach(id=>{const source=$(id);if(!source)return;new MutationObserver(syncProxyStates).observe(source,{attributes:true,childList:true,subtree:true,attributeFilter:['aria-pressed','aria-expanded','class']});});
   ['play','pause','timeupdate','loadedmetadata','durationchange','seeked'].forEach(eventName=>audio.addEventListener(eventName,syncTransport));
   if(shipLogo)shipLogo.src=absolute(CONFIG.LOGO_SRC);
 
@@ -6797,9 +6843,7 @@ async function registerServiceWorker(){
       btn.setAttribute('aria-pressed',String(editing));
       btn.setAttribute('aria-label','Edit '+modeLabel(btn.dataset.sunMode)+' controls');
     });
-    for(const id of ['sunLabBtn','shipSunLabBtn']){
-      const button=$(id);if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
-    }
+    const button=$('sunLabBtn');if(button){button.setAttribute('aria-pressed',String(on));button.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));}
   }
   // Permanent master rule: active music always has at least one approved
   // Sun effect. Keep the listener's selected modes and published profiles.
@@ -7313,7 +7357,7 @@ async function registerServiceWorker(){
   }
   function syncSunDockAnchor(){
     if(!sunLabPanel?.classList.contains('show'))return;
-    const source=document.body.classList.contains('view-ship')?$('shipSunLabBtn'):sunLabBtn;
+    const source=document.body.classList.contains('view-ship')?null:sunLabBtn;
     const rect=source?.getBoundingClientRect();
     const height=window.innerHeight;
     // Reserve the actual existing Radio row; never reparent or resize it.
@@ -10810,6 +10854,7 @@ $('accessLaunchBtn')?.addEventListener('click',()=>{
 
 // Sun Lab manual Gate preview. Resets authorization/timing and replays the whole sequence.
 gateTestBtn?.addEventListener('click',()=>{
+  if(!geRadioLocalTestAccess())return;
   sunLabPanel?.classList.remove('show');
     document.body.classList.remove('ge-eq-open');
   if(sunLabPanel)sunLabPanel.hidden=true;
@@ -10959,7 +11004,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261217-offline-v72"></script>
-<script defer src="./ge-music-v5.js?v=20261219-centered-songs"></script>
+<script defer src="./ge-music-v5.js?v=20261221-data-dock"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -11521,11 +11566,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   });
 })();
 </script>
-<script defer src="../ge-accessibility.js?v=20261211-offline-entry"></script>
+<script defer src="../ge-accessibility.js?v=20261221-data-dock"></script>
 
 
-<link rel="stylesheet" href="./radio-layout.css?v=20261211-viewport-selection" data-ge-css="layout">
-<link rel="stylesheet" href="./ship-control-repair.css?v=20261128-radio54-shared-effects" data-ge-css="ship-repair">
+<link rel="stylesheet" href="./radio-layout.css?v=20261223-ship-controls" data-ge-css="layout">
+<link rel="stylesheet" href="./ship-control-repair.css?v=20261223-ship-controls" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261126-solid-radio-v3" data-ge-css="sun-lab-transparency">
 
@@ -11553,12 +11598,11 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
   const percent=Number.isFinite(detail?.percent)?Math.max(0,Math.min(99,Math.round(detail.percent))):0;
   const locked=window.GEForcedOffline();
   button.dataset.geState=state;button.dataset.geMode=locked?'on':'off';
-  const statusText=locked?'OFFLINE ON':navigator.onLine===false?'NO CONNECTION':offlinePlaybackMode()?'CACHE MODE':state==='ready'?'OFFLINE READY':
-   state==='downloading'?'OFFLINE '+percent+'%':'OFFLINE';
+  const statusText=locked?'OFFLINE ON':state==='downloading'?'OFFLINE '+percent+'%':'OFFLINE';
   const visibleLabel=button.querySelector('.ge-radio-icon-label');
   if(visibleLabel)visibleLabel.textContent=statusText;
   else button.textContent=statusText;
-  const label=locked?'OFFLINE ON · saved songs only':navigator.onLine===false?'No network connection · saved songs only':offlinePlaybackMode()?'Cached fallback · network is not locked':state==='ready'?'OFFLINE READY · Radio is saved for Airplane Mode':
+  const label=locked?'OFFLINE ON · saved songs only':navigator.onLine===false?'No network connection · saved songs only':offlinePlaybackMode()?'Saved music only · online data paused':state==='ready'?'OFFLINE READY · Radio is saved for Airplane Mode':
    state==='downloading'?'OFFLINE DOWNLOADING '+percent+' percent':
    state==='partial'?'OFFLINE PARTIAL · Update missing files':
    'OFFLINE NOT YET VERIFIED';
@@ -11567,7 +11611,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
  }
  render({state:'checking'});
  window.addEventListener('ge-radio-offline-status',event=>render(event.detail));
- window.addEventListener('online',()=>render({state:button.dataset.geState}));window.addEventListener('offline',()=>render({state:button.dataset.geState}));
+ window.addEventListener('ge-radio-data-policy',()=>render({state:button.dataset.geState}));
  window.addEventListener('pageshow',()=>{
   // Green is ONLY assigned after a fresh verification of media and startup.
   void window.GEOfflineDownloads?.syncStatus?.();
@@ -11579,7 +11623,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261218-v74"></script>
+<script defer src="./offline-manager.js?v=20261221-data-dock"></script>
 
 
 

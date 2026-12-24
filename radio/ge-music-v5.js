@@ -3290,14 +3290,19 @@ const offlineProgress=el('.geOfflineProgress');
 const offlineToggle=el('.geOfflineDockToggle');
 const offlineChoices=el('.geOfflineChoices');
 const modeSwitch=el('.geOfflineModeSwitch');
-let measuredRX=0,previousRX=0,previousSample=performance.now(),savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0,timingAvailable=false,storageRescan=false;
+let savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0,storageRescan=false;
 const formatBytes=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?(n/1e3).toFixed(1)+' KB':Math.round(n)+' B';
-function collectTiming(entries){if(window.GEForcedOffline?.())return;for(const e of entries){if(e.name.includes('ge_recording_update='))continue;measuredRX+=Math.max(0,Number(e.transferSize)||0);}}
-try{const observer=new PerformanceObserver(list=>collectTiming(list.getEntries()));observer.observe({type:'resource',buffered:true});timingAvailable=true;}catch(_){}
-window.addEventListener('ge-offline-download-bytes',e=>{measuredRX+=Math.max(0,Number(e.detail?.bytes)||0);});
 function syncMode(){const on=window.GEForcedOffline?.()===true;modeSwitch.setAttribute('aria-pressed',String(on));modeSwitch.textContent=on?'OFFLINE ON':'OFFLINE OFF';modeSwitch.title=on?'Verified Radio cache-only mode':navigator.onLine===false?'No network connection; manual lock is off':'Manual offline lock is off';offlineToggle.dataset.geMode=on?'on':'off';}
 async function scanMeter(force=false){if(storageBusy){if(force)storageRescan=true;return;}if(!window.GEOfflineDownloads?.inspectStorage||(!force&&Date.now()-lastStorageScan<15000))return;storageBusy=true;try{const scan=await window.GEOfflineDownloads.inspectStorage();savedBytes=scan.bytes;savedUnknown=scan.unknown;lastStorageScan=Date.now();}catch(_){}finally{storageBusy=false;if(storageRescan){storageRescan=false;void scanMeter(true);}}}
-function renderTraffic(){const now=performance.now(),rate=Math.max(0,(measuredRX-previousRX)*1000/Math.max(1,now-previousSample));previousRX=measuredRX;previousSample=now;syncMode();const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));const locked=window.GEForcedOffline?.()===true;el('.geOfflineRate').textContent=locked?'RX 0 · TX 0':navigator.onLine===false?'NO CONNECTION · RX 0 · TX 0':(timingAvailable||downloading?'RX ~'+formatBytes(rate)+'/s':'RX —')+' · TX — · SESSION '+(timingAvailable||measuredRX>0?formatBytes(measuredRX):'—');if(state.open&&(savedBytes===null||downloading))void scanMeter();}
+function renderTraffic(){
+ syncMode();
+ const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();
+ offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;
+ el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));
+ const meter=window.GERadioData?.snapshot();
+ el('.geOfflineRate').textContent=(offlineMode()?'SAVED MODE · ':'')+'RX '+(meter?.rate==null?'—':'~'+Math.round(meter.rate)+' kbps')+' · SESSION '+(meter?.totalBytes==null?'—':formatBytes(meter.totalBytes));
+ if(state.open&&(savedBytes===null||downloading))void scanMeter();
+}
 modeSwitch.addEventListener('click',async()=>{const engine=window.GEOfflineDownloads;if(!engine?.setForcedMode)return setOfflineMessage('UPDATE RADIO ONLINE FIRST');const on=!(window.GEForcedOffline?.()===true);if(!confirm(on?'Reload Grand Element in OFFLINE mode? Only saved songs and cached artwork will be used.':navigator.onLine===false?'Turn off manual OFFLINE mode? This device will remain disconnected until Internet returns.':'Reload Grand Element in ONLINE mode? Network data will be used again.'))return;modeSwitch.disabled=true;try{await engine.setForcedMode(on);}catch(error){setOfflineMessage(String(error.message||error));modeSwitch.disabled=false;}});
 setInterval(renderTraffic,1000);syncMode();
 const offlineSetup=el('.geOfflineSetup');
@@ -4065,8 +4070,15 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
   say(message);
  },
  build:BUILD,state:()=>({loaded:state.loaded,open:state.open,count:state.selected.size,arranging:state.arranging})};
-window.addEventListener('offline',()=>{state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();void fetchCatalog().catch(error=>say(String(error?.message||error)));});
-window.addEventListener('online',()=>{void fetchCatalog().catch(error=>console.warn('MUSIC reconnect',error));});
+function refreshConnectionCatalog(){
+ state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();
+ void fetchCatalog().catch(error=>say(String(error?.message||error)));
+}
+if(window.GERadioData)window.addEventListener('ge-radio-data-policy',refreshConnectionCatalog);
+else{
+ window.addEventListener('offline',refreshConnectionCatalog);
+ window.addEventListener('online',refreshConnectionCatalog);
+}
 // Load at startup rather than making the listener press PLAY twice while
 // the library downloads its manifest and initializes the music queue.
 void loadCatalogRouting();

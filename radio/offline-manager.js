@@ -22,7 +22,7 @@ const active=()=>{try{return localStorage.getItem(ACTIVATED)==='yes'}catch(_){re
 const installed=()=>!!(window.matchMedia?.('(display-mode: standalone)')?.matches||navigator.standalone===true);
 const ios=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const forced=()=>window.GEForcedOffline?.()===true;
+const forced=()=>window.GEForcedOffline?.()===true||window.GERadioData?.blocked()===true;
 const canDownload=()=>!forced()&&navigator.onLine!==false&&bridge().canDownload?.()===true;
 const address=path=>new URL('../'+path.split('/').map(encodeURIComponent).join('/'),location.href).href;
 let lastStatus={state:'missing',percent:0,etaSeconds:null,message:''};
@@ -254,6 +254,7 @@ async function downloadAudio(path,cache,{force=false}={}){
    const fresh=new URL(url);fresh.searchParams.set('ge_recording_update',String(Date.now()));
    const response=await fetch(fresh.href,{cache:'no-store',signal:controller.signal,
     headers:{'X-GE-Offline-Download':'1'}});
+   if(forced()||stopped)throw Error('Data paused. Previously saved music is safe.');
    if(!audioResponse(response))throw Error('Music download returned HTTP '+response.status+' ('+(response.headers.get('content-type')||'unknown type')+')');
    let blob;
    const received=bytes=>{try{window.dispatchEvent(new CustomEvent('ge-offline-download-bytes',{detail:{bytes}}));}catch(_){}};
@@ -268,7 +269,7 @@ async function downloadAudio(path,cache,{force=false}={}){
    return;
   }catch(error){
    last=error;
-   if(stopped||/quota|storage|space|disk/i.test(String(error?.message||error)))break;
+   if(stopped||forced()||/quota|storage|space|disk/i.test(String(error?.message||error)))break;
    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
   }finally{clearTimeout(timer);currentAbort=null}
  }
@@ -594,6 +595,7 @@ async function setForcedMode(on){
  if(!worker||worker.scriptURL!==expected)throw Error('Radio offline worker is not active. Update Radio online first.');
  const result=await new Promise((resolve,reject)=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();reject(Error('Offline switch not supported by this installed release. Update online first.'));},8000);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data)};worker.postMessage({type:'GE_RADIO_FORCE_OFFLINE',on},[channel.port2]);});
  if(!result?.ok||result.on!==on)throw Error(result?.error||'Offline switch was not verified.');
+ if(!on)window.GERadioData?.clearChoice?.();
  try{sessionStorage.setItem('GE_MUSIC_OFFLINE_REOPEN_V1','1')}catch(_){}
  const target=new URL('./',location.href);if(on){target.searchParams.set('ge_offline','1');target.searchParams.set('ge_player','full');}
  location.replace(target.href);
