@@ -190,7 +190,7 @@
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
    const [width,height]=$('Size').value.split('x').map(Number);
-   return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:num('OutroZoom',.1,60),hold:num('OutroHold',0,60),fade:num('OutroFade',.1,60),settle:num('OutroSettle',1,180)},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
+   return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
  }
  function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
@@ -275,7 +275,7 @@
      return {ok:true,commit:save.commit};
    }catch(e){status(e.message||String(e));throw e;}finally{busy=false;$('Controls').disabled=false;}
  }
- $('Album').addEventListener('change',list);$('Search').addEventListener('input',list);
+ $('Album').addEventListener('change',()=>{const tracks=visible();selection.clear();if(tracks.length)selection.add(tracks[0]);list();queuePreview();});$('Search').addEventListener('input',list);
  $('Select').onclick=()=>{visible().forEach(p=>selection.add(p));list();queuePreview();};$('Clear').onclick=()=>{selection.clear();list();queuePreview();};
  $('Icon').onchange=()=>{$('RoundLogo').checked=iconPresets[$('Icon').value][1];artworkFields();queuePreview();};
  $('Background').onchange=()=>{artworkFields();queuePreview();};
