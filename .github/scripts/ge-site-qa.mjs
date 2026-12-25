@@ -27,7 +27,15 @@ for (const path of ['index.html','radio/index.html','radio/preview-lab.html','su
     if (!script.trim() || /\bsrc\s*=/.test(attrs) || /\btype\s*=\s*["'](?:application\/json|application\/ld\+json|importmap)/i.test(attrs)) continue;
     new vm.Script(script, {filename:path+'#inline-'+(++count)});
   }
-  test(count > 0, path + ': ' + count + ' inline scripts compile');
+  // The original BLITZ DJ Booth is intentionally an HTML redirect, not an inline app.
+  // Validate that redirect instead of requiring executable JavaScript on that page.
+  if (path === 'radio/ge-dj.html') {
+    const target = 'https://radio.grandelement.blitz.cloud/dj/';
+    test(html.includes('<meta http-equiv="refresh" content="0;url=' + target + '">') &&
+         html.includes('<a href="' + target + '">'), path + ': BLITZ redirect and fallback link agree');
+  } else {
+    test(count > 0, path + ': ' + count + ' inline scripts compile');
+  }
 }
 for (const path of ['radio/iam-private-studio.js','radio/ge-clock.js','radio/sw.js']) {
   new vm.Script(load(path), {filename:path});
