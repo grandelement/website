@@ -31,6 +31,30 @@ LIVE no longer rebuilds the station from 85 local files. The LIVE button now tun
 <head>
 <meta charset="utf-8">
 <meta name="ge-release-revision" content="{{ site.github.build_revision }}">
+<script id="ge-isolated-video-environment">
+/* The private export frame has an opaque sandbox origin. It can render the
+   original Radio EQ, but cannot read/write the listener's storage, start
+   media, reach APIs or register a service worker. No change to normal Radio. */
+if(new URLSearchParams(location.search).get('geVideoRender')==='1'&&
+   self!==parent&&self.origin==='null'){
+  window.__GE_VIDEO_RENDER_SANDBOX__=true;
+  const policy=document.createElement('meta');
+  policy.httpEquiv='Content-Security-Policy';
+  policy.content="default-src 'none'; script-src 'unsafe-inline' "+location.origin+
+    "; style-src 'unsafe-inline' "+location.origin+"; img-src data: "+location.origin+
+    "; font-src "+location.origin+"; connect-src 'none'; media-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'";
+  document.head.append(policy);
+  function isolatedStorage(){
+    const values=new Map();
+    return {get length(){return values.size},key(i){return [...values.keys()][i]??null},
+      getItem(k){return values.get(String(k))??null},setItem(k,v){values.set(String(k),String(v))},
+      removeItem(k){values.delete(String(k))},clear(){values.clear()}};
+  }
+  Object.defineProperty(window,'localStorage',{value:isolatedStorage()});
+  Object.defineProperty(window,'sessionStorage',{value:isolatedStorage()});
+  localStorage.setItem('GE_RADIO_LANDSCAPE_VIEW_V2','player');
+}
+</script>
 <script id="ge-offline-first-paint">
 /* Load saved-package activation before the normal Radio boot runs. */
 // Only the controlling worker's cached navigation can attest manual OFFLINE ON.
@@ -41,7 +65,7 @@ window.GEOffline=window.GEOffline||{isActive:()=>{
  try{return localStorage.getItem('GE_RADIO_OFFLINE_ACTIVATED_V1')==='yes'}catch(_){return false}
 }};
 </script>
-<script src="./ge-radio-data.js?v=20261224-network-choice"></script>
+<script src="./ge-radio-data.js?v=20261225-render-isolation"></script>
 <script id="ge-playback-error-capture">
 // Runs before the main Radio scripts, so even early startup failures are captured.
 window.__GE_PLAYER_ERRORS=[];
@@ -988,13 +1012,13 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../ge-vault-client.js?v=20261112-emergency-fan-tracking-v4"></script>
 <script src="./iam-private-studio.js?v=20261029-iam-opt-in-v2"></script>
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
-<script src="./ge-gate-audio.js?v=20261209-sun-touch-v2"></script>
+<script src="./ge-gate-audio.js?v=20261225-render-isolation"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
 <script>
 'use strict';
 
 // Local renderer only: never enabled on grandelement.com, never grants playback access.
-const GE_VIDEO_RENDER_LOCAL=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&window.__GE_VIDEO_RENDER_LOCAL__===true;
+const GE_VIDEO_RENDER_LOCAL=window.__GE_VIDEO_RENDER_SANDBOX__===true||((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&window.__GE_VIDEO_RENDER_LOCAL__===true);
 const CONFIG = Object.freeze({
   APP_VERSION: '2026.10.10-iam-vocal-editor-timing-v13',
   LOGO_SRC: '../ge-images/images/ge-logo-2.jpg?v=20260914-debug11',
@@ -3974,7 +3998,7 @@ function geInlineMusicBeforePlay(title,publicAlbum=false){
   geInlineMusicSyncTransport();
 }
 function geInlineMusicInit(){
-  if(geInlineMusicPanel||offlinePlaybackMode())return;
+  if(GE_VIDEO_RENDER_LOCAL||geInlineMusicPanel||offlinePlaybackMode())return;
   geInlineMusicBackdrop=document.createElement('div');
   geInlineMusicBackdrop.id='geInlineMusicBackdrop';
   geInlineMusicBackdrop.addEventListener('click',geInlineMusicHide);
@@ -10064,10 +10088,10 @@ Vector ${vector}. ${pair[1]}.`;
         document.body.append(videoTitle);
         videoPrepared=true;
       },
-      frame({ms,bins,titleProgress}){
+      frame({ms,bins,titleProgress,sampleRate=44100}){
         if(!videoPrepared||!Number.isFinite(ms)||ms<=lastVideoTime||!Array.isArray(bins)||bins.length!==1024)throw Error('Invalid video frame');
         lastVideoTime=ms;
-        const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate:44100});
+        const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate});
         const live=mapped.some(x=>x>1);
         eqData=mapped;spectrumRawBins=live?mapped:null;spectrumRawLayout='log';
         updateSunEQ(live,1000+ms);
@@ -10109,6 +10133,7 @@ Vector ${vector}. ${pair[1]}.`;
    Active Gate deadlines persist and cannot be extended by backgrounding the
    website. Authorization and timing survive refreshes. */
 (function createInnerGate(){
+  if(GE_VIDEO_RENDER_LOCAL)return;
   const gateEnabled=()=>GATE_CONFIG.enabled!==false;
   const gateSpeed=()=>Math.max(0.1,Number(GATE_CONFIG.sequenceSpeed)||1);
   const gateSeconds=value=>Math.max(0,Number(value)||0)/gateSpeed();
@@ -11100,6 +11125,7 @@ gateTestBtn?.addEventListener('click',()=>{
 
 
 (async function boot(){
+  if(GE_VIDEO_RENDER_LOCAL)return; // The renderer never boots a Radio transport or catalog.
   try{
     const clean=new URL(location.href);
     if(clean.searchParams.has('_ge_template')){
@@ -11236,8 +11262,8 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 });
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
-<script defer src="./website-update.js?v=20261217-offline-v72"></script>
-<script defer src="./ge-music-v5.js?v=20261224-smooth-fades"></script>
+<script defer src="./website-update.js?v=20261225-render-isolation"></script>
+<script defer src="./ge-music-v5.js?v=20261225-render-isolation"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{
@@ -11862,8 +11888,13 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <!-- Global EQ presets use GitHub, not device-import links. -->
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
 <script defer src="./live-spectrum.js?v=20261224-video"></script>
+<script>
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true){
+ const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-direct';document.head.append(bridge);
+}
+</script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
-<script defer src="./offline-manager.js?v=20261221-data-dock"></script>
+<script defer src="./offline-manager.js?v=20261225-render-isolation"></script>
 
 
 

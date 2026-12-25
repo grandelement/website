@@ -1,0 +1,168 @@
+/* Private browser renderer: receives user-selected local audio files only.
+   Encodes the original Radio EQ's frames, never contacts BLITZ, never uploads
+   audio/video, and never creates a second public Radio transport. */
+(()=>{
+ 'use strict';
+ const types={
+   mp4:['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4'],
+   webm:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']
+ };
+ const typeFor=format=>(types[format]||[]).find(x=>window.MediaRecorder?.isTypeSupported(x));
+ const abortError=()=>new DOMException('Video creation cancelled.','AbortError');
+ function check(signal){if(signal?.aborted)throw abortError();}
+ function openFrame(width,height,signal){
+   const iframe=document.createElement('iframe');
+   iframe.setAttribute('sandbox','allow-scripts');iframe.setAttribute('aria-hidden','true');
+   iframe.title='Private isolated Radio visualizer';iframe.tabIndex=-1;
+   Object.assign(iframe.style,{position:'fixed',left:'-10000px',top:'0',width:width+'px',height:height+'px',border:'0',pointerEvents:'none',opacity:'0'});
+   let seq=0,pending=null,done=false;
+   function dispose(){if(done)return;done=true;window.removeEventListener('message',receive);signal?.removeEventListener('abort',dispose);iframe.remove();if(pending){clearTimeout(pending.timer);pending.reject(abortError());pending=null;}}
+   function receive(e){
+     if(e.source!==iframe.contentWindow||e.origin!=='null'||e.data?.channel!=='ge-video-frame')return;
+     const msg=e.data;
+     if(!pending||msg.id!==pending.id){msg.bitmap?.close();return;}
+     const p=pending;pending=null;clearTimeout(p.timer);
+     if(msg.error){msg.bitmap?.close();p.reject(Error(msg.error));}else p.resolve(msg);
+   }
+   const wait=(id,send,limit=25000)=>new Promise((resolve,reject)=>{
+     if(done||signal?.aborted)return reject(abortError());
+     if(pending)return reject(Error('Renderer already processing a frame.'));
+     pending={id,resolve,reject,timer:setTimeout(()=>{pending=null;reject(Error('Radio EQ renderer timed out.'));},limit)};
+     if(send)iframe.contentWindow.postMessage(send,'*'); // opaque sandbox, verified source on every reply
+   });
+   window.addEventListener('message',receive);signal?.addEventListener('abort',dispose,{once:true});
+   const ready=wait(undefined,null);
+   iframe.src='../radio/?geVideoRender=1&v=20261225-direct';document.body.append(iframe);
+   return {ready,dispose,request(action,data,limit){const id=++seq;return wait(id,{channel:'ge-video-frame',id,action,...data},limit);}};
+ }
+ const imageData=blob=>new Promise((resolve,reject)=>{
+   if(!blob||!blob.type.startsWith('image/'))return reject(Error('Choose a valid image.'));
+   const read=new FileReader();read.onload=()=>resolve(read.result);read.onerror=()=>reject(Error('Cannot read artwork.'));read.readAsDataURL(blob);
+ });
+ async function artwork(file,path,signal){
+   if(file)return imageData(file);
+   const url=new URL(path,location.origin);
+   if(url.origin!==location.origin||!url.pathname.startsWith('/ge-images/'))throw Error('Unexpected artwork path.');
+   const r=await fetch(url.href,{credentials:'same-origin',signal});if(!r.ok)throw Error('Default artwork unavailable. Select an image file.');
+   return imageData(await r.blob());
+ }
+ function wait(ms,signal){return new Promise((resolve,reject)=>{
+   if(signal?.aborted)return reject(abortError());
+   const ab=()=>{clearTimeout(timer);reject(abortError());};
+   const timer=setTimeout(()=>{signal?.removeEventListener('abort',ab);resolve();},ms);
+   signal?.addEventListener('abort',ab,{once:true});
+ });}
+ function cleanName(s){return String(s).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/[ .]+$/,'').slice(0,100)||'GE Video';}
+ async function uniqueHandle(dir,name){
+   const dot=name.lastIndexOf('.'),stem=name.slice(0,dot),ext=name.slice(dot);
+   for(let i=1;i<10000;i++){
+     const n=i===1?name:stem+' ('+i+')'+ext;
+     try{await dir.getFileHandle(n);}catch(e){if(e.name==='NotFoundError')return {name:n,handle:await dir.getFileHandle(n,{create:true})};throw e;}
+   }throw Error('No available output filename.');
+ }
+ async function verifyBlob(blob,width,height){
+   if(!blob.size)throw Error('The completed file was empty.');
+   const video=document.createElement('video'),url=URL.createObjectURL(blob);
+   try{
+     // Check the resulting container is playable in this browser before
+     // offering the owner a download; no remote or automatic playback.
+     await new Promise((resolve,reject)=>{
+       const timer=setTimeout(()=>reject(Error('Video could not be verified.')),10000);
+       video.onloadedmetadata=()=>{clearTimeout(timer);resolve();};
+       video.onerror=()=>{clearTimeout(timer);reject(Error('The exported video could not be opened.'));};
+       video.preload='metadata';video.muted=true;video.src=url;
+     });
+     if(video.videoWidth!==width||video.videoHeight!==height)throw Error('Video dimensions do not match the requested resolution.');
+   }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
+ }
+ async function create({audioFile,track,settings,backgroundFile,logoFile,format,canvas,audioContext,signal,status,progress,directory}){
+   check(signal);
+   const mimeType=typeFor(format);
+   if(!mimeType)throw Error(format.toUpperCase()+' encoding is unavailable in this browser. Choose a supported format or use desktop Chrome/Edge.');
+   if(!audioFile)throw Error('Select the original song file from your computer.');
+   if(document.hidden)throw Error('Keep the Back Room visible while rendering.');
+   const ctx=audioContext;
+   let frame=null,source=null,stream=null,recorder=null,destination=null,writer=null,saved=null,recorded=null,writeError=null;
+   const chunks=[];let writes=Promise.resolve(),audioEnd=0,videoStart=0;
+   try{
+     status('Reading original audio and artwork…');
+     const [buffer,background,logo]=await Promise.all([
+       audioFile.arrayBuffer().then(b=>ctx.decodeAudioData(b)),
+       artwork(backgroundFile,track.background,signal),artwork(logoFile,track.logo,signal)
+     ]);
+     check(signal);if(!buffer.duration||!Number.isFinite(buffer.duration))throw Error('The audio file could not be decoded.');
+     const {width,height,fps}=settings;
+     canvas.width=width;canvas.height=height;canvas.hidden=false;
+     const paint=canvas.getContext('2d',{alpha:false});if(!paint)throw Error('Video canvas unavailable.');
+     status('Preparing the original GE Rainbow / EQ renderer…');
+     frame=openFrame(width,height,signal);await frame.ready;
+     const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,title:settings.title?track.title:''}});
+     if(prepared.width!==width||prepared.height!==height)throw Error('Requested video dimensions are unavailable. Try desktop Chrome/Edge.');
+     const zeros=new Uint8Array(1024),bins=new Uint8Array(1024);
+     const capture=async(ms,activeAudio,titleProgress)=>{
+       if(activeAudio)analyser.getByteFrequencyData(bins);else bins.fill(0);
+       const r=await frame.request('frame',{frame:{ms,bins:Array.from(activeAudio?bins:zeros),sampleRate:ctx.sampleRate,titleProgress}},10000);
+       if(!r.bitmap)throw Error('Video frame unavailable.');
+       try{paint.drawImage(r.bitmap,0,0,width,height);}finally{r.bitmap.close();}
+       return r.state;
+     };
+     let analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.minDecibels=-95;analyser.maxDecibels=-24;analyser.smoothingTimeConstant=.25;
+     destination=ctx.createMediaStreamDestination();source=ctx.createBufferSource();source.buffer=buffer;
+     source.connect(analyser);analyser.connect(destination);
+     // Do not connect the recording audio to the speakers or public Radio.
+     await capture(0,false,-1);check(signal);
+     if(ctx.state!=='running')await ctx.resume();
+     if(ctx.state!=='running')throw Error('Audio engine is suspended. Click CREATE VIDEO again.');
+     stream=canvas.captureStream(fps);destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+     const bitrate=width*height>=1920*1080?10000000:6000000;
+     for(const candidate of types[format]){
+       if(!MediaRecorder.isTypeSupported(candidate))continue;
+       try{recorder=new MediaRecorder(stream,{mimeType:candidate,videoBitsPerSecond:bitrate,audioBitsPerSecond:256000});break;}catch(_){}
+     }
+     if(!recorder)throw Error('The requested video encoder is not available on this computer.');
+     const filename=cleanName(track.title)+'.'+format;
+     // Folder access is provided explicitly by the owner for a batch. Never overwrite.
+     if(directory){saved=await uniqueHandle(directory,filename);writer=await saved.handle.createWritable();}
+     recorded=new Promise((resolve,reject)=>{
+       recorder.ondataavailable=e=>{if(!e.data.size)return;if(writer){writes=writes.then(()=>writer.write(e.data)).catch(err=>{writeError=err;});}else chunks.push(e.data);};
+       recorder.onstop=resolve;recorder.onerror=e=>reject(e.error||Error('Recording failed.'));
+     });
+     recorded.catch(()=>{});
+     recorder.start(1000);
+     // Align video frame times, intro and analysis to the same audio clock.
+     videoStart=ctx.currentTime+.065;audioEnd=settings.intro+buffer.duration;
+     source.start(videoStart+settings.intro);
+     let state={tail:false},lastMs=0,lastProgress=0,late=0,frames=0;
+     status('Creating '+track.title+' · keep this tab open');
+     while(true){
+       check(signal);if(document.hidden)throw Error('Video interrupted because the tab was hidden. Keep the Back Room open and try again.');
+       if(writeError)throw writeError;if(recorder.state==='inactive')throw Error('Video encoder stopped unexpectedly.');
+       const time=Math.max(0,ctx.currentTime-videoStart),ms=Math.max(lastMs+.001,time*1000);
+       const inSong=time>=settings.intro&&time<audioEnd;
+       state=await capture(ms,inSong,inSong?(time-settings.intro)/settings.title_seconds:-1);
+       lastMs=ms;frames++;
+       const expected=audioEnd+(settings.outro==='auto'?0:settings.outro);
+       if(time-lastProgress>=.25){progress(time,expected);lastProgress=time;}
+       if(time>=audioEnd&&(settings.outro==='auto'?!state.tail:time>=expected))break;
+       if(time>audioEnd+600)throw Error('Effects take over 10 minutes to finish. Set a manual outro.');
+       const behind=ctx.currentTime-videoStart-time;
+       late=behind>.13?late+1:Math.max(0,late-1);
+       if(late>25)throw Error('This computer cannot keep up at this resolution. Choose 720p and try again.');
+       await wait(Math.max(1,1000/fps-behind*1000),signal);
+     }
+     await wait(1000/fps,signal);recorder.stop();await recorded;await writes;check(signal);
+     if(writeError)throw writeError;
+     if(writer){await writer.close();writer=null;await verifyBlob(await saved.handle.getFile(),width,height);return {filename:saved.name,folder:true,duration:ctx.currentTime-videoStart,frames};}
+     const blob=new Blob(chunks,{type:recorder.mimeType.split(';')[0]});
+     if(!blob.size||frames<1)throw Error('No playable video was produced.');await verifyBlob(blob,width,height);
+     return {filename,blob,duration:ctx.currentTime-videoStart,frames};
+   }finally{
+     if(recorder?.state&&recorder.state!=='inactive'){try{recorder.stop();await recorded;}catch(_){}}
+     try{source?.stop();}catch(_){}try{source?.disconnect();}catch(_){}
+     stream?.getTracks().forEach(t=>t.stop());destination?.stream.getTracks().forEach(t=>t.stop());
+     frame?.dispose();
+     if(writer){await writes.catch(()=>{});try{await writer.abort();}catch(_){}}
+   }
+ }
+ window.GEVideoRenderer={create,typeFor};
+})();

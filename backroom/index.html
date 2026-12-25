@@ -1086,7 +1086,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     </div>
     <div id="brRouteVideoSection" data-br-music-section-panel="video" role="tabpanel" aria-labelledby="brMusicSectionVideo" hidden>
       <h3>GE Video Studio</h3>
-      <p>Choose recordings from the catalog, export a local render job, then publish approved YouTube videos. Rendering never starts BLITZ.</p>
+      <p>Select the catalog song, choose its original audio file, then create a playable video on this computer. Rendering does not use BLITZ.</p>
       <p><a href="../video/" target="_blank" rel="noopener">OPEN PUBLIC VIDEO CATALOG</a></p>
       <fieldset id="brVideoControls" disabled>
         <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
@@ -1097,6 +1097,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
           <span id="brVideoCount" aria-live="polite"></span>
         </div>
         <div id="brVideoTracks" style="max-height:19rem;overflow:auto"></div>
+        <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
+        <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
         <h4>Render settings</h4>
         <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
         <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
@@ -1107,8 +1109,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
         <label>Background <select id="brVideoFit"><option value="full">Album art · fill screen</option><option value="fit">Album art · fit entire picture</option></select></label>
         <label>Resolution <select id="brVideoSize"><option value="1920x1080">1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
-        <p>Default center: GE Blue Sun. Custom logo and background files can be chosen in the local renderer. Export jobs do not contain music or credentials.</p>
-        <button type="button" id="brVideoExport">EXPORT VIDEO JOB</button>
+        <label>Custom background (optional) <input id="brVideoBackgroundFile" type="file" accept="image/*"></label>
+        <label>Center logo (optional · defaults to GE Blue Sun) <input id="brVideoLogoFile" type="file" accept="image/*"></label>
+        <label><input id="brVideoRoundLogo" type="checkbox" checked> Round center logo</label>
+        <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
+        <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
+        <button type="button" id="brVideoCreate">CREATE VIDEO</button>
+        <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
+        <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
         <fieldset id="brVideoPublication" disabled>
         <legend>Publish an approved video</legend>
         <label>Recording <select id="brVideoPublishTrack"></select></label>
@@ -1119,6 +1127,12 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <button type="button" id="brVideoUnpublish">REMOVE FROM CATALOG</button>
         </fieldset>
       </fieldset>
+      <div id="brVideoRenderProgress" hidden style="margin-top:12px">
+        <canvas id="brVideoPreview" aria-label="Video creation preview" hidden style="display:block;max-width:100%;height:auto;background:black"></canvas>
+        <progress id="brVideoProgress" value="0" max="1" style="width:100%"></progress>
+        <button type="button" id="brVideoCancel" hidden>CANCEL CREATION</button>
+        <a id="brVideoDownload" hidden>DOWNLOAD VIDEO</a>
+      </div>
       <p id="brVideoStatus" role="status" aria-live="polite">Owner sign-in required.</p>
     </div>
     <div id="brRouteAppearanceSection" data-br-music-section-panel="appearance" role="tabpanel" aria-labelledby="brMusicSectionAppearance" hidden>
@@ -6482,7 +6496,8 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
-<script src="./video-creator.js?v=20261224-video"></script>
+<script src="./video-renderer.js?v=20261225-direct"></script>
+<script src="./video-creator.js?v=20261225-direct"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

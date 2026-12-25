@@ -78,6 +78,8 @@ with sync_playwright() as p:
    page.locator('#brVideoSearch').fill('Energy')
    page.locator('#brVideoSelect').click()
    assert int(page.locator('#brVideoCount').inner_text().split()[0])>0
+   assert page.locator('#brVideoCreate').inner_text()=='CREATE VIDEO'
+   page.locator('#brVideoExport').locator('xpath=ancestor::details/summary').click()
    with page.expect_download(timeout=15000) as d:
     page.locator('#brVideoExport').click()
    job=json.load(open(d.value.path()));assert job['schema']=='ge-video-job-v1' and job['tracks']

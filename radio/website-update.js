@@ -2,6 +2,7 @@
    by the existing GitHub Pages build, never by a pending main-branch commit. */
 (()=>{
 'use strict';
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true)return; // Private render frame has no listener services.
 const LAST='GE_WEBSITE_LAST_RELEASE_V1',COMPLETE='GE_WEBSITE_UPDATE_COMPLETE_V1';
 let current='',latest='',busy=false,started=false,pendingCheck=null;
 const listeners=new Set();

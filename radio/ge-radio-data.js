@@ -6,6 +6,7 @@
  */
 (()=>{
 'use strict';
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true)return; // Private render frame has no listener services.
 const consentKey='GE_RADIO_DATA_CONSENT_V1',totalKey='GE_RADIO_SESSION_RX_V1';
 const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
 const $=id=>document.getElementById(id);

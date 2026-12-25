@@ -1,3 +1,24 @@
+# GE Video Studio — direct browser creation
+
+Open Back Room → Music → Video. Select the song, choose its original local
+audio file, select the EQ, artwork, intro, outro and resolution, then click
+**CREATE VIDEO**. Use MP4 in desktop Chrome or Edge when supported; the
+browser uses H.264/AAC when available, otherwise its supported MP4 codec.
+WebM is explicitly selectable. Rendering runs locally in approximately real
+time. Keep the tab visible. No audio is uploaded, no BLITZ stream starts and
+the original Radio EQ draws the effects in an isolated browser frame.
+
+For more than one song, select the matching original files and choose an
+output folder in desktop Chrome or Edge. For a single song, the resulting
+video downloads directly by default; you can optionally save to a folder
+such as your locally synced Google Drive Video / Song Visualizers folder.
+Choose 720p if the machine cannot sustain 1080p. The desktop renderer below
+remains available for offline, deterministic H.264/AAC encoding via
+**Advanced desktop batch renderer → SAVE RENDER SETTINGS (JSON)**.
+The JSON is not a playable video.
+
+---
+
 # GE Video Studio — song visualizer mode
 
 The original Radio EQ is the only visual renderer. The local capture entry point supplies measured frequency bins from your own local recording, the published EQ profile from the owner job, and an explicit frame clock. It never contacts BLITZ, downloads music, or grants access to any site recordings. Audio is included directly from the chosen local file, not reconstructed. This is the new song-by-song mode; the existing clip montage renderer remains available for its separate purpose.

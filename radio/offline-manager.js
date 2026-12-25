@@ -4,6 +4,7 @@
    Existing Cache Storage media, catalog, playlist, entitlement and selection keys are never cleared. */
 (()=>{
 'use strict';
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true)return; // Private render frame has no listener services.
 const VERSION='2026.12.18-offline-manager-v22';
 const playbackOnly=typeof document!=='undefined'&&document.currentScript?.hasAttribute('data-ge-playback-only');
 const AUDIO='ge-radio-media-v4';
