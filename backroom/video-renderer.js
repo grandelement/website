@@ -86,7 +86,7 @@
    const frame=openFrame(width,height,signal);
    try{
      await frame.ready;
-     const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,overrides:settings.overrides,blend:settings.blend,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,title:settings.title?track.title:'',ending:timedEnding(settings)?{...settings.ending,mode:settings.outro}:null}});
+     const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,overrides:settings.overrides,blend:settings.blend,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,iconScale:settings.iconScale,title:settings.title?track.title:'',ending:timedEnding(settings)?{...settings.ending,mode:settings.outro}:null}});
      if(prepared.width!==width||prepared.height!==height)throw Error('Requested video dimensions are unavailable.');
      onControls?.(prepared.controls);let revision=-1,lastAutoTime=-Infinity;
      const automation=settings.automation||{},morph=automation.morph;let morphActive=!!morph;
