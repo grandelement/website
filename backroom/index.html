@@ -226,6 +226,13 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomGroupContents>p{
   font-size:clamp(13px,calc(14px * var(--scale)),18px);
 }
+#brVideoStudioLayout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
+#brVideoLab{min-width:0}
+#brVideoLabControls{max-height:340px;overflow:auto;padding:4px}
+#brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 0 8px}
+#brVideoLabControls input{grid-column:1/-1;width:100%;min-width:0}
+#brVideoRecord{color:#ffd7d9;border-color:#eb5367}
+@media(max-width:800px){#brVideoStudioLayout{grid-template-columns:minmax(0,1fr)}#brVideoLabControls{max-height:280px}}
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
   outline-offset:2px;
@@ -1100,8 +1107,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
         <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
         <h4>Render settings</h4>
-        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
-        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
         <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
         <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
         <div id="brVideoOutroLogoOptions">
@@ -1126,12 +1131,30 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <p id="brVideoArtworkStatus" role="status" hidden></p>
         <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
         <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
-        <h4>Preview</h4>
-        <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
-        <canvas id="brVideoPreview" aria-label="Video composition preview" style="display:block;width:100%;max-width:840px;height:auto;background:black;border:1px solid #395572"></canvas>
-        <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
-        <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
-        <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
+        <h4>Video preview &amp; Sun Lab</h4>
+        <div id="brVideoStudioLayout">
+          <div>
+            <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
+            <canvas id="brVideoPreview" aria-label="Video composition preview" style="display:block;width:100%;height:auto;background:black;border:1px solid #395572"></canvas>
+            <div class="backroomActionRow">
+              <button type="button" id="brVideoFullPreview">PLAY FULL PREVIEW</button>
+              <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
+              <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
+              <button type="button" id="brVideoRecord">● RECORD</button>
+              <button type="button" id="brVideoStopRecord" hidden>STOP &amp; SAVE</button>
+              <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
+            </div>
+          </div>
+          <div id="brVideoLab">
+        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
+        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+            <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
+            <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
+            <div id="brVideoLabControls"></div>
+            <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
+            <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
+          </div>
+        </div>
         <button type="button" id="brVideoCreate">CREATE VIDEO</button>
         <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
         <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
@@ -6513,8 +6536,8 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
-<script src="./video-renderer.js?v=20261225-ending"></script>
-<script src="./video-creator.js?v=20261225-ending"></script>
+<script src="./video-renderer.js?v=20261225-live-lab"></script>
+<script src="./video-creator.js?v=20261225-live-lab"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

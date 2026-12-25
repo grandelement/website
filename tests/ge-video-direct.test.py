@@ -14,6 +14,10 @@ with wave.open(str(wav),'wb') as audio:
     audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(44100)
     rng=random.Random(42)
     audio.writeframes(b''.join(struct.pack('<h',int(11000*math.sin(2*math.pi*997*i/44100))) for i in range(44100)))
+live_wav=tmp/'QA-live-clock.wav'
+with wave.open(str(live_wav),'wb') as audio:
+    audio.setnchannels(1);audio.setsampwidth(2);audio.setframerate(44100)
+    audio.writeframes(b''.join(struct.pack('<h',int(11000*math.sin(2*math.pi*997*i/44100))) for i in range(44100*6)))
 bg=tmp/'background.svg';logo=tmp/'logo.svg'
 bg.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#071020"/></svg>')
 logo.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><circle cx="128" cy="128" r="125" fill="#26b2ec"/></svg>')
@@ -92,6 +96,8 @@ with sync_playwright() as p:
           const p=x.getImageData(Math.round(center[0]+r*.85),Math.round(center[1]+r*.85),1,1).data;
           return {r,corner:Array.from(p),background:Array.from(b)};}""")
         assert result['r']>20 and result['corner'][2]<100,result
+        page.wait_for_selector('#brVideoLab-rainbow-effectTransparency')
+        assert page.locator('#brVideoLab-rainbow-spectrumSpeed').is_visible()
         if width==1440:
             # Check the three actual ending modes through the real preview renderer.
             for mode in ['fade','settle','logo']:
@@ -135,6 +141,36 @@ with sync_playwright() as p:
             assert page.locator('#brVideoDownload').is_visible()
             assert page.evaluate("document.querySelectorAll('iframe[title=\"Private isolated Radio visualizer\"]').length===0")
             page.wait_for_function("!document.getElementById('brVideoControls').disabled")
+            # Full-song playback: record from current playhead, adjust the real
+            # layer's transparency while playing, switch modes and stop/save.
+            page.locator('#brVideoAudioFiles').set_input_files(str(live_wav))
+            page.locator('#brVideoIntro').fill('0.1')
+            page.locator('#brVideoTitle').uncheck()
+            page.locator('#brVideoFullPreview').click()
+            page.wait_for_function("document.getElementById('brVideoPreviewStatus').textContent.startsWith('PLAYING')",timeout=40000)
+            assert page.locator('#brVideoCreate').is_disabled()
+            assert page.locator('#brVideoLab-rainbow-effectTransparency').is_enabled()
+            frame=page.frame_locator('iframe[title="Private isolated Radio visualizer"]')
+            page.locator('#brVideoLab-rainbow-effectTransparency').press('End')
+            frame.locator('#sunEQAura .ge-sun-effect-layer').first.wait_for(state='attached')
+            page.wait_for_timeout(300)
+            assert frame.locator('#sunEQAura .ge-sun-effect-layer').first.evaluate("e=>Number(e.style.opacity)")<.02
+            page.locator('#brVideoRecord').click()
+            page.wait_for_function("document.getElementById('brVideoPreviewStatus').textContent.startsWith('● RECORDING')",timeout=4000)
+            page.locator('#brVideoEffect').select_option('spectrum')
+            page.locator('#brVideoLab-spectrum-effectTransparency').press('Home')
+            page.locator('#brVideoLab-spectrum-spectrumSpeed').press('End')
+            page.wait_for_timeout(1200)
+            assert page.locator('iframe[title="Private isolated Radio visualizer"]').count()==1
+            with page.expect_download(timeout=20000) as live_d:
+                page.locator('#brVideoStopRecord').click()
+            live_path=tmp/'verified-live.mp4';live_d.value.save_as(live_path)
+            live_info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(live_path)]))
+            assert {'video','audio'}=={x['codec_type'] for x in live_info['streams']}
+            assert .8<float(live_info['format']['duration'])<6,live_info
+            print('LIVE PERFORMANCE STOP/SAVE PASS',live_info['format']['duration'],flush=True)
+            page.wait_for_function("!document.getElementById('brVideoCreate').disabled")
+
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2')
         assert not any('sandboxed' in e or 'Blocked a frame' in e for e in errors),errors
         page.screenshot(path=str(tmp/f'backroom-{width}x{height}.png'))

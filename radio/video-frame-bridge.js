@@ -60,8 +60,8 @@
        // Only private data images are allowed; no URLs, media, or credentials.
        if(![options.background,options.logo].every(x=>typeof x==='string'&&x.startsWith('data:image/')))throw Error('Invalid render artwork');
        out.width=innerWidth;out.height=innerHeight;
-       roundCenter=options.roundLogo!==false;await window.GEVideoFrame.prepare(options);ready=true;
-       reply({channel:'ge-video-frame',id:seq,ready:true,width:out.width,height:out.height});
+       roundCenter=options.roundLogo!==false;const controls=await window.GEVideoFrame.prepare(options);ready=true;
+       reply({channel:'ge-video-frame',id:seq,ready:true,width:out.width,height:out.height,controls});
      }else if(action==='frame'&&ready){
        const state=window.GEVideoFrame.frame(frame),bitmap=await compose();
        reply({channel:'ge-video-frame',id:seq,state,bitmap},[bitmap]);

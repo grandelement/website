@@ -171,7 +171,7 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
                 page.goto(base+"/radio/",wait_until="domcontentloaded",timeout=30000)
                 page.wait_for_function("window.GEVideoFrame && window.GELiveAudioEQ",timeout=30000)
                 page.evaluate("options=>window.GEVideoFrame.prepare(options)",
-                    {"effect":settings["effect"],"reach":settings["reach"],"profile":settings["profile"],"background":bg,"logo":sun,
+                    {"effect":settings["effect"],"reach":settings["reach"],"profile":settings["profile"],"overrides":settings.get("overrides"),"blend":settings.get("blend"),"background":bg,"logo":sun,
                      "fit":settings["fit"],"roundLogo":round_logo,"title":track["title"] if settings["title"] else "","ending":ending})
                 # Assert both images decoded and local Radio's actual sun is centered.
                 page.evaluate("""() => {
