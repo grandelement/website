@@ -275,7 +275,7 @@
      return {ok:true,commit:save.commit};
    }catch(e){status(e.message||String(e));throw e;}finally{busy=false;$('Controls').disabled=false;}
  }
- $('Album').addEventListener('change',()=>{const tracks=visible();selection.clear();if(tracks.length)selection.add(tracks[0]);list();queuePreview();});$('Search').addEventListener('input',list);
+ $('Album').addEventListener('change',()=>{const tracks=visible();selection.clear();tracks.forEach(p=>selection.add(p));list();queuePreview();});$('Search').addEventListener('input',list);
  $('Select').onclick=()=>{visible().forEach(p=>selection.add(p));list();queuePreview();};$('Clear').onclick=()=>{selection.clear();list();queuePreview();};
  $('Icon').onchange=()=>{$('RoundLogo').checked=iconPresets[$('Icon').value][1];artworkFields();queuePreview();};
  $('Background').onchange=()=>{artworkFields();queuePreview();};
