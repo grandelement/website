@@ -8914,7 +8914,7 @@ Vector ${vector}. ${pair[1]}.`;
     // Existing measured waves keep propagating at the selected speed until
     // they leave the visible field. Only the effect button removes the layer.
     if(!history.length&&!levels.some(v=>v>.001))return;
-    sunSpectrumPhase+=Math.min(dt,100)*pitch*speed/45;
+    sunSpectrumPhase+=(GE_VIDEO_RENDER_LOCAL?dt:Math.min(dt,100))*pitch*speed/45;
     const head={levels,distance:sunSpectrumPhase};
     history.push(head);
     if(history.length>SUN_RIPPLE_HISTORY_LIMIT)history.splice(0,120);
@@ -11890,7 +11890,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./live-spectrum.js?v=20261224-video"></script>
 <script>
 if(window.__GE_VIDEO_RENDER_SANDBOX__===true){
- const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-direct';document.head.append(bridge);
+ const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-artwork';document.head.append(bridge);
 }
 </script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->

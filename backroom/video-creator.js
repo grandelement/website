@@ -4,6 +4,81 @@
  const $=id=>document.getElementById('brVideo'+id), C=window.GEVideoCatalog;
  if(!$('Controls')||!C)return;
  let paths=[],settings=null,requested=false,selection=new Set(),busy=false,controller=null,resultURL=null;
+ const DEFAULT_ICON='/ge-images/images/favicon-square.jpg';
+ const iconPresets={sun:[DEFAULT_ICON,true],ship:['/ge-images/images/ge-logo-4-cutout.png',false],comet:['/ge-images/images/ge-logo-3-transparent.png',false],ge:['/ge-images/img/logo.png',false],album:[null,true],library:[null,true],local:[null,true]};
+ let inventory=[],inventoryRequest=null,previewController=null,previewTimer=0;
+ const validArtwork=p=>typeof p==='string'&&/^ge-images\/(?:images|img)\//.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..')&&!/[?#\\]/.test(p)&&/\.(?:jpe?g|png|gif|webp|svg|avif)$/i.test(p);
+ const assetURL=p=>'/'+p.split('/').map(encodeURIComponent).join('/');
+ function populateArtwork(){
+   for(const id of ['IconLibrary','BackgroundLibrary']){
+     const el=$(id),previous=el.value,groups=new Map();
+     el.replaceChildren(new Option('Choose an image…',''));
+     for(const path of inventory){
+       const folder=path.slice(0,path.lastIndexOf('/'));
+       if(!groups.has(folder)){const g=document.createElement('optgroup');g.label=folder.replace('ge-images/','');groups.set(folder,g);el.append(g);}
+       groups.get(folder).append(new Option(path.split('/').pop()+(path.endsWith('.gif')?' (GIF)':''),path));
+     }
+     if(inventory.includes(previous))el.value=previous;
+   }
+ }
+ async function loadArtwork(refresh=false){
+   if(inventoryRequest)return inventoryRequest;
+   if(inventory.length&&!refresh)return;
+   inventoryRequest=(async()=>{
+     const el=$('ArtworkStatus');el.hidden=false;el.textContent='Loading GE image folders…';
+     try{
+       let images;
+       if(refresh){
+         const r=await fetch('https://api.github.com/repos/grandelement/website/git/trees/main?recursive=1',{credentials:'omit',signal:AbortSignal.timeout(10000)});
+         if(!r.ok)throw Error('Image folder refresh unavailable.');
+         const tree=await r.json();if(tree.truncated||!Array.isArray(tree.tree))throw Error('Image folder list incomplete.');
+         images=tree.tree.filter(x=>x.type==='blob').map(x=>x.path);
+       }else{
+         const r=await fetch('/ge-images/artwork-manifest.json',{cache:'no-cache'});if(!r.ok)throw Error('Image folder list unavailable.');
+         images=(await r.json()).images;
+       }
+       inventory=[...new Set(images.filter(validArtwork))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+       populateArtwork();el.textContent=inventory.length+' existing GE images · GIFs use their still frame in video.';
+     }catch(e){el.textContent=e.message+' '+(inventory.length?'Keeping the loaded list.':'Try REFRESH IMAGE FOLDERS.');}
+   })().finally(()=>{inventoryRequest=null});
+   return inventoryRequest;
+ }
+ function stopPreview(){clearTimeout(previewTimer);previewController?.abort();previewController=null;$('StopPreview').hidden=true;}
+ function artworkFields(){
+   const icon=$('Icon').value,bg=$('Background').value;
+   $('IconLibraryLabel').hidden=icon!=='library';$('LogoFileLabel').hidden=icon!=='local';
+   $('BackgroundLibraryLabel').hidden=bg!=='library';$('BackgroundFileLabel').hidden=bg!=='local';
+   $('RefreshArtwork').hidden=icon!=='library'&&bg!=='library';
+   $('ArtworkStatus').hidden=$('RefreshArtwork').hidden;
+   if(!$('RefreshArtwork').hidden)loadArtwork();
+ }
+ function chosenFile(id,mode){const file=mode==='local'?$(id).files[0]:null;if(mode==='local'&&!file)throw Error('Choose the '+(id==='LogoFile'?'center icon':'background')+' file.');return file;}
+ function libraryAsset(id){const path=$(id).value;if(!inventory.includes(path))throw Error('Choose a GE '+(id==='IconLibrary'?'center icon':'background')+'.');return assetURL(path);}
+ function trackArtwork(p){
+   const icon=$('Icon').value,bg=$('Background').value;
+   return {path:p,title:C.title(p),album:C.album(p),background:bg==='library'?libraryAsset('BackgroundLibrary'):C.cover(p),logo:icon==='library'?libraryAsset('IconLibrary'):icon==='album'?C.cover(p):(iconPresets[icon]?.[0]||DEFAULT_ICON)};
+ }
+ async function preview(play=false){
+   stopPreview();if(busy||$('Controls').disabled||!settings)return;
+   const p=paths.find(p=>selection.has(p));if(!p){$('PreviewStatus').textContent='Choose a song to see your video.';const c=$('Preview');c.getContext('2d').clearRect(0,0,c.width,c.height);return;}
+   const ctrl=new AbortController();previewController=ctrl;
+   let ac=null;
+   try{
+     const track=trackArtwork(p),options=renderSettings(settings.visual?.sunEQ);
+     const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value);
+     let audioFile=null;
+     if(play){
+       audioFile=matchFiles(selectedTracks(),[...$('AudioFiles').files]).find(([t])=>t.path===p)?.[1];
+       const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio preview is unavailable.');ac=new AC();await ac.resume();$('StopPreview').hidden=false;
+     }
+     $('PreviewStatus').textContent=play?'Preparing real audio and EQ…':'Preparing '+track.title+' artwork…';
+     await window.GEVideoRenderer.preview({track,settings:options,backgroundFile,logoFile,canvas:$('Preview'),audioFile,audioContext:ac,signal:ctrl.signal,status:t=>{if(previewController===ctrl)$('PreviewStatus').textContent=t;}});
+     if(previewController===ctrl)$('PreviewStatus').textContent=track.title+(play?' · preview finished':' · composition (play preview to see real EQ)');
+   }catch(e){if(!ctrl.signal.aborted)$('PreviewStatus').textContent=e.message||String(e);}
+   finally{try{await ac?.close();}catch(_){}if(previewController===ctrl){previewController=null;$('StopPreview').hidden=true;}}
+ }
+ function queuePreview(){stopPreview();previewTimer=setTimeout(()=>preview(),400);}
+ 
  const status=t=>$('Status').textContent=t;
  const call=async(options={})=>{const r=await window.GE_BACKROOM_VIDEO_SETTINGS(options);const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Owner sign-in required');return j;};
  const visible=()=>paths.filter(p=>(!$('Album').value||C.album(p)===$('Album').value)&&C.title(p).toLowerCase().includes($('Search').value.trim().toLowerCase()));
@@ -14,7 +89,7 @@
    for(const p of visible()){
      const label=document.createElement('label'),input=document.createElement('input');
      label.style.display='block';input.type='checkbox';input.checked=selection.has(p);
-     input.addEventListener('change',()=>{if(input.checked)selection.add(p);else selection.delete(p);count();});
+     input.addEventListener('change',()=>{if(input.checked)selection.add(p);else selection.delete(p);count();queuePreview();});
      label.append(input,document.createTextNode(' '+C.title(p)+' · '+C.album(p)));$('Tracks').append(label);
    }
    count();
@@ -36,7 +111,7 @@
      $('Album').value=album||'';
      $('PublishTrack').replaceChildren(...paths.map(p=>new Option(C.title(p)+' · '+C.album(p),p)));
      if(paths.includes(track))$('PublishTrack').value=track;
-     fields();list();$('Controls').disabled=false;status('Owner verified · '+paths.length+' recordings'+(publicationReady?'':' · Video creation ready; public publishing waits for Publisher deployment.'));
+     fields();list();$('Controls').disabled=false;artworkFields();queuePreview();status('Owner verified · '+paths.length+' recordings'+(publicationReady?'':' · Video creation ready; public publishing waits for Publisher deployment.'));
    }catch(e){status(e.message||String(e));}
    finally{requested=false}
  }
@@ -47,7 +122,7 @@
    const [width,height]=$('Size').value.split('x').map(Number);
    return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='auto'?'auto':num('Outro',0,600),title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile};
  }
- function selectedTracks(){return paths.filter(p=>selection.has(p)).map(p=>({path:p,title:C.title(p),album:C.album(p),background:C.cover(p),logo:'/ge-images/images/ge-logo-2.jpg'}));}
+ function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
  function matchFiles(tracks,files){
    if(!files.length)throw Error('Choose the original audio file(s) from your computer.');
@@ -70,10 +145,10 @@
      const jobs=matchFiles(tracks,[...$('AudioFiles').files]);
      const saveToFolder=jobs.length>1||$('Folder').checked;
      if(saveToFolder&&typeof window.showDirectoryPicker!=='function')throw Error('For this browser, create one video at a time. Batch saving requires desktop Chrome or Edge.');
-     const backgroundFile=$('BackgroundFile').files[0],logoFile=$('LogoFile').files[0],AC=window.AudioContext||window.webkitAudioContext;
+     const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value),AC=window.AudioContext||window.webkitAudioContext;
      if(!AC)throw Error('Web Audio is unavailable in this browser.');
-     busy=true;controller=new AbortController();
-     audioContext=new AC({sampleRate:44100});
+     stopPreview();busy=true;controller=new AbortController();
+     audioContext=new AC();
      // Resume directly from the owner's click and select the batch folder
      // before any network await consumes the browser's transient activation.
      const resume=audioContext.resume();
@@ -103,8 +178,9 @@
  async function exportJobs(){
    if(busy)return;busy=true;
    try{
+     if($('Icon').value==='local'||$('Background').value==='local')throw Error('Use CREATE VIDEO with local artwork, or choose GE folder images for the desktop render job.');
      const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
-     const job={schema:'ge-video-job-v1',settings:options,tracks:selectedTracks().map(t=>({...t,background:decodeURIComponent(t.background.replace(/^\//,'')),logo:t.logo.replace(/^\//,'')}))};
+     const job={schema:'ge-video-job-v1',settings:options,tracks:selectedTracks().map(t=>({...t,background:decodeURIComponent(t.background.replace(/^\//,'')),logo:decodeURIComponent(t.logo.replace(/^\//,''))}))};
      const blob=new Blob([JSON.stringify(job,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
      link.href=url;link.download='GE-video-job.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
      status('Saved desktop render instructions (JSON), not a video. Use CREATE VIDEO for a playable file.');
@@ -131,7 +207,14 @@
    }catch(e){status(e.message||String(e));throw e;}finally{busy=false;$('Controls').disabled=false;}
  }
  $('Album').addEventListener('change',list);$('Search').addEventListener('input',list);
- $('Select').onclick=()=>{visible().forEach(p=>selection.add(p));list();};$('Clear').onclick=()=>{selection.clear();list();};
+ $('Select').onclick=()=>{visible().forEach(p=>selection.add(p));list();queuePreview();};$('Clear').onclick=()=>{selection.clear();list();queuePreview();};
+ $('Icon').onchange=()=>{$('RoundLogo').checked=iconPresets[$('Icon').value][1];artworkFields();queuePreview();};
+ $('Background').onchange=()=>{artworkFields();queuePreview();};
+ $('LogoFile').onchange=()=>{$('Icon').value='local';$('Icon').dispatchEvent(new Event('change'));};
+ $('BackgroundFile').onchange=()=>{$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
+ $('RefreshArtwork').onclick=()=>loadArtwork(true).then(queuePreview);
+ for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','Fit','Size','Effect','Reach','Title','TitleTime','Intro','Outro','AudioFiles'])$(id).addEventListener('change',queuePreview);
+ $('PlayPreview').onclick=()=>preview(true);$('StopPreview').onclick=()=>{stopPreview();queuePreview();};
  $('OutroMode').onchange=()=>$('Outro').disabled=$('OutroMode').value!=='manual';
  $('AllowDownload').onchange=()=>$('Drive').disabled=!$('AllowDownload').checked;
  $('PublishTrack').onchange=fields;$('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();

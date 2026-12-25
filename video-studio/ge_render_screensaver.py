@@ -253,7 +253,7 @@ def main():
         browser=p.chromium.launch(**options)
         try:
             for track,source,background,center,target in jobs:
-                render(browser,settings,track,source,background,center,target,args.replace,not args.square_logo)
+                render(browser,settings,track,source,background,center,target,args.replace,settings.get("roundLogo",True) and not args.square_logo)
         finally:browser.close()
 
 if __name__=="__main__":main()
