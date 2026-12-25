@@ -1116,6 +1116,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
         <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
         <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
+        <label><input id="brVideoUniverse" type="checkbox" checked> Orbiting YouTube end screen</label>
+        <div id="brVideoUniverseOptions">
+          <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
+          <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
+          <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
+          <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
+          <p>Animated space scene follows the selected outro. Add clickable end screen elements separately in YouTube Studio.</p>
+        </div>
         <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
         <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
         <label>Background <select id="brVideoBackground"><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
@@ -6537,8 +6545,10 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
-<script src="./video-renderer.js?v=20261225-live-lab"></script>
-<script src="./video-creator.js?v=20261225-mp4-converter-1"></script>
+<script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
+<script src="./video-end-screen.js?v=20261225-end-screen"></script>
+<script src="./video-renderer.js?v=20261225-end-screen"></script>
+<script src="./video-creator.js?v=20261225-end-screen"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

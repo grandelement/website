@@ -78,7 +78,7 @@
      const data=await ffmpeg.readFile(output);
      if(!data.length)throw Error('MP4 output was empty.');
      mp4Message('MP4 conversion complete.');
-     return {...result,blob:new Blob([data],{type:'video/mp4'}),filename:result.filename.replace(/\\.webm$/i,'.mp4')};
+     return {...result,blob:new Blob([data],{type:'video/mp4'}),filename:result.filename.replace(/\.webm$/i,'.mp4')};
    }finally{await ffmpeg.deleteFile(input).catch(()=>{});await ffmpeg.deleteFile(output).catch(()=>{});}
  }
  function recordingFormat(requested){
@@ -107,8 +107,8 @@
      liveSession={record,stop:false,active:false,ready:false,changed:updateLiveButtons};
      unlock=lockLiveSettings();updateLiveButtons();$('RenderProgress').hidden=false;$('Cancel').hidden=true;$('Progress').value=0;
      $('PreviewStatus').textContent='Preparing full song…';await resume;
-     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
-     const result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext:ac,signal:controller.signal,session:liveSession,onControls:acceptLab,getLive:liveEdits,
+     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ,fresh.settings);
+     let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext:ac,signal:controller.signal,session:liveSession,onControls:acceptLab,getLive:liveEdits,
        status:t=>$('PreviewStatus').textContent=t,progress:(elapsed,total)=>{
          $('Progress').value=Math.min(.99,elapsed/Math.max(total,elapsed,.1));
          const time=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
@@ -170,16 +170,23 @@
  function libraryAsset(id){const path=$(id).value;if(!inventory.includes(path))throw Error('Choose a GE '+(id==='IconLibrary'?'center icon':'background')+'.');return assetURL(path);}
  function trackArtwork(p){
    const icon=$('Icon').value,bg=$('Background').value;
-   return {path:p,title:C.title(p),album:C.album(p),background:bg==='library'?libraryAsset('BackgroundLibrary'):C.cover(p),logo:icon==='library'?libraryAsset('IconLibrary'):icon==='album'?C.cover(p):(iconPresets[icon]?.[0]||DEFAULT_ICON)};
+   return {path:p,title:C.title(p),album:C.album(p),albumCover:C.cover(p),background:bg==='library'?libraryAsset('BackgroundLibrary'):C.cover(p),logo:icon==='library'?libraryAsset('IconLibrary'):icon==='album'?C.cover(p):(iconPresets[icon]?.[0]||DEFAULT_ICON)};
  }
  async function preview(mode="still"){
-   const play=mode!=="still";
+   const play=mode!=="still",universe=mode==="universe";
    stopPreview();if(busy||$('Controls').disabled||!settings)return;
-   const p=paths.find(p=>selection.has(p));if(!p){$('PreviewStatus').textContent='Choose a song to see your video.';const c=$('Preview');c.getContext('2d').clearRect(0,0,c.width,c.height);return;}
+   const p=paths.find(p=>selection.has(p));if(!p){updateUniverseLinks();$('PreviewStatus').textContent='Choose a song to see your video.';const c=$('Preview');c.getContext('2d').clearRect(0,0,c.width,c.height);return;}
    const ctrl=new AbortController();previewController=ctrl;
    let ac=null;
    try{
-     const track=trackArtwork(p),options=renderSettings(settings.visual?.sunEQ);
+     const track=trackArtwork(p),options=renderSettings(settings.visual?.sunEQ,settings);updateUniverseLinks(track);
+     if(universe){
+       $('StopPreview').hidden=false;
+       $('PreviewStatus').textContent='Loading GE universe artwork…';
+       await window.GEVideoRenderer.previewUniverse({track,settings:options,canvas:$('Preview'),signal:ctrl.signal,status:t=>{if(previewController===ctrl)$('PreviewStatus').textContent=t;}});
+       if(previewController===ctrl)$('PreviewStatus').textContent='End screen preview finished';
+       return;
+     }
      const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value);
      let audioFile=null;
      if(play){
@@ -192,6 +199,17 @@
      if(previewController===ctrl)$('PreviewStatus').textContent=track.title+(play?' · preview finished':' · composition (play preview to see real EQ)');
    }catch(e){if(!ctrl.signal.aborted)$('PreviewStatus').textContent=e.message||String(e);}
    finally{try{await ac?.close();}catch(_){}if(previewController===ctrl){previewController=null;$('StopPreview').hidden=true;}}
+ }
+ function updateUniverseLinks(track){
+   const host=$('UniverseLinks');host.replaceChildren();
+   if(!track){host.textContent='Select a song to see its end-screen destinations.';return;}
+   const urls=window.GEVideoEndScreen?.destinations(track);
+   if(!urls)return;
+   for(const [key,label] of [['website','Website'],['radio','Radio'],['album','Album']]){
+     if(!urls[key])continue;
+     if(host.childNodes.length)host.append(' · ');
+     const a=document.createElement('a');a.href=urls[key];a.textContent=label;a.target='_blank';a.rel='noopener';host.append(a);
+   }
  }
  function queuePreview(){if(liveSession)return;stopPreview();previewTimer=setTimeout(()=>preview(),400);}
  
@@ -232,11 +250,11 @@
    finally{requested=false}
  }
  function num(id,min,max){const input=$(id);const raw=String(input.value??'').trim();const fallback=Number(input.defaultValue);const n=raw===''?fallback:Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)return n;if(id.startsWith('Outro')&&Number.isFinite(fallback)&&fallback>=min&&fallback<=max){input.value=String(fallback);return fallback;}throw Error('Invalid '+id+' setting.');}
- function renderSettings(profile){
+ function renderSettings(profile,site=settings){
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
    const [width,height]=$('Size').value.split('x').map(Number);
-   return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
+   return {universe:$('Universe').checked?{duration:num('UniverseDuration',5,20),speed:num('UniverseSpeed',.25,6),visible:site?.albums?.visible,moonPeriod:site?.radioMoon?.orbitSeconds,basePeriod:site?.easySettings?.AMBIENT_ORBIT_BASE_SEC,stepPeriod:site?.easySettings?.AMBIENT_ORBIT_STEP_SEC}:null,effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
  }
  function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
@@ -260,6 +278,7 @@
      const tracks=selectedTracks();if(!tracks.length)throw Error('Choose a catalog song first.');
      const jobs=matchFiles(tracks,[...$('AudioFiles').files]);
      const saveToFolder=jobs.length>1||$('Folder').checked;
+     if(saveToFolder&&format==='mp4'&&recordingFormat(format)!=='mp4')throw Error('MP4 conversion in this browser requires a single download. Uncheck folder saving or use a browser with native MP4 recording.');
      if(saveToFolder&&typeof window.showDirectoryPicker!=='function')throw Error('For this browser, create one video at a time. Batch saving requires desktop Chrome or Edge.');
      const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value),AC=window.AudioContext||window.webkitAudioContext;
      if(!AC)throw Error('Web Audio is unavailable in this browser.');
@@ -273,10 +292,10 @@
      $('Controls').disabled=true;$('RenderProgress').hidden=false;$('Cancel').hidden=false;$('Download').hidden=true;
      if(resultURL){URL.revokeObjectURL(resultURL);resultURL=null;}$('Progress').value=0;
      status('Verifying current published EQ and owner access…');
-     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
+     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ,fresh.settings);
      for(let i=0;i<jobs.length;i++){
        const [track,audioFile]=jobs[i],prefix=jobs.length>1?'('+(i+1)+'/'+jobs.length+') ':'';
-       const result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext,signal:controller.signal,directory:folder,
+       let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext,signal:controller.signal,directory:folder,
          status:t=>status(prefix+t),progress:(elapsed,total)=>{
            $('Progress').value=Math.min(.99,elapsed/Math.max(total,elapsed,.1));
            status(prefix+'Creating '+track.title+' · '+Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')+' · '+(elapsed>total?'finishing effects':'rendering'));
@@ -294,7 +313,8 @@
    if(busy)return;busy=true;
    try{
      if($('Icon').value==='local'||$('Background').value==='local')throw Error('Use CREATE VIDEO with local artwork, or choose GE folder images for the desktop render job.');
-     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
+     const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ,fresh.settings);
+     if(options.universe)throw Error('The orbiting end screen is supported in browser CREATE VIDEO. Uncheck it to export desktop render instructions.');
      const job={schema:'ge-video-job-v1',settings:options,tracks:selectedTracks().map(t=>({...t,background:decodeURIComponent(t.background.replace(/^\//,'')),logo:decodeURIComponent(t.logo.replace(/^\//,''))}))};
      const blob=new Blob([JSON.stringify(job,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
      link.href=url;link.download='GE-video-job.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -335,6 +355,8 @@
  $('LabLayer').onchange=updateLab;
  $('ResetLab').onclick=()=>{labDrafts={};$('Blend').value='radio';labRevision++;updateLab();queuePreview();};
  $('InstallMp4').onclick=()=>installMp4().catch(e=>status(e.message||String(e)));
+ $('Universe').onchange=()=>{$('UniverseOptions').hidden=!$('Universe').checked;queuePreview();};
+ $('PreviewUniverse').onclick=()=>preview('universe');
  $('FullPreview').onclick=()=>runLive(false);
  $('Record').onclick=()=>{if(liveSession){liveSession.record=true;updateLiveButtons();}else runLive(true);};
  $('StopRecord').onclick=()=>{if(liveSession)liveSession.stop=true;};

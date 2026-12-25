@@ -111,10 +111,28 @@
  const timedEnding=settings=>['logo','fade','settle'].includes(settings.outro);
  const outroDuration=settings=>settings.outro==='logo'?settings.ending.zoom+settings.ending.hold+settings.ending.fade:settings.outro==='fade'?settings.ending.fade:settings.outro==='settle'?settings.ending.settle+1:settings.outro==='auto'?0:settings.outro;
  const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed>=settings.outro);
+ async function prepareUniverse(track,settings,canvas,signal,status){
+   if(!settings.universe)return null;
+   if(!window.GEVideoEndScreen)throw Error('End screen module unavailable. Reload Back Room.');
+   status('Loading GE universe artwork…');
+   return window.GEVideoEndScreen.prepare({track,settings,canvas,signal});
+ }
+ async function previewUniverse({track,settings,canvas,signal,status}){
+   if(!settings.universe)throw Error('Enable the orbiting end screen first.');
+   canvas.width=settings.width;canvas.height=settings.height;canvas.hidden=false;
+   const scene=await prepareUniverse(track,settings,canvas,signal,status),start=performance.now();
+   while(true){
+     check(signal);const t=Math.min(scene.duration,(performance.now()-start)/1000);
+     scene.draw(t);status('End screen preview · '+t.toFixed(1)+' / '+scene.duration+'s');
+     if(t>=scene.duration)break;
+     await wait(1000/settings.fps,signal);
+   }
+ }
  async function preview({track,settings,backgroundFile,logoFile,canvas,audioFile,audioContext,mode="still",signal,status,onControls}){
    let frame=null,source=null;
    try{
      frame=await prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls});
+     const scene=mode==='end'?await prepareUniverse(track,settings,canvas,signal,status):null;
      const rate=audioContext?.sampleRate||48000;
      await frame.capture(0,null,mode==='start'?0:-1,rate);
      if(mode==='still')return;
@@ -124,15 +142,23 @@
      const songEnd=intro+playTime,start=audioContext.currentTime+.065;
      let analyser=null;
      if(buffer){const audio=connectAudio(audioContext,buffer,audioContext.destination);source=audio.source;analyser=audio.analyser;source.start(start+intro,ending?buffer.duration-playTime:0,playTime);}
-     let lastMs=0;
+     let lastMs=0,endStarted=null;
      while(true){
        check(signal);const time=Math.max(0,audioContext.currentTime-start),ms=Math.max(lastMs+.001,time*1000);
        const active=time>=intro&&time<songEnd,elapsed=ending?time-songEnd:-1;
+       if(endStarted!==null){
+         const t=Math.min(scene.duration,time-endStarted);scene.draw(t);status('End screen preview · '+t.toFixed(1)+'s');
+         if(t>=scene.duration)break;
+         await wait(1000/settings.fps,signal);continue;
+       }
        const state=await frame.capture(ms,active?analyser:null,!ending&&time<songEnd?time/settings.title_seconds:-1,rate,elapsed);
        lastMs=ms;
        status((ending?'Ending preview':'Playing preview')+' · '+Math.max(0,time-intro).toFixed(1)+'s');
-       if(ending?outroDone(settings,elapsed,state):time>=songEnd)break;
-       if(ending&&elapsed>Math.max(185,outroDuration(settings)+5))throw Error('Ending preview exceeded 3 minutes. Choose a timed fade.');
+       if(ending?outroDone(settings,elapsed,state):time>=songEnd){
+         if(scene){endStarted=time;scene.draw(0);frame.dispose();}
+         else break;
+       }
+       if(endStarted===null&&ending&&elapsed>Math.max(185,outroDuration(settings)+5))throw Error('Ending preview exceeded 3 minutes. Choose a timed fade.');
        await wait(Math.max(1,1000/settings.fps-(audioContext.currentTime-start-time)*1000),signal);
      }
    }finally{try{source?.stop();}catch(_){}try{source?.disconnect();}catch(_){}frame?.dispose();}
@@ -152,6 +178,7 @@
      check(signal);if(!buffer.duration||!Number.isFinite(buffer.duration))throw Error('The audio file could not be decoded.');
      const {width,height,fps}=settings;
      frame=await prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive});
+     const scene=await prepareUniverse(track,settings,canvas,signal,status);
      destination=ctx.createMediaStreamDestination();
      const audio=connectAudio(ctx,buffer,destination);source=audio.source;if(session)audio.analyser.connect(ctx.destination);
      // The original recording is played once at exactly 1x through the native audio clock.
@@ -182,7 +209,7 @@
      // Align video frame times, intro and analysis to the same audio clock.
      videoStart=ctx.currentTime+.065;const wallStart=performance.now()+65;audioEnd=settings.intro+buffer.duration;
      source.start(videoStart+settings.intro);if(session){session.ready=true;session.changed?.();}
-     let state={tail:false},lastMs=0,lastProgress=0,late=0,frames=0;
+     let state={tail:false},lastMs=0,lastProgress=0,late=0,frames=0,endStarted=null;
      status((session?'Playing ':'Creating ')+track.title+' · keep this tab open');
      while(true){
        check(signal);if(document.hidden)throw Error('Video interrupted because the tab was hidden. Keep the Back Room open and try again.');
@@ -192,12 +219,19 @@
        const time=Math.max(0,ctx.currentTime-videoStart),ms=Math.max(lastMs+.001,time*1000);
        if(time>3&&Math.abs((performance.now()-wallStart)/1000-time)>.35+time*.001)throw Error('Audio clock and video clock diverged. Try another browser or lower resolution.');
        const inSong=time>=settings.intro&&time<audioEnd;
-       state=await frame.capture(ms,inSong?audio.analyser:null,time<audioEnd?time/settings.title_seconds:-1,ctx.sampleRate,time-audioEnd);
+       if(endStarted!==null){scene.draw(Math.min(scene.duration,time-endStarted));}
+       else{
+         state=await frame.capture(ms,inSong?audio.analyser:null,time<audioEnd?time/settings.title_seconds:-1,ctx.sampleRate,time-audioEnd);
+         if(outroDone(settings,time-audioEnd,state)){
+           if(scene){endStarted=time;scene.draw(0);frame.dispose();}
+           else break;
+         }
+       }
        lastMs=ms;frames++;
-       const expected=audioEnd+outroDuration(settings);
+       const expected=endStarted!==null?endStarted+scene.duration:audioEnd+outroDuration(settings)+(scene?.duration||0);
        if(time-lastProgress>=.25){progress(time,expected);lastProgress=time;}
-       if(outroDone(settings,time-audioEnd,state))break;
-       if(time>audioEnd+600)throw Error('Effects take over 10 minutes to finish. Set a manual outro.');
+       if(endStarted!==null&&time-endStarted>=scene.duration)break;
+       if(endStarted===null&&time>audioEnd+600)throw Error('Effects take over 10 minutes to finish. Set a manual outro.');
        const behind=ctx.currentTime-videoStart-time;
        late=behind>.13?late+1:Math.max(0,late-1);
        if(late>25)throw Error('This computer cannot keep up at this resolution. Choose 720p and try again.');
@@ -218,5 +252,5 @@
      if(writer){await writes.catch(()=>{});try{await writer.abort();}catch(_){}}
    }
  }
- window.GEVideoRenderer={create,preview,typeFor};
+ window.GEVideoRenderer={create,preview,previewUniverse,typeFor};
 })();

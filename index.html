@@ -14690,15 +14690,17 @@ document.head.appendChild(sheet);
   requestAnimationFrame(tick);
 })();
 </script>
+<script src="./config/universe-orbits.js?v=20261225-end-screen"></script>
 <script id="ge-ambient-galaxy-v5">
 (function installGEAmbientGalaxy(){
   'use strict';
   const settings=window.GE_EASY_SETTINGS||{};
   if(settings.AMBIENT_ORBIT_ENABLED===false)return;
 
+  const ORBITS=window.GEUniverseOrbits;
   const TAU=Math.PI*2;
-  const BASE_SEC=Math.max(30,Number(settings.AMBIENT_ORBIT_BASE_SEC)||96);
-  const STEP_SEC=Math.max(3,Number(settings.AMBIENT_ORBIT_STEP_SEC)||23);
+  const BASE_SEC=Math.max(30,Number(settings.AMBIENT_ORBIT_BASE_SEC)||ORBITS.BASE_SECONDS);
+  const STEP_SEC=Math.max(3,Number(settings.AMBIENT_ORBIT_STEP_SEC)||ORBITS.STEP_SECONDS);
   const SUN_PERIOD_MS=Math.max(60000,Number(settings.AMBIENT_ORBIT_PERIOD_SEC||360)*1000);
   const TICK_MS=Math.max(35,Math.min(180,Number(settings.AMBIENT_ORBIT_TICK_MS)||80));
   const REJOIN_MS=Math.max(300,Number(settings.AMBIENT_ORBIT_REJOIN_MS)||1100);
@@ -14708,26 +14710,7 @@ document.head.appendChild(sheet);
   // Orbit identity stays independent of album display order. Preserve all
   // existing planet speeds and ellipses; Fundamental Groove is optional
   // and receives the slowest separate orbit at index 10.
-  const ORDER=['Fire','Spirit','Soul','Love','Intergy','Sessions II','Sessions I','Live','Trio','Aether','Fundamental Groove'];
-  const ORDER_KEYS=ORDER.map(key);
-
-  /* Each album owns a different universe-sized ellipse. These are intentionally not
-     concentric and they are not centered on the Blue Sun. */
-  const ORBIT_BLUEPRINTS=[
-    {cx:.47,cy:.47,rx:.43,ry:.20,deg:-16,dir: 1},
-    {cx:.53,cy:.43,rx:.34,ry:.39,deg: 31,dir: 1},
-    {cx:.45,cy:.55,rx:.46,ry:.27,deg:-47,dir:-1},
-    {cx:.55,cy:.54,rx:.38,ry:.43,deg: 13,dir: 1},
-    {cx:.50,cy:.49,rx:.29,ry:.46,deg: 66,dir:-1},
-    {cx:.43,cy:.46,rx:.44,ry:.32,deg:-30,dir: 1},
-    {cx:.57,cy:.48,rx:.35,ry:.24,deg: 44,dir:-1},
-    {cx:.46,cy:.42,rx:.42,ry:.40,deg:-63,dir: 1},
-    {cx:.54,cy:.57,rx:.39,ry:.35,deg: 24,dir: 1},
-    // Aether retains its original tenth orbit.
-    {cx:.49,cy:.51,rx:.40,ry:.33,deg:-29,dir:-1},
-    // Fundamental Groove: the 2005 debut, and slowest orbit if selected.
-    {cx:.51,cy:.50,rx:.37,ry:.30,deg:42,dir:1}
-  ];
+  const ORDER=ORBITS.order,ORDER_KEYS=ORDER.map(key),ORBIT_BLUEPRINTS=ORBITS.blueprints;
 
   const planetState=new WeakMap(),held=new WeakSet();
   const sun=document.getElementById('sunWrap');
@@ -14773,13 +14756,7 @@ document.head.appendChild(sheet);
     return sun?centerOf(sun):{x:innerWidth*.5,y:innerHeight*.5,r:50};
   }
 
-  function fitEllipse(cx,cy,rx,ry,axis,r){
-    const e=edgeMargin(),ca=Math.cos(axis),sa=Math.sin(axis);
-    const ampX=Math.sqrt(rx*rx*ca*ca+ry*ry*sa*sa)||1,ampY=Math.sqrt(rx*rx*sa*sa+ry*ry*ca*ca)||1;
-    const availX=Math.max(16,Math.min(cx-e-r,innerWidth-e-r-cx)),availY=Math.max(16,Math.min(cy-e-r,innerHeight-e-r-cy));
-    const fit=Math.max(.30,Math.min(1,availX/ampX,availY/ampY));
-    return{rx:rx*fit,ry:ry*fit};
-  }
+  function fitEllipse(cx,cy,rx,ry,axis,r){return ORBITS.fitEllipse(cx,cy,rx,ry,axis,r,innerWidth,innerHeight,edgeMargin())}
 
   function makeOrbit(el,fallbackIndex,anchor){
     const info=centerOf(el),idx=albumRank(el,fallbackIndex),bp=ORBIT_BLUEPRINTS[idx%ORBIT_BLUEPRINTS.length];
@@ -14803,9 +14780,7 @@ document.head.appendChild(sheet);
     const a=st.phase+st.dir*((now-epoch)%st.period)/st.period*TAU;
     let boost=0;
     if(now<st.boostUntil&&st.boostUntil>st.boostStart){const q=1-(now-st.boostStart)/(st.boostUntil-st.boostStart);boost=st.boostStrength*clamp(q,0,1)}
-    const w=Math.sin(a*2+st.wobblePhase)*(st.harmonic+boost);
-    const lx=Math.cos(a)*st.rx*(1+w),ly=Math.sin(a)*st.ry*(1-w*.62),ca=Math.cos(st.axis),sa=Math.sin(st.axis);
-    let x=st.cx+lx*ca-ly*sa,y=st.cy+lx*sa+ly*ca;
+    let {x,y}=ORBITS.point(st,a,boost);
 
     /* The Sun modifies telemetry rather than acting as the ellipse center. If the visitor
        moves it a long way, each planet changes course by only its own small gravity weight. */

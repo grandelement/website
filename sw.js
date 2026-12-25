@@ -2,7 +2,7 @@
    Owns the homepage/website scope; radio/sw.js continues to own /radio/.
    The manually downloaded library lives in GE_SHARED_OFFLINE_V2. */
 'use strict';
-const SITE_SHELL='GE_SITE_SHELL_V34_FORCED_OFFLINE_20261217';
+const SITE_SHELL='GE_SITE_SHELL_V35_UNIVERSE_ORBITS_20261225';
 const SHARED_LIBRARY='GE_SHARED_OFFLINE_V2';
 const HOME=new URL('./',self.registration.scope);
 const HOME_INDEX=new URL('index.html',HOME);
@@ -40,6 +40,7 @@ const REQUIRED_OFFLINE_FILES=[
   './radio/arrival-scene.js',
   './radio/arrival-scene.css',
   './config/music-routing.js',
+  './config/universe-orbits.js',
   './radio/website-update.js',
   './radio/ge-gate-audio.js',
   './radio/iam-private-studio.js'
