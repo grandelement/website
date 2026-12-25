@@ -116,7 +116,7 @@
  });
  $('Tabs').addEventListener('keydown',event=>{
    const index=tabs.indexOf(event.target);if(index<0)return;
-   const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+   const next=['ArrowRight','ArrowDown'].includes(event.key)?(index+1)%tabs.length:['ArrowLeft','ArrowUp'].includes(event.key)?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
    if(next<0)return;event.preventDefault();selectVideoTab(tabs[next],true);
  });
  $('MixerToggle').addEventListener('click',()=>{

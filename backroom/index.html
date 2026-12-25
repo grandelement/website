@@ -226,56 +226,92 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomGroupContents>p{
   font-size:clamp(13px,calc(14px * var(--scale)),18px);
 }
-/* Video Studio: one permanent preview/mixer and independently tabbed settings.
-   The dock stays above its settings when the page scrolls. */
+/* Video Studio: dedicated three-pane desktop workspace, compact tablet layout,
+   and a persistent preview with normal document scrolling on phones. */
+#backroomMain:has(#brTabRadio[aria-selected="true"]):has(#brMusicSectionVideo[aria-selected="true"]){width:100%;max-width:none;--br-control-font:clamp(12px,calc(13px * var(--scale)),16px)}
+#brRouteVideoSection{font-size:13px;line-height:1.3;min-width:0}
 #brVideoControls{border:0;padding:0;margin:0;min-inline-size:0;min-width:0}
-#brVideoDock{position:sticky;top:var(--br-video-header-height,0px);z-index:20;background:#071827;padding:6px 0 8px}
-#brVideoStudioLayout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
-#brVideoPreviewPane,#brVideoLab{min-width:0}
-#brVideoPreviewStatus{margin:0 0 5px;color:#b5d6e9;font-size:13px;line-height:1.3}
-#brVideoPreview{display:block;width:100%;height:clamp(90px,30dvh,360px);object-fit:contain;background:#000;border:1px solid #395572;border-radius:8px}
-#brVideoPreviewPane .backroomActionRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
-#brVideoPreviewPane .backroomActionRow button{font-size:clamp(12px,1.7vw,15px);padding:6px 4px;min-height:38px;white-space:normal}
-#brVideoPreviewPane .backroomActionRow button[hidden]{display:none!important}
+#brVideoStudioLayout{display:grid;grid-template-areas:"preview" "mixer" "settings";grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;align-items:start}
+#brVideoDock{grid-area:preview;position:sticky;top:var(--br-video-header-height,0px);z-index:20;background:#071827;padding:4px 0;min-width:0}
+#brVideoPreviewPane{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0}
+#brVideoPreviewStatus{margin:0;color:#b5d6e9;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#brVideoPreview{display:block;width:100%;height:clamp(88px,29dvh,280px);object-fit:contain;background:#000;border:1px solid #395572;border-radius:7px}
+#brRouteVideoSection button{font-size:13px;line-height:1.2;font-weight:750;min-height:36px;padding:6px 8px;border-radius:6px;white-space:normal;min-width:0}
+#brRouteVideoSection .backroomActionRow button{font-size:13px;line-height:1.2;font-weight:750;min-height:36px;padding:6px 8px}
+#brVideoPreviewPane .backroomActionRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;align-items:stretch}
+#brVideoPreviewPane .backroomActionRow button[hidden],#brVideoRenderProgress[hidden],#brVideoRenderProgress [hidden]{display:none!important}
 #brVideoRecord{color:#ffd7d9;border-color:#eb5367}
 #brVideoCreate{background:#116486;border-color:#63bdd8}
-#brVideoLab{border:1px solid #285579;border-radius:10px;background:#041521;padding:8px;max-height:clamp(150px,44dvh,470px);overflow:auto;overscroll-behavior:contain}
-#brVideoLab h4{margin:0 0 8px;font-size:15px;color:#b6eaff}
-#brVideoPresetTools{border:1px solid #285579;border-radius:8px;padding:7px;margin:7px 0 10px}
-#brVideoPresetTools summary{cursor:pointer;font-weight:800;color:#b6eaff;font-size:15px}
-#brVideoPresetTools .backroomActionRow{gap:4px}
-#brVideoPresetTools .backroomActionRow button{font-size:13px;min-height:34px;padding:6px 8px}
+#brVideoLab{grid-area:mixer;border:1px solid #285579;border-radius:8px;background:#041521;padding:8px;min-width:0;min-height:0}
+#brVideoLab h4{margin:0 0 7px;font-size:14px;font-weight:800;color:#b6eaff}
+#brRouteVideoSection label{display:block;font-size:13px;font-weight:650;color:#d7f0ff;line-height:1.25;margin:0 0 7px;min-width:0}
+#brRouteVideoSection label input[type=checkbox]{width:16px;height:16px;vertical-align:middle;margin:0 5px 0 0;accent-color:#60c9ee}
+#brRouteVideoSection :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea){height:auto;min-height:32px;width:100%;min-width:0;max-width:100%;font-size:16px;padding:4px 7px;border:1px solid #28516d;border-radius:5px;background:#04111e;color:#fff}
+#brRouteVideoSection label :is(select,input:not([type=checkbox]):not([type=range]):not([type=file])){display:block;margin-top:3px}
+#brRouteVideoSection input[type=file]{display:block;width:100%;min-width:0;max-width:100%;font-size:13px;margin-top:4px;white-space:normal}
+#brRouteVideoSection input[type=file]::file-selector-button{font:inherit;background:#0c2940;border:1px solid #285579;color:#fff;padding:5px 6px;border-radius:5px;cursor:pointer}
+#brVideoPresetTools{border:1px solid #285579;border-radius:6px;padding:6px;margin:5px 0 8px}
+#brVideoPresetTools summary{cursor:pointer;font-weight:750;color:#b6eaff;font-size:13px;padding:4px 0}
+#brVideoPresetTools .backroomActionRow{gap:4px;margin:5px 0}
+#brVideoPresetTools .backroomActionRow button{flex:1 1 95px}
 #brVideoPresetTools input[type=file][hidden]{display:none}
-#brVideoLabControls{padding:4px}
-#brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 0 8px}
-#brVideoLabControls input{grid-column:1/-1;width:100%;min-width:0}
-#brVideoLab select{min-width:0}
-#brVideoLab p{font-size:13px;color:var(--muted);margin:8px 0 0}
-#brVideoMixerToggle{display:none}
-#brVideoTabs{display:flex;gap:5px;overflow-x:auto;align-items:stretch;margin-top:8px;padding-bottom:3px;scrollbar-width:thin;scroll-padding-inline:4px}
-#brVideoTabs button{flex:1 0 auto;min-height:40px;font-size:clamp(13px,1.7vw,16px);padding:7px 11px;border-radius:8px;white-space:nowrap}
+#brVideoLabControls{padding:0 2px}
+#brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:center;margin:0 0 5px}
+#brVideoLabControls label span{margin:0}
+#brVideoLabControls output{font-variant-numeric:tabular-nums}
+#brVideoLabControls input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0;height:23px;accent-color:#42b9e9}
+#brVideoLab p,.brVideoSettingsPanel p{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+#brVideoMixerToggle{display:block;width:100%}
+#brVideoLab[data-mobile-open="false"]{display:none}
+#brVideoSettings{grid-area:settings;min-width:0;min-height:0;display:flex;flex-direction:column;gap:5px}
+#brVideoTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:stretch;flex:none}
+#brVideoTabs button{min-height:34px;padding:5px 3px;overflow-wrap:normal}
 #brVideoTabs button[aria-selected="true"]{background:#14678e;border-color:#99e4ff;color:white}
-#brVideoSettingsPanels{border:1px solid #285579;border-radius:10px;background:#061522;padding:10px;min-width:0;max-height:clamp(180px,38dvh,460px);overflow:auto;overscroll-behavior:contain}
+#brVideoSettingsPanels{border:1px solid #285579;border-radius:8px;background:#061522;padding:8px;min-width:0;min-height:0}
 .brVideoSettingsPanel[hidden]{display:none!important}
 .brVideoSettingsPanel{min-width:0}
-.brVideoSettingsPanel>label,.brVideoSettingsPanel>div>label{margin:0 0 9px}
-.brVideoSettingsPanel input:not([type=checkbox]),.brVideoSettingsPanel select{max-width:100%;min-width:0}
-.brVideoSettingsPanel p{font-size:13px;color:var(--muted)}
-#brVideoTracks{max-height:min(24dvh,19rem);overflow:auto}
-#brVideoPublication{min-inline-size:0;min-width:0}
-@media(max-width:620px){
-  #brVideoStudioLayout{grid-template-columns:minmax(0,1fr);gap:5px}
-  #brVideoPreview{height:clamp(85px,25dvh,240px)}
-  #brVideoMixerToggle{display:block;width:100%;min-height:34px;font-size:13px;padding:5px}
-  #brVideoLab[data-mobile-open="false"]{display:none}
-  #brVideoLab{max-height:clamp(105px,22dvh,230px)}
-  #brVideoTabs button{flex:0 0 auto;padding:6px 10px}
+#brVideoTracks{max-height:clamp(105px,25dvh,260px);overflow:auto;overscroll-behavior:contain;border:1px solid #285579;border-radius:5px;margin:6px 0 8px;padding:4px}
+#brVideoTracks label{padding:4px 2px;margin:0;min-height:26px;border-bottom:1px solid #17354a;overflow-wrap:anywhere}
+#brVideoTracks label:last-child{border:0}
+#brVideoPublication{min-inline-size:0;min-width:0;margin:0;padding:6px;border:1px solid #285579;border-radius:5px}
+#brVideoRenderProgress{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0}
+#brVideoRenderProgress progress{width:auto;flex:1 1 120px;min-width:0}
+#brVideoDownload{font-size:13px;color:#b6eaff;font-weight:750}
+#brVideoStatus{font-size:12px;line-height:1.25;margin:5px 0 0;overflow-wrap:anywhere;color:#b5d6e9}
+@media(min-width:760px){
+  #brVideoStudioLayout{grid-template-areas:"preview mixer" "preview settings";grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);height:max(300px,calc(100dvh - var(--br-video-header-height,125px) - 88px));align-items:stretch}
+  #brVideoDock{position:static;z-index:auto;padding:0;height:100%;min-height:0}
+  #brVideoPreviewPane{height:100%}
+  #brVideoPreview{height:0;flex:1 1 0;min-height:0}
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr));flex:none}
+  #brVideoMixerToggle{display:none}
+  #brVideoLab[data-mobile-open]{display:block}
+  #brVideoLab,#brVideoSettingsPanels{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #brVideoSettingsPanels{flex:1 1 0}
+  #brRouteVideoSection :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea){font-size:14px}
 }
-@media(max-height:560px){
-  #brVideoPreview{height:clamp(66px,23dvh,130px)}
-  #brVideoLab{max-height:clamp(90px,39dvh,200px)}
-  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px 3px}
-  #brVideoTabs button{min-height:34px;padding-block:5px}
+@media(min-width:1240px){
+  #brVideoStudioLayout{grid-template-areas:"preview mixer settings";grid-template-columns:minmax(0,2.55fr) minmax(245px,1fr) minmax(260px,1.05fr);grid-template-rows:minmax(0,1fr)}
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1600px){
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(min-width:760px) and (max-height:560px){
+  #brVideoStudioLayout{height:max(215px,calc(100dvh - var(--br-video-header-height,110px) - 55px))}
+  #brVideoTabs{display:flex;overflow-x:auto;scrollbar-width:thin}
+  #brVideoTabs button{flex:0 0 auto;min-height:30px;padding:4px 7px}
+  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
+}
+@media(max-width:759px){
+  #brVideoLab{max-height:min(34dvh,330px);overflow:auto;overscroll-behavior:contain}
+  #brVideoTabs button{min-height:40px}
+  #brRouteVideoSection button{min-height:40px}
+}
+@media(max-width:759px) and (max-height:560px){
+  #brVideoPreview{height:clamp(65px,24dvh,140px)}
+  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
+  #brVideoMixerToggle{min-height:30px}
 }
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
@@ -1136,17 +1172,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     </div>
     </div>
     <div id="brRouteVideoSection" data-br-music-section-panel="video" role="tabpanel" aria-labelledby="brMusicSectionVideo" hidden>
-      <h3>GE Video Studio</h3>
-      <p>Select the catalog song, choose its original audio file, then create a playable video on this computer. Rendering does not use BLITZ.</p>
-      <p><a href="../video/" target="_blank" rel="noopener">OPEN PUBLIC VIDEO CATALOG</a></p>
-      <fieldset id="brVideoControls" disabled>
-        <div id="brVideoDock">
+      <fieldset id="brVideoControls" disabled aria-label="GE Video Studio">
         <div id="brVideoStudioLayout">
+          <div id="brVideoDock">
           <div id="brVideoPreviewPane">
             <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
             <canvas id="brVideoPreview" aria-label="Video composition preview"></canvas>
             <div class="backroomActionRow">
-              <button type="button" id="brVideoFullPreview">PLAY FULL PREVIEW</button>
+              <button type="button" id="brVideoFullPreview">FULL PREVIEW</button>
               <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
               <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
               <button type="button" id="brVideoRecord">● RECORD</button>
@@ -1155,6 +1188,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
               <button type="button" id="brVideoCreate">CREATE VIDEO</button>
             </div>
             <button type="button" id="brVideoMixerToggle" aria-controls="brVideoLab" aria-expanded="false">EQ MIXER</button>
+          </div>
           </div>
           <div id="brVideoLab" role="region" aria-label="EQ mixer" data-mobile-open="false">
             <h4>EQ Mixer</h4>
@@ -1193,7 +1227,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
             <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
             <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
           </div>
-        </div>
+          <div id="brVideoSettings">
           <nav id="brVideoTabs" role="tablist" aria-label="Video Studio settings">
             <button type="button" role="tab" id="brVideoTabVideo" aria-selected="true" aria-controls="brVideoPanelVideo" tabindex="0">Video</button>
             <button type="button" role="tab" id="brVideoTabArtwork" aria-selected="false" aria-controls="brVideoPanelArtwork" tabindex="-1">Artwork</button>
@@ -1203,14 +1237,13 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
             <button type="button" role="tab" id="brVideoTabExport" aria-selected="false" aria-controls="brVideoPanelExport" tabindex="-1">Export</button>
             <button type="button" role="tab" id="brVideoTabPublish" aria-selected="false" aria-controls="brVideoPanelPublish" tabindex="-1">Publish</button>
           </nav>
-        </div>
         <div id="brVideoSettingsPanels">
           <div class="brVideoSettingsPanel" id="brVideoPanelVideo" role="tabpanel" aria-labelledby="brVideoTabVideo">
         <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
         <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
           <button type="button" id="brVideoSelect">SELECT VISIBLE</button>
-          <button type="button" id="brVideoClear">CLEAR SELECTION</button>
+          <button type="button" id="brVideoClear">CLEAR</button>
           <span id="brVideoCount" aria-live="polite"></span>
         </div>
         <div id="brVideoTracks"></div>
@@ -1265,6 +1298,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
           <div class="brVideoSettingsPanel" id="brVideoPanelPublish" role="tabpanel" aria-labelledby="brVideoTabPublish" hidden>
         <fieldset id="brVideoPublication" disabled>
         <legend>Publish an approved video</legend>
+        <p><a href="../video/" target="_blank" rel="noopener">Open public video catalog</a></p>
         <label>Recording <select id="brVideoPublishTrack"></select></label>
         <label>YouTube URL or ID <input id="brVideoYouTube" type="text" placeholder="https://youtu.be/…"></label>
         <label><input id="brVideoAllowDownload" type="checkbox"> Allow public download (optional)</label>
@@ -1274,9 +1308,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         </fieldset>
           </div>
         </div>
+        </div>
+        </div>
       </fieldset>
-      <div id="brVideoRenderProgress" hidden style="margin-top:12px">
-        <progress id="brVideoProgress" value="0" max="1" style="width:100%"></progress>
+      <div id="brVideoRenderProgress" hidden>
+        <progress id="brVideoProgress" value="0" max="1"></progress>
         <button type="button" id="brVideoCancel" hidden>CANCEL CREATION</button>
         <a id="brVideoDownload" hidden>DOWNLOAD VIDEO</a>
       </div>
@@ -6648,7 +6684,7 @@ $('gatePassword').focus();
 <script src="./video-end-screen.js?v=20261225-shared"></script>
 <script src="./video-eq-presets.js?v=20261225-eq-presets"></script>
 <script src="./video-renderer.js?v=20261225-eq-presets"></script>
-<script src="./video-creator.js?v=20261225-eq-presets"></script>
+<script src="./video-creator.js?v=20261225-workspace"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
