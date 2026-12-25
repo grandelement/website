@@ -42,53 +42,6 @@
    }
    return ()=>{for(const [node,was] of locked)node.disabled=was;};
  }
-
- const MP4_LIB='https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js';
- const MP4_CORE='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
- let mp4Engine=null,mp4Loading=null;
- function mp4Message(message){const el=$('Mp4Status');if(el)el.textContent=message;}
- async function mp4BlobURL(url,type){const response=await fetch(url,{mode:'cors'});if(!response.ok)throw Error('MP4 engine download failed ('+response.status+').');return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));}
- async function installMp4(){
-   if(mp4Engine)return mp4Engine;
-   if(mp4Loading)return mp4Loading;
-   mp4Loading=(async()=>{
-     mp4Message('Downloading MP4 engine… keep this page open.');
-     if(!window.FFmpegWASM?.FFmpeg){
-       await new Promise((resolve,reject)=>{
-         const script=document.createElement('script');script.src=MP4_LIB;script.onload=resolve;script.onerror=()=>reject(Error('MP4 engine script could not be downloaded.'));document.head.append(script);
-       });
-     }
-     const ffmpeg=new window.FFmpegWASM.FFmpeg();
-     const coreURL=await mp4BlobURL(MP4_CORE+'ffmpeg-core.js','text/javascript');
-     const wasmURL=await mp4BlobURL(MP4_CORE+'ffmpeg-core.wasm','application/wasm');
-     try{await ffmpeg.load({coreURL,wasmURL});}finally{URL.revokeObjectURL(coreURL);URL.revokeObjectURL(wasmURL);}
-     mp4Engine=ffmpeg;mp4Message('MP4 engine ready for this session.');return ffmpeg;
-   })().catch(error=>{mp4Message('MP4 engine unavailable: '+error.message);throw error;}).finally(()=>{mp4Loading=null;});
-   return mp4Loading;
- }
- async function convertMp4(result){
-   if(!result?.blob)return result;
-   const ffmpeg=await installMp4();
-   if(result.blob.size>350*1024*1024)throw Error('Recording too large for browser MP4 conversion. Download WebM instead.');
-   const input='ge-input-'+Date.now()+'.webm',output='ge-output-'+Date.now()+'.mp4';
-   try{
-     mp4Message('Converting recording to MP4… do not close this tab.');
-     await ffmpeg.writeFile(input,new Uint8Array(await result.blob.arrayBuffer()));
-     const code=await ffmpeg.exec(['-i',input,'-c:v','libx264','-preset','ultrafast','-crf','20','-pix_fmt','yuv420p','-c:a','aac','-b:a','192k','-movflags','+faststart',output]);
-     if(code!==0)throw Error('MP4 encoding failed (code '+code+').');
-     const data=await ffmpeg.readFile(output);
-     if(!data.length)throw Error('MP4 output was empty.');
-     mp4Message('MP4 conversion complete.');
-     return {...result,blob:new Blob([data],{type:'video/mp4'}),filename:result.filename.replace(/\.webm$/i,'.mp4')};
-   }finally{await ffmpeg.deleteFile(input).catch(()=>{});await ffmpeg.deleteFile(output).catch(()=>{});}
- }
- function recordingFormat(requested){
-   if(requested!=='mp4')return requested;
-   if(window.GEVideoRenderer?.typeFor('mp4'))return 'mp4';
-   if(!window.GEVideoRenderer?.typeFor('webm'))throw Error('This browser cannot record MP4 or WebM.');
-   return 'webm';
- }
-
  function deliverResult(result,format){
    if(!result?.blob)return;
    if(resultURL)URL.revokeObjectURL(resultURL);
@@ -109,13 +62,13 @@
      unlock=lockLiveSettings();updateLiveButtons();$('RenderProgress').hidden=false;$('Cancel').hidden=true;$('Progress').value=0;
      $('PreviewStatus').textContent='Preparing full song…';await resume;
      const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
-     let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext:ac,signal:controller.signal,session:liveSession,onControls:acceptLab,getLive:liveEdits,
+     const result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format,canvas:$('Preview'),audioContext:ac,signal:controller.signal,session:liveSession,onControls:acceptLab,getLive:liveEdits,
        status:t=>$('PreviewStatus').textContent=t,progress:(elapsed,total)=>{
          $('Progress').value=Math.min(.99,elapsed/Math.max(total,elapsed,.1));
          const time=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
          $('PreviewStatus').textContent=(liveSession?.active?'● RECORDING':'PLAYING')+' · '+track.title+' · '+time;
        }});
-     if(result.blob){if(format==='mp4'&&result.filename.endsWith('.webm')){try{result=await convertMp4(result);}catch(error){mp4Message(error.message+' · WebM recording available below.');}}deliverResult(result,result.filename.endsWith('.mp4')?'mp4':'webm');$('PreviewStatus').textContent='Recorded video saved · '+result.filename;status('Video created · '+result.filename);}
+     if(result.blob){deliverResult(result,format);$('PreviewStatus').textContent='Recorded video saved · '+result.filename;status('Video created · '+result.filename);}
      else $('PreviewStatus').textContent='Preview finished · settings kept for this video.';
      $('Progress').value=1;
    }catch(e){$('PreviewStatus').textContent=e.name==='AbortError'?'Preview stopped.':e.message||String(e);status($('PreviewStatus').textContent);}
@@ -255,7 +208,7 @@
  async function createVideos(){
    if(busy||requested||$('Controls').disabled)return;
    const engine=window.GEVideoRenderer,format=$('Format').value;
-   if(!engine?.typeFor(recordingFormat(format))){status('No supported video recorder in this browser.');return;}
+   if(!engine?.typeFor(format)){status(format.toUpperCase()+' encoding is unavailable here. Use desktop Chrome/Edge or choose WebM.');return;}
    let audioContext,folder=null;
    try{
      const tracks=selectedTracks();if(!tracks.length)throw Error('Choose a catalog song first.');
@@ -277,14 +230,13 @@
      const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ);
      for(let i=0;i<jobs.length;i++){
        const [track,audioFile]=jobs[i],prefix=jobs.length>1?'('+(i+1)+'/'+jobs.length+') ':'';
-       let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format:recordingFormat(format),canvas:$('Preview'),audioContext,signal:controller.signal,directory:folder,
+       const result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format,canvas:$('Preview'),audioContext,signal:controller.signal,directory:folder,
          status:t=>status(prefix+t),progress:(elapsed,total)=>{
            $('Progress').value=Math.min(.99,elapsed/Math.max(total,elapsed,.1));
            status(prefix+'Creating '+track.title+' · '+Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0')+' · '+(elapsed>total?'finishing effects':'rendering'));
          }});
        if(result.blob){
-         if(format==='mp4'&&result.filename.endsWith('.webm')){try{result=await convertMp4(result);}catch(error){mp4Message(error.message+' · Original WebM available.');}}
-         deliverResult(result,result.filename.endsWith('.mp4')?'mp4':'webm');status('Video created · '+result.filename+'. If the download did not start, click DOWNLOAD '+format.toUpperCase()+'.');
+         deliverResult(result,format);status('Video created · '+result.filename+'. If the download did not start, click DOWNLOAD '+format.toUpperCase()+'.');
        }else status(prefix+'Saved '+result.filename+' in your chosen folder.');
      }
      $('Progress').value=1;
@@ -336,7 +288,6 @@
  $('Blend').onchange=()=>{labRevision++;queuePreview();};
  $('LabLayer').onchange=updateLab;
  $('ResetLab').onclick=()=>{labDrafts={};$('Blend').value='radio';labRevision++;updateLab();queuePreview();};
- $('InstallMp4').onclick=()=>installMp4().catch(e=>status(e.message));
  $('FullPreview').onclick=()=>runLive(false);
  $('Record').onclick=()=>{if(liveSession){liveSession.record=true;updateLiveButtons();}else runLive(true);};
  $('StopRecord').onclick=()=>{if(liveSession)liveSession.stop=true;};
