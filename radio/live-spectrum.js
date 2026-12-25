@@ -48,6 +48,12 @@ function read(){
      !enabled)return null;
   const frame=window.GEAudioGain?.getSpectrumFrame?.();
   if(!frame?.bins?.length)return null;
+  const mapped=mapFrame(frame);
+  if(!mapped.some(value=>value>1))return null;
+  lastSignal=performance.now();
+  return mapped;
+}
+function mapFrame(frame){
   const raw=frame.bins;
   const fftSize=Number(frame.fftSize)||FFT_SIZE;
   const sampleRate=Number(frame.sampleRate)||44100;
@@ -62,8 +68,6 @@ function read(){
     for(let j=lo;j<hi;j++){const value=raw[j];total+=value;peak=Math.max(peak,value);}
     bins[i]=Math.round(total/(hi-lo)*.65+peak*.35);
   }
-  if(!bins.some(value=>value>1))return null;
-  lastSignal=performance.now();
   return bins;
 }
 function status(){
@@ -117,7 +121,7 @@ document.addEventListener('visibilitychange',recover);
 window.addEventListener('pageshow',recover);
 window.addEventListener('focus',recover);
 setInterval(recover,1500);
-window.GELiveAudioEQ={build:EQ_BUILD,arm,enable,setEnabled,isEnabled:()=>enabled,read,status};
+window.GELiveAudioEQ={build:EQ_BUILD,arm,enable,setEnabled,isEnabled:()=>enabled,read,status,mapFrame};
 window.addEventListener('online',recover);
 recover();
 })();

@@ -1086,6 +1086,24 @@ body.hud-hidden.sun-faded #geFloatingSun{opacity:0;pointer-events:none}
 body.hud-hidden #geFloatingSun[data-returning='1']{pointer-events:none;cursor:default}
 body.view-player.hud-hidden.hud-revealing #geFloatingSun[data-returning='1']{z-index:1}
 body.ge-eq-overlay #geFloatingSun{display:block;opacity:1;z-index:2;pointer-events:none}
+/* Dedicated local video presentation: the original screen and floating Sun
+   survive, but no interactive chrome is captured in the exported movie. */
+body.ge-video-render > :not(#geRadioBackdrop):not(#geFloatingSun):not(#geVideoTitle){display:none!important}
+body.ge-video-render #liveCameraLayer{display:none!important}
+body.ge-video-render{overflow:hidden}
+body.ge-video-render #geFloatingSun{opacity:1;transition:none;pointer-events:none}
+body.ge-video-render #geFloatingSun img{transition:none}
+body.ge-video-render #bgImage,body.ge-video-render #bgFitBackdrop{transition:none}
+body.ge-video-render.ge-bg-fit #bgFitBackdrop{opacity:1}
+body.ge-video-render.ge-bg-fit #bgImage{object-fit:contain;object-position:center;transform:none;background:transparent}
+#geVideoTitle{
+ position:fixed;left:50%;top:50%;z-index:31011;transform-origin:center;white-space:nowrap;
+ font:700 8vw/1.1 system-ui,sans-serif;letter-spacing:.09em;color:rgba(220,240,255,.88);
+ text-shadow:0 0 .20em rgba(108,188,255,.70),0 0 .55em rgba(169,211,255,.55);
+ pointer-events:none;mix-blend-mode:screen;
+}
+#geVideoTitle[hidden]{display:none}
+
 body.view-player.ge-eq-overlay #homeLink{visibility:hidden;pointer-events:none}
 /* I AM owns the only visible Sun while its private stage is open.
    This overrides the high-z-index, six-second HUD floating Sun on all devices. */

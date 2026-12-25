@@ -1,0 +1,33 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const root=process.cwd();
+const context=vm.createContext({window:{},URL,console});
+for(const f of ['config/music-routing.js','video/catalog-shared.js'])vm.runInContext(readFileSync(f,'utf8'),context);
+const C=context.window.GEVideoCatalog;
+const manifest=JSON.parse(readFileSync('radio/manifest.json','utf8'));
+const tracks=C.tracks(manifest),p=tracks[0],id='AbCdEfGhI_1';
+assert.ok(tracks.length>0);
+assert.equal(C.youtubeId('https://www.youtube.com/watch?v='+id),id);
+assert.equal(C.youtubeId('https://youtu.be/'+id),id);
+assert.equal(C.youtubeId('https://youtube.com.evil.example/watch?v='+id),'');
+assert.equal(C.youtubeId('javascript:alert(1)'),'');
+assert.ok(C.validRecord({youtube_id:id}));
+assert.ok(!C.validRecord({youtube_id:id,download_id:'https://evil.example/'}));
+assert.equal(C.recordSet({videos:{records:{[p]:{youtube_id:id},'bad-path':{youtube_id:id}}}},manifest).length,1);
+assert.equal(C.recordSet({},manifest).length,0);
+const source=readFileSync('backroom/publisher-worker.js','utf8');
+const fn=source.slice(source.indexOf('function playlistSongPath('),source.indexOf('async function readGithubPlaylistRegistry'));
+const validator=source.slice(source.indexOf('function validateVideoRecords('),source.indexOf('function validateMasterCueEdit'));
+const validate=vm.runInContext(fn+'\n'+validator+'\nvalidateVideoRecords',context);
+assert.ok(validate({records:{[p]:{youtube_id:id}}},manifest));
+assert.ok(validate({records:{}},manifest));
+assert.ok(!validate({records:{[p]:{youtube_id:id,download_id:'https://wrong.example'}}},manifest));
+assert.ok(!validate({records:{[p]:{youtube_id:id,extra:true}}},manifest));
+assert.ok(!validate({records:{'ge-music/music/../private.mp3':{youtube_id:id}}},manifest));
+const stores=Object.values(manifest.cueTracks||{}).flatMap(rows=>rows.map(r=>r.store_path).filter(Boolean));
+for(const path of stores){
+ assert.ok(!tracks.includes(path));assert.ok(!validate({records:{[path]:{youtube_id:id}}},manifest));
+}
+assert.ok(source.includes("if(!(await verifySession(env,bearer(request))))"));
+console.log('PASS: '+tracks.length+' catalog recordings, publication validation, URL parsing, store-only exclusion, download opt-in.');

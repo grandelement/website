@@ -21,6 +21,11 @@
  function albumOf(path){
   return (String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
  }
+ function songTitle(path){
+  let name=String(path).split('/').pop()||'';
+  try{name=decodeURIComponent(name)}catch(_){}
+  return name.replace(/\.(mp3|m4a|wav|ogg|flac)$/i,'').replace(/^[^_]+_\d+[-_]?/,'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+ }
  // A public album is the Back Room PLAYER selection in catalog order,
  // not every working recording in the album's storage folder.
  function albumPaths(name,orderedCatalog,approvedPaths){
@@ -115,5 +120,5 @@
   if(Array.isArray(routing.playerSongPaths))routing.playerSongPaths=playerPaths(routing.playerSongPaths);
   return {routing,missing};
  }
- global.GEMusicRouting=Object.freeze({albumOf,albumPaths,publicAlbumSelection,matchesAlbumQueue,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,radioCue,isStoreOnly,playerPaths});
+ global.GEMusicRouting=Object.freeze({albumOf,songTitle,albumPaths,publicAlbumSelection,matchesAlbumQueue,selection,resolve,entries,albumSlug,albumLink,albumLinks:ALBUM_LINKS,readCues,setCueManifest,cuesFor,cueAt,radioCue,isStoreOnly,playerPaths});
 })(window);

@@ -56,7 +56,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261224-rotation-eq" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261224-video" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -993,6 +993,8 @@ document.addEventListener('DOMContentLoaded',function(){
 <script>
 'use strict';
 
+// Local renderer only: never enabled on grandelement.com, never grants playback access.
+const GE_VIDEO_RENDER_LOCAL=(location.hostname==='127.0.0.1'||location.hostname==='localhost')&&window.__GE_VIDEO_RENDER_LOCAL__===true;
 const CONFIG = Object.freeze({
   APP_VERSION: '2026.10.10-iam-vocal-editor-timing-v13',
   LOGO_SRC: '../ge-images/images/ge-logo-2.jpg?v=20260914-debug11',
@@ -5942,7 +5944,15 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     reloadFiles:async(files=null)=>{ await loadFiles(true,files); return bg.files.slice(); },
     resetDefaults
   };
-  reflect();loadFiles(false);
+  if(GE_VIDEO_RENDER_LOCAL){
+    window.GEBackgrounds.prepareVideo=async(url,fit)=>{
+      ++bgRequest;stopTimer();bg.auto=false;bg.perSong=false;bg.shuffle=false;bg.off=false;bg.fit=!!fit;
+      const asset=new Image();asset.src=url;await asset.decode();
+      image.src=url;if(fitBackdrop)fitBackdrop.src=url;
+      applyFocal(decodeURIComponent(new URL(url,location.href).pathname.split('/').pop()));
+      image.style.opacity='1';reflect();await image.decode();
+    };
+  }else{reflect();loadFiles(false);}
   window.addEventListener('offline',()=>{void loadFiles(false)});
   window.addEventListener('online',()=>{void loadFiles(false)});
 })();
@@ -6014,6 +6024,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     floatingSunImg.dataset.current=String(!floatingSunImg.hidden&&!!floatingSunImg.getAttribute('src'));
   }
   function syncCenterArtwork(){
+    if(GE_VIDEO_RENDER_LOCAL&&document.body.classList.contains('ge-video-render'))return;
     const mode=centerArtworkMode,blue=sunArt?.getAttribute('src')||sunArt?.src||'';
     const target=mode==='effects'?'':mode==='album'?currentAlbumCover():mode==='sun'?blue:centerCutouts[mode];
     const img=floatingSunImg,url=target?new URL(target,location.href).href:'',key=mode+'|'+url;
@@ -6435,6 +6446,27 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     moveSun(target,duration,()=>{lastActivity=Date.now();});
     return {width:home.width,height:home.height};
   }
+  // The video renderer uses this same floating Sun and effect anchors.
+  // It does not create another visualizer or start the Radio transport.
+  function prepareVideoCenter(logo,round=true){
+    if(!GE_VIDEO_RENDER_LOCAL)throw Error('Local rendering only');
+    const home=normalSun?.getBoundingClientRect();
+    if(!home||home.width<=0||home.height<=0)throw Error('Radio centerpiece layout unavailable');
+    clearTimeout(manualHideTimer);clearSunFade();stopSunMotion(true);clearSunReturn();clearCenterArtworkFade();
+    const vp=readSunViewport();floatingViewport=vp;
+    const side=Math.min(home.width,home.height);
+    setSunBox(sunBox(vp.left+(vp.width-side)/2,vp.top+(vp.height-side)/2,side,side));
+    sunPinned=true;floatingSun.dataset.centerMode='sun';
+    floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
+    floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
+    floatingSun.style.setProperty('--ge-center-art-scale','1');
+    floatingSunImg.hidden=false;floatingSunImg.src=logo;
+    floatingSunImg.dataset.artMode=round?'sun':'body';floatingSunImg.dataset.current='true';
+    document.body.classList.remove('sun-faded','ge-eq-overlay','iam-studio-open','hud-revealing','ge-live-video');
+    document.body.classList.add('hud-hidden','ge-video-render');
+    syncHiddenSunEffects();
+    return floatingSunImg.decode();
+  }
   function hideNow(offerHelp=false){
     if(Date.now()<rotationUntil||foregroundBlocked()){lastActivity=Date.now();return;}
     if(document.body.classList.contains('hud-hidden'))return;
@@ -6509,7 +6541,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     if(shouldAutoHide&&Date.now()-lastActivity>=CONFIG.HUD_IDLE_MS)hideNow();
   },1000);
   syncChecks();
-  window.GEHUD={show,hide:hideNow,returnSun:returnFloatingSun,centerTap,centerHit,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,rotationStarted,resizeFloatingSun,sunActivity,pinSun,hiddenPlayerContext,canUseHiddenSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
+  window.GEHUD={show,hide:hideNow,...(GE_VIDEO_RENDER_LOCAL?{prepareVideoCenter}:{}),returnSun:returnFloatingSun,centerTap,centerHit,enterAlbumScreensaver,cycleCenterMode,centerOriginScale,resetForView,rotationStarted,resizeFloatingSun,sunActivity,pinSun,hiddenPlayerContext,canUseHiddenSun,syncEffects:syncHiddenSunEffects,suspendForIAm,resumeFromIAm,getAuto:()=>autoEnabled,getShipAuto:()=>shipAutoEnabled,getSunAutoHide:()=>sunAutoHide,setSunAutoHide,setAuto,setShipAuto,flash,prepareSongMenu,menuClosed,claimGate};
 })();;
 
 
@@ -6622,10 +6654,11 @@ $('installBtn').addEventListener('click',async()=>{
   deferredInstallPrompt=null; $('installBtn').style.display='none';
 });
 async function registerServiceWorker(){
-  if(!('serviceWorker' in navigator)) return null;
+  if(GE_VIDEO_RENDER_LOCAL||!('serviceWorker' in navigator)) return null;
   if(offlinePlaybackMode())return navigator.serviceWorker.getRegistration('./');
   try{
     const registration=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
+    if(!registration)return null;
     // Register the existing website worker too, for bare /radio bookmarks
     // outside the narrower /radio/ service worker scope.
     if(navigator.onLine!==false)void navigator.serviceWorker.register('../sw.js',{scope:'../',updateViaCache:'none'}).catch(()=>{});
@@ -7703,7 +7736,7 @@ async function registerServiceWorker(){
     window.addEventListener('ge-access-experience-updated',updateSunEditorAccess);
     window.addEventListener('pageshow',updateSunEditorAccess);
     setInterval(updateSunEditorAccess,60000);
-    void loadPublishedSunEQ();
+    if(!GE_VIDEO_RENDER_LOCAL)void loadPublishedSunEQ();
     const blend=$('sunSpectrumBlend');
     if(blend&&!blend.dataset.bound){blend.dataset.bound='1';blend.addEventListener('input',()=>{if(sunUndoGesture!==blend){recordSunUndo();sunUndoGesture=blend;}setSunSpectrumBlend(blend.value);});blend.addEventListener('change',()=>{sunUndoGesture=null;const mode=sunSpectrumBlend>=50?'rainbow':'spectrum';if(isSpectrumMode(sunLabEditMode)&&mode!==sunLabEditMode){saveCurrentSunMode();sunLabEditMode=mode;sunLab={...sunModeProfiles[mode]};selectSunPreference(mode);applySunLabUI();setSunModeVisibility(mode);}});}
     const modeBar=$('sunLabModeBar');
@@ -8995,7 +9028,7 @@ Vector ${vector}. ${pair[1]}.`;
         sunSpectrumSampleAt:0,sunSpectrumPhase:0,sunSpectrumPeak:0,sunSpectrumPeakBands:null,sunEQLastPaint:0,
         sunEQCascadeHistory:[],sunEQCascadeTick:0,glowEnvelope:0}};
   }
-  function updateSunEQ(live){
+  function updateSunEQ(live,now=performance.now()){
     if(!sunAuraRoot||!sunFogRoot)return;
     window.GEHUD?.syncEffects();
     const editor=sunLab,raw=eqData,editorReach=spectrumSize,previous=captureSunRenderState();
@@ -9019,13 +9052,13 @@ Vector ${vector}. ${pair[1]}.`;
           // Silence lets the existing transient processor release its envelope.
           // Never replay the previous FFT or synthesize a beat after playback.
           const input=live?raw:new Uint8Array(raw.length);
-          eqData=layer.pulse.process(input,sunLab,performance.now())||input;
+          eqData=layer.pulse.process(input,sunLab,now)||input;
         }
         // Restore native layer alpha before each render (including throttled
         // frames), then apply only this profile's transparency once.
         if(layer.nativeAuraOpacity!==undefined)layer.aura.style.opacity=layer.nativeAuraOpacity;
         if(layer.nativeFogOpacity!==undefined)layer.fog.style.opacity=layer.nativeFogOpacity;
-        try{renderSunEffect(live);}finally{
+        try{renderSunEffect(live,now);}finally{
           layer.state=captureSunRenderState();
           layer.nativeAuraOpacity=layer.aura.style.opacity;
           layer.nativeFogOpacity=layer.fog.style.opacity;
@@ -9042,14 +9075,13 @@ Vector ${vector}. ${pair[1]}.`;
     }
     if(sunEffectWeight(sunLabEditMode)<=0)updateSpectrumMeter({low:0,mid:0,high:0},0);
   }
-  function renderSunEffect(live){
+  function renderSunEffect(live,now=performance.now()){
     if(!sunEQAura||!sunEQFog)return;
      const waveType=sunLab.waveType||'plasma';
     ensureSunEQ(waveType);
     // Effect visibility belongs to its ON/OFF button, not audio transport.
     // Individual renderers release measured energy naturally into silence.
     sunEQAura.style.opacity='1';
-    const now=performance.now();
     if(now-sunEQLastPaint<33)return;
     sunEQLastPaint=now;
 
@@ -9396,6 +9428,7 @@ Vector ${vector}. ${pair[1]}.`;
     }
   }
   function updateEQ(){
+    if(GE_VIDEO_RENDER_LOCAL)return;
     ensureEQ(eqLeft,5);ensureEQ(eqRight,10);
     // One source of truth for Radio, albums, songs, offline queues and
     // automatic track transitions. Actual playback, not button identity.
@@ -10005,9 +10038,70 @@ Vector ${vector}. ${pair[1]}.`;
     requestAnimationFrame(animateGEAudio);
   }
   updateApproachUI();updateRadarBlips();
-  requestAnimationFrame(animateGEAudio);
-  requestAnimationFrame(animationFrame);
+  if(!GE_VIDEO_RENDER_LOCAL){
+    requestAnimationFrame(animateGEAudio);
+    requestAnimationFrame(animationFrame);
+  }
   applyMode();syncAll();window.GEShip={syncAll,applyMode,albumFromNowPlaying};
+  if(GE_VIDEO_RENDER_LOCAL){
+    // One renderer: local deterministic frames and measured offline FFT enter
+    // the same updateSunEQ path that drives the normal Radio screensaver.
+    let videoPrepared=false,videoTitle=null,lastVideoTime=-1;
+    window.GEVideoFrame={
+      async prepare(options){
+        if(videoPrepared)throw Error('Open a fresh renderer for each song');
+        if(!['rainbow','spectrum','aurora','rainbow-aurora'].includes(options.effect))throw Error('Unsupported video effect');
+        setPublishedSunEQ(options.profile);
+        sunEnabledModes=new Set(options.effect==='aurora'?['aurora']:options.effect==='rainbow-aurora'?['spectrum','aurora']:['spectrum']);
+        sunSpectrumBlend=options.effect==='spectrum'?0:100;
+        sunLabEditMode=options.effect==='rainbow-aurora'?'rainbow':options.effect;
+        sunLab={...sunModeProfiles[sunLabEditMode]};
+        for(const mode of ['spectrum','rainbow','aurora'])sunEffectReach[mode]=options.reach;
+        await window.GEBackgrounds.prepareVideo(options.background,options.fit);
+        await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo);
+        videoTitle=document.createElement('div');videoTitle.id='geVideoTitle';
+        videoTitle.textContent=options.title||'';videoTitle.hidden=true;
+        document.body.append(videoTitle);
+        videoPrepared=true;
+      },
+      frame({ms,bins,titleProgress}){
+        if(!videoPrepared||!Number.isFinite(ms)||ms<=lastVideoTime||!Array.isArray(bins)||bins.length!==1024)throw Error('Invalid video frame');
+        lastVideoTime=ms;
+        const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate:44100});
+        const live=mapped.some(x=>x>1);
+        eqData=mapped;spectrumRawBins=live?mapped:null;spectrumRawLayout='log';
+        updateSunEQ(live,1000+ms);
+        const progress=Number(titleProgress);
+        videoTitle.hidden=!videoTitle.textContent||!Number.isFinite(progress)||progress<0||progress>=1;
+        if(!videoTitle.hidden){
+          // Perspective expansion from ~1px to beyond the entire frame.
+          const scale=Math.exp(Math.log(.003)+progress*Math.log(14/.003));
+          const alpha=Math.min(1,progress/.20)*Math.pow(Math.min(1,(1-progress)/.38),1.5);
+          videoTitle.style.transform='translate(-50%,-50%) scale('+scale+')';
+          videoTitle.style.opacity=String(alpha);
+          videoTitle.style.filter='blur('+Math.min(3,Math.max(0,(progress-.66)*7))+'px)';
+        }
+        let tail=false;
+        for(const [mode,layer] of sunRenderLayers){
+          const state=layer.state;
+          if(isSpectrumMode(mode)){
+            const canvas=layer.aura.querySelector('canvas.sun-spectrum-field');
+            const radius=(parseFloat(canvas?.style.width)||0)/2;
+            // Conservative: wait until the last nonzero traveling energy has
+            // passed the outer radius (plus width of the crest).
+            tail ||= state.sunSpectrumBandHistory.some(frame=>frame?.levels?.some(v=>v>.001)&&state.sunSpectrumPhase-frame.distance<radius+16);
+          }else if(mode==='aurora'){
+            // The actual display samples a fixed CSS pitch from the history.
+            const canvas=layer.aura.querySelector('canvas.sun-spectrum-field');
+            const radius=Math.hypot(parseFloat(canvas?.style.width)||0,parseFloat(canvas?.style.height)||0)/2;
+            const count=Math.ceil(radius/AURORA_PITCH_CSS)+4;
+            tail ||= state.sunSpectrumPeak>.001||state.sunSpectrumHistory.slice(0,count).some(value=>value>.001);
+          }
+        }
+        return {live,tail};
+      }
+    };
+  }
 })();
 
 /* INNER GATE CONTROLLER
@@ -11767,7 +11861,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <!-- Advanced position now lives in the scoped, published preset editor. -->
 <!-- Global EQ presets use GitHub, not device-import links. -->
 <script defer src="./sun-lab-transparency.js?v=20261119-v1"></script>
-<script defer src="./live-spectrum.js?v=20261203-root-eq"></script>
+<script defer src="./live-spectrum.js?v=20261224-video"></script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->
 <script defer src="./offline-manager.js?v=20261221-data-dock"></script>
 
