@@ -3,6 +3,7 @@
    Published songs and GE DJ playlists remain source-of-truth. */
 (()=>{
 'use strict';
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true)return; // Private render frame has no listener services.
 const offlineMode=()=>window.GEOfflinePlaybackMode?.()===true||navigator.onLine===false;
 
 const BUILD='GE-MUSIC-V7.80-20261211-OFFLINE-CHOICES';
@@ -88,7 +89,7 @@ try{const raw=JSON.parse(localStorage.getItem(store)||'[]');if(Array.isArray(raw
    localStorage.setItem(key,'yes');
   }
  }catch(_){};
-const host=document.createElement('div');host.id='geMusicV5Host';host.dataset.build=BUILD;
+const host=document.createElement('div');host.id='geMusicV5Host';host.dataset.build=BUILD;host.inert=true;
 host.style.cssText='position:fixed;inset:0;width:100%;max-width:100%;overflow:hidden;z-index:60010;display:none;isolation:isolate';
 const root=host.attachShadow({mode:'open'});
 root.innerHTML=`
@@ -250,7 +251,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .gePlaylistBar .arrangeSave{background:#176ca5;border-color:#9ee3ff}
 .gePlaylistBar .arrangeLoadBtn{background:#104b74;border-color:#71bdec}
 .gePlaylistBar .arrangeCurrentName{min-width:0;width:100%;height:42px;padding:6px 9px;border-radius:8px;border:1px solid #579fd4;background:#061d30;color:#fff;font-size:16px}
+.window{opacity:1;transition:opacity var(--ge-dialog-fade,320ms) var(--ge-dialog-ease,ease),display var(--ge-dialog-fade,320ms) allow-discrete}
+.window[aria-hidden="true"]{opacity:0;pointer-events:none}
+@starting-style{.window:not([aria-hidden="true"]){opacity:0}}
 .gePlaylistPicker[hidden]{display:none!important}
+:is(.gePlaylistPicker,.geOfflineChoices,.geOfflineSetup,.geOfflineLibrary){opacity:1;transition:opacity var(--ge-dialog-fade,320ms) var(--ge-dialog-ease,ease),display var(--ge-dialog-fade,320ms) allow-discrete}
+:is(.gePlaylistPicker,.geOfflineChoices,.geOfflineSetup,.geOfflineLibrary)[hidden]{opacity:0;pointer-events:none}
+@starting-style{:is(.gePlaylistPicker,.geOfflineChoices,.geOfflineSetup,.geOfflineLibrary):not([hidden]){opacity:0}}
+@supports not (transition-behavior:allow-discrete){
+ @keyframes geMusicDialogEnter{from{opacity:0}to{opacity:1}}
+ :is(.gePlaylistPicker,.geOfflineChoices,.geOfflineSetup,.geOfflineLibrary):not([hidden]){animation:geMusicDialogEnter var(--ge-dialog-fade,320ms) ease both}
+}
+@media(prefers-reduced-motion:reduce){:host{--ge-dialog-fade:0ms}}
 .gePlaylistPicker{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(0,8,16,.83)}
 .gePlaylistDialog{display:flex;flex-direction:column;gap:9px;width:min(550px,100%);max-height:min(84dvh,730px);padding:13px;border:2px solid #6bc5f4;border-radius:13px;background:#07233a;color:#f3fbff;box-shadow:0 20px 60px #000e}
 .gePlaylistDialogHead{display:flex;justify-content:space-between;gap:8px;align-items:center}
@@ -1671,7 +1683,11 @@ universeStyle.textContent=`
  url('../ge-images/images/stars%20backgrounds/4.jpg');
  background-size:113px 139px,173px 191px,67px 97px,cover;
  background-position:0 0,21px 39px,13px 7px,center center;background-repeat:repeat,repeat,repeat,no-repeat}
-.geStandaloneAlbumUniverse.isActive{display:block}
+.geStandaloneAlbumUniverse.isActive{display:block;opacity:1}
+.geStandaloneAlbumUniverse{opacity:0;transition:opacity var(--ge-dialog-fade,320ms) var(--ge-dialog-ease,ease),display var(--ge-dialog-fade,320ms) allow-discrete}
+.geStandaloneAlbumUniverse:not(.isActive){pointer-events:none}
+@starting-style{.geStandaloneAlbumUniverse.isActive{opacity:0}}
+@supports not (transition-behavior:allow-discrete){.geStandaloneAlbumUniverse.isActive{animation:geMusicDialogEnter var(--ge-dialog-fade,320ms) ease both}}
 .geUniverseLight{position:fixed;pointer-events:none;top:50%;left:50%;width:min(66vw,350px);height:min(66vw,350px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.92) 0%,rgba(237,246,255,.75) 2%,rgba(174,212,248,.32) 8%,rgba(145,197,241,.1) 26%,transparent 70%);filter:blur(5px);opacity:.75}
 .geUniverseAlbums{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;width:100%;height:100%;min-height:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding:0;box-sizing:border-box}
 .geUniverseAlbums::-webkit-scrollbar{display:none}
@@ -2789,7 +2805,9 @@ document.addEventListener('mouseup',()=>{if(dragSession?.kind==='mouse')finishDr
 
 // ONE music scroll surface. Category tabs stay pinned above it; selecting an
 // album or playlist replaces content inside the SAME scroll surface.
+let viewFade=null;
 function setView(view){
+ const previousView=state.view;
  // Obsolete ALL SONGS page is not a public destination. Keep the underlying catalog intact.
  if(view==='all'||view==='checked')view='browse-songs';
  if(dragSession)finishDrag(false);
@@ -2807,6 +2825,11 @@ function setView(view){
  if(state.arranging)state.arrangeReturnView='checked';
  state.term='';el('.search').value='';
  render();scroller.scrollTop=0;
+ if(previousView!==view&&previousView!=='albums'&&view!=='albums'&&scroller.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  viewFade?.cancel();
+  const duration=parseFloat(getComputedStyle(host).getPropertyValue('--ge-dialog-fade'))||320;
+  viewFade=scroller.animate([{opacity:.35},{opacity:1}],{duration,easing:'ease-out'});
+ }
 }
 function activeCategory(){
  return state.view==='playlist-display'||state.view==='user-playlists'||state.view==='ge-playlists'||state.view==='playlist-order'||
@@ -2912,6 +2935,7 @@ function render(){
  scroller.style.removeProperty('--ge-album-song-count');
  const songBrowsing=albumDetail||state.view==='browse-songs'||state.view==='user-playlists'||state.view==='playlist-display';
  const musicWindow=el('.window');
+ musicWindow.inert=albumUniverseActive;musicWindow.setAttribute('aria-hidden',String(albumUniverseActive));
  musicWindow.style.display=albumUniverseActive?'none':'';
  musicWindow.classList.toggle('geAlbumFullArt',songBrowsing);
  musicWindow.classList.toggle('geAlbumDetailClean',songBrowsing);
@@ -2924,7 +2948,7 @@ function render(){
   musicWindow.style.setProperty('--ge-full-album-art','url("'+new URL('../ge-images/images/Grand Element - '+encodeURIComponent(background)+'.jpg',location.href).href+'")');
  }else musicWindow.style.removeProperty('--ge-full-album-art');
  // The album layout chooser is no longer shown in the public MUSIC interface.
- universe.classList.toggle('isActive',albumUniverseActive);
+ universe.inert=!albumUniverseActive;universe.classList.toggle('isActive',albumUniverseActive);
  universe.setAttribute('aria-hidden',String(!albumUniverseActive));
  if(albumUniverseActive){renderStandaloneAlbums();return;}
  el('.arrangeEdit').textContent=gePlaylistEditMode?'DONE':'EDIT';
@@ -3290,14 +3314,19 @@ const offlineProgress=el('.geOfflineProgress');
 const offlineToggle=el('.geOfflineDockToggle');
 const offlineChoices=el('.geOfflineChoices');
 const modeSwitch=el('.geOfflineModeSwitch');
-let measuredRX=0,previousRX=0,previousSample=performance.now(),savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0,timingAvailable=false,storageRescan=false;
+let savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0,storageRescan=false;
 const formatBytes=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?(n/1e3).toFixed(1)+' KB':Math.round(n)+' B';
-function collectTiming(entries){if(window.GEForcedOffline?.())return;for(const e of entries){if(e.name.includes('ge_recording_update='))continue;measuredRX+=Math.max(0,Number(e.transferSize)||0);}}
-try{const observer=new PerformanceObserver(list=>collectTiming(list.getEntries()));observer.observe({type:'resource',buffered:true});timingAvailable=true;}catch(_){}
-window.addEventListener('ge-offline-download-bytes',e=>{measuredRX+=Math.max(0,Number(e.detail?.bytes)||0);});
 function syncMode(){const on=window.GEForcedOffline?.()===true;modeSwitch.setAttribute('aria-pressed',String(on));modeSwitch.textContent=on?'OFFLINE ON':'OFFLINE OFF';modeSwitch.title=on?'Verified Radio cache-only mode':navigator.onLine===false?'No network connection; manual lock is off':'Manual offline lock is off';offlineToggle.dataset.geMode=on?'on':'off';}
 async function scanMeter(force=false){if(storageBusy){if(force)storageRescan=true;return;}if(!window.GEOfflineDownloads?.inspectStorage||(!force&&Date.now()-lastStorageScan<15000))return;storageBusy=true;try{const scan=await window.GEOfflineDownloads.inspectStorage();savedBytes=scan.bytes;savedUnknown=scan.unknown;lastStorageScan=Date.now();}catch(_){}finally{storageBusy=false;if(storageRescan){storageRescan=false;void scanMeter(true);}}}
-function renderTraffic(){const now=performance.now(),rate=Math.max(0,(measuredRX-previousRX)*1000/Math.max(1,now-previousSample));previousRX=measuredRX;previousSample=now;syncMode();const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));const locked=window.GEForcedOffline?.()===true;el('.geOfflineRate').textContent=locked?'RX 0 · TX 0':navigator.onLine===false?'NO CONNECTION · RX 0 · TX 0':(timingAvailable||downloading?'RX ~'+formatBytes(rate)+'/s':'RX —')+' · TX — · SESSION '+(timingAvailable||measuredRX>0?formatBytes(measuredRX):'—');if(state.open&&(savedBytes===null||downloading))void scanMeter();}
+function renderTraffic(){
+ syncMode();
+ const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();
+ offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;
+ el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));
+ const meter=window.GERadioData?.snapshot();
+ el('.geOfflineRate').textContent=(offlineMode()?'SAVED MODE · ':'')+'RX '+(meter?.rate==null?'—':'~'+Math.round(meter.rate)+' kbps')+' · SESSION '+(meter?.totalBytes==null?'—':formatBytes(meter.totalBytes));
+ if(state.open&&(savedBytes===null||downloading))void scanMeter();
+}
 modeSwitch.addEventListener('click',async()=>{const engine=window.GEOfflineDownloads;if(!engine?.setForcedMode)return setOfflineMessage('UPDATE RADIO ONLINE FIRST');const on=!(window.GEForcedOffline?.()===true);if(!confirm(on?'Reload Grand Element in OFFLINE mode? Only saved songs and cached artwork will be used.':navigator.onLine===false?'Turn off manual OFFLINE mode? This device will remain disconnected until Internet returns.':'Reload Grand Element in ONLINE mode? Network data will be used again.'))return;modeSwitch.disabled=true;try{await engine.setForcedMode(on);}catch(error){setOfflineMessage(String(error.message||error));modeSwitch.disabled=false;}});
 setInterval(renderTraffic,1000);syncMode();
 const offlineSetup=el('.geOfflineSetup');
@@ -3600,7 +3629,7 @@ function open(){
  previousFocus=document.activeElement;oldBodyOverflow=document.body.style.overflow;
  document.body.classList.add('ge-music-v5-open');
  document.body.style.setProperty('overflow','hidden','important');
- host.style.display='block';button.setAttribute('aria-expanded','true');
+ host.style.display='block';host.inert=false;button.setAttribute('aria-expanded','true');
  window.GEMusicV5Bridge?.prepare?.();
  // All coded listeners open the same MUSIC tabs as guests.
  musicAccessStatus();
@@ -3623,7 +3652,7 @@ function open(){
 }
 function close(restoreFocus=true){
  if(!state.open)return;
- state.open=false;host.style.display='none';universe.classList.remove('isActive');document.body.classList.remove('ge-music-v5-open');
+ state.open=false;host.inert=true;host.style.display='none';universe.inert=true;universe.setAttribute('aria-hidden','true');universe.classList.remove('isActive');document.body.classList.remove('ge-music-v5-open');
  document.body.style.overflow=oldBodyOverflow;
  button.setAttribute('aria-expanded','false');
  window.GEHUD?.menuClosed?.();
@@ -4065,8 +4094,15 @@ window.GEMusicV5={open,close,openOffline,openCodeEntry,preload:preloadCatalog,sh
   say(message);
  },
  build:BUILD,state:()=>({loaded:state.loaded,open:state.open,count:state.selected.size,arranging:state.arranging})};
-window.addEventListener('offline',()=>{state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();void fetchCatalog().catch(error=>say(String(error?.message||error)));});
-window.addEventListener('online',()=>{void fetchCatalog().catch(error=>console.warn('MUSIC reconnect',error));});
+function refreshConnectionCatalog(){
+ state.loaded=false;state.tracks=[];state.catalogAllTracks=[];render();
+ void fetchCatalog().catch(error=>say(String(error?.message||error)));
+}
+if(window.GERadioData)window.addEventListener('ge-radio-data-policy',refreshConnectionCatalog);
+else{
+ window.addEventListener('offline',refreshConnectionCatalog);
+ window.addEventListener('online',refreshConnectionCatalog);
+}
 // Load at startup rather than making the listener press PLAY twice while
 // the library downloads its manifest and initializes the music queue.
 void loadCatalogRouting();

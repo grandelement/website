@@ -12,10 +12,11 @@
  const tab=()=>document.querySelector('#backroomMain button[data-tab][aria-selected="true"]')?.dataset.tab||'radio';
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
-   const label=privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
+   const video=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video';
+   const label=video?'PUBLISH VIDEO':privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
    button.textContent=label;
    button.setAttribute('aria-label',label+' for the selected Back Room section');
-   button.title=privateTab?'Save this selected private record to the GE Vault':
+   button.title=video?'Publish the selected approved video to the public GE catalog':privateTab?'Save this selected private record to the GE Vault':
      'Publish this section’s changes to GitHub';
  };
  const root=$('backroomMain');
@@ -79,6 +80,18 @@
  };
  const selectedSave=()=>{
    const current=tab();
+   if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video'){
+     if(busy)return;
+     if(!window.GE_VIDEO_CREATOR?.publish){show('Video publisher unavailable. Nothing saved.','error');return;}
+     busy=true;button.disabled=true;show('CHECKING VIDEO PUBLICATION…');
+     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.publish()).then(result=>{
+       if(result?.cancelled)show('VIDEO PUBLICATION CANCELLED · No settings changed.');
+       else if(result?.ok&&result.commit)show('GITHUB VERIFIED · VIDEO · '+result.commit.slice(0,12)+'. Website deployment not yet verified.','success');
+       else show('VIDEO PUBLICATION NOT VERIFIED.','error');
+     }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error'))
+       .finally(()=>{busy=false;button.disabled=false});
+     return;
+   }
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
      return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
    if(current==='gear'){

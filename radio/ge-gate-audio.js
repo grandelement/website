@@ -1,6 +1,7 @@
 /* GE Studios - individual listener Gate fade + reverb. Never changes BLITZ. */
 (function(){
   'use strict';
+if(window.__GE_VIDEO_RENDER_SANDBOX__===true)return; // Private render frame has no listener services.
   const main=document.getElementById('player')||document.getElementById('audio');
   if(!main)return;
   const AudioContextType=window.AudioContext||window.webkitAudioContext;

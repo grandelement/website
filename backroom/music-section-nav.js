@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id);
  const host=$('brCatalogRouting'),tabs=$('brMusicSections');
  if(!host||!tabs)return;
- const modes=['songs','playlists','appearance','advanced'];
+ const modes=['songs','playlists','video','appearance','advanced'];
  let active=null;
  const select=$('brRouteAlbum'),nav=$('brRouteAlbumTabs');
  function showSection(next){
@@ -19,6 +19,7 @@
    if(btn){btn.setAttribute('aria-selected',String(mode===next));btn.tabIndex=0}
   }
   if(next==='playlists'&&$('brPlaylistSongs'))$('brPlaylistSongs').open=true;
+  if(next==='video')window.GE_VIDEO_CREATOR?.open();
   if(next==='advanced')window.GE_BACKROOM_REFRESH_LIVE_RADIO?.();
   window.GE_BACKROOM_UPDATE_CONTEXT_ROW?.();
  }

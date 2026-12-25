@@ -448,7 +448,7 @@ function start(){
   for(const e of ['resize','orientationchange','pageshow'])addEventListener(e,fit,{passive:true});
   window.visualViewport?.addEventListener('resize',fit,{passive:true});
   if(window.ResizeObserver){
-    const observed=['#musicGroup','header','#bgGroup','#bottomActions','footer']
+    const observed=['#musicGroup','header','#bgGroup','#bottomActions','#geRadioDataBar','footer']
       .map(find).filter(Boolean);
     if(observed.length){
       const observer=new ResizeObserver(fit);

@@ -17,12 +17,8 @@ let playlists=[],playlistRevision='',assignments={front:'',store:'',player:'',ra
 let entries=[],names=[],view='radio',loaded=false,busy=false,serverReady=false,expected=null,baseSignature='';
 let cuePreview=null,cueEnd=null;
 let flags={frontAlbums:new Set(),storeAlbums:new Set(),storeSongPaths:new Set(),playerSongPaths:new Set(),radioSongPaths:new Set()};
-const albumOf=path=>(String(path).split('/')[2]||'').replace(/^Grand Element - (?:\d{4} - )?/,'').trim()||'Other';
-const songOf=path=>{
- let name=String(path).split('/').pop()||'';
- try{name=decodeURIComponent(name)}catch(_){}
- return name.replace(/\.(mp3|m4a|wav|ogg|flac)$/i,'').replace(/^[^_]+_\d+[-_]?/,'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
-};
+const albumOf=shared.albumOf;
+const songOf=shared.songTitle;
 const order=(a,b)=>{let x=ORDER.indexOf(a),y=ORDER.indexOf(b);return (x<0?999:x)-(y<0?999:y)||a.localeCompare(b)};
 const trackNumber=path=>{
  const file=String(path).split('/').pop()||'';

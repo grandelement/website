@@ -3,12 +3,13 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.18-center-fade-v74';
+const VERSION='2026.12.24-radio-network-choice';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
 const MODE_CACHE='ge-radio-connectivity-v1',MODE_URL=new URL('./__ge_offline_mode__',self.location.href).href;
 let modeTask=null,knownMode=null;
+const dataBlockedClients=new Set();
 function forcedOffline(){return modeTask||(modeTask=caches.open(MODE_CACHE).then(c=>c.match(MODE_URL)).then(r=>knownMode=!!r).catch(()=>true));}
 async function setForcedOffline(on){const c=await caches.open(MODE_CACHE);if(on)await c.put(MODE_URL,new Response('on'));else await c.delete(MODE_URL);knownMode=on;modeTask=Promise.resolve(on);return on;}
 const ARTWORK=['Aether','Fire','Spirit','Soul','Love','Intergy',
@@ -18,7 +19,7 @@ const REQUIRED=[
   './ship-control-repair.css','./player-button-effects.css','./player-mobile-fit.css',
   './sun-lab-transparency.css','./sun-lab-transparency.js',
  './offline-home.html','./offline-lite.html','./preview-lab.html','./website-update.js','./website-live.js','./ge-home-gate-stop.js','./ge-touch-pause.js',
- './ge-music-v5.js','./offline-manager.js','./live-spectrum.js',
+ './ge-music-v5.js','./offline-manager.js','./ge-radio-data.js','./live-spectrum.js',
  './sun-lab-compact.css','./sun-lab-compact.js','./sun-pulse-engine.js','./sun-eq-profile-share.js',
  './ge-purchase-demo.js','./iam-private-studio.js',
  './ge-gate-audio.js','./ge-gate-settings.js',
@@ -389,6 +390,13 @@ async function repairShell(){
 }
 self.addEventListener('message',event=>{
  const type=event.data?.type;
+ if(type==='GE_RADIO_DATA_POLICY'){
+  // Temporary Radio-document preference, never a persistent lock for other tabs.
+  if(event.source?.id&&typeof event.data.blocked==='boolean'){
+   if(event.data.blocked)dataBlockedClients.add(event.source.id);else dataBlockedClients.delete(event.source.id);
+  }
+  return;
+ }
  if(type==='GE_RADIO_FORCE_OFFLINE'){
   event.waitUntil((async()=>{try{
    if(typeof event.data.on!=='boolean')throw Error('Invalid offline mode');
@@ -414,14 +422,14 @@ self.addEventListener('message',event=>{
  })());
 });
 // Enforce cache-only mode before any request routing.
-async function offlineResponse(request){
+async function offlineResponse(request,manual=true){
  const url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==self.location.origin)return Response.error();
- if(request.mode==='navigate'&&/\/radio\/(?:index\.html|offline-home\.html)?$/.test(url.pathname))return savedIndex(true,true);
+ if(request.mode==='navigate'&&/\/radio\/(?:index\.html|offline-home\.html)?$/.test(url.pathname))return savedIndex(true,manual);
  if(url.pathname.endsWith('/radio/release-version.json')&&url.searchParams.has('ge_release_check'))return Response.error();
  if(['X-GE-Offline-Download','X-GE-Reload-Media','X-GE-Template-Reload','X-GE-Reload'].some(h=>request.headers.get(h)==='1'))return Response.error();
  if(url.searchParams.get('ge_offline_boot_check')==='1'&&/\/radio\/(?:index\.html|offline-home\.html)?$/.test(url.pathname)){
-  const saved=await savedIndex(true,true);if(!saved.ok)return saved;
+  const saved=await savedIndex(true,manual);if(!saved.ok)return saved;
   const headers=new Headers(saved.headers);headers.set('X-GE-Offline-Boot',VERSION);
   return new Response(await saved.text(),{status:200,headers});
  }
@@ -457,6 +465,13 @@ async function normalResponse(request){
 }
 self.addEventListener('fetch',event=>{
  const request=event.request;
- if(knownMode===false&&(request.method!=='GET'||new URL(request.url).origin!==self.location.origin))return;
- event.respondWith((async()=>await forcedOffline()?offlineResponse(request):normalResponse(request))());
+ const protectedClient=dataBlockedClients.has(event.clientId);
+ if(!protectedClient&&knownMode===false&&(request.method!=='GET'||new URL(request.url).origin!==self.location.origin))return;
+ event.respondWith((async()=>{
+  if(await forcedOffline())return offlineResponse(request);
+  // A deliberate normal navigation can load the interface; automatic Radio
+  // fetches stay cache-only for this controlled document until consent changes.
+  if(protectedClient&&request.mode!=='navigate')return offlineResponse(request,false);
+  return normalResponse(request);
+ })());
 });

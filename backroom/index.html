@@ -999,6 +999,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     <nav id="brMusicSections" class="brMusicSectionTabs" role="tablist" aria-label="Choose Music section">
       <button type="button" role="tab" id="brMusicSectionSongs" data-br-music-section="songs" aria-selected="false" aria-controls="brRouteSongSection">CATALOG</button>
       <button type="button" role="tab" id="brMusicSectionPlaylists" data-br-music-section="playlists" aria-selected="false" aria-controls="brRoutePlaylistSection">PLAYLISTS</button>
+      <button type="button" role="tab" id="brMusicSectionVideo" data-br-music-section="video" aria-selected="false" aria-controls="brRouteVideoSection">VIDEO</button>
       <button type="button" role="tab" id="brMusicSectionAppearance" data-br-music-section="appearance" aria-selected="false" aria-controls="brRouteAppearanceSection">APPEARANCE</button>
       <button type="button" role="tab" id="brMusicSectionAdvanced" data-br-music-section="advanced" aria-selected="false" aria-controls="brRouteAdvancedSection">ADVANCED / BLITZ</button>
     </nav>
@@ -1082,6 +1083,57 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <div id="brRouteStickyHead" class="brRouteStickyHead" hidden aria-hidden="true"></div>
       <div id="brRouteSongList"></div>
     </div>
+    </div>
+    <div id="brRouteVideoSection" data-br-music-section-panel="video" role="tabpanel" aria-labelledby="brMusicSectionVideo" hidden>
+      <h3>GE Video Studio</h3>
+      <p>Select the catalog song, choose its original audio file, then create a playable video on this computer. Rendering does not use BLITZ.</p>
+      <p><a href="../video/" target="_blank" rel="noopener">OPEN PUBLIC VIDEO CATALOG</a></p>
+      <fieldset id="brVideoControls" disabled>
+        <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
+        <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+          <button type="button" id="brVideoSelect">SELECT VISIBLE</button>
+          <button type="button" id="brVideoClear">CLEAR SELECTION</button>
+          <span id="brVideoCount" aria-live="polite"></span>
+        </div>
+        <div id="brVideoTracks" style="max-height:19rem;overflow:auto"></div>
+        <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
+        <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
+        <h4>Render settings</h4>
+        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
+        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+        <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
+        <label>Outro <select id="brVideoOutroMode"><option value="auto">Wait for effects to finish</option><option value="manual">Manual duration</option></select></label>
+        <label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label>
+        <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
+        <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
+        <label>Background <select id="brVideoFit"><option value="full">Album art · fill screen</option><option value="fit">Album art · fit entire picture</option></select></label>
+        <label>Resolution <select id="brVideoSize"><option value="1920x1080">1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
+        <label>Custom background (optional) <input id="brVideoBackgroundFile" type="file" accept="image/*"></label>
+        <label>Center logo (optional · defaults to GE Blue Sun) <input id="brVideoLogoFile" type="file" accept="image/*"></label>
+        <label><input id="brVideoRoundLogo" type="checkbox" checked> Round center logo</label>
+        <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
+        <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
+        <button type="button" id="brVideoCreate">CREATE VIDEO</button>
+        <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
+        <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
+        <fieldset id="brVideoPublication" disabled>
+        <legend>Publish an approved video</legend>
+        <label>Recording <select id="brVideoPublishTrack"></select></label>
+        <label>YouTube URL or ID <input id="brVideoYouTube" type="text" placeholder="https://youtu.be/…"></label>
+        <label><input id="brVideoAllowDownload" type="checkbox"> Allow public download (optional)</label>
+        <label>Public Drive file ID <input id="brVideoDrive" type="text" disabled placeholder="Only if you intentionally shared the file"></label>
+        <p>Use the top PUBLISH VIDEO button to save this recording to the public catalog.</p>
+        <button type="button" id="brVideoUnpublish">REMOVE FROM CATALOG</button>
+        </fieldset>
+      </fieldset>
+      <div id="brVideoRenderProgress" hidden style="margin-top:12px">
+        <canvas id="brVideoPreview" aria-label="Video creation preview" hidden style="display:block;max-width:100%;height:auto;background:black"></canvas>
+        <progress id="brVideoProgress" value="0" max="1" style="width:100%"></progress>
+        <button type="button" id="brVideoCancel" hidden>CANCEL CREATION</button>
+        <a id="brVideoDownload" hidden>DOWNLOAD VIDEO</a>
+      </div>
+      <p id="brVideoStatus" role="status" aria-live="polite">Owner sign-in required.</p>
     </div>
     <div id="brRouteAppearanceSection" data-br-music-section-panel="appearance" role="tabpanel" aria-labelledby="brMusicSectionAppearance" hidden>
   <section id="brAlbumUniverseSettings" aria-label="Album artwork layout" style="padding:10px 0;margin:8px 0 16px">
@@ -1865,6 +1917,10 @@ const clone=v=>JSON.parse(JSON.stringify(v));
 function token(){try{return sessionStorage.getItem(TOKEN_KEY)||''}catch(_e){return ''}}
 function setToken(v){try{v?sessionStorage.setItem(TOKEN_KEY,v):sessionStorage.removeItem(TOKEN_KEY)}catch(_e){}}
 async function api(path,opt={}){const {timeoutMs=8000,...requestOptions}=opt;const headers={'Content-Type':'application/json',...(requestOptions.headers||{})};if(token())headers.Authorization='Bearer '+token();const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),Math.min(30000,Math.max(1000,Number(timeoutMs)||8000)));try{return await fetch(API+path,{cache:'no-store',...requestOptions,headers,signal:controller.signal})}finally{clearTimeout(timeout)}}
+window.GE_BACKROOM_VIDEO_SETTINGS=async(options={})=>{
+ if(!serverAuthenticated||!token())throw Error('Back Room owner sign-in required.');
+ return api('/manage/public-settings',{...options,timeoutMs:28000});
+};
 async function enterBackroom(){
   const pass=String($('gatePassword').value||'');
   $('gateMessage').textContent='Checking private publisher…';
@@ -6437,10 +6493,13 @@ $('gatePassword').focus();
 <script>
 </script>
 <script src="../config/album-colors.js?v=20261116-a"></script>
-<script src="../config/music-routing.js?v=20261214-cue-master"></script>
-<script src="./music-router.js?v=20261209-catalog-radio-split"></script>
-<script src="./music-section-nav.js?v=20261209-catalog-radio-split"></script>
-<script src="./save-center.js?v=20261209-persistent-header"></script>
+<script src="../config/music-routing.js?v=20261224-video"></script>
+<script src="./music-router.js?v=20261224-video"></script>
+<script src="../video/catalog-shared.js?v=20261224-video"></script>
+<script src="./video-renderer.js?v=20261225-direct"></script>
+<script src="./video-creator.js?v=20261225-direct"></script>
+<script src="./music-section-nav.js?v=20261224-video"></script>
+<script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

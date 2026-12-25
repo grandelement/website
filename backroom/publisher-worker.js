@@ -816,7 +816,7 @@ async function geHandleMerchandise(request,env,cors){
    website snapshot, private Vault data, BLITZ on-air controls or new music
    routing from this endpoint. Protected by the existing owner session. */
 const GE_PUBLIC_SAVE_PATHS=new Set([
- 'welcome','about','visual','albums','easySettings','merchandise','games',
+ 'welcome','about','visual','albums','videos','easySettings','merchandise','games',
  'gateTiming','radioMoon','hiddenText','music.startupEnabled','music.firstTrack','music.radioPlaybackMode'
 ]);
 function gePublicValue(data,path){
@@ -835,6 +835,17 @@ function validatePublishedAlbumRecords(records,previous,manifest){
     const row=records[key],old=previous[key],albumFolder=folder(old?.songs?.[0]);
     return !!albumFolder&&row&&typeof row.publicListening==='boolean'&&Array.isArray(row.songs)&&row.songs.length>0&&row.songs.length<=250&&new Set(row.songs).size===row.songs.length&&row.songs.every(p=>playlistSongPath(p)&&available.has(p)&&!storeOnly.has(p)&&folder(p)===albumFolder);
   });
+}
+function validateVideoRecords(value,manifest){
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||
+    !value.records||typeof value.records!=='object'||Array.isArray(value.records))return false;
+  const available=new Set(manifest.files||[]);
+  const storeOnly=new Set(Object.values(manifest.cueTracks||{}).flatMap(rows=>Array.isArray(rows)?rows.map(r=>r?.store_path).filter(Boolean):[]));
+  const rows=Object.entries(value.records);
+  return rows.length<=available.size&&rows.every(([p,r])=>playlistSongPath(p)&&available.has(p)&&!storeOnly.has(p)&&
+    r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>['youtube_id','download_id'].includes(k))&&
+    typeof r.youtube_id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(r.youtube_id)&&
+    (!Object.hasOwn(r,'download_id')||typeof r.download_id==='string'&&/^[A-Za-z0-9_-]{10,150}$/.test(r.download_id)));
 }
 function validateMasterCueEdit(master,rows,oldRows,manifest,durations){
   const available=new Set(manifest.files||[]);
@@ -887,6 +898,12 @@ async function geManagePublicSettings(request,env,cors){
       const mf=await mr.json(),manifest=JSON.parse(decodeGithubText(mf.content||''));
       if(!validatePublishedAlbumRecords(value?.publicPlaylists,current.albums?.publicPlaylists,manifest))
         return json({ok:false,error:'Invalid album playlist, missing recording, or Store-only recording. Nothing saved.'},400,cors);
+    }
+    if(key==='videos'){
+      const mr=await github(env,'radio/manifest.json?ref='+encodeURIComponent(branch),{method:'GET'});
+      if(!mr.ok)throw Error('Music catalog unavailable; videos unchanged.');
+      const mf=await mr.json(),manifest=JSON.parse(decodeGithubText(mf.content||''));
+      if(!validateVideoRecords(value,manifest))return json({ok:false,error:'Invalid video IDs or recording paths. Nothing saved.'},400,cors);
     }
     if(key==='hiddenText'){
       const valid=value&&typeof value==='object'&&!Array.isArray(value)&&typeof value.enabled==='boolean'&&typeof value.randomOrder==='boolean'&&['cursor','timed','both'].includes(value.revealMode)&&[['desktopCount',0,40],['mobileCount',0,40],['intervalSeconds',5,600],['durationSeconds',1,60],['revealRadius',1,30],['opacity',10,100]].every(([k,min,max])=>Number.isInteger(value[k])&&value[k]>=min&&value[k]<=max)&&Array.isArray(value.entries)&&value.entries.length<=200&&value.entries.every(e=>e&&typeof e.text==='string'&&e.text.trim().length>0&&e.text.length<=240&&typeof e.enabled==='boolean');
