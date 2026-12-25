@@ -79,7 +79,7 @@
      const data=await ffmpeg.readFile(output);
      if(!data.length)throw Error('MP4 output was empty.');
      mp4Message('MP4 conversion complete.');
-     return {...result,blob:new Blob([data],{type:'video/mp4'}),filename:result.filename.replace(/\\.webm$/i,'.mp4')};
+     return {...result,blob:new Blob([data],{type:'video/mp4'}),filename:result.filename.replace(/\.webm$/i,'.mp4')};
    }finally{await ffmpeg.deleteFile(input).catch(()=>{});await ffmpeg.deleteFile(output).catch(()=>{});}
  }
  function recordingFormat(requested){
