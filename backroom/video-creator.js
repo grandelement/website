@@ -185,7 +185,7 @@
    }catch(e){status(e.message||String(e));}
    finally{requested=false}
  }
- function num(id,min,max){const input=$(id);const raw=String(input.value??'').trim();const fallback=Number(input.defaultValue);const n=raw===''?fallback:Number(raw);if(!Number.isFinite(n)||n<min||n>max)throw Error('Invalid '+id+' setting.');return n;}
+ function num(id,min,max){const input=$(id);const raw=String(input.value??'').trim();const fallback=Number(input.defaultValue);const n=raw===''?fallback:Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)return n;if(id.startsWith('Outro')&&Number.isFinite(fallback)&&fallback>=min&&fallback<=max){input.value=String(fallback);return fallback;}throw Error('Invalid '+id+' setting.');}
  function renderSettings(profile){
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
