@@ -33,11 +33,43 @@
    if(session){$('Record').disabled=!session.ready||session.record;$('StopRecord').disabled=false;}
    else $('Record').disabled=false;
  }
+ // Settings tabs change visibility only: never rebuild the preview, mixer or form state.
+ const tabs=[...$('Tabs').querySelectorAll('[role="tab"]')];
+ function selectVideoTab(tab,focus=false){
+   for(const item of tabs){
+     const active=item===tab;
+     item.setAttribute('aria-selected',String(active));item.tabIndex=active?0:-1;
+     document.getElementById(item.getAttribute('aria-controls')).hidden=!active;
+   }
+   $('SettingsPanels').scrollTop=0;
+   if(focus){tab.focus();tab.scrollIntoView({block:'nearest',inline:'nearest'});}
+ }
+ $('Tabs').addEventListener('click',event=>{
+   const tab=event.target.closest('[role="tab"]');
+   if(tab&&tabs.includes(tab))selectVideoTab(tab);
+ });
+ $('Tabs').addEventListener('keydown',event=>{
+   const index=tabs.indexOf(event.target);if(index<0)return;
+   const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
+   if(next<0)return;event.preventDefault();selectVideoTab(tabs[next],true);
+ });
+ $('MixerToggle').addEventListener('click',()=>{
+   const expanded=$('MixerToggle').getAttribute('aria-expanded')!=='true';
+   $('MixerToggle').setAttribute('aria-expanded',String(expanded));
+   $('Lab').dataset.mobileOpen=String(expanded);
+ });
+ const studioHeader=document.querySelector('#backroomMain > header');
+ function measureStudioHeader(){
+   const height=studioHeader?.getBoundingClientRect().height||0;
+   $('Controls').style.setProperty('--br-video-header-height',Math.ceil(height)+'px');
+ }
+ if(window.ResizeObserver&&studioHeader)new ResizeObserver(measureStudioHeader).observe(studioHeader);
+ window.addEventListener('resize',measureStudioHeader);measureStudioHeader();
  function lockLiveSettings(){
    const locked=new Map();
    const allowed=new Set(['brVideoEffect','brVideoReach','brVideoBlend','brVideoLabLayer','brVideoResetLab','brVideoRecord','brVideoStopRecord','brVideoStopPreview']);
    for(const node of $('Controls').querySelectorAll('input,select,button')){
-     if(allowed.has(node.id)||node.closest('#brVideoLabControls'))continue;
+     if(allowed.has(node.id)||node.closest('#brVideoLabControls,#brVideoTabs')||node.id==='brVideoMixerToggle')continue;
      locked.set(node,node.disabled);node.disabled=true;
    }
    return ()=>{for(const [node,was] of locked)node.disabled=was;};

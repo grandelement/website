@@ -226,13 +226,52 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomGroupContents>p{
   font-size:clamp(13px,calc(14px * var(--scale)),18px);
 }
+/* Video Studio: one permanent preview/mixer and independently tabbed settings.
+   The dock stays above its settings when the page scrolls. */
+#brVideoControls{border:0;padding:0;margin:0;min-inline-size:0;min-width:0}
+#brVideoDock{position:sticky;top:var(--br-video-header-height,0px);z-index:20;background:#071827;padding:6px 0 8px}
 #brVideoStudioLayout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:start}
-#brVideoLab{min-width:0}
-#brVideoLabControls{max-height:340px;overflow:auto;padding:4px}
+#brVideoPreviewPane,#brVideoLab{min-width:0}
+#brVideoPreviewStatus{margin:0 0 5px;color:#b5d6e9;font-size:13px;line-height:1.3}
+#brVideoPreview{display:block;width:100%;height:clamp(90px,30dvh,360px);object-fit:contain;background:#000;border:1px solid #395572;border-radius:8px}
+#brVideoPreviewPane .backroomActionRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0}
+#brVideoPreviewPane .backroomActionRow button{font-size:clamp(12px,1.7vw,15px);padding:6px 4px;min-height:38px;white-space:normal}
+#brVideoPreviewPane .backroomActionRow button[hidden]{display:none!important}
+#brVideoRecord{color:#ffd7d9;border-color:#eb5367}
+#brVideoCreate{background:#116486;border-color:#63bdd8}
+#brVideoLab{border:1px solid #285579;border-radius:10px;background:#041521;padding:8px;max-height:clamp(150px,44dvh,470px);overflow:auto;overscroll-behavior:contain}
+#brVideoLab h4{margin:0 0 8px;font-size:15px;color:#b6eaff}
+#brVideoLabControls{padding:4px}
 #brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 0 8px}
 #brVideoLabControls input{grid-column:1/-1;width:100%;min-width:0}
-#brVideoRecord{color:#ffd7d9;border-color:#eb5367}
-@media(max-width:800px){#brVideoStudioLayout{grid-template-columns:minmax(0,1fr)}#brVideoLabControls{max-height:280px}}
+#brVideoLab select{min-width:0}
+#brVideoLab p{font-size:13px;color:var(--muted);margin:8px 0 0}
+#brVideoMixerToggle{display:none}
+#brVideoTabs{display:flex;gap:5px;overflow-x:auto;align-items:stretch;margin-top:8px;padding-bottom:3px;scrollbar-width:thin;scroll-padding-inline:4px}
+#brVideoTabs button{flex:1 0 auto;min-height:40px;font-size:clamp(13px,1.7vw,16px);padding:7px 11px;border-radius:8px;white-space:nowrap}
+#brVideoTabs button[aria-selected="true"]{background:#14678e;border-color:#99e4ff;color:white}
+#brVideoSettingsPanels{border:1px solid #285579;border-radius:10px;background:#061522;padding:10px;min-width:0;max-height:clamp(180px,38dvh,460px);overflow:auto;overscroll-behavior:contain}
+.brVideoSettingsPanel[hidden]{display:none!important}
+.brVideoSettingsPanel{min-width:0}
+.brVideoSettingsPanel>label,.brVideoSettingsPanel>div>label{margin:0 0 9px}
+.brVideoSettingsPanel input:not([type=checkbox]),.brVideoSettingsPanel select{max-width:100%;min-width:0}
+.brVideoSettingsPanel p{font-size:13px;color:var(--muted)}
+#brVideoTracks{max-height:min(24dvh,19rem);overflow:auto}
+#brVideoPublication{min-inline-size:0;min-width:0}
+@media(max-width:620px){
+  #brVideoStudioLayout{grid-template-columns:minmax(0,1fr);gap:5px}
+  #brVideoPreview{height:clamp(85px,25dvh,240px)}
+  #brVideoMixerToggle{display:block;width:100%;min-height:34px;font-size:13px;padding:5px}
+  #brVideoLab[data-mobile-open="false"]{display:none}
+  #brVideoLab{max-height:clamp(105px,22dvh,230px)}
+  #brVideoTabs button{flex:0 0 auto;padding:6px 10px}
+}
+@media(max-height:560px){
+  #brVideoPreview{height:clamp(66px,23dvh,130px)}
+  #brVideoLab{max-height:clamp(90px,39dvh,200px)}
+  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px 3px}
+  #brVideoTabs button{min-height:34px;padding-block:5px}
+}
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
   outline-offset:2px;
@@ -1096,6 +1135,45 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
       <p>Select the catalog song, choose its original audio file, then create a playable video on this computer. Rendering does not use BLITZ.</p>
       <p><a href="../video/" target="_blank" rel="noopener">OPEN PUBLIC VIDEO CATALOG</a></p>
       <fieldset id="brVideoControls" disabled>
+        <div id="brVideoDock">
+        <div id="brVideoStudioLayout">
+          <div id="brVideoPreviewPane">
+            <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
+            <canvas id="brVideoPreview" aria-label="Video composition preview"></canvas>
+            <div class="backroomActionRow">
+              <button type="button" id="brVideoFullPreview">PLAY FULL PREVIEW</button>
+              <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
+              <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
+              <button type="button" id="brVideoRecord">● RECORD</button>
+              <button type="button" id="brVideoStopRecord" hidden>STOP &amp; SAVE</button>
+              <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
+              <button type="button" id="brVideoCreate">CREATE VIDEO</button>
+            </div>
+            <button type="button" id="brVideoMixerToggle" aria-controls="brVideoLab" aria-expanded="false">EQ MIXER</button>
+          </div>
+          <div id="brVideoLab" role="region" aria-label="EQ mixer" data-mobile-open="false">
+            <h4>EQ Mixer</h4>
+        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
+        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+            <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
+            <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
+            <div id="brVideoLabControls"></div>
+            <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
+            <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
+          </div>
+        </div>
+          <nav id="brVideoTabs" role="tablist" aria-label="Video Studio settings">
+            <button type="button" role="tab" id="brVideoTabVideo" aria-selected="true" aria-controls="brVideoPanelVideo" tabindex="0">Video</button>
+            <button type="button" role="tab" id="brVideoTabArtwork" aria-selected="false" aria-controls="brVideoPanelArtwork" tabindex="-1">Artwork</button>
+            <button type="button" role="tab" id="brVideoTabIntro" aria-selected="false" aria-controls="brVideoPanelIntro" tabindex="-1">Intro &amp; Title</button>
+            <button type="button" role="tab" id="brVideoTabOutro" aria-selected="false" aria-controls="brVideoPanelOutro" tabindex="-1">Outro</button>
+            <button type="button" role="tab" id="brVideoTabUniverse" aria-selected="false" aria-controls="brVideoPanelUniverse" tabindex="-1">End Screen</button>
+            <button type="button" role="tab" id="brVideoTabExport" aria-selected="false" aria-controls="brVideoPanelExport" tabindex="-1">Export</button>
+            <button type="button" role="tab" id="brVideoTabPublish" aria-selected="false" aria-controls="brVideoPanelPublish" tabindex="-1">Publish</button>
+          </nav>
+        </div>
+        <div id="brVideoSettingsPanels">
+          <div class="brVideoSettingsPanel" id="brVideoPanelVideo" role="tabpanel" aria-labelledby="brVideoTabVideo">
         <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
         <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
@@ -1103,29 +1181,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
           <button type="button" id="brVideoClear">CLEAR SELECTION</button>
           <span id="brVideoCount" aria-live="polite"></span>
         </div>
-        <div id="brVideoTracks" style="max-height:19rem;overflow:auto"></div>
+        <div id="brVideoTracks"></div>
         <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
         <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
-        <h4>Render settings</h4>
-        <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
-        <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
-        <div id="brVideoOutroLogoOptions">
-          <label>Icon zoom (seconds) <input id="brVideoOutroZoom" type="number" min="0.1" max="60" step="0.1" value="3"></label>
-          <label>Hold full-size icon (seconds) <input id="brVideoOutroHold" type="number" min="0" max="60" step="0.1" value="1"></label>
-        </div>
-        <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
-        <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
-        <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
-        <label><input id="brVideoUniverse" type="checkbox" checked> Orbiting YouTube end screen</label>
-        <div id="brVideoUniverseOptions">
-          <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
-          <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
-          <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
-          <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
-          <p>Animated space scene follows the selected outro. Add clickable end screen elements separately in YouTube Studio.</p>
-        </div>
-        <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
-        <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelArtwork" role="tabpanel" aria-labelledby="brVideoTabArtwork" hidden>
         <label>Background <select id="brVideoBackground"><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
         <div id="brVideoBackgroundLibraryLabel" hidden><label>GE background <select id="brVideoBackgroundLibrary"></select></label></div>
         <div id="brVideoBackgroundFileLabel" hidden><label>Background file <input id="brVideoBackgroundFile" type="file" accept="image/*"></label></div>
@@ -1137,36 +1197,40 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label><input id="brVideoRoundLogo" type="checkbox" checked> Circular center icon</label>
         <button type="button" id="brVideoRefreshArtwork" hidden>REFRESH IMAGE FOLDERS</button>
         <p id="brVideoArtworkStatus" role="status" hidden></p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelIntro" role="tabpanel" aria-labelledby="brVideoTabIntro" hidden>
+        <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
+        <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
+        <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelOutro" role="tabpanel" aria-labelledby="brVideoTabOutro" hidden>
+        <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
+        <div id="brVideoOutroLogoOptions">
+          <label>Icon zoom (seconds) <input id="brVideoOutroZoom" type="number" min="0.1" max="60" step="0.1" value="3"></label>
+          <label>Hold full-size icon (seconds) <input id="brVideoOutroHold" type="number" min="0" max="60" step="0.1" value="1"></label>
+        </div>
+        <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
+        <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
+        <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelUniverse" role="tabpanel" aria-labelledby="brVideoTabUniverse" hidden>
+        <label><input id="brVideoUniverse" type="checkbox" checked> Orbiting YouTube end screen</label>
+        <div id="brVideoUniverseOptions">
+          <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
+          <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
+          <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
+          <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
+          <p>Animated space scene follows the selected outro. Add clickable end screen elements separately in YouTube Studio.</p>
+        </div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelExport" role="tabpanel" aria-labelledby="brVideoTabExport" hidden>
         <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
         <div id="brVideoMp4Help"><button type="button" id="brVideoInstallMp4">INSTALL MP4 CONVERTER</button><p id="brVideoMp4Status" role="status">For Firefox: Record while adjusting effects, then Stop & Save. The MP4 converter downloads on first use. If conversion fails, your original WebM recording remains available. Large videos may exceed device memory.</p></div>
         <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
-        <h4>Video preview &amp; Sun Lab</h4>
-        <div id="brVideoStudioLayout">
-          <div>
-            <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
-            <canvas id="brVideoPreview" aria-label="Video composition preview" style="display:block;width:100%;height:auto;background:black;border:1px solid #395572"></canvas>
-            <div class="backroomActionRow">
-              <button type="button" id="brVideoFullPreview">PLAY FULL PREVIEW</button>
-              <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
-              <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
-              <button type="button" id="brVideoRecord">● RECORD</button>
-              <button type="button" id="brVideoStopRecord" hidden>STOP &amp; SAVE</button>
-              <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
-            </div>
-          </div>
-          <div id="brVideoLab">
-        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
-        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
-            <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
-            <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
-            <div id="brVideoLabControls"></div>
-            <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
-            <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
-          </div>
-        </div>
-        <button type="button" id="brVideoCreate">CREATE VIDEO</button>
         <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
         <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelPublish" role="tabpanel" aria-labelledby="brVideoTabPublish" hidden>
         <fieldset id="brVideoPublication" disabled>
         <legend>Publish an approved video</legend>
         <label>Recording <select id="brVideoPublishTrack"></select></label>
@@ -1176,6 +1240,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <p>Use the top PUBLISH VIDEO button to save this recording to the public catalog.</p>
         <button type="button" id="brVideoUnpublish">REMOVE FROM CATALOG</button>
         </fieldset>
+          </div>
+        </div>
       </fieldset>
       <div id="brVideoRenderProgress" hidden style="margin-top:12px">
         <progress id="brVideoProgress" value="0" max="1" style="width:100%"></progress>
@@ -6548,7 +6614,7 @@ $('gatePassword').focus();
 <script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
 <script src="./video-end-screen.js?v=20261225-end-screen"></script>
 <script src="./video-renderer.js?v=20261225-end-screen"></script>
-<script src="./video-creator.js?v=20261225-end-screen"></script>
+<script src="./video-creator.js?v=20261225-studio-tabs"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
