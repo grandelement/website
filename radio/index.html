@@ -6472,7 +6472,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   // The video renderer uses this same floating Sun and effect anchors.
   // It does not create another visualizer or start the Radio transport.
-  function prepareVideoCenter(logo,round=true){
+  function prepareVideoCenter(logo,round=true,iconScale=1){
     if(!GE_VIDEO_RENDER_LOCAL)throw Error('Local rendering only');
     const home=normalSun?.getBoundingClientRect();
     if(!home||home.width<=0||home.height<=0)throw Error('Radio centerpiece layout unavailable');
@@ -6483,7 +6483,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     sunPinned=true;floatingSun.dataset.centerMode='sun';
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
-    floatingSun.style.setProperty('--ge-center-art-scale','1');
+    floatingSun.style.setProperty('--ge-center-art-scale',String(Math.max(.25,Math.min(3,Number(iconScale)||1))));
     floatingSunImg.hidden=false;floatingSunImg.src=logo;
     floatingSunImg.dataset.artMode=round?'sun':'body';floatingSunImg.dataset.current='true';
     document.body.classList.remove('sun-faded','ge-eq-overlay','iam-studio-open','hud-revealing','ge-live-video');
@@ -10110,7 +10110,7 @@ Vector ${vector}. ${pair[1]}.`;
         videoBaseProfiles=Object.fromEntries(videoModes.map(mode=>[mode,{...sunModeProfiles[mode]}]));
         applyVideoEffects({effect:options.effect,reach:options.reach,overrides:options.overrides,blend:options.blend});
         await window.GEBackgrounds.prepareVideo(options.background,options.fit);
-        await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo);
+        await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo,options.iconScale);
         videoLogo=document.getElementById('geFloatingSunImg');
         const logoBounds=videoLogo.getBoundingClientRect();
         videoFitScale=Math.max(1,Math.min(innerWidth/logoBounds.width,innerHeight/logoBounds.height));
