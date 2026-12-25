@@ -58,7 +58,8 @@
    const icon=$('Icon').value,bg=$('Background').value;
    return {path:p,title:C.title(p),album:C.album(p),background:bg==='library'?libraryAsset('BackgroundLibrary'):C.cover(p),logo:icon==='library'?libraryAsset('IconLibrary'):icon==='album'?C.cover(p):(iconPresets[icon]?.[0]||DEFAULT_ICON)};
  }
- async function preview(play=false){
+ async function preview(mode="still"){
+   const play=mode!=="still";
    stopPreview();if(busy||$('Controls').disabled||!settings)return;
    const p=paths.find(p=>selection.has(p));if(!p){$('PreviewStatus').textContent='Choose a song to see your video.';const c=$('Preview');c.getContext('2d').clearRect(0,0,c.width,c.height);return;}
    const ctrl=new AbortController();previewController=ctrl;
@@ -68,11 +69,12 @@
      const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value);
      let audioFile=null;
      if(play){
-       audioFile=matchFiles(selectedTracks(),[...$('AudioFiles').files]).find(([t])=>t.path===p)?.[1];
+       const files=[...$('AudioFiles').files];
+       if(files.length||mode==='start')audioFile=matchFiles(selectedTracks(),files).find(([t])=>t.path===p)?.[1];
        const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Audio preview is unavailable.');ac=new AC();await ac.resume();$('StopPreview').hidden=false;
      }
      $('PreviewStatus').textContent=play?'Preparing real audio and EQ…':'Preparing '+track.title+' artwork…';
-     await window.GEVideoRenderer.preview({track,settings:options,backgroundFile,logoFile,canvas:$('Preview'),audioFile,audioContext:ac,signal:ctrl.signal,status:t=>{if(previewController===ctrl)$('PreviewStatus').textContent=t;}});
+     await window.GEVideoRenderer.preview({track,settings:options,backgroundFile,logoFile,canvas:$('Preview'),audioFile,audioContext:ac,mode,signal:ctrl.signal,status:t=>{if(previewController===ctrl)$('PreviewStatus').textContent=t;}});
      if(previewController===ctrl)$('PreviewStatus').textContent=track.title+(play?' · preview finished':' · composition (play preview to see real EQ)');
    }catch(e){if(!ctrl.signal.aborted)$('PreviewStatus').textContent=e.message||String(e);}
    finally{try{await ac?.close();}catch(_){}if(previewController===ctrl){previewController=null;$('StopPreview').hidden=true;}}
@@ -120,7 +122,7 @@
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
    const [width,height]=$('Size').value.split('x').map(Number);
-   return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='auto'?'auto':num('Outro',0,600),title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile};
+   return {effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:num('OutroZoom',.1,60),hold:num('OutroHold',0,60),fade:num('OutroFade',.1,60),settle:num('OutroSettle',1,180)},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,width,height,fps:30,profile};
  }
  function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
@@ -213,9 +215,9 @@
  $('LogoFile').onchange=()=>{$('Icon').value='local';$('Icon').dispatchEvent(new Event('change'));};
  $('BackgroundFile').onchange=()=>{$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
  $('RefreshArtwork').onclick=()=>loadArtwork(true).then(queuePreview);
- for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','Fit','Size','Effect','Reach','Title','TitleTime','Intro','Outro','AudioFiles'])$(id).addEventListener('change',queuePreview);
- $('PlayPreview').onclick=()=>preview(true);$('StopPreview').onclick=()=>{stopPreview();queuePreview();};
- $('OutroMode').onchange=()=>$('Outro').disabled=$('OutroMode').value!=='manual';
+ for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','Fit','Size','Effect','Reach','Title','TitleTime','Intro','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','AudioFiles'])$(id).addEventListener('change',queuePreview);
+ $('PlayPreview').onclick=()=>preview('start');$('PreviewEnding').onclick=()=>preview('end');$('StopPreview').onclick=()=>{stopPreview();queuePreview();};
+ $('OutroMode').onchange=()=>{const mode=$('OutroMode').value;$('OutroLogoOptions').hidden=mode!=='logo';$('OutroFadeOptions').hidden=!['logo','fade'].includes(mode);$('OutroSettleOptions').hidden=mode!=='settle';$('OutroManualOptions').hidden=mode!=='manual';$('Outro').disabled=mode!=='manual';queuePreview();};
  $('AllowDownload').onchange=()=>$('Drive').disabled=!$('AllowDownload').checked;
  $('PublishTrack').onchange=fields;$('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();
  $('FolderLabel').hidden=typeof window.showDirectoryPicker!=='function';

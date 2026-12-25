@@ -80,7 +80,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261224-video" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261225-ending" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -10070,7 +10070,7 @@ Vector ${vector}. ${pair[1]}.`;
   if(GE_VIDEO_RENDER_LOCAL){
     // One renderer: local deterministic frames and measured offline FFT enter
     // the same updateSunEQ path that drives the normal Radio screensaver.
-    let videoPrepared=false,videoTitle=null,lastVideoTime=-1;
+    let videoPrepared=false,videoTitle=null,videoFade=null,videoLogo=null,videoFitScale=1,videoEnding=null,lastVideoTime=-1;
     window.GEVideoFrame={
       async prepare(options){
         if(videoPrepared)throw Error('Open a fresh renderer for each song');
@@ -10083,12 +10083,18 @@ Vector ${vector}. ${pair[1]}.`;
         for(const mode of ['spectrum','rainbow','aurora'])sunEffectReach[mode]=options.reach;
         await window.GEBackgrounds.prepareVideo(options.background,options.fit);
         await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo);
+        videoLogo=document.getElementById('geFloatingSunImg');
+        const logoBounds=videoLogo.getBoundingClientRect();
+        videoFitScale=Math.max(1,Math.min(innerWidth/logoBounds.width,innerHeight/logoBounds.height));
+        videoEnding=options.ending;
+        if(videoEnding&&(!['logo','fade','settle'].includes(videoEnding.mode)||!Number.isFinite(videoEnding.settle)||videoEnding.settle<1||videoEnding.settle>180||!Number.isFinite(videoEnding.zoom)||videoEnding.zoom<.1||videoEnding.zoom>60||!Number.isFinite(videoEnding.hold)||videoEnding.hold<0||videoEnding.hold>60||!Number.isFinite(videoEnding.fade)||videoEnding.fade<.1||videoEnding.fade>60))throw Error('Invalid logo ending timing');
+        videoFade=document.createElement('div');videoFade.id='geVideoFade';document.body.append(videoFade);
         videoTitle=document.createElement('div');videoTitle.id='geVideoTitle';
         videoTitle.textContent=options.title||'';videoTitle.hidden=true;
         document.body.append(videoTitle);
         videoPrepared=true;
       },
-      frame({ms,bins,titleProgress,sampleRate=44100}){
+      frame({ms,bins,titleProgress,sampleRate=44100,outroElapsed=-1}){
         if(!videoPrepared||!Number.isFinite(ms)||ms<=lastVideoTime||!Array.isArray(bins)||bins.length!==1024)throw Error('Invalid video frame');
         lastVideoTime=ms;
         const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate});
@@ -10100,7 +10106,7 @@ Vector ${vector}. ${pair[1]}.`;
         if(!videoTitle.hidden){
           // Perspective expansion from ~1px to beyond the entire frame.
           const scale=Math.exp(Math.log(.003)+progress*Math.log(14/.003));
-          const alpha=Math.min(1,progress/.20)*Math.pow(Math.min(1,(1-progress)/.38),1.5);
+          const alpha=Math.min(1,.25+progress/.20)*Math.pow(Math.min(1,(1-progress)/.38),1.5);
           videoTitle.style.transform='translate(-50%,-50%) scale('+scale+')';
           videoTitle.style.opacity=String(alpha);
           videoTitle.style.filter='blur('+Math.min(3,Math.max(0,(progress-.66)*7))+'px)';
@@ -10122,7 +10128,26 @@ Vector ${vector}. ${pair[1]}.`;
             tail ||= state.sunSpectrumPeak>.001||state.sunSpectrumHistory.slice(0,count).some(value=>value>.001);
           }
         }
-        return {live,tail};
+        let finished=false;
+        if(videoEnding&&Number.isFinite(outroElapsed)&&outroElapsed>=0){
+          const {mode,zoom,hold,fade,settle}=videoEnding;
+          if(mode==='settle'){
+            // Allow the measured waves to travel naturally; only any residual
+            // effect fades in the last 1.5s, then hold the undisturbed artwork.
+            const alpha=1-clamp((outroElapsed-Math.max(0,settle-1.5))/Math.min(settle,1.5),0,1);
+            sunAuraRoot.style.opacity=String(alpha);sunFogRoot.style.opacity=String(alpha);
+            finished=outroElapsed>=settle+1;
+          }else{
+            if(mode==='logo'){
+              const t=clamp(outroElapsed/zoom,0,1),ease=t*t*(3-2*t);
+              videoLogo.style.transform='scale('+lerp(1,videoFitScale,ease)+')';
+            }
+            const alpha=clamp((outroElapsed-(mode==='logo'?zoom+hold:0))/fade,0,1);
+            videoFade.style.opacity=String(alpha);
+            finished=alpha>=1;
+          }
+        }
+        return {live,tail,finished};
       }
     };
   }
@@ -11890,7 +11915,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./live-spectrum.js?v=20261224-video"></script>
 <script>
 if(window.__GE_VIDEO_RENDER_SANDBOX__===true){
- const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-artwork';document.head.append(bridge);
+ const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-ending';document.head.append(bridge);
 }
 </script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->

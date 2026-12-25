@@ -77,9 +77,12 @@ with sync_playwright() as p:
         assert not page.locator('#brVideoRoundLogo').is_checked()
         page.locator('#brVideoIcon').select_option('sun')
         assert page.locator('#brVideoRoundLogo').is_checked()
-        page.locator('#brVideoIntro').fill('0.2')
-        page.locator('#brVideoOutroMode').select_option('manual')
-        page.locator('#brVideoOutro').fill('0.4')
+        page.locator('#brVideoIntro').fill('1.2')
+        assert page.locator('#brVideoOutroMode').input_value()=='logo'
+        assert page.locator('#brVideoOutroHold').input_value()=='1'
+        assert page.locator('#brVideoOutroSettle').input_value()=='20'
+        page.locator('#brVideoOutroZoom').fill('0.4')
+        page.locator('#brVideoOutroFade').fill('0.4')
         page.locator('#brVideoSize').select_option('1280x720')
         page.locator('#brVideoTitleTime').fill('1')
         page.wait_for_function("document.getElementById('brVideoPreviewStatus').textContent.includes('composition')",timeout=45000)
@@ -90,6 +93,16 @@ with sync_playwright() as p:
           return {r,corner:Array.from(p),background:Array.from(b)};}""")
         assert result['r']>20 and result['corner'][2]<100,result
         if width==1440:
+            # Check the three actual ending modes through the real preview renderer.
+            for mode in ['fade','settle','logo']:
+                page.locator('#brVideoOutroMode').select_option(mode)
+                if mode=='settle':page.locator('#brVideoOutroSettle').fill('1')
+                page.locator('#brVideoPreviewEnding').click()
+                page.wait_for_function("document.getElementById('brVideoPreviewStatus').textContent.includes('preview finished')",timeout=40000)
+                pixels=page.locator('#brVideoPreview').evaluate("c=>{let x=c.getContext('2d');return [Array.from(x.getImageData(c.width/2,c.height/2,1,1).data),Array.from(x.getImageData(0,0,1,1).data)];}")
+                if mode=='settle':assert pixels[0][2]>100 and pixels[1][2]<100,pixels
+                else:assert all(max(p[:3])<=2 for p in pixels),(mode,pixels)
+                print('ENDING PREVIEW',mode,'PASS',flush=True)
             page.locator('#brVideoPlayPreview').click()
             page.wait_for_function("document.getElementById('brVideoPreviewStatus').textContent.includes('preview finished')",timeout=45000)
             page.locator('#brVideoFormat').select_option('mp4')
@@ -100,8 +113,19 @@ with sync_playwright() as p:
             assert {'video','audio'}=={s['codec_type'] for s in info['streams']},info
             v=next(s for s in info['streams'] if s['codec_type']=='video')
             assert (v['width'],v['height'])==(1280,720)
-            assert 1.4<=float(info['format']['duration'])<=2.1,info
-            pcm=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-ss','0.45','-t','0.4','-f','s16le','-ac','1','-ar','48000','-'])
+            assert 4.0<=float(info['format']['duration'])<=4.6,info
+            # Frame near end of hold is bright, final frame is black.
+            def rgb_at(time):
+                return subprocess.check_output(['ffmpeg','-v','error','-ss',str(time),'-i',str(path),'-frames:v','1','-vf','scale=64:36','-pix_fmt','rgb24','-f','rawvideo','-'])
+            hold=rgb_at(3.2);assert max(hold)>100 and hold[(3*64+32)*3+2]>90,'logo did not zoom to fit'
+            all_frames=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-vf','scale=64:36','-pix_fmt','rgb24','-f','rawvideo','-'])
+            final=all_frames[-64*36*3:]
+            assert final and max(final)<10,'final frame is not black'
+            before_title=rgb_at(.12);during_title=rgb_at(.86)
+            assert sum(abs(a-b)>25 for a,b in zip(before_title,during_title))>50,'song title did not animate during silent intro'
+            print('TITLE DURING INTRO PASS',flush=True)
+            print('VIDEO ZOOM/HOLD/BLACK PASS',flush=True)
+            pcm=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-ss','1.45','-t','0.4','-f','s16le','-ac','1','-ar','48000','-'])
             values=struct.unpack('<'+'h'*(len(pcm)//2),pcm)
             crossings=sum(a<=0<b for a,b in zip(values,values[1:]))
             hz=crossings/(len(values)/48000)

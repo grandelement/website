@@ -32,7 +32,7 @@
    });
    window.addEventListener('message',receive);signal?.addEventListener('abort',dispose,{once:true});
    const ready=wait(undefined,null);
-   iframe.src='../radio/?geVideoRender=1&v=20261225-artwork';document.body.append(iframe);
+   iframe.src='../radio/?geVideoRender=1&v=20261225-ending';document.body.append(iframe);
    return {ready,dispose,request(action,data,limit){const id=++seq;return wait(id,{channel:'ge-video-frame',id,action,...data},limit);}};
  }
  const imageData=blob=>new Promise((resolve,reject)=>{
@@ -86,12 +86,12 @@
    const frame=openFrame(width,height,signal);
    try{
      await frame.ready;
-     const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,title:settings.title?track.title:''}});
+     const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,title:settings.title?track.title:'',ending:timedEnding(settings)?{...settings.ending,mode:settings.outro}:null}});
      if(prepared.width!==width||prepared.height!==height)throw Error('Requested video dimensions are unavailable.');
      const zeros=new Uint8Array(1024),bins=new Uint8Array(1024);
-     async function capture(ms,analyser,titleProgress,sampleRate){
+     async function capture(ms,analyser,titleProgress,sampleRate,outroElapsed=-1){
        if(analyser)analyser.getByteFrequencyData(bins);
-       const r=await frame.request('frame',{frame:{ms,bins:Array.from(analyser?bins:zeros),sampleRate,titleProgress}},10000);
+       const r=await frame.request('frame',{frame:{ms,bins:Array.from(analyser?bins:zeros),sampleRate,titleProgress,outroElapsed}},10000);
        if(!r.bitmap)throw Error('Video frame unavailable.');
        try{check(signal);paint.drawImage(r.bitmap,0,0,width,height);}finally{r.bitmap.close();}
        return r.state;
@@ -106,23 +106,31 @@
    source.connect(analyser);analyser.connect(destination);
    return {source,analyser};
  }
- async function preview({track,settings,backgroundFile,logoFile,canvas,audioFile,audioContext,signal,status}){
+ const timedEnding=settings=>['logo','fade','settle'].includes(settings.outro);
+ const outroDuration=settings=>settings.outro==='logo'?settings.ending.zoom+settings.ending.hold+settings.ending.fade:settings.outro==='fade'?settings.ending.fade:settings.outro==='settle'?settings.ending.settle+1:settings.outro==='auto'?0:settings.outro;
+ const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed>=settings.outro);
+ async function preview({track,settings,backgroundFile,logoFile,canvas,audioFile,audioContext,mode="still",signal,status}){
    let frame=null,source=null;
    try{
      frame=await prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status});
      const rate=audioContext?.sampleRate||48000;
-     await frame.capture(0,null,-1,rate);
-     if(!audioFile)return;
-     const buffer=await audioContext.decodeAudioData(await audioFile.arrayBuffer());check(signal);
-     const audio=connectAudio(audioContext,buffer,audioContext.destination);source=audio.source;
-     const start=audioContext.currentTime+.065,end=settings.intro+Math.min(10,buffer.duration);
-     source.start(start+settings.intro,0,Math.min(10,buffer.duration));
+     await frame.capture(0,null,mode==='start'?0:-1,rate);
+     if(mode==='still')return;
+     if(!audioFile&&mode!=='end')throw Error('Choose an original audio file.');
+     const buffer=audioFile?await audioContext.decodeAudioData(await audioFile.arrayBuffer()):null;check(signal);
+     const ending=mode==='end',intro=ending?0:settings.intro,playTime=buffer?Math.min(ending?5:10,buffer.duration):0;
+     const songEnd=intro+playTime,start=audioContext.currentTime+.065;
+     let analyser=null;
+     if(buffer){const audio=connectAudio(audioContext,buffer,audioContext.destination);source=audio.source;analyser=audio.analyser;source.start(start+intro,ending?buffer.duration-playTime:0,playTime);}
      let lastMs=0;
-     while(audioContext.currentTime-start<end){
+     while(true){
        check(signal);const time=Math.max(0,audioContext.currentTime-start),ms=Math.max(lastMs+.001,time*1000);
-       const active=time>=settings.intro;
-       await frame.capture(ms,active?audio.analyser:null,active?(time-settings.intro)/settings.title_seconds:-1,rate);
-       lastMs=ms;status('Playing preview · '+Math.max(0,time-settings.intro).toFixed(1)+'s');
+       const active=time>=intro&&time<songEnd,elapsed=ending?time-songEnd:-1;
+       const state=await frame.capture(ms,active?analyser:null,!ending&&time<songEnd?time/settings.title_seconds:-1,rate,elapsed);
+       lastMs=ms;
+       status((ending?'Ending preview':'Playing preview')+' · '+Math.max(0,time-intro).toFixed(1)+'s');
+       if(ending?outroDone(settings,elapsed,state):time>=songEnd)break;
+       if(ending&&elapsed>Math.max(185,outroDuration(settings)+5))throw Error('Ending preview exceeded 3 minutes. Choose a timed fade.');
        await wait(Math.max(1,1000/settings.fps-(audioContext.currentTime-start-time)*1000),signal);
      }
    }finally{try{source?.stop();}catch(_){}try{source?.disconnect();}catch(_){}frame?.dispose();}
@@ -145,7 +153,7 @@
      destination=ctx.createMediaStreamDestination();
      const audio=connectAudio(ctx,buffer,destination);source=audio.source;
      // The original recording is played once at exactly 1x through the native audio clock.
-     await frame.capture(0,null,-1,ctx.sampleRate);check(signal);
+     await frame.capture(0,null,0,ctx.sampleRate);check(signal);
      if(ctx.state!=='running')await ctx.resume();
      if(ctx.state!=='running')throw Error('Audio engine is suspended. Click CREATE VIDEO again.');
      stream=canvas.captureStream(fps);destination.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
@@ -175,11 +183,11 @@
        const time=Math.max(0,ctx.currentTime-videoStart),ms=Math.max(lastMs+.001,time*1000);
        if(time>3&&Math.abs((performance.now()-wallStart)/1000-time)>.35+time*.001)throw Error('Audio clock and video clock diverged. Try another browser or lower resolution.');
        const inSong=time>=settings.intro&&time<audioEnd;
-       state=await frame.capture(ms,inSong?audio.analyser:null,inSong?(time-settings.intro)/settings.title_seconds:-1,ctx.sampleRate);
+       state=await frame.capture(ms,inSong?audio.analyser:null,time<audioEnd?time/settings.title_seconds:-1,ctx.sampleRate,time-audioEnd);
        lastMs=ms;frames++;
-       const expected=audioEnd+(settings.outro==='auto'?0:settings.outro);
+       const expected=audioEnd+outroDuration(settings);
        if(time-lastProgress>=.25){progress(time,expected);lastProgress=time;}
-       if(time>=audioEnd&&(settings.outro==='auto'?!state.tail:time>=expected))break;
+       if(outroDone(settings,time-audioEnd,state))break;
        if(time>audioEnd+600)throw Error('Effects take over 10 minutes to finish. Set a manual outro.');
        const behind=ctx.currentTime-videoStart-time;
        late=behind>.13?late+1:Math.max(0,late-1);
@@ -187,7 +195,7 @@
        await wait(Math.max(1,1000/fps-behind*1000),signal);
      }
      const expectedDuration=lastMs/1000+.065;
-     await wait(1000/fps,signal);recorder.stop();await recorded;await writes;check(signal);
+     await wait(2*1000/fps,signal);recorder.stop();await recorded;await writes;check(signal);
      if(writeError)throw writeError;
      if(writer){await writer.close();writer=null;await verifyBlob(await saved.handle.getFile(),width,height,expectedDuration);return {filename:saved.name,folder:true,duration:ctx.currentTime-videoStart,frames};}
      const blob=new Blob(chunks,{type:recorder.mimeType.split(';')[0]});

@@ -44,6 +44,8 @@
      ctx.fillStyle=s.color;ctx.shadowColor='rgba(108,188,255,.70)';ctx.shadowBlur=parseFloat(s.fontSize)*.2;
      if(s.filter!=='none')ctx.filter=s.filter;ctx.fillText(title.textContent,0,0);ctx.restore();
    }
+   const fade=id('geVideoFade');
+   if(fade){ctx.save();ctx.globalAlpha=opacity(fade);ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);ctx.restore();}
    return createImageBitmap(out);
  }
  function reply(data,transfer=[]){parent.postMessage(data,origin,transfer);}

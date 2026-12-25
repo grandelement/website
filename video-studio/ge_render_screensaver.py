@@ -54,7 +54,10 @@ def read_job(path):
     settings=data["settings"]
     if settings.get("effect") not in EFFECTS:raise ValueError("Invalid effect.")
     number(settings["reach"],1,100,"reach");number(settings["intro"],0,60,"intro")
-    if settings["outro"]!="auto":number(settings["outro"],0,600,"outro")
+    if settings["outro"] in {"logo","fade","settle"}:
+        ending=settings["ending"]
+        number(ending["zoom"],.1,60,"zoom");number(ending["hold"],0,60,"hold");number(ending["fade"],.1,60,"fade");number(ending["settle"],1,180,"settle")
+    elif settings["outro"]!="auto":number(settings["outro"],0,600,"outro")
     number(settings["title_seconds"],1,120,"title duration")
     if (settings["width"],settings["height"]) not in SIZES or settings["fps"]!=30:
         raise ValueError("Unsupported dimensions or frame rate.")
@@ -148,6 +151,9 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
     width,height,fps=(settings[k] for k in ("width","height","fps"))
     intro=round(settings["intro"]*fps)/fps
     automatic=settings["outro"]=="auto"
+    timed_ending=settings["outro"] in {"logo","fade","settle"}
+    ending={**settings["ending"],"mode":settings["outro"]} if timed_ending else None
+    ending_duration=(ending["zoom"]+ending["hold"]+ending["fade"] if ending["mode"]=="logo" else ending["fade"] if ending["mode"]=="fade" else ending["settle"]+1) if timed_ending else (600 if automatic else settings["outro"])
     with tempfile.TemporaryDirectory(prefix="ge-video-") as temp:
         pcm_path=Path(temp)/"audio.f32"
         samples=decode_pcm(source,pcm_path)
@@ -166,7 +172,7 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
                 page.wait_for_function("window.GEVideoFrame && window.GELiveAudioEQ",timeout=30000)
                 page.evaluate("options=>window.GEVideoFrame.prepare(options)",
                     {"effect":settings["effect"],"reach":settings["reach"],"profile":settings["profile"],"background":bg,"logo":sun,
-                     "fit":settings["fit"],"roundLogo":round_logo,"title":track["title"] if settings["title"] else ""})
+                     "fit":settings["fit"],"roundLogo":round_logo,"title":track["title"] if settings["title"] else "","ending":ending})
                 # Assert both images decoded and local Radio's actual sun is centered.
                 page.evaluate("""() => {
                     const bg=document.getElementById('bgImage'),sun=document.getElementById('geFloatingSun'),logo=document.getElementById('geFloatingSunImg');
@@ -181,18 +187,18 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
                 command=["ffmpeg","-nostdin","-v","error","-n","-f","image2pipe","-framerate",str(fps),"-vcodec","png","-i","pipe:0",
                          "-map","0:v:0","-c:v","libx264","-preset","fast","-crf","19","-pix_fmt","yuv420p",str(video_only)]
                 encoder=subprocess.Popen(command,stdin=subprocess.PIPE)
-                stop=int(math.ceil((intro+duration+(600 if automatic else settings["outro"]))*fps))
+                stop=int(math.ceil((intro+duration+ending_duration)*fps))+(2 if timed_ending else 0)
                 song_end=math.ceil((intro+duration)*fps)
                 minimum_end=max(song_end,1)
                 frames=0
                 for i in range(stop):
                     seconds=i/fps;audio_time=seconds-intro
-                    progress=audio_time/settings["title_seconds"] if 0<=audio_time<duration else -1
-                    result=page.evaluate("(x)=>window.GEVideoFrame.frame(x)",{"ms":seconds*1000,"bins":measured.frame(audio_time),"titleProgress":progress})
+                    progress=seconds/settings["title_seconds"] if audio_time<duration else -1
+                    result=page.evaluate("(x)=>window.GEVideoFrame.frame(x)",{"ms":seconds*1000,"bins":measured.frame(audio_time),"titleProgress":progress,"outroElapsed":audio_time-duration})
                     encoder.stdin.write(page.screenshot(type="png",animations="allow"))
                     frames+=1
                     if i%fps==0:print(f"{track['title']}: {seconds:.0f}s / audio {duration:.0f}s",flush=True)
-                    if automatic and i>=minimum_end and not result["tail"]:break
+                    if (automatic and i>=minimum_end and not result["tail"]) or (timed_ending and result.get("finished")):break
                 else:
                     if automatic and result["tail"]:raise RuntimeError("Effects still visible after 600 seconds. Adjust speed or choose a manual outro.")
                 encoder.stdin.close()

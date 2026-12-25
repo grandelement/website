@@ -1103,8 +1103,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
         <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
         <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
-        <label>Outro <select id="brVideoOutroMode"><option value="auto">Wait for effects to finish</option><option value="manual">Manual duration</option></select></label>
-        <label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label>
+        <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
+        <div id="brVideoOutroLogoOptions">
+          <label>Icon zoom (seconds) <input id="brVideoOutroZoom" type="number" min="0.1" max="60" step="0.1" value="3"></label>
+          <label>Hold full-size icon (seconds) <input id="brVideoOutroHold" type="number" min="0" max="60" step="0.1" value="1"></label>
+        </div>
+        <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
+        <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
+        <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
         <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
         <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
         <label>Background <select id="brVideoBackground"><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
@@ -1123,7 +1129,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <h4>Preview</h4>
         <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
         <canvas id="brVideoPreview" aria-label="Video composition preview" style="display:block;width:100%;max-width:840px;height:auto;background:black;border:1px solid #395572"></canvas>
-        <button type="button" id="brVideoPlayPreview">PLAY 10-SECOND PREVIEW</button>
+        <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
+        <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
         <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
         <button type="button" id="brVideoCreate">CREATE VIDEO</button>
         <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
@@ -6506,8 +6513,8 @@ $('gatePassword').focus();
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
-<script src="./video-renderer.js?v=20261225-artwork"></script>
-<script src="./video-creator.js?v=20261225-artwork"></script>
+<script src="./video-renderer.js?v=20261225-ending"></script>
+<script src="./video-creator.js?v=20261225-ending"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
