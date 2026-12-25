@@ -69,12 +69,14 @@
    const [bg,sun,moon,ship,comet,album,...covers]=art;
    const seed=Array.from(track.title||track.album).reduce((a,c)=>(Math.imul(a,31)+c.charCodeAt(0))>>>0,2166136261),rng=random(seed);
    const phase=TAU*rng(),sunR=S*.118,moonR=sunR*(120/220),featuredR=sunR*.42,planetR=sunR*(38.5/220);
-   const anchor=portrait?{x:W*.55,y:H*.30}:{x:W*.69,y:H*.43};
-   const albumAnchor=portrait?{x:W*.35,y:H*.72}:{x:W*.23,y:H*.47};
-   const moonRx=Math.min(sunR+moonR*4.4,anchor.x-moonR-S*.045,W-anchor.x-moonR-S*.045,anchor.y-moonR-S*.045,H-anchor.y-moonR-S*.15),moonRy=moonRx;
+   const anchor={x:W*.49,y:H*(portrait?.27:.29)};
+   const albumAnchor={x:W*(portrait?.25:.24),y:H*(portrait?.67:.64)};
+   const moonAnchor={x:W*(portrait?.76:.75),y:H*(portrait?.59:.57)};
+   const moonRx=Math.min(W*.29,anchor.x-moonR-S*.045,W-anchor.x-moonR-S*.045);
+   const moonRy=Math.min(sunR+moonR*3,anchor.y-moonR-S*.025,H-anchor.y-moonR-S*.15);
    const moonPeriod=num(end.moonPeriod,60,10,600);
    const links=destinations(track),hold=end.holdLinks===true,holdAt=Math.max(0,duration-5),settleStart=Math.max(0,holdAt-2.5);
-   const arrivalAngle=portrait?Math.PI/2:0,startAngle=phase+settleStart*speed/moonPeriod*TAU;
+   const arrivalAngle=Math.atan2((moonAnchor.y-anchor.y)/moonRy,(moonAnchor.x-anchor.x)/moonRx),startAngle=phase+settleStart*speed/moonPeriod*TAU;
    const holdAngle=arrivalAngle+TAU*Math.round((startAngle-arrivalAngle)/TAU);
    const planets=planetNames.map((name,j)=>{
      const i=O.order.indexOf(name),bp=O.blueprints[i],r=planetR*(.88+(i%4)*.075);
@@ -109,18 +111,21 @@
    }
    function draw(seconds){
      const t=clamp(seconds,0,duration),motion=t*speed;
+     const orbitAngle=phase+motion/moonPeriod*TAU,settle=hold?(holdAt===0?1:clamp((t-settleStart)/Math.max(.001,holdAt-settleStart),0,1)):0;
+     // First turn toward the landing angle, then expand along that ray to the final triangle.
+     const turn=smooth(settle*2),land=smooth(settle*2-1),ma=orbitAngle+(holdAngle-orbitAngle)*turn;
+     const ox=anchor.x+Math.cos(ma)*moonRx,oy=anchor.y+Math.sin(ma)*moonRy;
+     const mx=ox+(moonAnchor.x-ox)*land,my=oy+(moonAnchor.y-oy)*land;
      ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);cover(ctx,bg,0,0,W,H);
      ambient(t);
      for(const p of planets){
        const a=p.phase+p.dir*motion/p.period*TAU,pos=O.point(p,a);
        const x=clamp(pos.x,p.r+S*.03,W-p.r-S*.03),y=clamp(pos.y,p.r+S*.03,H-p.r-S*.03);
        // Keep foreground link targets free of competing planets.
-       const ds=Math.hypot(x-anchor.x,y-anchor.y),da=Math.hypot(x-albumAnchor.x,y-albumAnchor.y);
-       const alpha=Math.min(smooth((ds-sunR)/p.r),smooth((da-featuredR-S*.025)/p.r));
+       const ds=Math.hypot(x-anchor.x,y-anchor.y),da=Math.hypot(x-albumAnchor.x,y-albumAnchor.y),dm=Math.hypot(x-mx,y-my);
+       const alpha=Math.min(smooth((ds-sunR)/p.r),smooth((da-featuredR-S*.025)/p.r),smooth((dm-moonR-S*.025)/p.r));
        if(alpha>.015)circle(ctx,p.img,x,y,p.r,'rgba(205,227,255,.25)',alpha);
      }
-     const orbitAngle=phase+motion/moonPeriod*TAU,settle=hold?(holdAt===0?1:smooth((t-settleStart)/Math.max(.001,holdAt-settleStart))):0;
-     const ma=orbitAngle+(holdAngle-orbitAngle)*settle,mx=anchor.x+Math.cos(ma)*moonRx,my=anchor.y+Math.sin(ma)*moonRy;
      const pulse=(1+Math.sin(t*TAU/3.6))/2;
      for(let i=0;i<2;i++){
        const q=(t/4.8+i*.5)%1;ctx.save();ctx.beginPath();ctx.arc(mx,my,moonR*(.96+1.39*q),0,TAU);ctx.strokeStyle='rgba(185,235,255,'+(.85*Math.sin(Math.PI*q)*(1-q))+')';ctx.shadowColor='#6bcfff';ctx.shadowBlur=moonR*.45;ctx.lineWidth=S*.002;ctx.stroke();ctx.restore();
