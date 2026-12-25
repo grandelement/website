@@ -1130,7 +1130,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <button type="button" id="brVideoRefreshArtwork" hidden>REFRESH IMAGE FOLDERS</button>
         <p id="brVideoArtworkStatus" role="status" hidden></p>
         <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
-        <div id="brVideoMp4Help"><a href="https://handbrake.fr/downloads.php" target="_blank" rel="noopener noreferrer" role="button" aria-label="Get free HandBrake MP4 converter for Windows">GET FREE MP4 CONVERTER (WINDOWS)</a><p>Firefox may record WebM instead of MP4. On Windows, download HandBrake from its official site, then convert your downloaded WebM video to MP4 (H.264 video, AAC audio). Installing HandBrake does not enable direct MP4 recording inside Firefox. On iPhone, this Windows installer does not apply.</p></div>
+        <div id="brVideoMp4Help"><button type="button" id="brVideoInstallMp4">INSTALL MP4 ENGINE</button><p id="brVideoMp4Status" role="status">For browsers without native MP4 recording, install the in-browser encoder. The first download may take time; long videos may exceed device memory.</p></div>
         <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
         <h4>Video preview &amp; Sun Lab</h4>
         <div id="brVideoStudioLayout">
@@ -6538,7 +6538,7 @@ $('gatePassword').focus();
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
 <script src="./video-renderer.js?v=20261225-live-lab"></script>
-<script src="./video-creator.js?v=20261225-album-batch-4"></script>
+<script src="./video-creator.js?v=20261225-mp4-engine-5"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
