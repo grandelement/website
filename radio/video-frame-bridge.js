@@ -20,7 +20,9 @@
    if(s.filter!=='none')ctx.filter=s.filter;
    ctx.drawImage(img,r.x+(r.width-w)*(position[0]??.5),r.y+(r.height-h)*(position[1]??.5),w,h);ctx.restore();
  }
- function compose(){
+ function compose(hueRotation=0){
+   const hue=Number.isFinite(hueRotation)?((hueRotation%360)+360)%360:0;
+   if(hue!==0&&typeof ctx.filter!=='string')throw Error('EQ color drift is unavailable in this browser. Disable color rotation.');
    ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);
    if(document.body.classList.contains('ge-bg-fit'))drawImage(id('bgFitBackdrop'));
    drawImage(id('bgImage'));
@@ -32,6 +34,7 @@
      ctx.save();ctx.globalAlpha=opacity(canvas)*opacity(layer)*opacity(id('sunEQAura'));
      const blend=getComputedStyle(canvas).mixBlendMode;
      ctx.globalCompositeOperation=blend==='screen'?'screen':'source-over';
+     if(hue)ctx.filter='hue-rotate('+hue+'deg)';
      ctx.drawImage(canvas,r.x,r.y,r.width,r.height);ctx.restore();
    }
    const img=id('geFloatingSunImg');drawImage(img,roundCenter);
@@ -63,7 +66,7 @@
        roundCenter=options.roundLogo!==false;const controls=await window.GEVideoFrame.prepare(options);ready=true;
        reply({channel:'ge-video-frame',id:seq,ready:true,width:out.width,height:out.height,controls});
      }else if(action==='frame'&&ready){
-       const state=window.GEVideoFrame.frame(frame),bitmap=await compose();
+       const state=window.GEVideoFrame.frame(frame),bitmap=await compose(frame.hueRotation);
        reply({channel:'ge-video-frame',id:seq,state,bitmap},[bitmap]);
      }else throw Error('Video renderer is not ready.');
    }catch(e){reply({channel:'ge-video-frame',id:seq,error:e.message||String(e)});}

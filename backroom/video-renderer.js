@@ -32,7 +32,7 @@
    });
    window.addEventListener('message',receive);signal?.addEventListener('abort',dispose,{once:true});
    const ready=wait(undefined,null);
-   iframe.src='../radio/?geVideoRender=1&v=20261225-live-lab';document.body.append(iframe);
+   iframe.src='../radio/?geVideoRender=1&v=20261225-eq-presets';document.body.append(iframe);
    return {ready,dispose,request(action,data,limit){const id=++seq;return wait(id,{channel:'ge-video-frame',id,action,...data},limit);}};
  }
  const imageData=blob=>new Promise((resolve,reject)=>{
@@ -76,7 +76,7 @@
      if(Number.isFinite(video.duration)&&Math.abs(video.duration-expectedDuration)>.45+expectedDuration*.002)throw Error('Video duration differs from the original audio timeline; this export is not reliable.');
    }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
  }
- async function prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive}){
+ async function prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive,onAutomation}){
    const {width,height}=settings;
    status('Reading selected artwork…');
    const [background,logo]=await Promise.all([artwork(backgroundFile,track.background,signal),artwork(logoFile,track.logo,signal)]);
@@ -88,12 +88,24 @@
      await frame.ready;
      const prepared=await frame.request('prepare',{options:{effect:settings.effect,reach:settings.reach,profile:settings.profile,overrides:settings.overrides,blend:settings.blend,background,logo,fit:settings.fit,roundLogo:settings.roundLogo,title:settings.title?track.title:'',ending:timedEnding(settings)?{...settings.ending,mode:settings.outro}:null}});
      if(prepared.width!==width||prepared.height!==height)throw Error('Requested video dimensions are unavailable.');
-     onControls?.(prepared.controls);let revision=-1;
+     onControls?.(prepared.controls);let revision=-1,lastAutoTime=-Infinity;
+     const automation=settings.automation||{},morph=automation.morph;let morphActive=!!morph;
+     const initialRevision=settings.liveRevision??getLive?.()?.revision;
      const zeros=new Uint8Array(1024),bins=new Uint8Array(1024);
-     async function capture(ms,analyser,titleProgress,sampleRate,outroElapsed=-1){
+     async function capture(ms,analyser,titleProgress,sampleRate,outroElapsed=-1,automationSongSeconds=null){
        if(analyser)analyser.getByteFrequencyData(bins);
-       const current=getLive?.(),edits=current&&current.revision!==revision?current:undefined;if(edits)revision=edits.revision;
-       const r=await frame.request('frame',{frame:{ms,bins:Array.from(analyser?bins:zeros),sampleRate,titleProgress,outroElapsed,edits}},10000);
+       const current=getLive?.();let edits;
+       const songTime=automationSongSeconds==null?Math.max(0,ms/1000-settings.intro-Math.max(0,outroElapsed)):Math.max(0,automationSongSeconds);
+       if(morphActive&&current&&current.revision!==initialRevision)morphActive=false;
+       if(morphActive){
+         if(Math.abs(songTime-lastAutoTime)>=.08||lastAutoTime===-Infinity){
+           const p=window.GEVideoEQPresets.progress(songTime,morph.duration,morph.repeat);
+           edits=window.GEVideoEQPresets.interpolate(morph.start,morph.target,p,prepared.controls);
+           lastAutoTime=songTime;onAutomation?.(edits);
+         }
+       }else if(current&&current.revision!==revision){edits=current;revision=current.revision;}
+       const hueRotation=automation.hueSeconds>0?(songTime/automation.hueSeconds*360)%360:0;
+       const r=await frame.request('frame',{frame:{ms,bins:Array.from(analyser?bins:zeros),sampleRate,titleProgress,outroElapsed,edits,hueRotation}},10000);
        if(!r.bitmap)throw Error('Video frame unavailable.');
        try{check(signal);paint.drawImage(r.bitmap,0,0,width,height);}finally{r.bitmap.close();}
        return r.state;
@@ -151,7 +163,8 @@
          if(t>=scene.duration)break;
          await wait(1000/settings.fps,signal);continue;
        }
-       const state=await frame.capture(ms,active?analyser:null,!ending&&time<songEnd?time/settings.title_seconds:-1,rate,elapsed);
+       const automationTime=ending?(buffer?Math.max(0,buffer.duration-playTime)+Math.min(playTime,time):0):Math.max(0,time-intro);
+       const state=await frame.capture(ms,active?analyser:null,!ending&&time<songEnd?time/settings.title_seconds:-1,rate,elapsed,automationTime);
        lastMs=ms;
        status((ending?'Ending preview':'Playing preview')+' · '+Math.max(0,time-intro).toFixed(1)+'s');
        if(ending?outroDone(settings,elapsed,state):time>=songEnd){
@@ -163,7 +176,7 @@
      }
    }finally{try{source?.stop();}catch(_){}try{source?.disconnect();}catch(_){}frame?.dispose();}
  }
- async function create({audioFile,track,settings,backgroundFile,logoFile,format,canvas,audioContext,signal,status,progress,directory,onControls,getLive,session}){
+ async function create({audioFile,track,settings,backgroundFile,logoFile,format,canvas,audioContext,signal,status,progress,directory,onControls,getLive,onAutomation,session}){
    check(signal);
    const mimeType=typeFor(format);
    if(!mimeType&&!session)throw Error(format.toUpperCase()+' encoding is unavailable in this browser. Choose a supported format or use desktop Chrome/Edge.');
@@ -177,7 +190,7 @@
      const buffer=await audioFile.arrayBuffer().then(b=>ctx.decodeAudioData(b));
      check(signal);if(!buffer.duration||!Number.isFinite(buffer.duration))throw Error('The audio file could not be decoded.');
      const {width,height,fps}=settings;
-     frame=await prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive});
+     frame=await prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive,onAutomation});
      const scene=await prepareUniverse(track,settings,canvas,signal,status);
      destination=ctx.createMediaStreamDestination();
      const audio=connectAudio(ctx,buffer,destination);source=audio.source;if(session)audio.analyser.connect(ctx.destination);

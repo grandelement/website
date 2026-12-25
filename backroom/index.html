@@ -241,6 +241,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brVideoCreate{background:#116486;border-color:#63bdd8}
 #brVideoLab{border:1px solid #285579;border-radius:10px;background:#041521;padding:8px;max-height:clamp(150px,44dvh,470px);overflow:auto;overscroll-behavior:contain}
 #brVideoLab h4{margin:0 0 8px;font-size:15px;color:#b6eaff}
+#brVideoPresetTools{border:1px solid #285579;border-radius:8px;padding:7px;margin:7px 0 10px}
+#brVideoPresetTools summary{cursor:pointer;font-weight:800;color:#b6eaff;font-size:15px}
+#brVideoPresetTools .backroomActionRow{gap:4px}
+#brVideoPresetTools .backroomActionRow button{font-size:13px;min-height:34px;padding:6px 8px}
+#brVideoPresetTools input[type=file][hidden]{display:none}
 #brVideoLabControls{padding:4px}
 #brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center;margin:0 0 8px}
 #brVideoLabControls input{grid-column:1/-1;width:100%;min-width:0}
@@ -1157,6 +1162,33 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
             <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
             <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
+            <details id="brVideoPresetTools">
+              <summary>EQ presets &amp; automation</summary>
+              <label>Saved EQ preset <select id="brVideoPresetSelect"></select></label>
+              <label>New preset name <input id="brVideoPresetName" type="text" maxlength="80" placeholder="Name your EQ look"></label>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoLoadPreset">LOAD</button>
+                <button type="button" id="brVideoSavePreset">SAVE PRESET</button>
+                <button type="button" id="brVideoDefaultPreset">SET AS DEFAULT</button>
+                <button type="button" id="brVideoRestoreDefault">LOAD DEFAULT</button>
+              </div>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoDeletePreset">DELETE PRESET</button>
+                <button type="button" id="brVideoExportPresets">EXPORT PRESETS</button>
+                <button type="button" id="brVideoImportPresets">IMPORT PRESETS</button>
+                <input id="brVideoPresetFile" type="file" accept=".json,application/json" hidden>
+              </div>
+              <p id="brVideoPresetStatus" role="status" aria-live="polite">Presets are saved in this browser. Export a backup to use on another device.</p>
+              <label><input id="brVideoMorph" type="checkbox"> Automatically fade to a saved EQ preset</label>
+              <div id="brVideoMorphOptions" hidden>
+                <label>Fade to <select id="brVideoMorphTarget"></select></label>
+                <label>Transition duration (seconds) <input id="brVideoMorphTime" type="number" min="5" max="600" value="60"></label>
+                <label><input id="brVideoMorphRepeat" type="checkbox"> Fade back and forth</label>
+                <p>Starts from the current EQ. Same effect and blend mode only. A manual EQ adjustment takes over.</p>
+              </div>
+              <label><input id="brVideoHueDrift" type="checkbox"> Slowly rotate EQ colors</label>
+              <div id="brVideoHueOptions" hidden><label>Seconds per full color cycle <input id="brVideoHueTime" type="number" min="10" max="600" value="180"></label></div>
+            </details>
             <div id="brVideoLabControls"></div>
             <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
             <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
@@ -6612,9 +6644,11 @@ $('gatePassword').focus();
 <script src="./music-router.js?v=20261224-video"></script>
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
 <script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
-<script src="./video-end-screen.js?v=20261225-end-screen"></script>
-<script src="./video-renderer.js?v=20261225-end-screen"></script>
-<script src="./video-creator.js?v=20261225-studio-tabs"></script>
+<script src="../config/universe-souls.js?v=20261225-shared"></script>
+<script src="./video-end-screen.js?v=20261225-shared"></script>
+<script src="./video-eq-presets.js?v=20261225-eq-presets"></script>
+<script src="./video-renderer.js?v=20261225-eq-presets"></script>
+<script src="./video-creator.js?v=20261225-eq-presets"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
