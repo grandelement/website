@@ -1286,9 +1286,10 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <div id="brVideoUniverseOptions">
           <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
           <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
+          <label><input id="brVideoUniverseHoldLinks" type="checkbox"> Hold link targets for YouTube (last 5 seconds)</label>
           <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
           <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
-          <p>Animated space scene follows the selected outro. Add clickable end screen elements separately in YouTube Studio.</p>
+          <p>Labels and addresses follow the artwork. Enable the hold to align fixed YouTube end-screen elements during the final 5 seconds. Actual clickable links are added separately in YouTube Studio.</p>
         </div>
           </div>
           <div class="brVideoSettingsPanel" id="brVideoPanelExport" role="tabpanel" aria-labelledby="brVideoTabExport" hidden>
@@ -6684,10 +6685,10 @@ $('gatePassword').focus();
 <script src="../video/catalog-shared.js?v=20261224-video"></script>
 <script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
 <script src="../config/universe-souls.js?v=20261225-shared"></script>
-<script src="./video-end-screen.js?v=20261225-shared"></script>
+<script src="./video-end-screen.js?v=20261225-attached-links"></script>
 <script src="./video-eq-presets.js?v=20261225-eq-presets"></script>
 <script src="./video-renderer.js?v=20261225-eq-presets"></script>
-<script src="./video-creator.js?v=20261225-workspace"></script>
+<script src="./video-creator.js?v=20261225-attached-links"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
