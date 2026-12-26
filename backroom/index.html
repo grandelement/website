@@ -452,6 +452,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 /* Radio remains an independent owner tab with its existing player controls. */
 #brGeneralPublicChecks label {display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #376987;border-radius:7px;padding:9px 4px;font-size:12px;font-weight:800}
 #brGeneralPublicChecks input {width:18px;height:18px;flex-shrink:0}
+.brMasterActions{display:grid;grid-template-columns:1fr .85fr .85fr 1.85fr;gap:4px;width:100%;margin:5px 0}.brMasterActions button{min-width:0;width:100%;white-space:nowrap;padding:8px 2px;font-size:clamp(9px,2.5vw,13px);letter-spacing:0}
 </style>
 <style id="br-access-compact-ui">
 #brPanel-access .brAccessTop{display:grid;gap:8px;margin-bottom:10px}
@@ -844,6 +845,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brTabFans" type="button" role="tab" data-tab="fans" aria-selected="false">FANS</button>
   <button id="brTopSave" type="button" aria-label="Save current public settings to GitHub" aria-controls="brCentralSaveStatus" title="Save changes to GitHub; private fan and access settings use the Vault">SAVE TO GITHUB</button>
   <button id="brTopUndo" type="button" disabled title="Undo the last Video Studio EQ edit">UNDO</button>
+  <button id="brTopPublish" type="button">PUBLISH TO GITHUB</button>
   <button id="brTabScores" type="button" role="tab" data-tab="scores" aria-selected="false">SCORES</button>
   <button id="brTabPresets" type="button" role="tab" data-tab="presets" aria-selected="false" hidden aria-hidden="true" tabindex="-1" style="display:none!important">PRESETS</button>
   <button id="brTabPlaylists" type="button" role="tab" data-tab="playlists" aria-selected="false" hidden aria-hidden="true" tabindex="-1">PLAYLISTS</button>
@@ -1753,8 +1755,9 @@ function installBackroomTabs(){
   const headerRow=header.querySelector('.brHeaderRow')||header.insertBefore(document.createElement('div'),header.firstChild);
   headerRow.className='brHeaderRow';
   const topSave=$('brTopSave'),catalogUpdate=$('brRouteRefresh');
-  if(catalogUpdate)headerRow.append(catalogUpdate);
-  if(topSave)headerRow.append(topSave);
+  const actionRow=document.createElement('div');actionRow.className='brMasterActions';
+  for(const control of [catalogUpdate,topSave,$('brTopUndo'),$('brTopPublish')])if(control)actionRow.append(control);
+  headerRow.after(actionRow);
   nav.replaceChildren(primary,secondary,legacyTabMount);nav.removeAttribute('role');nav.setAttribute('aria-label','Back Room control deck');
   header.append(nav);
   const contextual=document.createElement('div');contextual.id='brContextRow';contextual.hidden=true;header.append(contextual);
@@ -6731,9 +6734,9 @@ $('gatePassword').focus();
 <script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
 <script src="./video-fixed-encoder.js?v=20261226-stall-guard"></script>
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
-<script src="./video-creator.js?v=20261226-master-save"></script>
+<script src="./video-creator.js?v=20261226-four-actions"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
-<script src="./save-center.js?v=20261226-master-undo"></script>
+<script src="./save-center.js?v=20261226-four-actions"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

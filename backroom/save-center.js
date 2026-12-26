@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  const $=id=>document.getElementById(id);
- const undo=$('brTopUndo'),button=$('brTopSave'),display=$('brCentralSaveStatus');
+ const publish=$('brTopPublish'),undo=$('brTopUndo'),button=$('brTopSave'),display=$('brCentralSaveStatus');
  if(!button||!display)return;
  let busy=false;
  // Secondary tabs are moved out of #backroomTabs into MORE TOOLS.
@@ -13,7 +13,7 @@
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
    const video=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video';
-   const label=video?'SAVE':privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
+   const label='SAVE';if(publish)publish.disabled=privateTab||tab()==='finance';
    button.textContent=label;
    button.setAttribute('aria-label',label+' for the selected Back Room section');
    button.title=video?'Save Video Studio settings and checked public EQ presets':privateTab?'Save this selected private record to the GE Vault':
@@ -80,19 +80,20 @@
    observer.observe(status,{childList:true,subtree:true,characterData:true});
    setTimeout(()=>observer.disconnect(),45000);
  };
- const selectedSave=()=>{
+ const selectedSave=(publishPublic=false)=>{
    const current=tab();
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video'){
      if(busy)return;
      if(!window.GE_VIDEO_CREATOR?.save){show('Video settings saver unavailable. Nothing saved.','error');return;}
      busy=true;button.disabled=true;show('SAVING VIDEO STUDIO SETTINGS…');
-     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.save()).then(result=>{
+     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.save(publishPublic)).then(result=>{
        if(result?.ok)show(result.commit?'STUDIO SAVED · RADIO EQ GITHUB VERIFIED · '+result.commit.slice(0,12)+'. Deployment not yet verified.':'VIDEO STUDIO SAVED ON THIS DEVICE','success');
        else show('VIDEO SETTINGS SAVE NOT VERIFIED.','error');
      }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error'))
        .finally(()=>{busy=false;button.disabled=false});
      return;
    }
+   if(!publishPublic&&!['access','fans'].includes(current)){show('Use PUBLISH TO GITHUB for this section. Local draft saving is not available here.');return;}
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='playlists')
      return trigger('brPlaylistSave','GE PLAYLIST','GITHUB','brPlaylistStatus');
    if(current==='gear'){
@@ -171,6 +172,7 @@
    }
    show('This section has no editable record to save. Select RADIO, ACCESS CODES, FANS or a website setting.','error');
  };
- button.addEventListener('click',selectedSave);
+ button.addEventListener('click',()=>selectedSave(false));
+ if(publish)publish.addEventListener('click',()=>{if(!['access','fans','finance'].includes(tab()))selectedSave(true);});
  window.GE_BACKROOM_SAVE_ACTIVE=selectedSave;
 })();

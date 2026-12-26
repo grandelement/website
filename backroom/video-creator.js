@@ -118,12 +118,13 @@
    next.publicBase=remote;
    if(!equal(next,presetState))writePresets(next,'Published Radio EQ list synchronized.');
  }
- async function saveStudio(){
+ async function saveStudio(publishPublic=false){
    if(busy||requested||savingStudio)throw Error('Video Studio is busy. Wait until it finishes.');
    savingStudio=true;
    try{
      const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();next.studio=studioValues();
      if(!writePresets(next,'Video Studio settings saved on this device.'))throw Error('Browser storage failed; settings not saved.');
+     if(!publishPublic)return {ok:true};
      const desired=publicList(),base=presetState.publicBase;
      if(equal(desired,base??[]))return {ok:true};
      if(!settings)throw Error('Studio saved locally; owner connection required to publish public EQ.');
