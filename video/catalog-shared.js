@@ -21,6 +21,7 @@
    }catch(_){return '';}
  }
  function validRecord(r){return !!r&&typeof r==='object'&&yt.test(r.youtube_id||'')&&(!r.download_id||drive.test(r.download_id));}
- function recordSet(settings,manifest){const allowed=new Set(tracks(manifest));return Object.entries(settings?.videos?.records||{}).filter(([p,r])=>allowed.has(p)&&validRecord(r));}
- g.GEVideoCatalog={tracks,title,album,cover,youtubeId,validRecord,recordSet};
+ function orderedPaths(videos){const records=videos?.records||{};return [...new Set([...(Array.isArray(videos?.order)?videos.order:[]),...Object.keys(records)])].filter(p=>Object.hasOwn(records,p));}
+ function recordSet(settings,manifest){const allowed=new Set(tracks(manifest)),v=settings?.videos;return orderedPaths(v).map(p=>[p,v.records[p]]).filter(([p,r])=>allowed.has(p)&&validRecord(r));}
+ g.GEVideoCatalog={tracks,title,album,cover,youtubeId,validRecord,recordSet,orderedPaths};
 })(window);

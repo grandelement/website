@@ -837,11 +837,12 @@ function validatePublishedAlbumRecords(records,previous,manifest){
   });
 }
 function validateVideoRecords(value,manifest){
-  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['records','order'].includes(k))||
     !value.records||typeof value.records!=='object'||Array.isArray(value.records))return false;
   const available=new Set(manifest.files||[]);
   const storeOnly=new Set(Object.values(manifest.cueTracks||{}).flatMap(rows=>Array.isArray(rows)?rows.map(r=>r?.store_path).filter(Boolean):[]));
   const rows=Object.entries(value.records);
+  if(Object.hasOwn(value,"order")&&(!Array.isArray(value.order)||value.order.length!==rows.length||new Set(value.order).size!==rows.length||!value.order.every(p=>typeof p==="string"&&Object.hasOwn(value.records,p))))return false;
   return rows.length<=available.size&&rows.every(([p,r])=>playlistSongPath(p)&&available.has(p)&&!storeOnly.has(p)&&
     r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).every(k=>['youtube_id','download_id'].includes(k))&&
     typeof r.youtube_id==='string'&&/^[A-Za-z0-9_-]{11}$/.test(r.youtube_id)&&

@@ -1323,8 +1323,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>YouTube URL or ID <input id="brVideoYouTube" type="text" placeholder="https://youtu.be/…"></label>
         <label><input id="brVideoAllowDownload" type="checkbox"> Allow public download (optional)</label>
         <label>Public Drive file ID <input id="brVideoDrive" type="text" disabled placeholder="Only if you intentionally shared the file"></label>
-        <p>Use the top PUBLISH VIDEO button to save this recording to the public catalog.</p>
+        <button type="button" id="brVideoSavePublication">SAVE / PUBLISH VIDEO</button>
         <button type="button" id="brVideoUnpublish">REMOVE FROM CATALOG</button>
+        <h4>Published video catalog</h4><button type="button" id="brVideoRefreshCatalog">REFRESH CATALOG</button><ol id="brVideoCatalogList"></ol><button type="button" id="brVideoSaveOrder" disabled>SAVE CATALOG ORDER</button><p id="brVideoCatalogStatus" role="status"></p>
         </fieldset>
           </div>
         </div>
@@ -6713,7 +6714,7 @@ $('gatePassword').focus();
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
-<script src="../video/catalog-shared.js?v=20261224-video"></script>
+<script src="../video/catalog-shared.js?v=20261226-order"></script>
 <script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
 <script src="../config/universe-souls.js?v=20261225-shared"></script>
 <script src="./vendor/qrcode/qrcode.js?v=20261226"></script>
@@ -6722,7 +6723,7 @@ $('gatePassword').focus();
 <script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
 <script src="./video-fixed-encoder.js?v=20261226-fixed60"></script>
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
-<script src="./video-creator.js?v=20261226-mixertab"></script>
+<script src="./video-creator.js?v=20261226-catalogmanager"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

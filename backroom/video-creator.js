@@ -355,6 +355,28 @@
  const visible=()=>paths.filter(p=>(!$('Album').value||C.album(p)===$('Album').value)&&C.title(p).toLowerCase().includes($('Search').value.trim().toLowerCase()));
  const count=()=>$('Count').textContent=selection.size+' selected';
  const currentRecords=()=>settings?.videos?.records||{};
+ let catalogOrder=[];
+ function renderCatalog(reset=false){
+   if(reset)catalogOrder=C.orderedPaths(settings?.videos);
+   const list=$('CatalogList');list.replaceChildren();
+   const move=(p,target)=>{const i=catalogOrder.indexOf(p);if(i<0||target<0||target>=catalogOrder.length||i===target)return;catalogOrder.splice(i,1);catalogOrder.splice(target,0,p);renderCatalog();};
+   catalogOrder.forEach((p,i)=>{
+     const row=document.createElement('li'),label=document.createElement('span');label.textContent=C.title(p)+' · '+C.album(p);row.append(label);
+     const button=(name,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;b.disabled=disabled;row.append(b);};
+     const edit=()=>{$('PublishTrack').value=p;fields();};
+     button('↑',()=>move(p,i-1),i===0);button('↓',()=>move(p,i+1),i===catalogOrder.length-1);
+     button('EDIT',edit,!paths.includes(p));button('REMOVE',()=>{edit();publish(true).catch(e=>status(e.message));},!paths.includes(p));
+     const a=document.createElement('a');a.textContent=' Watch';a.href='https://www.youtube.com/watch?v='+currentRecords()[p].youtube_id;a.target='_blank';a.rel='noopener noreferrer';row.append(a);
+     row.draggable=true;row.ondragstart=e=>e.dataTransfer.setData('text/plain',p);row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();move(e.dataTransfer.getData('text/plain'),i);};list.append(row);
+   });
+   const dirty=JSON.stringify(catalogOrder)!==JSON.stringify(C.orderedPaths(settings?.videos));
+   $('SaveOrder').disabled=!dirty;$('CatalogStatus').textContent=catalogOrder.length+' published videos'+(dirty?' · Unsaved order':'');
+ }
+ async function saveCatalog(next){
+   const previous=settings.videos??null,save=await call({method:'POST',body:JSON.stringify({changes:{videos:next},expected:{videos:previous}})});
+   const proof=await call();if(JSON.stringify(proof.settings.videos)!==JSON.stringify(next))throw Error('Saved, but readback differs. Reload and verify.');
+   settings=proof.settings;fields();renderCatalog(true);status('GitHub saved and verified · '+String(save.commit).slice(0,8)+'. Website deployment still required.');return {ok:true,commit:save.commit};
+ }
  function list(){
    $('Tracks').replaceChildren();
    for(const p of visible()){
@@ -382,7 +404,7 @@
      $('Album').value=album||'';
      $('PublishTrack').replaceChildren(...paths.map(p=>new Option(C.title(p)+' · '+C.album(p),p)));
      if(paths.includes(track))$('PublishTrack').value=track;
-     fields();list();$('Controls').disabled=false;artworkFields();queuePreview();status('Owner verified · '+paths.length+' recordings'+(publicationReady?'':' · Video creation ready; public publishing waits for Publisher deployment.'));
+     fields();renderCatalog(true);list();$('Controls').disabled=false;artworkFields();queuePreview();status('Owner verified · '+paths.length+' recordings'+(publicationReady?'':' · Video creation ready; public publishing waits for Publisher deployment.'));
    }catch(e){status(e.message||String(e));}
    finally{requested=false}
  }
@@ -458,7 +480,7 @@
    try{
      const p=$('PublishTrack').value;
      if(!paths.includes(p))throw Error('Choose a catalog recording.');
-     const previous=settings.videos??null,records={...currentRecords()};
+     const records={...currentRecords()};
      if(remove){if(!confirm('Remove this video from the GE website catalog? This will not delete it from YouTube.'))return {cancelled:true};delete records[p];}
      else{
        const r={youtube_id:C.youtubeId($('YouTube').value)};
@@ -467,10 +489,8 @@
        if(!confirm('Publish the video on the public GE catalog'+(r.download_id?' and offer a public download':'')+'?'))return {cancelled:true};
        records[p]=r;
      }
-     const next={records},save=await call({method:'POST',body:JSON.stringify({changes:{videos:next},expected:{videos:previous}})});
-     const proof=await call();if(JSON.stringify(proof.settings.videos)!==JSON.stringify(next))throw Error('Saved, but readback differs. Reload and verify.');
-     settings=proof.settings;fields();status('GitHub saved and verified · '+String(save.commit).slice(0,8)+'. Website deployment still required.');
-     return {ok:true,commit:save.commit};
+     const order=[...catalogOrder.filter(p=>Object.hasOwn(records,p)),...Object.keys(records).filter(p=>!catalogOrder.includes(p))];
+     return await saveCatalog({records,order});
    }catch(e){status(e.message||String(e));throw e;}finally{busy=false;$('Controls').disabled=false;}
  }
  $('Album').addEventListener('change',()=>{const tracks=visible();selection.clear();tracks.forEach(p=>selection.add(p));list();queuePreview();});$('Search').addEventListener('input',list);
@@ -499,6 +519,9 @@
  $('AllowDownload').onchange=()=>$('Drive').disabled=!$('AllowDownload').checked;
  $('PublishTrack').onchange=fields;$('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();
  $('FolderLabel').hidden=typeof window.showDirectoryPicker!=='function';
+ $('SavePublication').onclick=()=>publish().catch(e=>status(e.message));
+ $('RefreshCatalog').onclick=()=>{if(JSON.stringify(catalogOrder)!==JSON.stringify(C.orderedPaths(settings?.videos))&&!confirm('Discard unsaved catalog order?'))return;open();};
+ $('SaveOrder').onclick=async()=>{if(busy||requested||!settings)return;busy=true;$('Controls').disabled=true;try{await saveCatalog({records:{...currentRecords()},order:[...catalogOrder]});}catch(e){status(e.message);}finally{busy=false;$('Controls').disabled=false;}};
  $('Unpublish').onclick=()=>publish(true).catch(e=>status(e.message||String(e)));
 
  function presetAction(fn){return ()=>{try{fn();}catch(e){presetMessage(e.message||String(e));}};}
