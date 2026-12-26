@@ -13,18 +13,23 @@
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
    const video=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video';
-   const label='SAVE';if(publish)publish.disabled=privateTab||tab()==='finance';
-   button.textContent=label;
-   button.setAttribute('aria-label',label+' for the selected Back Room section');
-   button.title=video?'Save Video Studio settings and checked public EQ presets':privateTab?'Save this selected private record to the GE Vault':
+   const label='SAVE',blocked=privateTab||tab()==='finance';if(publish&&publish.disabled!==blocked)publish.disabled=blocked;
+   if(button.textContent!==label)button.textContent=label;
+   const aria=label+' for the selected Back Room section';if(button.getAttribute('aria-label')!==aria)button.setAttribute('aria-label',aria);
+   button.title=video?'Save Video Studio settings locally; publish public EQ separately':privateTab?'Save this selected private record to the GE Vault':
      'Publish this section’s changes to GitHub';
  };
- const syncUndo=()=>{if(undo)undo.disabled=busy||tab()!=='radio'||window.GE_BACKROOM_RADIO_SECTION?.()!=='video'||!$('brVideoUndo')||$('brVideoUndo').disabled;};
+ const syncUndo=()=>{const disabled=busy||tab()!=='radio'||window.GE_BACKROOM_RADIO_SECTION?.()!=='video'||!$('brVideoUndo')||$('brVideoUndo').disabled;if(undo&&undo.disabled!==disabled)undo.disabled=disabled;};
  if(undo)undo.addEventListener('click',()=>{syncUndo();if(!undo.disabled)$('brVideoUndo').click();syncUndo();});
  const root=$('backroomMain');
- if(root)new MutationObserver(()=>{syncLabel();syncUndo();}).observe(root,{
-   subtree:true,attributes:true,attributeFilter:['aria-selected','disabled','hidden']
- });
+ // Only selected navigation and source undo/save state can change these controls.
+ // Ignore mutations made by the header's own sync, avoiding an endless microtask loop.
+ if(root)new MutationObserver(records=>{
+   if(!records.some(({target,attributeName})=>
+     (attributeName==='aria-selected'&&target.matches('button[data-tab],button[data-br-music-section]'))||
+     (attributeName==='disabled'&&(target===button||target===$('brVideoUndo')))))return;
+   syncLabel();syncUndo();
+ }).observe(root,{subtree:true,attributes:true,attributeFilter:['aria-selected','disabled']});
  syncLabel();syncUndo();
  const show=(message,kind='info')=>{
    display.hidden=false;display.dataset.kind=kind;display.textContent=message;

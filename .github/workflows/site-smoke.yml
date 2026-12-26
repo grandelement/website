@@ -20,6 +20,7 @@ on:
       - 'ge-accessibility.js'
       - 'sw.js'
       - 'tests/smoke.cjs'
+      - 'tests/ge-backroom-header-observer.test.cjs'
       - 'tests/ge-video-*.cjs'
       - 'tests/ge-video-catalog.test.mjs'
       - 'backroom/video-*.js'
@@ -46,6 +47,7 @@ on:
       - 'ge-accessibility.js'
       - 'sw.js'
       - 'tests/smoke.cjs'
+      - 'tests/ge-backroom-header-observer.test.cjs'
       - 'tests/ge-video-*.cjs'
       - 'tests/ge-video-catalog.test.mjs'
       - 'backroom/video-*.js'
@@ -91,6 +93,8 @@ jobs:
             radio/track-durations.json
             config/music-routing.js
             tests/smoke.cjs
+            tests/ge-backroom-header-observer.test.cjs
+            backroom/save-center.js
             tests/ge-video-presets.test.cjs
             tests/ge-video-fixed.test.cjs
             tests/ge-video-catalog.test.mjs
@@ -106,6 +110,7 @@ jobs:
       - name: Check JavaScript, publishing safeguards and Radio Master
         run: |
           node tests/smoke.cjs
+          node tests/ge-backroom-header-observer.test.cjs
           node tests/ge-video-presets.test.cjs
           node tests/ge-video-fixed.test.cjs
           node tests/ge-video-catalog.test.mjs
