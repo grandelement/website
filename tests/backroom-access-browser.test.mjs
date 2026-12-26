@@ -127,7 +127,8 @@ try{
    fansVisible:document.getElementById('brTabFans').getBoundingClientRect().height>0
  }));
  assert.deepEqual(initialNavigation.main,['WEB','MUSIC','ACCESS','STORE','SYSTEM']);
- assert.equal(initialNavigation.label,'SAVE TO VAULT');
+ assert.equal(initialNavigation.label,'SAVE');
+ assert.equal(await page.$eval('#brTopPublish',el=>el.disabled),true,'Private Access records must not publish to GitHub');
  assert.equal(initialNavigation.saveVisible,true);
  assert.equal(initialNavigation.moreClosed,true);
  assert.equal(initialNavigation.fansVisible,true);

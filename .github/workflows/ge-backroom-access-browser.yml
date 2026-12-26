@@ -5,11 +5,15 @@ on:
     paths:
       - 'backroom/index.html'
       - 'tests/backroom-access-browser.test.mjs'
+      - 'tests/ge-backroom-login-responsive.test.mjs'
+      - 'backroom/save-center.js'
       - '.github/workflows/ge-backroom-access-browser.yml'
   pull_request:
     paths:
       - 'backroom/index.html'
       - 'tests/backroom-access-browser.test.mjs'
+      - 'tests/ge-backroom-login-responsive.test.mjs'
+      - 'backroom/save-center.js'
       - '.github/workflows/ge-backroom-access-browser.yml'
   workflow_dispatch:
 permissions:
@@ -28,4 +32,11 @@ jobs:
       - name: Exercise mobile Access Codes with a mocked private Vault list
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-backroom-browser.log 2>&1 &
+          node tests/ge-backroom-login-responsive.test.mjs
           node tests/backroom-access-browser.test.mjs
+      - name: Verify deployed public login screen without signing in
+        if: ${{ always() && github.event_name == 'push' }}
+        env:
+          GE_TEST_BACKROOM_URL: https://grandelement.com/backroom/
+          GE_EXPECT_CURRENT_BACKROOM: "1"
+        run: node tests/ge-backroom-login-responsive.test.mjs
