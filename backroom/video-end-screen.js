@@ -36,8 +36,8 @@
  // Labels use the actual object coordinates on every frame. Keep them inside
  // the safe frame and avoid the other foreground objects and their labels.
  function linkLabel(ctx,body,lines,W,H,S,obstacles,placed){
-   const gap=S*.014,pad=S*.018,maxWidth=S*.43;
-   const metrics=lines.map(([value,size])=>{ctx.save();ctx.font='700 '+size+'px system-ui, sans-serif';const w=Math.min(maxWidth,ctx.measureText(value).width);ctx.restore();return {value,size,w};});
+   const gap=S*.014,pad=S*.018,maxWidth=Math.min(W*.46,S*.82);
+   const metrics=lines.map(([value,size])=>{ctx.save();ctx.font='700 '+size+'px system-ui, sans-serif';const measured=ctx.measureText(value).width;const fitted=Math.min(size,size*maxWidth/Math.max(1,measured));const w=Math.min(maxWidth,measured);ctx.restore();return {value,size:fitted,w};});
    const w=Math.max(...metrics.map(m=>m.w))+pad*2,h=metrics.reduce((a,m)=>a+m.size*1.22,0)+pad;
    const x=body.x,y=body.y,r=body.r;
    const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
@@ -71,13 +71,10 @@
    const phase=TAU*rng(),sunR=S*.118,moonR=sunR*(120/220),featuredR=sunR*.42,planetR=sunR*(38.5/220);
    const anchor={x:W*.49,y:H*(portrait?.27:.29)};
    const albumAnchor={x:W*(portrait?.25:.24),y:H*(portrait?.67:.64)};
-   const moonAnchor={x:W*(portrait?.76:.75),y:H*(portrait?.59:.57)};
    const moonRx=Math.min(W*.29,anchor.x-moonR-S*.045,W-anchor.x-moonR-S*.045);
    const moonRy=Math.min(sunR+moonR*3,anchor.y-moonR-S*.025,H-anchor.y-moonR-S*.15);
    const moonPeriod=num(end.moonPeriod,60,10,600);
-   const links=destinations(track),hold=end.holdLinks===true,holdAt=Math.max(0,duration-5),settleStart=Math.max(0,holdAt-2.5);
-   const arrivalAngle=Math.atan2((moonAnchor.y-anchor.y)/moonRy,(moonAnchor.x-anchor.x)/moonRx),startAngle=phase+settleStart*speed/moonPeriod*TAU;
-   const holdAngle=arrivalAngle+TAU*Math.round((startAngle-arrivalAngle)/TAU);
+   const links=destinations(track),hold=end.holdLinks===true,holdAt=Math.max(0,duration-5);
    const planets=planetNames.map((name,j)=>{
      const i=O.order.indexOf(name),bp=O.blueprints[i],r=planetR*(.88+(i%4)*.075);
      const cx=W*bp.cx,cy=H*bp.cy,axis=bp.deg*Math.PI/180;
@@ -111,11 +108,9 @@
    }
    function draw(seconds){
      const t=clamp(seconds,0,duration),motion=t*speed;
-     const orbitAngle=phase+motion/moonPeriod*TAU,settle=hold?(holdAt===0?1:clamp((t-settleStart)/Math.max(.001,holdAt-settleStart),0,1)):0;
-     // First turn toward the landing angle, then expand along that ray to the final triangle.
-     const turn=smooth(settle*2),land=smooth(settle*2-1),ma=orbitAngle+(holdAngle-orbitAngle)*turn;
-     const ox=anchor.x+Math.cos(ma)*moonRx,oy=anchor.y+Math.sin(ma)*moonRy;
-     const mx=ox+(moonAnchor.x-ox)*land,my=oy+(moonAnchor.y-oy)*land;
+     // Freeze at the natural orbital position when the link hold begins.
+     const ma=phase+(hold?Math.min(t,holdAt):t)*speed/moonPeriod*TAU;
+     const mx=anchor.x+Math.cos(ma)*moonRx,my=anchor.y+Math.sin(ma)*moonRy;
      ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);cover(ctx,bg,0,0,W,H);
      ambient(t);
      for(const p of planets){
@@ -139,7 +134,7 @@
      // The labels and readable destination URLs follow their own bodies.
      // When the optional hold is selected, their final positions stay fixed
      // while background Souls, Bodies, planets and radio pulses keep moving.
-     const fs=S*.031,sub=S*.021,caption=S*.019;
+     const fs=S*.031,sub=S*.21,caption=S*.019;
      const sunBody={x:anchor.x,y:anchor.y,r:sunR},moonBody={x:mx,y:my,r:moonR},albumBody={x:ax,y:ay,r:planetR+(featuredR-planetR)*join};
      const bodies=[sunBody,moonBody,albumBody],placed=[];
      linkLabel(ctx,sunBody,[['WEBSITE',fs],[urlText(links.website),sub]],W,H,S,bodies,placed);
