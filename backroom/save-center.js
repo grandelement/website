@@ -4,7 +4,7 @@
 (()=>{
  'use strict';
  const $=id=>document.getElementById(id);
- const button=$('brTopSave'),display=$('brCentralSaveStatus');
+ const undo=$('brTopUndo'),button=$('brTopSave'),display=$('brCentralSaveStatus');
  if(!button||!display)return;
  let busy=false;
  // Secondary tabs are moved out of #backroomTabs into MORE TOOLS.
@@ -19,11 +19,13 @@
    button.title=video?'Save Video Studio settings and checked public EQ presets':privateTab?'Save this selected private record to the GE Vault':
      'Publish this section’s changes to GitHub';
  };
+ const syncUndo=()=>{if(undo)undo.disabled=busy||tab()!=='radio'||window.GE_BACKROOM_RADIO_SECTION?.()!=='video'||!$('brVideoUndo')||$('brVideoUndo').disabled;};
+ if(undo)undo.addEventListener('click',()=>{syncUndo();if(!undo.disabled)$('brVideoUndo').click();syncUndo();});
  const root=$('backroomMain');
- if(root)new MutationObserver(syncLabel).observe(root,{
-   subtree:true,attributes:true,attributeFilter:['aria-selected']
+ if(root)new MutationObserver(()=>{syncLabel();syncUndo();}).observe(root,{
+   subtree:true,attributes:true,attributeFilter:['aria-selected','disabled','hidden']
  });
- syncLabel();
+ syncLabel();syncUndo();
  const show=(message,kind='info')=>{
    display.hidden=false;display.dataset.kind=kind;display.textContent=message;
  };
