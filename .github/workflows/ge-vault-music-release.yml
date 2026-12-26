@@ -6,6 +6,7 @@ on:
       - 'vault-worker/src/index.js'
       - 'tests/access-music-session.test.mjs'
       - 'tests/ge-vault-event-batch.test.mjs'
+      - 'tests/ge-d1-quota.test.mjs'
       - 'tests/access-code-playlist-save.test.mjs'
       - '.github/workflows/ge-vault-music-release.yml'
   push:
@@ -14,6 +15,7 @@ on:
       - 'vault-worker/src/index.js'
       - 'tests/access-music-session.test.mjs'
       - 'tests/ge-vault-event-batch.test.mjs'
+      - 'tests/ge-d1-quota.test.mjs'
       - '.github/workflows/ge-vault-music-release.yml'
   workflow_dispatch:
 
@@ -46,6 +48,8 @@ jobs:
       # Gate this deployment on live access-code playlist assignment behavior.
       - name: Verify existing access-code playlist assignment security
         run: node tests/access-code-playlist-save.test.mjs
+      - name: Verify time-bounded D1 reports and read budget with real SQLite
+        run: node --experimental-sqlite tests/ge-d1-quota.test.mjs
   release:
     name: Deploy tested Vault Worker
     needs: verify
@@ -61,6 +65,54 @@ jobs:
         run: |
           test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token missing"; exit 1; }
           test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare Account ID missing"; exit 1; }
+      - name: Classify recent account-wide D1 read hotspots without querying stored rows
+        # This uses Analytics Read, not D1 SQL. Only run for a quota audit or manual
+        # release; never print SQL, visitor data, database IDs, or private usage counts.
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'D1 quota')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, re, subprocess
+          try:
+              result = subprocess.run(
+                  ['npx','--yes','wrangler@4','d1','insights','--sort-type=sum',
+                   '--sort-by=reads','--time-period=1d','--limit=15','--json'],
+                  cwd='vault-worker', capture_output=True, text=True, timeout=150)
+          except (OSError,subprocess.TimeoutExpired):
+              print('D1 Insights unavailable: CLI failed or timed out.')
+              raise SystemExit(0)
+          if result.returncode:
+              print('D1 Insights unavailable with existing deployment credential; Account Analytics Read may be missing.')
+              raise SystemExit(0)
+          try:
+              rows=json.loads(result.stdout)
+              assert isinstance(rows,list)
+          except (ValueError,AssertionError):
+              print('D1 Insights unavailable: unexpected result format.')
+              raise SystemExit(0)
+          def family(sql):
+              q=' '.join(str(sql).lower().split())
+              if 'fan_events' in q:
+                  if 'count(' in q and 'ip_hash' in q:return 'fan ingestion rate check'
+                  if 'count(' in q and 'occurred_at>=' not in q and 'occurred_at >=' not in q and 'group by' not in q:return 'full historical fan count'
+                  for dimension,label in [('e.anon_id','visitor grouping'),('anon_id','visitor grouping'),('event_type','event-type grouping'),('surface','surface grouping'),('country','geography grouping'),('page_path','page grouping'),('track_title','song grouping'),('utm_source','campaign grouping'),('referrer','referrer grouping')]:
+                      if re.search(r'group by '+re.escape(dimension)+r'\b',q):return label
+                  return 'fan events (other)'
+              for table in ('game_score_versions','game_scores','comments','access_codes','access_code_policy','playlist_tracks','playlists','listener_events','orders','financial_events','audit_log','fan_music_playlists','fans'):
+                  if re.search(r'\b'+table+r'\b',q):return table
+              return 'other query'
+          print('Top sampled D1 query families by reads, past 24 hours (no private metrics or raw queries):')
+          vault_id='2f91cefe-5aa9-4721-b4ed-de574015d5e0'
+          for i,row in enumerate(rows[:15],1):
+              if not isinstance(row,dict):continue
+              db='GE Vault' if row.get('databaseId')==vault_id else 'other D1'
+              print(f'{i}: {db} - {family(row.get("query",""))}')
+          if not rows:print('No sampled queries returned.')
+          PYTHON
       - name: Deploy current GE Studios Vault Worker without changing D1 or secrets
         uses: cloudflare/wrangler-action@v4
         with:
@@ -113,9 +165,9 @@ jobs:
             raw=err.read(2000)
             try:data=json.loads(raw.decode('utf-8'))
             except (ValueError,UnicodeDecodeError):data={}
-            if err.code!=400 or data.get('ok') is not False:
+            if err.code!=400 or data.get('ok') is not False or err.headers.get('x-ge-vault-read-revision')!='d1-quota-v1':
               raise SystemExit(f'Batch route not ready: HTTP {err.code}; safe_error={data.get("error","non-json")}')
-          print('PASS: Live new Vault batch route rejects invalid events and does not write anything.')
+          print('PASS: Live d1-quota-v1 Vault revision rejects invalid events and performs no writes.')
           PY
 
       - name: Confirm public fan-playlist endpoint rejects anonymous requests

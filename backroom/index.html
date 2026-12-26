@@ -5696,7 +5696,8 @@ const backroomVaultManagers=(()=>{
     if(tab==='music')void refreshPlaylists();
     if(tab==='fans'){
       const fan=$('brCodeFansPanel');
-      if(fan){fan.open=false;fan.open=true;}
+      if(fan&&!fan.open)fan.open=true;
+      window.GE_BACKROOM_SHOW_FAN_STATS?.();
     }
   }
   function init(){
@@ -5911,7 +5912,13 @@ const backroomVaultManagers=(()=>{
         showCodeEditor(fanCode.value);
         $('brTabAccess').click();
       });
-      async function refreshFanDirectory(){
+      let fanDirectoryRequest=null;
+      function refreshFanDirectory(){
+        if(fanDirectoryRequest)return fanDirectoryRequest;
+        fanDirectoryRequest=readFanDirectory().finally(()=>{fanDirectoryRequest=null});
+        return fanDirectoryRequest;
+      }
+      async function readFanDirectory(){
         if(!authReady()){fanStatus.textContent='SIGN IN REQUIRED';return;}
         fanStatus.textContent='READING PRIVATE VAULT FAN RECORDS…';
         try{
@@ -6600,7 +6607,7 @@ $('gatePassword').focus();
   }catch(error){status.textContent='VERIFICATION FAILED · '+String(error.message||error)}
   finally{button.disabled=false}
  });
- let busy=false;
+ let busy=false, lastLoadedAt=0;
  const text=(id,value)=>{$(id).textContent=String(value)};
  async function refresh(keepOptions=false){
   if(busy)return;
@@ -6653,8 +6660,10 @@ $('gatePassword').focus();
    }
    document.dispatchEvent(new CustomEvent('ge-backroom-fan-stats',{detail:data}));
    const matched=Number(totals.events||0);
-   const ledgerChecked=!!data.ledger&&Number.isFinite(Number(data.ledger.events));
-   const stored=ledgerChecked?Number(data.ledger.events):0;
+   // New Vault sends an exact historical existence check, not a costly lifetime count.
+   // Accept the previous response shape during a rolling release.
+   const ledgerChecked=typeof data.ledger?.has_events==='boolean'||(!!data.ledger&&Number.isFinite(Number(data.ledger.events)));
+   const stored=data.ledger?.has_events===true||Number(data.ledger?.events||0)>0;
    const last=Number(data.ledger?.last_seen||0);
    const lastText=last?' · LAST RECORD '+new Date(last*1000).toLocaleString():'';
    if(matched){
@@ -6662,18 +6671,23 @@ $('gatePassword').focus();
    }else if(!ledgerChecked){
      text('brGeoStatus','NO MATCHING RECENT EVENTS · Historical event total not yet verified. Try LAST 30 DAYS / ALL COUNTRIES.');
    }else if(stored){
-     text('brGeoStatus','NO EVENTS MATCH THIS FILTER · '+stored+' HISTORICAL FAN EVENTS STORED'+lastText+' · Try LAST 30 DAYS / ALL COUNTRIES.');
+     text('brGeoStatus','NO EVENTS MATCH THIS FILTER · HISTORICAL FAN EVENTS STORED'+lastText+' · Try LAST 30 DAYS / ALL COUNTRIES.');
    }else{
      text('brGeoStatus','VAULT CONNECTED BUT NO FAN EVENTS STORED · Check first-party visitor telemetry delivery. This is not proof nobody visited.');
    }
+   lastLoadedAt=Date.now();
   }catch(e){text('brGeoStatus','VAULT READ FAILED · '+String(e.message||e))}
   finally{busy=false;$('brGeoRefresh').disabled=false}
  }
  $('brGeoRefresh').addEventListener('click',()=>void refresh());
  for(const id of selectors)$(id).addEventListener('change',()=>void refresh(id==='brGeoState'||id==='brGeoEvent'||id==='brGeoPage'));
  panel.querySelectorAll('[data-ge-geo-period]').forEach(b=>b.addEventListener('click',()=>{$('brGeoPeriod').value=b.dataset.geGeoPeriod;void refresh()}));
- document.querySelectorAll('#brTabFans').forEach(b=>b.addEventListener('click',()=>{if(sessionStorage.getItem(tokenKey))void refresh()}));
- if(sessionStorage.getItem(tokenKey))void refresh();
+ // This is also called by the signed-in Back Room's authoritative tab router.
+ // A recent report remains available during navigation; REFRESH VAULT is always explicit.
+ window.GE_BACKROOM_SHOW_FAN_STATS=()=>{
+  if($('brTabFans')?.getAttribute('aria-selected')==='true'&&sessionStorage.getItem(tokenKey)&&
+     (!lastLoadedAt||Date.now()-lastLoadedAt>=60000))void refresh();
+ };
 })();
 </script>
 <script src="./fan-visitor-drilldown.js?v=20261123-fan-v1"></script>
