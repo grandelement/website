@@ -7,6 +7,10 @@ on:
       - 'tests/backroom-access-browser.test.mjs'
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
+      - 'tests/ge-video-studio-browser.test.mjs'
+      - 'backroom/video-creator.js'
+      - 'backroom/video-end-screen.js'
+      - 'backroom/video-renderer.js'
       - 'backroom/save-center.js'
       - '.github/workflows/ge-backroom-access-browser.yml'
   pull_request:
@@ -15,6 +19,10 @@ on:
       - 'tests/backroom-access-browser.test.mjs'
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
+      - 'tests/ge-video-studio-browser.test.mjs'
+      - 'backroom/video-creator.js'
+      - 'backroom/video-end-screen.js'
+      - 'backroom/video-renderer.js'
       - 'backroom/save-center.js'
       - '.github/workflows/ge-backroom-access-browser.yml'
   workflow_dispatch:
@@ -23,7 +31,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,12 +39,16 @@ jobs:
           node-version: '22'
       - name: Install headless Chrome client
         run: npm install --no-save --ignore-scripts puppeteer-core@24
-      - name: Exercise mobile Access Codes with a mocked private Vault list
+      - name: Start local site and verify locked Back Room
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-backroom-browser.log 2>&1 &
           node tests/ge-backroom-session-lifecycle.test.cjs
           node tests/ge-backroom-login-responsive.test.mjs
-          node tests/backroom-access-browser.test.mjs
+      - name: Exercise mobile Access Codes with a mocked private Vault list
+        run: node tests/backroom-access-browser.test.mjs
+      - name: Exercise Video Studio settings, EQ and refresh persistence
+        if: ${{ !cancelled() }}
+        run: node tests/ge-video-studio-browser.test.mjs
       - name: Verify deployed public login screen without signing in
         if: ${{ always() && github.event_name == 'push' }}
         env:

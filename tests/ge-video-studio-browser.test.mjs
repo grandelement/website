@@ -1,0 +1,86 @@
+import puppeteer from 'puppeteer-core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const base=process.env.GE_TEST_BACKROOM_URL||'http://127.0.0.1:8765/backroom/';
+const config=JSON.parse(fs.readFileSync('config/site-live.json','utf8'));
+let settings={...config,videos:config.videos||{records:{},order:[]}};
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-setuid-sandbox']});
+try{
+ const page=await browser.newPage(),errors=[];
+ await page.setViewport({width:1440,height:900,deviceScaleFactor:1});
+ page.on('pageerror',error=>errors.push(error.message));
+ page.on('dialog',dialog=>void dialog.accept());
+ await page.evaluateOnNewDocument(()=>{sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1','mock-owner');sessionStorage.setItem('GE_BACKROOM_ACTIVE_TAB_V1','radio');});
+ await page.setRequestInterception(true);
+ page.on('request',req=>{
+   const url=req.url();
+   if(/\.(mp3|wav|m4a|ogg)(?:\?|$)/i.test(url)){void req.abort();return;}
+   if(!url.startsWith('https://ge-backroom-publisher.grandelement.workers.dev/')){
+     void (url.startsWith('http://127.0.0.1:8765/')&&req.method()==='GET'?req.continue():req.abort());return;
+   }
+   const route=new URL(url).pathname;
+   let data={ok:true,items:[],presets:[]};
+   if(route==='/manage/public-config')data={ok:true,config};
+   if(route==='/manage/public-settings')data={ok:true,settings};
+   if(route==='/health')data={ok:true,configured:true};
+   if(route==='/manage/public-settings'&&req.method()==='POST'){
+     const body=JSON.parse(req.postData()||'{}');
+     for(const [key,value] of Object.entries(body.changes||{}))settings={...settings,[key]:value};
+     data={ok:true,commit:'fixture-readback'};
+   }
+   void req.respond({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'},body:JSON.stringify(data)});
+ });
+ const click=async id=>{
+   await page.waitForFunction(id=>{const e=document.getElementById(id);return e&&!e.disabled&&e.getBoundingClientRect().height>0;},{timeout:30000},id);
+   await page.$eval('#'+id,e=>e.scrollIntoView({block:'center'}));
+   await page.click('#'+id);
+ };
+ const enter=async()=>{
+   await page.goto(base,{waitUntil:'domcontentloaded',timeout:60000});
+   await page.waitForFunction(()=>window.GE_BACKROOM_MASTER_READY===true,{timeout:40000});
+   await click('brTabRadio');
+   await click('brMusicSectionVideo');
+   await page.waitForFunction(()=>!document.getElementById('brVideoControls').disabled&&document.getElementById('brVideoTracks').querySelector('input'),{timeout:40000});
+ };
+ await enter();
+ await click('brVideoTabMixer');
+ await page.type('#brVideoPresetName','Browser test EQ');
+ await click('brVideoSavePreset');
+ await page.waitForFunction(()=>document.getElementById('brVideoPresetList').textContent.includes('Browser test EQ'));
+ // A checked public preset is local until the explicit publish button.
+ await page.$eval('#brVideoPresetList input[aria-label="Public Radio: Browser test EQ"]',e=>e.click());
+ assert(!settings.visual.sunEQ.namedPresets?.some(p=>p.name==='Browser test EQ'));
+ await click('brVideoTabArtwork');
+ await page.select('#brVideoFps','30');
+ await page.$eval('#brVideoIconSize',e=>{e.value='140';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));});
+ await click('brVideoTabUniverse');
+ const enhanced=!!(await page.$('#brVideoUniverseView'));
+ if(enhanced){await page.select('#brVideoUniverseView','ship');await page.select('#brVideoUniverseTiles','4');}
+ await click('brTopSave');
+ await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus').textContent.includes('VIDEO STUDIO SAVED'));
+ const draft=await page.evaluate(()=>window.GEVideoEQPresets.read());
+ assert.equal(draft.studio.Fps,'30');assert.equal(draft.studio.IconSize,'140');if(enhanced){assert.equal(draft.studio.UniverseView,'ship');assert.equal(draft.studio.UniverseTiles,'4');}
+ await enter();
+ await click('brVideoTabArtwork');
+ assert.equal(await page.$eval('#brVideoFps',e=>e.value),'30');
+ assert.equal(await page.$eval('#brVideoIconSize',e=>e.value),'140');
+ await click('brVideoTabMixer');
+ assert.equal(await page.$eval('#brVideoPresetList input[aria-label="Public Radio: Browser test EQ"]',e=>e.checked),true);
+ await page.$eval('#brVideoPresetList input[aria-label="Public Radio: Browser test EQ"]',e=>[...e.closest('.brEQPresetRow').querySelectorAll('button')].find(b=>b.textContent==='DELETE').click());
+ await page.waitForFunction(()=>!document.getElementById('brVideoPresetList').textContent.includes('Browser test EQ'));
+ await click('brTopUndo');
+ await page.waitForFunction(()=>document.getElementById('brVideoPresetList').textContent.includes('Browser test EQ'));
+ await click('brVideoTabUniverse');
+ if(enhanced){
+   assert.equal(await page.$eval('#brVideoUniverseView',e=>e.value),'ship');
+   assert.equal(await page.$eval('#brVideoUniverseTiles',e=>e.value),'4');
+ }
+ // Composition and editor remain available at desktop/tablet/phone layout sizes.
+ for(const width of [1440,768,390]){
+   await page.setViewport({width,height:844,deviceScaleFactor:1});
+   const state=await page.evaluate(()=>{const p=document.getElementById('brVideoPreview').getBoundingClientRect(),e=document.getElementById('brVideoTabMixer').getBoundingClientRect();return {preview:p.width>0&&p.height>0,eq:e.width>0&&e.height>0,overflow:document.documentElement.scrollWidth>innerWidth+1};});
+   assert(state.preview&&state.eq&&!state.overflow,JSON.stringify(state));
+ }
+ assert(!errors.length,errors.join('\n'));
+ console.log('PASS: Video Studio actual EQ tab, named preset, public checkbox, master save, icon size, FPS and layout survive reload; delete and undo work; responsive desktop, tablet, phone.');
+}finally{await browser.close();}

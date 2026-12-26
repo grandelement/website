@@ -5738,6 +5738,7 @@ const backroomVaultManagers=(()=>{
       const fan=$('brCodeFansPanel');
       if(fan&&!fan.open)fan.open=true;
       window.GE_BACKROOM_SHOW_FAN_STATS?.();
+      void refreshFanPlaylistVault();
     }
   }
   function init(){
@@ -6476,11 +6477,14 @@ async function loadBackroomScores(){
 $('brScoresRefresh').addEventListener('click',()=>void loadBackroomScores());
 window.GE_BACKROOM_SHOW_SCORES=()=>{if(!brScoresLoaded)void loadBackroomScores();};
 
+let fanPlaylistVaultBusy=false;
 async function refreshFanPlaylistVault(){
- const host=$('brFanPlaylistsList'),status=$('brFanPlaylistsStatus');
- host.replaceChildren();
+ if(fanPlaylistVaultBusy)return;
+ const host=$('brFanPlaylistsList'),status=$('brFanPlaylistsStatus'),button=$('brFanPlaylistsRefresh');
  const key=token();
  if(!key){status.textContent='BACK ROOM OWNER SIGN-IN REQUIRED.';return}
+ fanPlaylistVaultBusy=true;button.disabled=true;
+ host.replaceChildren();
  status.textContent='CONNECTING TO PRIVATE GE VAULT…';
  try{
   const response=await api('/manage/fan-playlists',{method:'GET'});
@@ -6509,8 +6513,11 @@ async function refreshFanPlaylistVault(){
    item.append(ol);host.append(item);
   }
  }catch(error){status.textContent='NOT LOADED · '+String(error.message||error)}
+ finally{fanPlaylistVaultBusy=false;button.disabled=false;}
 }
 $('brFanPlaylistsRefresh').addEventListener('click',()=>void refreshFanPlaylistVault());
+// The separate geography controller uses the same authenticated playlist loader.
+window.GE_BACKROOM_REFRESH_FAN_PLAYLIST_VAULT=refreshFanPlaylistVault;
 function improveBackroomLabels(){
   // Only format setting labels; do not alter their underlying input IDs or values.
   const keywords=['MINI BODY','AUTOPILOT','GEAR','METEOR','SOUL','BODY','PLANET','RADIO','MOON','GATE','WELCOME','ABOUT','MUSIC','GAME','FAN','SCORE','PRESET','DEFAULT','MAXIMUM','MINIMUM','CONTACT','TITLE','MESSAGE','ARRANGEMENT','SAVED','TEXT','PLAYER','ACCESS','SHUFFLE'];
@@ -6655,7 +6662,7 @@ $('gatePassword').focus();
     // or Access Codes editor reloads as prerequisites for verified fan reads.
     // Those managers have separate buttons and separate error reporting.
     void refresh();
-    void refreshFanPlaylistVault();
+    void window.GE_BACKROOM_REFRESH_FAN_PLAYLIST_VAULT();
    }
   }catch(error){status.textContent='VERIFICATION FAILED · '+String(error.message||error)}
   finally{button.disabled=false}
@@ -6761,7 +6768,7 @@ $('gatePassword').focus();
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
 <script src="./video-creator.js?v=20261226-icon-baseline"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
-<script src="./save-center.js?v=20261226-session-save"></script>
+<script src="./save-center.js?v=20261226-fan-session-save"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

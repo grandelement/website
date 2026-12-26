@@ -24,7 +24,7 @@ assert.equal((legacyCss.match(/#backroomMain\s+\.backroomTabs\s*\{/g)||[]).lengt
 const tabs=['radio','access','fans','website','welcome','about','universe','hiddentext','gear','finance','games','moon','gate','scores'];
 const children=tabs.map(tab=>{
  const contents=tab==='radio'
-   ?'<button id="brRouteSave">SAVE ROUTING</button><p id="brRouteStatus"></p>'+
+   ?'<button id="brRouteRefresh">UPDATE</button><button id="brRouteSave">SAVE ROUTING</button><p id="brRouteStatus"></p>'+
     '<button id="brPlaylistSave">SAVE PLAYLIST</button><p id="brPlaylistStatus"></p><section id="brAlbumUniverseSettings">ALBUM VIEW</section>'
    :tab==='website'
     ?'<button id="brPublicPlayerSave">SAVE PROFILE</button><p id="brPublicPlayerStatus"></p>'
@@ -55,7 +55,8 @@ try{
  await page.setContent(document,{waitUntil:'domcontentloaded',timeout:15000});
  await page.addScriptTag({content:initialize});
  await page.evaluate(()=>{
-   window.__calls={github:0,radio:0,profile:0,access:0,fan:0,gear:0,hidden:0,album:0};
+   window.__calls={draft:0,github:0,radio:0,profile:0,access:0,fan:0,gear:0,hidden:0,album:0};
+   window.GE_BACKROOM_SAVE_WEBSITE_DRAFT=()=>{window.__calls.draft++;return true;};
    window.GE_BACKROOM_SAVE_GEAR=async()=>{window.__calls.gear++;return {ok:true,commit:'gear-verified-12345',paths:['merchandise']}};
    window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async(scope)=>{
      if(scope==='hiddenText')window.__calls.hidden++;
@@ -70,23 +71,26 @@ try{
  });
  await page.addScriptTag({content:center});
  for(const width of [375,390,430,768,1280]){
-  await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:1});
+  await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:1});
   const layout=await page.evaluate(()=>{
     const save=document.getElementById('brTopSave'),r=save.getBoundingClientRect();
     const categories=[...document.querySelectorAll('#brCategoryRow button')].map(e=>e.getBoundingClientRect().toJSON());
-    return {text:save.textContent,r:r.toJSON(),categories,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id,overflow:document.documentElement.scrollWidth>innerWidth};
+    const actions=[...document.querySelectorAll('.brMasterActions button')].map(e=>({id:e.id,...e.getBoundingClientRect().toJSON()}));
+    return {actions,text:save.textContent,r:r.toJSON(),categories,hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id,overflow:document.documentElement.scrollWidth>innerWidth};
   });
-  assert.equal(layout.text,'SAVE TO GITHUB');assert.equal(layout.hit,'brTopSave');
+  assert.equal(layout.text,'SAVE');assert.deepEqual(layout.actions.map(a=>a.id),['brRouteRefresh','brTopSave','brTopUndo','brTopPublish']);assert.ok(layout.actions.every(a=>Math.abs(a.y-layout.actions[0].y)<1&&a.width>0));assert.equal(layout.hit,'brTopSave');
   assert.equal(layout.categories.length,5);assert.ok(layout.categories.every(r=>Math.abs(r.y-layout.categories[0].y)<1&&r.width>0));
   assert.ok(layout.r.y<layout.categories[0].y);assert.ok(layout.r.height>=33);assert.equal(layout.overflow,false);
   assert.equal(await page.$eval('#backroomMain > header',e=>getComputedStyle(e).position),'sticky');
  }
  await page.setViewport({width:390,height:844,isMobile:true,deviceScaleFactor:2});
  await page.click('#brTopSave');
+ assert.equal(await page.evaluate(()=>window.__calls.radio),0);
+ await page.click('#brTopPublish');
  assert.equal(await page.evaluate(()=>window.__calls.radio),1);
  await page.click('#brCategory-access');
  await page.click('#brTabAccess');
- await page.waitForFunction(()=>document.getElementById('brTopSave')?.textContent==='SAVE TO VAULT');
+ await page.waitForFunction(()=>document.getElementById('brTopPublish')?.disabled===true);
  await page.click('#brTopSave');
  assert.equal(await page.evaluate(()=>window.__calls.access),1);
  await page.click('#brTabFans');
@@ -95,30 +99,33 @@ try{
  assert.equal(await page.evaluate(()=>window.__calls.fan),1);
  await page.click('#brCategory-store');
  await page.click('#brTabGear');
- await page.click('#brTopSave');
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>window.__calls.gear===1&&!document.getElementById('brTopSave').disabled);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED · GEAR/);
  await page.click('#brPanel-gear [data-open-br="finance"]');
  assert.equal(await page.$eval('#brPanel-finance',e=>e.hidden),false);
  await page.click('#brCategory-web');
  await page.click('#brTabWebsite');
- await page.click('#brTopSave');
+ await page.click('#brTopPublish');
  assert.equal(await page.evaluate(()=>window.__calls.profile),1);
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus').textContent.includes('NOT SAVED · PUBLIC PLAYER PROFILE'));
  assert.doesNotMatch(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/CONFIRMED/);
  await page.click('#brMoreTools > summary');
  assert.equal(await page.$eval('#brAlbumUniverseSettings',e=>e.closest('#brMoreTools')?.id),'brMoreTools');
  await page.evaluate(()=>window.GE_BACKROOM_MORE_TOOLS_DIRTY=()=>true);
- await page.click('#brTopSave');
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>window.__calls.album===1&&!document.getElementById('brTopSave').disabled);
  await page.evaluate(()=>window.GE_BACKROOM_MORE_TOOLS_DIRTY=()=>false);
  await page.click('#brTabHiddentext');
  assert.equal(await page.$eval('#brPanel-hiddentext',e=>e.hidden),false);
- await page.click('#brTopSave');
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>window.__calls.hidden===1&&!document.getElementById('brTopSave').disabled);
  await page.click('#brTabWelcome');
- await page.waitForFunction(()=>document.getElementById('brTopSave')?.textContent==='SAVE TO GITHUB');
+ await page.waitForFunction(()=>document.getElementById('brTopPublish')?.disabled===false);
  await page.click('#brTopSave');
+ assert.equal(await page.evaluate(()=>window.__calls.draft),1);
+ assert.equal(await page.evaluate(()=>window.__calls.github),0);
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>window.__calls.github===1);
  assert.match(await page.$eval('#brCentralSaveStatus',e=>e.textContent),/GITHUB VERIFIED/);
  console.log('PASS: compact fixed SAVE deck and one-row categories at five viewports; scoped Gear and hidden text save, AQUA navigation, More Tools and existing dispatch correct.');

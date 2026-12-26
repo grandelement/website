@@ -35,7 +35,7 @@ const back=read('backroom/index.html'),publisher=read('backroom/publisher-worker
 const save=read('backroom/save-center.js'),css=read('backroom/save-center.css');
 const critical={
  navButton:back.includes('id="brTopSave"'),
- navigationHandler:save.includes("button.addEventListener('click',selectedSave)"),
+ navigationHandler:save.includes("button.addEventListener('click',()=>selectedSave(false))")&&save.includes('selectedSave(true)')&&back.includes('id="brTopPublish"')&&back.includes('id="brTopUndo"'),
  scopedGithubPublisher:publisher.includes("'/manage/public-settings'")&&
   publisher.includes('GE_PUBLIC_SAVE_PATHS'),
  publicGitHubReadback:back.includes("api('/manage/public-settings'")&&

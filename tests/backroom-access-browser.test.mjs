@@ -265,6 +265,7 @@ try{
  console.log('PASS: five categories, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
  if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
+ await page.waitForFunction(()=>document.getElementById('brGeoRefresh')?.disabled===false&&document.getElementById('brFanPlaylistsStatus')?.textContent.includes('SAVED FAN PLAYLISTS'),{timeout:15000});
  const readsBefore={...sourceReads};
  // Center the real control below the sticky Back Room header, rather
  // than clicking a rectangle that may already appear in the viewport behind it.
