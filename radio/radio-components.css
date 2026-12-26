@@ -2174,3 +2174,7 @@ body:not(.ge-music-v5-open) #geMusicV5Host{pointer-events:none}
  :is(#geSunTouchHelp,#geShareDialog,#geRadioNetworkDialog)[open]::backdrop{animation:geDialogEnter var(--ge-dialog-fade) var(--ge-dialog-ease) both}
 }
 @media(prefers-reduced-motion:reduce){:root{--ge-dialog-fade:0ms}}
+
+/* Published presets are an optional compact Radio EQ selector. */
+#sunNamedPresetRow:not([hidden]){display:grid;gap:3px;flex:0 0 auto;min-width:0;font-size:12px;order:0}
+#sunNamedPreset{width:100%;min-width:0;min-height:34px;background:#14202d;color:#fff;border:1px solid #344b60;border-radius:5px;font:inherit}

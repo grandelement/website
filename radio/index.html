@@ -171,7 +171,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261223-ship-controls">
-<link rel="stylesheet" href="./radio-components.css?v=20261224-rotation-eq" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261226-shared-eq" data-ge-css="components">
 
 
 
@@ -979,6 +979,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="glow" aria-label="Enable Glow effect"><button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Edit Glow controls">Glow</button></div>
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="waterfall" aria-label="Enable Waterfall effect"><button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Edit Waterfall controls">Waterfall</button></div>
     </div>
+    <label id="sunNamedPresetRow" hidden>Published EQ look <select id="sunNamedPreset" aria-label="Published EQ look"><option value="">Original effects</option></select></label>
     <div id="sunLabOwnerActions" role="group" aria-label="Authorized EQ publishing controls" hidden><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button></div>
     <div id="sunLabEditActions" role="group" aria-label="EQ editing actions">
       <button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button>
@@ -1014,6 +1015,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
 <script src="./ge-gate-audio.js?v=20261225-render-isolation"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
+<script src="../config/eq-presets.js?v=20261226-shared-eq"></script>
 <script>
 'use strict';
 
@@ -2919,9 +2921,9 @@ async function fetchStaticRadioMaster(signal){
   throw Error('Radio master selections are missing or invalid');
  const measured=new Map((durations?.tracks||[]).filter(t=>t?.kind==='song'&&Number(t.duration_ms)>1000).map(t=>[t.path,t]));
  const approvedTracks=paths.map(path=>{
-  const entry=measured.get(path);
-  if(!entry)throw Error('Radio requires measured audio for '+String(path).split('/').pop());
   const cue=window.GEMusicRouting.radioCue(path,masterPath=>Number(measured.get(masterPath)?.duration_ms));
+  const entry=measured.get(cue?.master_path||path);
+  if(!entry)throw Error('Radio requires measured audio for '+String(path).split('/').pop());
   if(cue){
    // A Radio cue retains its stable selection identity, but the only audio
    // source is the master. Native fragment bounds and transport end checking
@@ -7252,6 +7254,7 @@ async function registerServiceWorker(){
     try{
       localStorage.setItem(SUN_PUBLIC_PREF_KEY,JSON.stringify(sunPublicPrefs));
       localStorage.setItem(SUN_REACH_KEY,JSON.stringify(sunEffectReach));
+      localStorage.setItem(SUN_NAMED_KEY,sunNamedActive);
       persistSunBlend();
       personalSunStatus('SAVED ON THIS DEVICE');
     }catch(_){personalSunStatus('NOT SAVED · Storage unavailable');}
@@ -7305,21 +7308,60 @@ async function registerServiceWorker(){
     }
     return {...base,waveType:SUN_MODE_WAVE[mode]};
   }
+  let sunNamedPresets=[],sunNamedActive='';
+  const SUN_NAMED_KEY='GE_SUN_NAMED_PRESET_V1';
+  function syncNamedSunPresets(raw){
+    const select=$('sunNamedPreset'),row=$('sunNamedPresetRow');if(!select||!row)return;
+    sunNamedPresets=window.GEVideoEQPresets?.cleanPublished(raw?.namedPresets)||[];
+    select.replaceChildren(new Option('Original effects',''),...sunNamedPresets.map(p=>new Option(p.name,p.name)));
+    row.hidden=!sunNamedPresets.length||GE_VIDEO_RENDER_LOCAL||geRadioSunLabPrivateAllowed();
+    select.value=sunNamedActive;
+    select.onchange=()=>{applyNamedSunPreset(select.value);};
+  }
+  function applyNamedSunPreset(name){
+    if(GE_VIDEO_RENDER_LOCAL||geRadioSunLabPrivateAllowed())return;
+    const item=sunNamedPresets.find(p=>p.name===name);
+    const base=publishedSunEQ?.profiles||{};
+    const mode=item?.snapshot.effect;
+    sunNamedActive=item?.name||'';
+    sunModeProfiles=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(key=>[key,normalizedSunProfile(key,{...base[key],...item?.snapshot.overrides?.[key]})]));
+    if(item){
+      const edit=mode==='rainbow-aurora'?'rainbow':mode;
+      sunEnabledModes=new Set(mode==='aurora'?['aurora']:mode==='rainbow-aurora'?['spectrum','aurora']:['spectrum']);
+      sunSpectrumBlend=mode==='spectrum'?0:100;
+      for(const m of ['spectrum','rainbow','aurora'])sunEffectReach[m]=item.snapshot.reach;
+      sunLabEditMode=edit;spectrumSize=item.snapshot.reach;
+    }else{
+      sunLabEditMode=validSunMode(sunModePreference())?sunModePreference():'spectrum';
+      for(const m of ['spectrum','rainbow','aurora'])sunEffectReach[m]=originalSunReach(m);
+    }
+    sunLab={...sunModeProfiles[sunLabEditMode]};sunEQLastPaint=0;sunEQCascadeHistory=[];
+    applySunLabUI();setSunModeVisibility(sunLabEditMode);ensureSunEQ(sunLab.waveType);syncSunEnabledAudio();
+    if(!audio.paused)void ensureLiveEQ();
+    const select=$('sunNamedPreset');if(select)select.value=sunNamedActive;
+    personalSunStatus('UNSAVED · SAVE to keep');
+  }
   function setPublishedSunEQ(raw){
     publishedSunEQ=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:null;
     const selected=validSunMode(sunModePreference())?sunModePreference():
       validSunMode(raw?.defaultMode)?raw.defaultMode:'spectrum';
     sunModeProfiles=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,raw?.profiles?.[mode])]));
-    sunLabEditMode=selected;sunLab={...sunModeProfiles[selected]};sunEQDraft=false;clearSunUndo();
+    sunNamedActive='';sunLabEditMode=selected;sunLab={...sunModeProfiles[selected]};sunEQDraft=false;clearSunUndo();
     applySunLabUI();setSunModeVisibility(selected);ensureSunEQ(sunLab.waveType);
     sunEQLastPaint=0;sunEQCascadeHistory=[];
+    syncNamedSunPresets(raw);
+    if(!GE_VIDEO_RENDER_LOCAL&&!geRadioSunLabPrivateAllowed()){
+      let saved='';try{saved=localStorage.getItem(SUN_NAMED_KEY)||'';}catch(_){}
+      if(sunNamedPresets.some(p=>p.name===saved))applyNamedSunPreset(saved);
+    }
   }
   function saveSunLab(){/* Advanced presets are memory-only until owner publishes. */}
   function saveSunModeProfiles(){/* Never save advanced values to listener storage. */}
   function saveCurrentSunMode(){if(sunLabEditMode&&geRadioSunLabPrivateAllowed())sunModeProfiles[sunLabEditMode]={...sunLab};}
   function updateSunEditorAccess(){
     const editor=geRadioSunLabPrivateAllowed();
-    if(sunEQWasEditor&&!editor)setPublishedSunEQ(publishedSunEQ);
+    if((sunEQWasEditor&&!editor)||(editor&&sunNamedActive))setPublishedSunEQ(publishedSunEQ);
+    syncNamedSunPresets(publishedSunEQ);
     if(sunEQWasEditor!==editor)clearSunUndo();
     sunEQWasEditor=editor;
     sunLabPanel?.classList.toggle('ge-sunlab-public',!editor);
@@ -7449,7 +7491,7 @@ async function registerServiceWorker(){
     button.disabled=true;
     try{
       saveCurrentSunMode();stashSunOwnerDraft();
-      const next={version:1,defaultMode:sunLabEditMode||'spectrum',profiles:Object.fromEntries(
+      const next={...publishedSunEQ,version:1,defaultMode:sunLabEditMode||'spectrum',profiles:Object.fromEntries(
         Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,sunModeProfiles[mode])]))};
       const latest=await sunPublisher(),current=latest.settings?.visual;
       if(!current||typeof current!=='object')throw Error('Published visual settings are missing.');

@@ -12,7 +12,7 @@ global.window=global;global.VideoFrame=class{constructor(canvas,timing){this.tim
 global.VideoEncoder=class{
   static async isConfigSupported(c){return {supported:c.codec==='vp8'};}
   constructor(handlers){this.handlers=handlers;this.state='configured';this.encodeQueueSize=0;}
-  configure(c){assert.equal(c.framerate,60);}
+  configure(c){assert([30,60].includes(c.framerate));}
   encode(frame){frames.push(frame.timing);this.handlers.output({timestamp:frame.timing.timestamp,byteLength:3,copyTo(buf){buf.set([1,2,3]);}});}
   async flush(){}
   close(){this.state='closed';}
@@ -28,6 +28,12 @@ require('../backroom/video-fixed-encoder.js');
  assert.equal(Buffer.from(bytes.subarray(0,4)).toString(),'DKIF');assert.equal(view.getUint32(24,true),121);
  for(let i=0;i<121;i++)assert.equal(view.getBigUint64(32+i*15+4,true),BigInt(i));
  console.log('PASS: all 121 frames encoded with exact contiguous 60 fps timestamps and IVF headers');
+ frames=[];
+ const thirty=await GEVideoFixedEncoder.open({width:1280,height:720,fps:30,format:'webm'});
+ for(let i=0;i<61;i++)await thirty.add({},new AbortController().signal);
+ const low=await thirty.finish();thirty.close();assert.equal(low.frames,61);assert.equal(frames.at(-1).timestamp,2000000);
+ for(let i=1;i<frames.length;i++)assert.equal(frames[i-1].timestamp+frames[i-1].duration,frames[i].timestamp);
+ console.log('PASS: 30 fps timing also exact with no duplicated or dropped frames');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
 // Integration contract of the actual renderer with a deliberately slow fake

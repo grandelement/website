@@ -2,7 +2,7 @@
    intermediate container consumed by the existing local FFmpeg engine. */
 (()=>{
  'use strict';
- const MAX_BYTES=350*1024*1024;
+ const MAX_BYTES=350*1024*1024,STALL_MS=120000;
  function header(width,height,fps,count,fourcc){
    const b=new Uint8Array(32),d=new DataView(b.buffer);
    b.set([68,75,73,70],0);d.setUint16(6,32,true);b.set(Array.from(fourcc,c=>c.charCodeAt(0)),8);
@@ -35,13 +35,18 @@
    return {
      async add(canvas,signal){
        check(signal);
-       while(encoder.encodeQueueSize>=4){await new Promise(r=>setTimeout(r,5));check(signal);}
+       const queuedAt=Date.now();while(encoder.encodeQueueSize>=4){await new Promise(r=>setTimeout(r,5));check(signal);if(Date.now()-queuedAt>STALL_MS)throw Error('Video encoder stalled. Try 1080p / 30 FPS or another browser.');}
        const i=submitted++,timestamp=Math.round(i*1000000/fps),duration=Math.round((i+1)*1000000/fps)-timestamp;
        const frame=new VideoFrame(canvas,{timestamp,duration});
        try{encoder.encode(frame,{keyFrame:i%(fps*2)===0});}finally{frame.close();}
      },
      async finish(signal){
-       await encoder.flush();check(signal);
+       let timer,abort;
+       try{await Promise.race([encoder.flush(),new Promise((_,reject)=>{
+         timer=setTimeout(()=>reject(Error('Video encoder did not finish within two minutes. Try 1080p / 30 FPS.')),STALL_MS);
+         abort=()=>reject(new DOMException('Video creation cancelled.','AbortError'));signal?.addEventListener('abort',abort,{once:true});
+       })]);}finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
+       check(signal);
        if(!received||received!==submitted)throw Error('Encoder did not return all rendered frames.');
        return {blob:new Blob(fourcc==='H264'?parts:[header(width,height,fps,received,fourcc),...parts]),extension:fourcc==='H264'?'h264':'ivf',frames:received,fps};
      },

@@ -13,10 +13,10 @@
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
    const video=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video';
-   const label=video?'PUBLISH VIDEO':privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
+   const label=video?'SAVE':privateTab?'SAVE TO VAULT':'SAVE TO GITHUB';
    button.textContent=label;
    button.setAttribute('aria-label',label+' for the selected Back Room section');
-   button.title=video?'Publish the selected approved video to the public GE catalog':privateTab?'Save this selected private record to the GE Vault':
+   button.title=video?'Save Video Studio settings and checked public EQ presets':privateTab?'Save this selected private record to the GE Vault':
      'Publish this section’s changes to GitHub';
  };
  const root=$('backroomMain');
@@ -82,12 +82,11 @@
    const current=tab();
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video'){
      if(busy)return;
-     if(!window.GE_VIDEO_CREATOR?.publish){show('Video publisher unavailable. Nothing saved.','error');return;}
-     busy=true;button.disabled=true;show('CHECKING VIDEO PUBLICATION…');
-     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.publish()).then(result=>{
-       if(result?.cancelled)show('VIDEO PUBLICATION CANCELLED · No settings changed.');
-       else if(result?.ok&&result.commit)show('GITHUB VERIFIED · VIDEO · '+result.commit.slice(0,12)+'. Website deployment not yet verified.','success');
-       else show('VIDEO PUBLICATION NOT VERIFIED.','error');
+     if(!window.GE_VIDEO_CREATOR?.save){show('Video settings saver unavailable. Nothing saved.','error');return;}
+     busy=true;button.disabled=true;show('SAVING VIDEO STUDIO SETTINGS…');
+     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.save()).then(result=>{
+       if(result?.ok)show(result.commit?'STUDIO SAVED · RADIO EQ GITHUB VERIFIED · '+result.commit.slice(0,12)+'. Deployment not yet verified.':'VIDEO STUDIO SAVED ON THIS DEVICE','success');
+       else show('VIDEO SETTINGS SAVE NOT VERIFIED.','error');
      }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error'))
        .finally(()=>{busy=false;button.disabled=false});
      return;

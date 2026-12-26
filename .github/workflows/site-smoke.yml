@@ -20,6 +20,13 @@ on:
       - 'ge-accessibility.js'
       - 'sw.js'
       - 'tests/smoke.cjs'
+      - 'tests/ge-video-*.cjs'
+      - 'tests/ge-video-catalog.test.mjs'
+      - 'backroom/video-*.js'
+      - 'backroom/save-center.js'
+      - 'backroom/publisher-worker.js'
+      - 'config/eq-presets.js'
+      - 'video/catalog-shared.js'
       - '.github/workflows/site-smoke.yml'
   pull_request:
     paths:
@@ -39,6 +46,13 @@ on:
       - 'ge-accessibility.js'
       - 'sw.js'
       - 'tests/smoke.cjs'
+      - 'tests/ge-video-*.cjs'
+      - 'tests/ge-video-catalog.test.mjs'
+      - 'backroom/video-*.js'
+      - 'backroom/save-center.js'
+      - 'backroom/publisher-worker.js'
+      - 'config/eq-presets.js'
+      - 'video/catalog-shared.js'
       - '.github/workflows/site-smoke.yml'
 
 permissions:
@@ -56,6 +70,9 @@ jobs:
             index.html
             backroom/index.html
             radio/ge-dj.html
+            radio-backend/dj.html
+            dj/index.html
+            radio/dj/index.html
             radio/index.html
             radio/sw.js
             operations/service-register.json
@@ -71,9 +88,24 @@ jobs:
             sw.js
             config/site-live.json
             radio/manifest.json
+            radio/track-durations.json
+            config/music-routing.js
             tests/smoke.cjs
+            tests/ge-video-presets.test.cjs
+            tests/ge-video-fixed.test.cjs
+            tests/ge-video-catalog.test.mjs
+            backroom/video-eq-worker.js
+            backroom/video-fixed-encoder.js
+            backroom/video-renderer.js
+            backroom/publisher-worker.js
+            config/eq-presets.js
+            video/catalog-shared.js
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check JavaScript, publishing safeguards and Radio Master
-        run: node tests/smoke.cjs
+        run: |
+          node tests/smoke.cjs
+          node tests/ge-video-presets.test.cjs
+          node tests/ge-video-fixed.test.cjs
+          node tests/ge-video-catalog.test.mjs

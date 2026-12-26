@@ -57,7 +57,7 @@ with sync_playwright() as p:
     if '/session' in u:body={'ok':True}
     elif '/manage/public-settings' in u:
      if req.request.method=='POST':
-      new=req.request.post_data_json['changes']['videos'];settings['videos']=new;body={'ok':True,'commit':'test-only'}
+      settings.update(req.request.post_data_json['changes']);body={'ok':True,'commit':'test-only'}
      else:body={'ok':True,'settings':settings}
     elif '/manage/public-config' in u:body={'ok':True,'config':cfg}
     elif '/health' in u:body={'ok':True,'configured':True,'catalog_routing_api':2}
@@ -79,14 +79,44 @@ with sync_playwright() as p:
    page.locator('#brVideoSelect').click()
    assert int(page.locator('#brVideoCount').inner_text().split()[0])>0
    assert page.locator('#brVideoCreate').inner_text()=='CREATE VIDEO'
+   page.locator('#brVideoTabArtwork').click()
+   page.locator('#brVideoIconSize').fill('175')
+   page.locator('#brVideoFps').select_option('30')
+   assert page.locator('#brTopSave').inner_text().strip()=='SAVE'
+   page.locator('#brTopSave').click()
+   page.wait_for_function("document.getElementById('brCentralSaveStatus').textContent.includes('VIDEO STUDIO SAVED')")
+   page.locator('#brVideoTabMixer').click()
+   page.locator('#brVideoPresetName').fill('QA Rainbow')
+   page.locator('#brVideoSavePreset').click()
+   page.locator('#brVideoPresetList input').check()
+   page.locator('#brTopSave').click()
+   page.wait_for_function("document.getElementById('brCentralSaveStatus').textContent.includes('RADIO EQ GITHUB VERIFIED')")
+   assert settings['visual']['sunEQ']['namedPresets'][0]['name']=='QA Rainbow'
+   page.reload(wait_until='domcontentloaded')
+   page.locator('#backroomMain').wait_for(state='visible',timeout=15000)
+   page.locator('#brTabRadio').click(timeout=8000)
+   page.locator('#brMusicSectionVideo').click(timeout=8000)
+   page.wait_for_function("document.getElementById('brVideoControls').disabled===false",timeout=16000)
+   page.locator('#brVideoTabArtwork').click()
+   assert page.locator('#brVideoIconSize').input_value()=='175'
+   assert page.locator('#brVideoFps').input_value()=='30'
+   page.locator('#brVideoTabMixer').click()
+   assert 'QA Rainbow' in page.locator('#brVideoPresetList').inner_text()
+   page.locator('#brVideoTabVideo').click()
+   page.locator('#brVideoSearch').fill('Energy')
+   page.locator('#brVideoSelect').click()
+   page.locator('#brVideoTabUniverse').click()
+   page.locator('#brVideoUniverse').uncheck()
+   page.locator('#brVideoTabExport').click()
    page.locator('#brVideoExport').locator('xpath=ancestor::details/summary').click()
    with page.expect_download(timeout=15000) as d:
     page.locator('#brVideoExport').click()
    job=json.load(open(d.value.path()));assert job['schema']=='ge-video-job-v1' and job['tracks']
-   assert page.locator('#brTopSave').inner_text().strip()=='PUBLISH VIDEO'
+   assert page.locator('#brTopSave').inner_text().strip()=='SAVE'
+   page.locator('#brVideoTabPublish').click()
    page.on('dialog',lambda d:d.accept())
    page.locator('#brVideoYouTube').fill('AbCdEfGhI_1')
-   page.locator('#brTopSave').click();page.wait_for_function("document.getElementById('brVideoStatus').textContent.includes('saved and verified')")
+   page.locator('#brVideoSavePublication').click();page.wait_for_function("document.getElementById('brVideoStatus').textContent.includes('saved and verified')")
    assert list(settings['videos']['records'].values())[0]=={'youtube_id':'AbCdEfGhI_1'}
    state=page.evaluate('''() => ({width:innerWidth,scroll:document.documentElement.scrollWidth,buttons:[...document.querySelectorAll('#brMusicSections button')].map(b=>({text:b.textContent,width:b.clientWidth,scrollWidth:b.scrollWidth}))})''')
    print('LAYOUT',state,flush=True);assert state['scroll']<=width+2

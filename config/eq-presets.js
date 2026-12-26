@@ -1,4 +1,4 @@
-/* Video-only EQ preset data and deterministic automation. No public Radio state. */
+/* Shared GE EQ preset schema; owner device drafts and deliberately published looks. */
 (function(g){
  'use strict';
  const KEY='GE_VIDEO_EQ_PRESETS_V1',MODES=['rainbow','spectrum','aurora'],EFFECTS=[...MODES,'rainbow-aurora'];
@@ -21,12 +21,27 @@
    const presets=[],names=new Set();
    for(const item of raw.presets.slice(0,100)){
      const name=String(item?.name||'').trim();if(!name||name.length>80||names.has(name))continue;
-     presets.push({name,snapshot:clean(item.snapshot)});names.add(name);
+     presets.push({name,snapshot:clean(item.snapshot),public:item.public===true});names.add(name);
    }
-   return {version:1,presets,defaultSnapshot:raw.defaultSnapshot?clean(raw.defaultSnapshot):null};
+   const studio={};
+   for(const [k,v] of Object.entries(raw.studio||{}).slice(0,64))if(/^[A-Z][A-Za-z0-9]{0,50}$/.test(k)&&(typeof v==='boolean'||typeof v==='string'&&v.length<=512))studio[k]=v;
+   return {version:1,presets,defaultSnapshot:raw.defaultSnapshot?clean(raw.defaultSnapshot):null,studio,publicBase:Array.isArray(raw.publicBase)?cleanPublic(raw.publicBase):null};
  }
- function read(){const raw=localStorage.getItem(KEY);return raw?cleanStore(JSON.parse(raw)):{version:1,presets:[],defaultSnapshot:null};}
- function write(state){const valid=cleanStore(state);localStorage.setItem(KEY,JSON.stringify(valid));return valid;}
+ function cleanPublic(raw){
+   if(!Array.isArray(raw)||raw.length>100)throw Error('Invalid public EQ presets.');
+   const seen=new Set();
+   return raw.map(item=>{
+     const name=String(item?.name||'').trim();
+     if(!name||name.length>80||seen.has(name))throw Error('Invalid or duplicate public EQ preset name.');
+     seen.add(name);
+     const snapshot=clean(item.snapshot);
+     if(snapshot.blend!=='radio')throw Error('Public EQ requires Radio original blend.');
+     return {name,snapshot};
+   });
+ }
+ function cleanPublished(value){try{return cleanPublic(value??[]);}catch(_){return [];}}
+ function read(){const raw=localStorage.getItem(KEY);return raw?cleanStore(JSON.parse(raw)):cleanStore({version:1,presets:[],defaultSnapshot:null});}
+ function write(state){const valid=cleanStore(state);localStorage.setItem(KEY,JSON.stringify(valid));if(localStorage.getItem(KEY)!==JSON.stringify(valid))throw Error("Browser storage did not retain settings.");return valid;}
  function interpolate(start,target,progress,schema){
    const p=Math.max(0,Math.min(1,progress)),t=p*p*(3-2*p),overrides={};
    for(const mode of MODES){
@@ -51,5 +66,5 @@
    if(!repeat)return Math.min(1,n);
    const p=n%2;return p<=1?p:2-p;
  }
- g.GEVideoEQPresets={builtIn,clone,clean,cleanStore,read,write,interpolate,progress};
+ g.GEVideoEQPresets={builtIn,clone,clean,cleanStore,cleanPublic,cleanPublished,read,write,interpolate,progress};
 })(window);

@@ -43,7 +43,13 @@ assert.equal(published.mode,'live','Public configuration must remain live');
 assert(Array.isArray(manifest.files)&&manifest.files.length>0,'Music manifest must be present');
 assert(Array.isArray(approved)&&approved.length>0,'Published Radio Master cannot be empty');
 assert.equal(new Set(approved).size,approved.length,'Radio Master duplicates found');
-for(const path of approved)assert(manifest.files.includes(path),'Radio Master song missing: '+path);
+const routingSandbox={window:{}};vm.runInNewContext(read('config/music-routing.js'),routingSandbox);
+const routing=routingSandbox.window.GEMusicRouting;routing.setCueManifest(manifest);
+const measured=new Map(JSON.parse(read('radio/track-durations.json')).tracks.map(t=>[t.path,t.duration_ms]));
+for(const path of approved){
+ const cue=routing.radioCue(path,p=>measured.get(p));
+ assert(manifest.files.includes(path)||cue&&manifest.files.includes(cue.master_path)&&cue.duration_ms>0,'Radio Master song missing: '+path);
+}
 assert(!backroom.includes('id="gateLocal"'),'PUBLIC BACK ROOM BYPASS MUST NOT EXIST');
 assert(!backroom.includes('openLocalEditor'),'Local editor bypass must be removed');
 assert(backroom.includes('id="gatePassword"'),'Owner password gate missing');

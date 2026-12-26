@@ -10,23 +10,26 @@
  let labSchema=null,labDrafts={},labRevision=0,liveSession=null,automatedSnapshot=null;
  const EQ=window.GEVideoEQPresets;
  if(!EQ){$('Status').textContent='EQ preset module unavailable. Reload Back Room.';return;}
- let presetState={version:1,presets:[],defaultSnapshot:null},presetReadError='';
+ let presetState=EQ.cleanStore({version:1,presets:[],defaultSnapshot:null}),presetReadError='';
+ const undoStack=[];let savingStudio=false,restoringUndo=false;
  try{presetState=EQ.read();}catch(e){presetReadError='Saved EQ presets could not be read: '+e.message;}
  const labMode=()=>$('Effect').value==='rainbow-aurora'?$('LabLayer').value:$('Effect').value;
  const liveEdits=()=>({revision:labRevision,effect:$('Effect').value,reach:num('Reach',1,100),overrides:labDrafts,blend:$('Blend').value});
  function presetMessage(message){$('PresetStatus').textContent=message;}
  function getPreset(key){
    if(key==='builtin')return EQ.builtIn();
+   if(key==='builtin:spectrum'||key==='builtin:aurora')return {effect:key.split(':')[1],reach:100,blend:'radio',overrides:{}};
    const match=/^custom:(\d+)$/.exec(key||'');return match?presetState.presets[Number(match[1])]?.snapshot:null;
  }
  function populatePresets(selected, target){
    const old=selected??$('PresetSelect').value,other=target??$('MorphTarget').value;
    for(const id of ['PresetSelect','MorphTarget']){
-     const el=$(id);el.replaceChildren(new Option('GE Rainbow · original look','builtin'));
+     const el=$(id);el.replaceChildren(new Option('Spectrum · Rainbow','builtin'),new Option('Spectrum · Water','builtin:spectrum'),new Option('Aurora','builtin:aurora'));
      presetState.presets.forEach((item,i)=>el.add(new Option(item.name,'custom:'+i)));
      const wanted=id==='PresetSelect'?old:other;
      if([...el.options].some(o=>o.value===wanted))el.value=wanted;
    }
+   renderPresetList();
  }
  function snapshot(){
    if(automatedSnapshot)return EQ.clean(automatedSnapshot);
@@ -43,6 +46,109 @@
    try{presetState=EQ.write(next);populatePresets();presetMessage(message);return true;}
    catch(e){presetMessage('Could not save EQ presets: '+e.message+'. Export a backup if storage is unavailable.');return false;}
  }
+ function recordUndo(){
+   if(restoringUndo)return;
+   try{
+     const point={eq:snapshot(),store:EQ.clone(presetState),morph:$('Morph').checked,target:$('MorphTarget').value};
+     if(JSON.stringify(point)===JSON.stringify(undoStack.at(-1)))return;
+     undoStack.push(point);if(undoStack.length>50)undoStack.shift();$('Undo').disabled=false;
+   }catch(_){}
+ }
+ function renderPresetList(){
+   const host=$('PresetList');host.replaceChildren();
+   for(const [key,name] of [['builtin','Spectrum · Rainbow'],['builtin:spectrum','Spectrum · Water'],['builtin:aurora','Aurora']]){
+     const row=document.createElement('div');row.className='brEQPresetRow';
+     const title=document.createElement('span');title.textContent=name+' · Built-in';
+     const b=document.createElement('button');b.type='button';b.textContent='LOAD';b.onclick=presetAction(()=>{recordUndo();$('PresetSelect').value=key;applySnapshot(getPreset(key));presetMessage('Loaded '+name);});row.append(title,b);host.append(row);
+   }
+   if(!presetState.presets.length){const note=document.createElement('p');note.textContent='Name the current EQ and SAVE PRESET to add a custom look.';host.append(note);}
+
+   presetState.presets.forEach((item,i)=>{
+     const row=document.createElement('div');row.className='brEQPresetRow';
+     const name=document.createElement('span');name.textContent=item.name+' · '+({spectrum:'Spectrum / Water',rainbow:'Spectrum / Rainbow',aurora:'Aurora','rainbow-aurora':'Spectrum + Aurora'})[item.snapshot.effect];
+     const control=(text,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=presetAction(handler);row.append(b);return b;};
+     row.append(name);control('LOAD',()=>{recordUndo();$('PresetSelect').value='custom:'+i;applySnapshot(item.snapshot);presetMessage('Loaded '+item.name);});
+     const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=item.public;box.disabled=item.snapshot.blend!=='radio';box.setAttribute('aria-label','Public Radio: '+item.name);label.append(box,document.createTextNode('Public Radio'));row.append(label);
+     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press SAVE at the top to publish.'))box.checked=item.public;};
+     control('DELETE',()=>{$('PresetSelect').value='custom:'+i;$('DeletePreset').click();});
+     host.append(row);
+   });
+ }
+ const studioFields=['Background','BackgroundLibrary','Fit','Size','Fps','Icon','IconLibrary','RoundLogo','IconSize','Intro','IntroFade','Title','TitleTime','OutroMode','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','Universe','UniverseDuration','UniverseSpeed','UniverseHoldLinks','Format','Folder','Morph','MorphTime','MorphRepeat','HueDrift','HueTime','LabLayer'];
+ function studioValues(){
+   const result={};
+   for(const id of studioFields){const el=$(id);if(el.type==='checkbox')result[id]=el.checked;else if(el.type==='number'||el.type==='range'){num(id,Number(el.min),Number(el.max));result[id]=el.value;}else result[id]=el.value;}
+   // File inputs cannot be restored securely across refresh. Keep their selected
+   // mode explicit, so the user knows to reselect the file.
+   result.MorphTargetName=presetState.presets[Number($('MorphTarget').value.match(/^custom:(\d+)$/)?.[1])]?.name||'';result.MorphTargetBuiltin=$('MorphTarget').value.startsWith('builtin')?$('MorphTarget').value:'builtin';
+   return result;
+ }
+ function restoreStudio(){
+   const studio=presetState.studio||{};
+   for(const id of studioFields){
+     const el=$(id),v=studio[id];
+     if(el.type==='checkbox'){if(typeof v==='boolean')el.checked=v;}
+     else if(el.type==='number'||el.type==='range'){if(typeof v==='string'&&v.trim()&&Number.isFinite(Number(v))&&Number(v)>=Number(el.min)&&Number(v)<=Number(el.max))el.value=v;}
+     else if(typeof v==='string'&&[...el.options].some(o=>o.value===v))el.value=v;
+   }
+   const target=presetState.presets.findIndex(p=>p.name===studio.MorphTargetName);
+   $('MorphTarget').value=target>=0?'custom:'+target:([...$('MorphTarget').options].some(o=>o.value===studio.MorphTargetBuiltin)?studio.MorphTargetBuiltin:'builtin');
+   $('IconSizeValue').value=$('IconSize').value+'%';
+   $('MorphOptions').hidden=!$('Morph').checked;$('HueOptions').hidden=!$('HueDrift').checked;
+   $('UniverseOptions').hidden=!$('Universe').checked;
+   $('OutroMode').dispatchEvent(new Event('change'));artworkFields();checkMorphCompatibility();updateLab();
+ }
+ const publicList=()=>EQ.cleanPublic(presetState.presets.filter(p=>p.public).map(({name,snapshot})=>({name,snapshot})));
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ function syncPublishedEQ(){
+   const remote=EQ.cleanPublished(settings?.visual?.sunEQ?.namedPresets),base=presetState.publicBase;
+   // Do not overwrite a locally staged publication or a concurrent owner edit.
+   if(base!==null&&!equal(publicList(),base)){if(!equal(base,remote))presetMessage('Public EQ changed elsewhere. Export your presets and review the new published list before saving.');return;}
+   const next=EQ.clone(presetState);
+   for(const p of next.presets)p.public=false;
+   for(const remoteItem of remote){
+     const index=next.presets.findIndex(p=>p.name===remoteItem.name);
+     if(index<0)next.presets.push({...remoteItem,public:true});
+     else if(equal(next.presets[index].snapshot,remoteItem.snapshot))next.presets[index].public=true;
+     else{
+       const old=next.presets[index];let n=1;do{old.name=remoteItem.name.slice(0,60)+' (local '+n+++')';}while(next.presets.some((p,j)=>j!==index&&p.name===old.name));
+       next.presets.push({...remoteItem,public:true});
+     }
+   }
+   next.publicBase=remote;
+   if(!equal(next,presetState))writePresets(next,'Published Radio EQ list synchronized.');
+ }
+ async function saveStudio(){
+   if(busy||requested||savingStudio)throw Error('Video Studio is busy. Wait until it finishes.');
+   savingStudio=true;
+   try{
+     const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();next.studio=studioValues();
+     if(!writePresets(next,'Video Studio settings saved on this device.'))throw Error('Browser storage failed; settings not saved.');
+     const desired=publicList(),base=presetState.publicBase;
+     if(equal(desired,base??[]))return {ok:true};
+     if(!settings)throw Error('Studio saved locally; owner connection required to publish public EQ.');
+     const latest=await call(),visual=latest.settings?.visual;
+     if(!visual?.sunEQ)throw Error('Studio saved locally, but public Radio EQ settings unavailable.');
+     if(!equal(EQ.cleanPublished(visual.sunEQ.namedPresets),base??[]))throw Error('Studio saved locally. Public EQ changed elsewhere; no public overwrite.');
+     const updated={...visual,sunEQ:{...visual.sunEQ,namedPresets:desired}};
+     const saved=await call({method:'POST',body:JSON.stringify({changes:{visual:updated},expected:{visual}})});
+     if(!saved.commit)throw Error('Studio saved locally; public commit not confirmed.');
+     const proof=await call();if(!equal(EQ.cleanPublished(proof.settings?.visual?.sunEQ?.namedPresets),desired))throw Error('Public EQ readback did not match. Check before retrying.');
+     settings=proof.settings;
+     const stored=EQ.clone(presetState);stored.publicBase=desired;
+     if(!writePresets(stored,'Studio saved · public Radio EQ verified on GitHub.'))throw Error('Radio EQ committed; device confirmation failed.');
+     return {ok:true,commit:saved.commit};
+   }finally{savingStudio=false;}
+ }
+ $('Undo').onclick=()=>{
+   const before=undoStack.pop();if(!before)return;
+   restoringUndo=true;
+   try{before.store.publicBase=presetState.publicBase;if(!writePresets(before.store,'Last EQ change undone.'))return;applySnapshot(before.eq);$('MorphTarget').value=before.target;$('Morph').checked=before.morph;$('MorphOptions').hidden=!before.morph;checkMorphCompatibility();}
+   finally{restoringUndo=false;$('Undo').disabled=!undoStack.length;}
+ };
+ // Capture an entire slider gesture, not every animation/input event.
+ $('Lab').addEventListener('pointerdown',e=>{if(e.target.matches('input[type=range],#brVideoReach,#brVideoEffect,#brVideoBlend'))recordUndo();});
+ $('Lab').addEventListener('keydown',e=>{if(!e.repeat&&e.target.matches('input[type=range],#brVideoReach,#brVideoEffect,#brVideoBlend'))recordUndo();});
  function takeManual(){
    if(automatedSnapshot){labDrafts=EQ.clone(automatedSnapshot.overrides);$('Reach').value=String(Math.round(automatedSnapshot.reach*100)/100);automatedSnapshot=null;}
    if(liveSession&&$('Morph').checked){$('Morph').checked=false;$('MorphOptions').hidden=true;presetMessage('Automatic transition stopped. Manual EQ is now in control.');}
@@ -189,7 +295,8 @@
    const seconds=x=>Math.max(0,x).toFixed(6);
    const start=Math.max(0,first-intro),end=Math.min(songDuration,first+duration-intro),delay=Math.max(0,intro-first);
    const hasSong=end>start;
-   const onProgress=({progress:p})=>{if(Number.isFinite(p))report('Finalizing '+format.toUpperCase()+' · '+Math.max(0,Math.min(99,Math.round(p*100)))+'%');};
+   let stallTimer,stallReject;const resetStall=()=>{clearTimeout(stallTimer);stallTimer=setTimeout(()=>{ffmpeg.terminate();mp4Engine=null;stallReject?.(Error('Video finalization stopped responding for two minutes. Try 1080p / 30 FPS.'));},120000);};
+   const onProgress=({progress:p})=>{resetStall();if(Number.isFinite(p))report('Finalizing '+format.toUpperCase()+' · '+Math.max(0,Math.min(99,Math.round(p*100)))+'%');};
    const cancel=()=>{ffmpeg.terminate();mp4Engine=null;};
    signal.addEventListener('abort',cancel,{once:true});ffmpeg.on('progress',onProgress);
    try{
@@ -204,13 +311,13 @@
      if(format==='mp4'){
        command.push(...(encoded.extension==='h264'?['-c:v','copy']:['-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p']),'-c:a','aac','-b:a','320k','-movflags','+faststart');
      }else command.push('-c:v','copy','-c:a','libopus','-b:a','192k');
-     const code=await ffmpeg.exec([...command,output]);
+     const code=await Promise.race([new Promise((_,reject)=>{stallReject=reject;resetStall();}),ffmpeg.exec([...command,output])]);clearTimeout(stallTimer);
      if(code!==0)throw Error('Final video mux failed (code '+code+').');
      const data=await ffmpeg.readFile(output);
      if(!data.length)throw Error('Final video output was empty.');
      return new Blob([data],{type:'video/'+format});
    }catch(error){if(signal.aborted)throw new DOMException('Video creation cancelled.','AbortError');throw error;}
-   finally{signal.removeEventListener('abort',cancel);ffmpeg.off('progress',onProgress);if(!signal.aborted){await ffmpeg.deleteFile(input).catch(()=>{});await ffmpeg.deleteFile(audio).catch(()=>{});await ffmpeg.deleteFile(output).catch(()=>{});}}
+   finally{clearTimeout(stallTimer);signal.removeEventListener('abort',cancel);ffmpeg.off('progress',onProgress);if(!signal.aborted&&mp4Engine===ffmpeg){await ffmpeg.deleteFile(input).catch(()=>{});await ffmpeg.deleteFile(audio).catch(()=>{});await ffmpeg.deleteFile(output).catch(()=>{});}}
  }
  let analysisController=null;
  async function prepareSelectedAudio(){
@@ -262,7 +369,7 @@
  const assetURL=p=>'/'+p.split('/').map(encodeURIComponent).join('/');
  function populateArtwork(){
    for(const id of ['IconLibrary','BackgroundLibrary']){
-     const el=$(id),previous=el.value,groups=new Map();
+     const el=$(id),previous=el.value||presetState.studio?.[id],groups=new Map();
      el.replaceChildren(new Option('Choose an image…',''));
      for(const path of inventory){
        const folder=path.slice(0,path.lastIndexOf('/'));
@@ -374,7 +481,7 @@
  }
  async function saveCatalog(next){
    const previous=settings.videos??null,save=await call({method:'POST',body:JSON.stringify({changes:{videos:next},expected:{videos:previous}})});
-   const proof=await call();if(JSON.stringify(proof.settings.videos)!==JSON.stringify(next))throw Error('Saved, but readback differs. Reload and verify.');
+   if(!save.commit)throw Error('No GitHub commit confirmed.');const proof=await call();if(JSON.stringify(proof.settings.videos)!==JSON.stringify(next))throw Error('Saved, but readback differs. Reload and verify.');
    settings=proof.settings;fields();renderCatalog(true);status('GitHub saved and verified · '+String(save.commit).slice(0,8)+'. Website deployment still required.');return {ok:true,commit:save.commit};
  }
  function list(){
@@ -395,7 +502,7 @@
  async function open(){
    if(requested||busy)return;requested=true;$('Controls').disabled=true;status('Verifying owner access…');
    try{
-     const data=await call();settings=data.settings;
+     const data=await call();settings=data.settings;syncPublishedEQ();
      const publicationReady=Object.hasOwn(settings,'videos');$('Publication').disabled=!publicationReady;
      const m=await window.GE_BACKROOM_READ_MUSIC_MANIFEST();paths=C.tracks(m);
      selection=new Set([...selection].filter(p=>paths.includes(p)));
@@ -500,14 +607,14 @@
  $('LogoFile').onchange=()=>{$('Icon').value='local';$('Icon').dispatchEvent(new Event('change'));};
  $('BackgroundFile').onchange=()=>{$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
  $('RefreshArtwork').onclick=()=>loadArtwork(true).then(queuePreview);
- for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','IconSize','Fit','Size','Title','TitleTime','Intro','IntroFade','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','UniverseDuration','UniverseSpeed','UniverseHoldLinks'])$(id).addEventListener('change',queuePreview);
+ for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','IconSize','Fit','Size','Fps','Title','TitleTime','Intro','IntroFade','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','UniverseDuration','UniverseSpeed','UniverseHoldLinks'])$(id).addEventListener('change',queuePreview);
  $('AudioFiles').addEventListener('change',()=>{prepareSelectedAudio();queuePreview();});
  $('IconSize').addEventListener('input',()=>{$('IconSizeValue').value=$('IconSize').value+'%';queuePreview();});
   $('Effect').onchange=()=>{takeManual();checkMorphCompatibility();labRevision++;updateLab();queuePreview();};
  $('Reach').addEventListener('input',()=>{const value=$('Reach').value;takeManual();$('Reach').value=value;labRevision++;if(!liveSession)queuePreview();});
  $('Blend').onchange=()=>{takeManual();checkMorphCompatibility();labRevision++;queuePreview();};
  $('LabLayer').onchange=updateLab;
- $('ResetLab').onclick=()=>{takeManual();labDrafts={};$('Blend').value='radio';labRevision++;updateLab();queuePreview();};
+ $('ResetLab').onclick=()=>{recordUndo();takeManual();labDrafts={};$('Blend').value='radio';labRevision++;updateLab();queuePreview();};
  $('InstallMp4').onclick=()=>installMp4().catch(e=>status(e.message||String(e)));
  $('Universe').onchange=()=>{$('UniverseOptions').hidden=!$('Universe').checked;queuePreview();};
  $('PreviewUniverse').onclick=()=>preview('universe');
@@ -520,27 +627,27 @@
  $('PublishTrack').onchange=fields;$('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();
  $('FolderLabel').hidden=typeof window.showDirectoryPicker!=='function';
  $('SavePublication').onclick=()=>publish().catch(e=>status(e.message));
- $('RefreshCatalog').onclick=()=>{if(JSON.stringify(catalogOrder)!==JSON.stringify(C.orderedPaths(settings?.videos))&&!confirm('Discard unsaved catalog order?'))return;open();};
+ $('RefreshCatalog').onclick=async()=>{if(busy||requested)return;if(!equal(catalogOrder,C.orderedPaths(settings?.videos))&&!confirm('Discard unsaved catalog order?'))return;try{const fresh=await call();settings=fresh.settings;renderCatalog(true);fields();}catch(e){status(e.message);}};
  $('SaveOrder').onclick=async()=>{if(busy||requested||!settings)return;busy=true;$('Controls').disabled=true;try{await saveCatalog({records:{...currentRecords()},order:[...catalogOrder]});}catch(e){status(e.message);}finally{busy=false;$('Controls').disabled=false;}};
  $('Unpublish').onclick=()=>publish(true).catch(e=>status(e.message||String(e)));
 
  function presetAction(fn){return ()=>{try{fn();}catch(e){presetMessage(e.message||String(e));}};}
- $('LoadPreset').onclick=presetAction(()=>{const value=getPreset($('PresetSelect').value);if(!value)throw Error('Choose a preset.');applySnapshot(value);presetMessage('EQ preset loaded.');});
+ $('LoadPreset').onclick=presetAction(()=>{const value=getPreset($('PresetSelect').value);if(!value)throw Error('Choose a preset.');recordUndo();applySnapshot(value);presetMessage('EQ preset loaded.');});
  $('SavePreset').onclick=presetAction(()=>{
    const name=$('PresetName').value.trim();if(!name)throw Error('Enter a name for your EQ preset.');if(name.length>80)throw Error('Use a name of 80 characters or fewer.');
    const next=EQ.clone(presetState),index=next.presets.findIndex(p=>p.name===name);
    if(index>=0){if(liveSession)throw Error('That preset already exists. Choose a new name while recording.');if(!confirm('Replace the saved EQ preset “'+name+'”?'))return;}
-   const item={name,snapshot:snapshot()};
+   recordUndo();const item={name,snapshot:snapshot(),public:index>=0&&next.presets[index].public&&$('Blend').value==='radio'};
    if(index>=0)next.presets[index]=item;else{if(next.presets.length>=100)throw Error('Preset limit reached. Export a backup and remove an unused preset.');next.presets.push(item);}
    if(writePresets(next,'Saved EQ preset: '+name)){populatePresets('custom:'+(index>=0?index:next.presets.length-1));$('PresetName').value='';}
  });
- $('DefaultPreset').onclick=presetAction(()=>{const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();writePresets(next,'Current EQ saved as the default for future videos on this device.');});
- $('RestoreDefault').onclick=presetAction(()=>{applySnapshot(presetState.defaultSnapshot||EQ.builtIn());presetMessage('Video Studio default loaded.');});
+ $('DefaultPreset').onclick=presetAction(()=>{recordUndo();const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();writePresets(next,'Current EQ saved as the default for future videos on this device.');});
+ $('RestoreDefault').onclick=presetAction(()=>{recordUndo();applySnapshot(presetState.defaultSnapshot||EQ.builtIn());presetMessage('Video Studio default loaded.');});
  $('DeletePreset').onclick=presetAction(()=>{
    const match=/^custom:(\d+)$/.exec($('PresetSelect').value);
-   if(!match)throw Error('The built-in GE Rainbow preset cannot be removed.');
+   if(!match)throw Error('Built-in EQ effects cannot be removed.');
    const next=EQ.clone(presetState),index=Number(match[1]),item=next.presets[index];if(!item)return;
-   if(!confirm('Delete EQ preset “'+item.name+'”?'))return;
+   if(!confirm('Delete EQ preset “'+item.name+'”?'))return;recordUndo();
    const targetName=presetState.presets[Number(($('MorphTarget').value.match(/^custom:(\d+)$/)||[])[1])]?.name;
    next.presets.splice(index,1);
    if(writePresets(next,'Deleted preset: '+item.name)){
@@ -562,13 +669,13 @@
      for(const item of incoming.presets){let name=item.name;if(names.has(name)){if(JSON.stringify(next.presets.find(p=>p.name===name)?.snapshot)===JSON.stringify(item.snapshot))continue;let i=1;do{name=item.name.slice(0,60)+' (imported '+i+++')';}while(names.has(name));}names.add(name);next.presets.push({name,snapshot:item.snapshot});added++;}
      if(next.presets.length>100)throw Error('Import exceeds the 100 preset limit.');
      if(incoming.defaultSnapshot&&confirm('Use the imported Video Studio default on this device?'))next.defaultSnapshot=incoming.defaultSnapshot;
-     writePresets(next,'Imported '+added+' EQ presets.');
+     recordUndo();writePresets(next,'Imported '+added+' EQ presets.');
    }catch(e){presetMessage('Import failed: '+e.message);}
  };
  $('Morph').onchange=()=>{$('MorphOptions').hidden=!$('Morph').checked;queuePreview();};
  $('HueDrift').onchange=()=>{$('HueOptions').hidden=!$('HueDrift').checked;queuePreview();};
  for(const id of ['MorphTarget','MorphTime','MorphRepeat','HueTime'])$(id).addEventListener('change',queuePreview);
- populatePresets();applySnapshot(presetState.defaultSnapshot||EQ.builtIn(),true);
+ populatePresets();applySnapshot(presetState.defaultSnapshot||EQ.builtIn(),true);restoreStudio();
  if(presetReadError)presetMessage(presetReadError);
- window.GE_VIDEO_CREATOR={open,publish};
+ window.GE_VIDEO_CREATOR={open,publish,save:saveStudio};
 })();

@@ -280,6 +280,9 @@ async function publishLive(env,cfg){
     if(Object.prototype.hasOwnProperty.call(live.music||{},key))out.music[key]=structuredClone(live.music[key]);
     else delete out.music[key];
   }
+  // Independent scoped Video / EQ saves must survive a full-site publish.
+  if(Object.hasOwn(live,'videos'))out.videos=structuredClone(live.videos);else delete out.videos;
+  if(live.visual?.sunEQ){out.visual??={};out.visual.sunEQ=structuredClone(live.visual.sunEQ);}
   out.version=Math.max(1,Number(out.version)||1);
   out.mode='live';
   out.publishedAt=new Date().toISOString();
@@ -899,6 +902,16 @@ async function geManagePublicSettings(request,env,cors){
       const mf=await mr.json(),manifest=JSON.parse(decodeGithubText(mf.content||''));
       if(!validatePublishedAlbumRecords(value?.publicPlaylists,current.albums?.publicPlaylists,manifest))
         return json({ok:false,error:'Invalid album playlist, missing recording, or Store-only recording. Nothing saved.'},400,cors);
+    }
+    if(key==='visual'&&value?.sunEQ?.namedPresets!==undefined){
+      const named=value.sunEQ.namedPresets,seen=new Set();
+      const valid=Array.isArray(named)&&named.length<=100&&named.every(p=>{
+        const n=p?.name,s=p?.snapshot,o=s?.overrides;
+        if(typeof n!=='string'||!n.trim()||n!==n.trim()||n.length>80||seen.has(n)||!['spectrum','rainbow','aurora','rainbow-aurora'].includes(s?.effect)||s.blend!=='radio'||!Number.isFinite(s.reach)||s.reach<1||s.reach>100||!o||typeof o!=='object'||Array.isArray(o))return false;
+        seen.add(n);
+        return Object.entries(o).every(([mode,fields])=>['spectrum','rainbow','aurora'].includes(mode)&&fields&&typeof fields==='object'&&!Array.isArray(fields)&&Object.keys(fields).length<=64&&Object.entries(fields).every(([k,v])=>/^[a-z][A-Za-z0-9]{0,50}$/.test(k)&&!['constructor','prototype'].includes(k)&&Number.isFinite(v)&&Math.abs(v)<=100000));
+      });
+      if(!valid)return json({ok:false,error:'Invalid published EQ presets. Nothing saved.'},400,cors);
     }
     if(key==='videos'){
       const mr=await github(env,'radio/manifest.json?ref='+encodeURIComponent(branch),{method:'GET'});
