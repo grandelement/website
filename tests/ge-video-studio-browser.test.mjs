@@ -74,6 +74,20 @@ try{
  if(enhanced){
    assert.equal(await page.$eval('#brVideoUniverseView',e=>e.value),'ship');
    assert.equal(await page.$eval('#brVideoUniverseTiles',e=>e.value),'4');
+   // Real canvas preview, original website assets, no original song audio.
+   await click('brVideoTabArtwork');
+   await page.select('#brVideoSize','1280x720');
+   await click('brVideoTabVideo');
+   await page.$eval('#brVideoTracks input',e=>e.click());
+   await click('brVideoTabUniverse');
+   await page.$eval('#brVideoUniverseDuration',e=>{e.value='5';});
+   for(const view of ['ship','universe']){
+     await page.select('#brVideoUniverseView',view);
+     await click('brVideoPreviewUniverse');
+     await page.waitForFunction(()=>document.getElementById('brVideoPreviewStatus').textContent==='End screen preview finished',{timeout:45000});
+     const frame=await page.$eval('#brVideoPreview',canvas=>{const {data}=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height);let lit=0;for(let i=0;i<data.length;i+=64)if(data[i]+data[i+1]+data[i+2]>35)lit++;return {w:canvas.width,h:canvas.height,lit};});
+     assert.equal(frame.w,1280);assert.equal(frame.h,720);assert(frame.lit>1000,view+' preview was blank');
+   }
  }
  // Composition and editor remain available at desktop/tablet/phone layout sizes.
  for(const width of [1440,768,390]){

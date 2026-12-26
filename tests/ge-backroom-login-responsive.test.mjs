@@ -2,19 +2,28 @@ import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const base=process.env.GE_TEST_BACKROOM_URL||'http://127.0.0.1:8765/backroom/';
-const expected=process.env.GE_EXPECT_CURRENT_BACKROOM?fs.readFileSync('backroom/index.html','utf8').match(/save-center\.js\?v=([^"]+)/)?.[1]:undefined;
+const localHTML=fs.readFileSync('backroom/index.html','utf8');
+const expected=process.env.GE_EXPECT_CURRENT_BACKROOM?['save-center','video-creator','video-renderer','video-end-screen'].map(name=>{
+ const url=localHTML.match(new RegExp('\\./'+name+'\\.js\\?v=[^"]+'))?.[0];assert(url,'Missing release script '+name);return {name,url};
+}):null;
 if(expected){
  let confirmed=false;
  for(let i=0;i<20;i++){
    try{
-     const response=await fetch(base+'?verify='+encodeURIComponent(expected),{cache:'no-store',signal:AbortSignal.timeout(10000)});
-     confirmed=response.ok&&(await response.text()).includes('save-center.js?v='+expected);
+     const response=await fetch(base+'?verify='+encodeURIComponent(expected.at(-1).url),{cache:'no-store',signal:AbortSignal.timeout(10000)});
+     const html=await response.text();
+     confirmed=response.ok&&expected.every(e=>html.includes(e.url));
    }catch(error){console.log('Production readback:',error.message);}
    if(confirmed)break;
    if(i<19)await new Promise(r=>setTimeout(r,10000));
  }
- assert(confirmed,'Public website is still serving a different Back Room script');
- console.log('Live HTML confirmed version '+expected);
+ assert(confirmed,'Public website is still serving different Back Room release scripts');
+ for(const {name,url} of expected){
+   const response=await fetch(new URL(url,base),{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   assert(response.ok,'Production script unavailable: '+name);
+   assert.equal(Buffer.compare(Buffer.from(await response.arrayBuffer()),fs.readFileSync('backroom/'+name+'.js')),0,'Production bytes differ for '+name);
+ }
+ console.log('Live HTML and exact JavaScript bytes confirmed: '+expected.map(e=>e.url).join(', '));
 }
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-setuid-sandbox']});
 const bounded=(promise,ms)=>{let t;return Promise.race([promise,new Promise((_,reject)=>{t=setTimeout(()=>reject(Error('Browser main thread did not respond within '+ms+'ms')),ms);})]).finally(()=>clearTimeout(t));};

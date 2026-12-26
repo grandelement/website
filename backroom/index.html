@@ -843,7 +843,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brTabMoon" type="button" role="tab" data-tab="moon" aria-selected="false">MOON</button>
   <button id="brTabGate" type="button" role="tab" data-tab="gate" aria-selected="false">GATE</button>
   <button id="brTabFans" type="button" role="tab" data-tab="fans" aria-selected="false">FANS</button>
-  <button id="brTopSave" type="button" aria-label="Save current public settings to GitHub" aria-controls="brCentralSaveStatus" title="Save changes to GitHub; private fan and access settings use the Vault">SAVE TO GITHUB</button>
+  <button id="brTopSave" type="button" aria-label="Save selected Back Room settings" aria-controls="brCentralSaveStatus" title="Save selected settings; publish public changes separately">SAVE</button>
   <button id="brTopUndo" type="button" disabled title="Undo the last Video Studio EQ edit">UNDO</button>
   <button id="brTopPublish" type="button">PUBLISH TO GITHUB</button>
   <button id="brTabScores" type="button" role="tab" data-tab="scores" aria-selected="false">SCORES</button>
@@ -1234,7 +1234,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
             <details id="brVideoPresetTools" open>
               <summary>EQ presets &amp; automation</summary>
               <div id="brVideoPresetList" aria-label="All EQ presets"></div>
-              <p>Check Public Radio beside a saved preset, then press SAVE at the top. Unchecked looks remain on this device.</p>
+              <p>Check Public Radio beside a saved preset, then press PUBLISH TO GITHUB at the top. Unchecked looks remain on this device.</p>
               <label>Saved EQ preset <select id="brVideoPresetSelect"></select></label>
               <label>New preset name <input id="brVideoPresetName" type="text" maxlength="80" placeholder="Name your EQ look"></label>
               <div class="backroomActionRow">
@@ -1308,14 +1308,19 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
           </div>
           <div class="brVideoSettingsPanel" id="brVideoPanelUniverse" role="tabpanel" aria-labelledby="brVideoTabUniverse" hidden>
-        <label><input id="brVideoUniverse" type="checkbox" checked> Orbiting YouTube end screen</label>
+        <label><input id="brVideoUniverse" type="checkbox" checked> Enable end screen</label>
         <div id="brVideoUniverseOptions">
+          <label>End screen view <select id="brVideoUniverseView"><option value="universe">Universe · website planets</option><option value="ship">Ship · original cockpit</option></select></label>
+          <label>Video windows <select id="brVideoUniverseTiles"><option value="0">None · original scene</option><option value="2">2 videos</option><option value="4">4 videos</option><option value="6">6 windows · visual only</option><option value="8">8 windows · visual only</option></select></label>
+          <label><input id="brVideoUniverseMotion" type="checkbox" checked> Planet movement</label>
+          <label id="brVideoUniverseQRLabel"><input id="brVideoUniverseQR" type="checkbox" checked> Website, radio and album QR codes</label>
+          <p id="brVideoUniverseLayoutNote" role="status"></p>
           <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
           <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
           <label><input id="brVideoUniverseHoldLinks" type="checkbox" checked> Hold link targets for YouTube (last 10 seconds)</label>
           <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
           <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
-          <p>Labels and addresses follow the artwork. Enable the hold to align fixed YouTube end-screen elements during the final 10 seconds. Actual clickable links are added separately in YouTube Studio.</p>
+          <p>Video window guides appear in preview only; the exported video has clean window frames. Add up to four clickable elements in YouTube Studio. Use SAVE at the top to remember this layout.</p>
         </div>
           </div>
           <div class="brVideoSettingsPanel" id="brVideoPanelExport" role="tabpanel" aria-labelledby="brVideoTabExport" hidden>
@@ -6761,12 +6766,12 @@ $('gatePassword').focus();
 <script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
 <script src="../config/universe-souls.js?v=20261225-shared"></script>
 <script src="./vendor/qrcode/qrcode.js?v=20261226"></script>
-<script src="./video-end-screen.js?v=20261226-fixed60"></script>
+<script src="./video-end-screen.js?v=20261226-ship-universe"></script>
 <script src="../config/eq-presets.js?v=20261226-icon-baseline"></script>
 <script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
 <script src="./video-fixed-encoder.js?v=20261226-stall-guard"></script>
-<script src="./video-renderer.js?v=20261226-fixed60"></script>
-<script src="./video-creator.js?v=20261226-icon-baseline"></script>
+<script src="./video-renderer.js?v=20261226-ship-universe"></script>
+<script src="./video-creator.js?v=20261226-ship-universe"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261226-fan-session-save"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>

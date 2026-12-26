@@ -117,16 +117,16 @@
  async function prepareUniverse(track,settings,canvas,signal,status){
    if(!settings.universe)return null;
    if(!window.GEVideoEndScreen)throw Error('End screen module unavailable. Reload Back Room.');
-   status('Loading GE universe artwork…');
+   status('Loading GE end screen artwork…');
    return window.GEVideoEndScreen.prepare({track,settings,canvas,signal});
  }
  async function previewUniverse({track,settings,canvas,signal,status}){
-   if(!settings.universe)throw Error('Enable the orbiting end screen first.');
+   if(!settings.universe)throw Error('Enable the end screen first.');
    canvas.width=settings.width;canvas.height=settings.height;canvas.hidden=false;
    const scene=await prepareUniverse(track,settings,canvas,signal,status),start=performance.now();
    while(true){
      check(signal);const t=Math.min(scene.duration,(performance.now()-start)/1000);
-     scene.draw(t);status('End screen preview · '+t.toFixed(1)+' / '+scene.duration+'s');
+     scene.draw(t,{guides:true});status('End screen preview · '+t.toFixed(1)+' / '+scene.duration+'s');
      if(t>=scene.duration)break;
      await wait(1000/settings.fps,signal);
    }
@@ -150,7 +150,7 @@
        check(signal);const time=Math.max(0,audioContext.currentTime-start),ms=Math.max(lastMs+.001,time*1000);
        const active=time>=intro&&time<songEnd,elapsed=ending?time-songEnd:-1;
        if(endStarted!==null){
-         const t=Math.min(scene.duration,time-endStarted);scene.draw(t);status('End screen preview · '+t.toFixed(1)+'s');
+         const t=Math.min(scene.duration,time-endStarted);scene.draw(t,{guides:true});status('End screen preview · '+t.toFixed(1)+'s');
          if(t>=scene.duration)break;
          await wait(1000/settings.fps,signal);continue;
        }

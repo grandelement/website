@@ -69,12 +69,12 @@
      const control=(text,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=presetAction(handler);row.append(b);return b;};
      row.append(name);control('LOAD',()=>{recordUndo();$('PresetSelect').value='custom:'+i;applySnapshot(item.snapshot);presetMessage('Loaded '+item.name);});
      const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=item.public;box.disabled=item.snapshot.blend!=='radio';box.setAttribute('aria-label','Public Radio: '+item.name);label.append(box,document.createTextNode('Public Radio'));row.append(label);
-     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press SAVE at the top to publish.'))box.checked=item.public;};
+     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press PUBLISH TO GITHUB at the top to publish.'))box.checked=item.public;};
      control('DELETE',()=>{$('PresetSelect').value='custom:'+i;$('DeletePreset').click();});
      host.append(row);
    });
  }
- const studioFields=['Background','BackgroundLibrary','Fit','Size','Fps','Icon','IconLibrary','RoundLogo','IconSize','Intro','IntroFade','Title','TitleTime','OutroMode','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','Universe','UniverseDuration','UniverseSpeed','UniverseHoldLinks','Format','Folder','Morph','MorphTime','MorphRepeat','HueDrift','HueTime','LabLayer'];
+ const studioFields=['Background','BackgroundLibrary','Fit','Size','Fps','Icon','IconLibrary','RoundLogo','IconSize','Intro','IntroFade','Title','TitleTime','OutroMode','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','Universe','UniverseDuration','UniverseSpeed','UniverseHoldLinks','UniverseView','UniverseTiles','UniverseMotion','UniverseQR','Format','Folder','Morph','MorphTime','MorphRepeat','HueDrift','HueTime','LabLayer'];
  function studioValues(){
    const result={};
    for(const id of studioFields){const el=$(id);if(el.type==='checkbox')result[id]=el.checked;else if(el.type==='number'||el.type==='range'){num(id,Number(el.min),Number(el.max));result[id]=el.value;}else result[id]=el.value;}
@@ -95,7 +95,7 @@
    $('MorphTarget').value=target>=0?'custom:'+target:([...$('MorphTarget').options].some(o=>o.value===studio.MorphTargetBuiltin)?studio.MorphTargetBuiltin:'builtin');
    $('IconSizeValue').value=$('IconSize').value+'%';
    $('MorphOptions').hidden=!$('Morph').checked;$('HueOptions').hidden=!$('HueDrift').checked;
-   $('UniverseOptions').hidden=!$('Universe').checked;
+   syncEndLayout();
    $('OutroMode').dispatchEvent(new Event('change'));artworkFields();checkMorphCompatibility();updateLab();
  }
  const publicList=()=>EQ.cleanPublic(presetState.presets.filter(p=>p.public).map(({name,snapshot})=>({name,snapshot})));
@@ -427,7 +427,7 @@
      const track=trackArtwork(p),options=renderSettings(settings.visual?.sunEQ,settings);updateUniverseLinks(track);
      if(universe){
        $('StopPreview').hidden=false;
-       $('PreviewStatus').textContent='Loading GE universe artwork…';
+       $('PreviewStatus').textContent='Loading GE end screen artwork…';
        await window.GEVideoRenderer.previewUniverse({track,settings:options,canvas:$('Preview'),signal:ctrl.signal,status:t=>{if(previewController===ctrl)$('PreviewStatus').textContent=t;}});
        if(previewController===ctrl)$('PreviewStatus').textContent='End screen preview finished';
        return;
@@ -521,7 +521,7 @@
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
    const [width,height]=$('Size').value.split('x').map(Number);
-   return {automation:automationSettings(),liveRevision:labRevision,universe:$('Universe').checked?{duration:num('UniverseDuration',5,20),speed:num('UniverseSpeed',.25,6),holdLinks:$('UniverseHoldLinks').checked,visible:site?.albums?.visible,moonPeriod:site?.radioMoon?.orbitSeconds,basePeriod:site?.easySettings?.AMBIENT_ORBIT_BASE_SEC,stepPeriod:site?.easySettings?.AMBIENT_ORBIT_STEP_SEC}:null,effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),introFade:num('IntroFade',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,iconScale:num('IconSize',12.5,200)/50,width,height,fps:$('Fps').value==='30'?30:60,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
+   return {automation:automationSettings(),liveRevision:labRevision,universe:$('Universe').checked?{duration:num('UniverseDuration',5,20),speed:num('UniverseSpeed',.25,6),view:$('UniverseView').value,tiles:Number($('UniverseTiles').value),motion:$('UniverseMotion').checked,qr:$('UniverseQR').checked,holdLinks:$('UniverseHoldLinks').checked,visible:site?.albums?.visible,moonPeriod:site?.radioMoon?.orbitSeconds,basePeriod:site?.easySettings?.AMBIENT_ORBIT_BASE_SEC,stepPeriod:site?.easySettings?.AMBIENT_ORBIT_STEP_SEC}:null,effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),introFade:num('IntroFade',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,iconScale:num('IconSize',12.5,200)/50,width,height,fps:$('Fps').value==='30'?30:60,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
  }
  function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
@@ -608,7 +608,7 @@
  $('LogoFile').onchange=()=>{$('Icon').value='local';$('Icon').dispatchEvent(new Event('change'));};
  $('BackgroundFile').onchange=()=>{$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
  $('RefreshArtwork').onclick=()=>loadArtwork(true).then(queuePreview);
- for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','IconSize','Fit','Size','Fps','Title','TitleTime','Intro','IntroFade','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle','UniverseDuration','UniverseSpeed','UniverseHoldLinks'])$(id).addEventListener('change',queuePreview);
+ for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','IconSize','Fit','Size','Fps','Title','TitleTime','Intro','IntroFade','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle'])$(id).addEventListener('change',queuePreview);
  $('AudioFiles').addEventListener('change',()=>{prepareSelectedAudio();queuePreview();});
  $('IconSize').addEventListener('input',()=>{$('IconSizeValue').value=$('IconSize').value+'%';queuePreview();});
   $('Effect').onchange=()=>{takeManual();checkMorphCompatibility();labRevision++;updateLab();queuePreview();};
@@ -617,7 +617,15 @@
  $('LabLayer').onchange=updateLab;
  $('ResetLab').onclick=()=>{recordUndo();takeManual();labDrafts={};$('Blend').value='radio';labRevision++;updateLab();queuePreview();};
  $('InstallMp4').onclick=()=>installMp4().catch(e=>status(e.message||String(e)));
- $('Universe').onchange=()=>{$('UniverseOptions').hidden=!$('Universe').checked;queuePreview();};
+ function syncEndLayout(){
+   $('UniverseOptions').hidden=!$('Universe').checked;
+   const ship=$('UniverseView').value==='ship',tiles=Number($('UniverseTiles').value),portrait=$('Size').value==='1080x1920';
+   $('UniverseQRLabel').hidden=ship;
+   $('UniverseLayoutNote').textContent=(ship?'Original radio cockpit; all video windows stay inside its glass. QR codes remain in Universe view so the dashboard stays clear.':'Planets and QR codes have their own space outside the video windows.')+(tiles>4?' These windows are visual only; YouTube allows at most four clickable elements.':'')+(portrait&&ship?' Landscape is recommended; portrait preserves the complete cockpit with black bars.':'');
+ }
+ $('Universe').onchange=()=>{syncEndLayout();queuePreview();};
+ for(const id of ['UniverseView','UniverseTiles','UniverseDuration','UniverseSpeed','UniverseHoldLinks','UniverseMotion','UniverseQR'])$(id).addEventListener('change',()=>{syncEndLayout();if($('Universe').checked&&selection.size&&!busy&&!liveSession)preview('universe');});
+ $('Size').addEventListener('change',syncEndLayout);
  $('PreviewUniverse').onclick=()=>preview('universe');
  $('FullPreview').onclick=()=>runLive(false);
  $('Record').onclick=()=>{if(liveSession){if(!window.VideoEncoder||!window.VideoFrame){status('This browser cannot encode fixed frames. Try current Chrome or Edge.');return;}liveSession.record=true;updateLiveButtons();}else runLive(true);};

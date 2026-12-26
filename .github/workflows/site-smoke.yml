@@ -21,6 +21,7 @@ on:
       - 'sw.js'
       - 'tests/smoke.cjs'
       - 'tests/ge-backroom-header-observer.test.cjs'
+      - 'tests/ge-video-end-layout.test.cjs'
       - 'tests/ge-video-*.cjs'
       - 'tests/ge-video-catalog.test.mjs'
       - 'backroom/video-*.js'
@@ -48,6 +49,7 @@ on:
       - 'sw.js'
       - 'tests/smoke.cjs'
       - 'tests/ge-backroom-header-observer.test.cjs'
+      - 'tests/ge-video-end-layout.test.cjs'
       - 'tests/ge-video-*.cjs'
       - 'tests/ge-video-catalog.test.mjs'
       - 'backroom/video-*.js'
@@ -111,6 +113,7 @@ jobs:
         run: |
           node tests/smoke.cjs
           node tests/ge-backroom-header-observer.test.cjs
+          node tests/ge-video-end-layout.test.cjs
           node tests/ge-video-presets.test.cjs
           node tests/ge-video-fixed.test.cjs
           node tests/ge-video-catalog.test.mjs
