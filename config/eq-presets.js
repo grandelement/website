@@ -25,6 +25,8 @@
    }
    const studio={};
    for(const [k,v] of Object.entries(raw.studio||{}).slice(0,64))if(/^[A-Z][A-Za-z0-9]{0,50}$/.test(k)&&(typeof v==='boolean'||typeof v==='string'&&v.length<=512))studio[k]=v;
+   if(studio.IconScaleBasis!=='200'&&typeof studio.IconSize==='string'&&Number.isFinite(Number(studio.IconSize))&&Number(studio.IconSize)>=25&&Number(studio.IconSize)<=300)studio.IconSize=String(Number(studio.IconSize)/2);
+   studio.IconScaleBasis='200';
    return {version:1,presets,defaultSnapshot:raw.defaultSnapshot?clean(raw.defaultSnapshot):null,studio,publicBase:Array.isArray(raw.publicBase)?cleanPublic(raw.publicBase):null};
  }
  function cleanPublic(raw){

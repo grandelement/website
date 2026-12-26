@@ -122,7 +122,7 @@
    if(busy||requested||savingStudio)throw Error('Video Studio is busy. Wait until it finishes.');
    savingStudio=true;
    try{
-     const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();next.studio=studioValues();
+     const next=EQ.clone(presetState);next.defaultSnapshot=snapshot();next.studio=studioValues();next.studio.IconScaleBasis='200';
      if(!writePresets(next,'Video Studio settings saved on this device.'))throw Error('Browser storage failed; settings not saved.');
      if(!publishPublic)return {ok:true};
      const desired=publicList(),base=presetState.publicBase;
@@ -521,7 +521,7 @@
    if(!profile?.profiles)throw Error('Published Radio EQ profile unavailable.');
    if(!selection.size)throw Error('Select at least one catalog song.');
    const [width,height]=$('Size').value.split('x').map(Number);
-   return {automation:automationSettings(),liveRevision:labRevision,universe:$('Universe').checked?{duration:num('UniverseDuration',5,20),speed:num('UniverseSpeed',.25,6),holdLinks:$('UniverseHoldLinks').checked,visible:site?.albums?.visible,moonPeriod:site?.radioMoon?.orbitSeconds,basePeriod:site?.easySettings?.AMBIENT_ORBIT_BASE_SEC,stepPeriod:site?.easySettings?.AMBIENT_ORBIT_STEP_SEC}:null,effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),introFade:num('IntroFade',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,iconScale:num('IconSize',25,300)/100,width,height,fps:$('Fps').value==='30'?30:60,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
+   return {automation:automationSettings(),liveRevision:labRevision,universe:$('Universe').checked?{duration:num('UniverseDuration',5,20),speed:num('UniverseSpeed',.25,6),holdLinks:$('UniverseHoldLinks').checked,visible:site?.albums?.visible,moonPeriod:site?.radioMoon?.orbitSeconds,basePeriod:site?.easySettings?.AMBIENT_ORBIT_BASE_SEC,stepPeriod:site?.easySettings?.AMBIENT_ORBIT_STEP_SEC}:null,effect:$('Effect').value,reach:num('Reach',1,100),intro:num('Intro',0,60),introFade:num('IntroFade',0,60),outro:$('OutroMode').value==='manual'?num('Outro',0,600):$('OutroMode').value,ending:{zoom:$('OutroMode').value==='logo'?num('OutroZoom',.1,60):3,hold:$('OutroMode').value==='logo'?num('OutroHold',0,60):1,fade:['logo','fade'].includes($('OutroMode').value)?num('OutroFade',.1,60):1.5,settle:$('OutroMode').value==='settle'?num('OutroSettle',1,180):20},title:!!$('Title').checked,title_seconds:num('TitleTime',1,120),fit:$('Fit').value==='fit',roundLogo:$('RoundLogo').checked,iconScale:num('IconSize',12.5,200)/50,width,height,fps:$('Fps').value==='30'?30:60,profile,overrides:structuredClone(labDrafts),blend:$('Blend').value};
  }
  function selectedTracks(){return paths.filter(p=>selection.has(p)).map(trackArtwork);}
  const fileKey=str=>String(str).normalize('NFKC').toLowerCase().replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]/g,'');
