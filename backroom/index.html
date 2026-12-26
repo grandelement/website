@@ -1274,6 +1274,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <div id="brVideoBackgroundFileLabel" hidden><label>Background file <input id="brVideoBackgroundFile" type="file" accept="image/*"></label></div>
         <label>Background framing <select id="brVideoFit"><option value="full">Fill screen</option><option value="fit">Fit entire picture</option></select></label>
         <label>Resolution <select id="brVideoSize"><option value="3840x2160">4K · 16:9</option><option value="1920x1080" selected>1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
+        <label>Frame rate <select id="brVideoFps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
         <label>Center icon <select id="brVideoIcon"><option value="sun">GE Blue Sun (default)</option><option value="ship">GE Ship / Body</option><option value="comet">GE Soul / Comet</option><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
         <div id="brVideoIconLibraryLabel" hidden><label>GE center icon <select id="brVideoIconLibrary"></select></label></div>
         <div id="brVideoLogoFileLabel" hidden><label>Icon file <input id="brVideoLogoFile" type="file" accept="image/*"></label></div>
@@ -1313,7 +1314,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
         <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
         <div id="brVideoMp4Help"><button type="button" id="brVideoInstallMp4">PREPARE VIDEO ENCODER</button><p id="brVideoMp4Status" role="status">EQ is prepared automatically when you choose a song file. The local encoding engine downloads on first use. Large videos may exceed device memory.</p></div>
         <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
-        <p>Keep this tab open until COMPLETE. Fixed-frame export renders every frame at 60 fps on a separate canvas (no live export preview), even if rendering takes longer than playback. No song files are uploaded.</p>
+        <p>Keep this tab open until COMPLETE. Fixed-frame export renders every frame at the selected frame rate on a separate canvas (no live export preview), even if rendering takes longer than playback. No song files are uploaded.</p>
         <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
           </div>
           <div class="brVideoSettingsPanel" id="brVideoPanelPublish" role="tabpanel" aria-labelledby="brVideoTabPublish" hidden>
@@ -6723,7 +6724,7 @@ $('gatePassword').focus();
 <script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
 <script src="./video-fixed-encoder.js?v=20261226-fixed60"></script>
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
-<script src="./video-creator.js?v=20261226-fixed60"></script>
+<script src="./video-creator.js?v=20261226-selectfps"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
