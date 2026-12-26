@@ -64,7 +64,7 @@ assert(backroom.includes("action:'save_master',masterSongPaths:selected") &&
        backroom.includes("brMasterSavedPaths=selected.slice()"),
        'Radio Master authenticated save or concurrency guard missing');
 assert(backroom.includes('publisherBase=await repoLive()'),'Published-base conflict guard missing');
-assert(!backroom.includes('void restorePublisherSession().then'),'Opening public Back Room must not call Cloudflare automatically');
+assert(/if\(token\(\)\)\{\s*\$\('gateEnter'\)\.disabled=true;\s*void restorePublisherSession\(\)/.test(backroom),'Automatic owner-session restoration must be guarded by an existing token');
 assert(backroom.includes('if(await restorePublisherSession())return'),'Private session resume must remain available on demand');
 assert(!backroom.includes('async async function'),'Duplicate async regression detected');
 assert(backroom.includes('GE_BACKROOM_PUBLIC_CONFIG_CACHE_V1'),'Published config fallback missing');

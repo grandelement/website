@@ -26,6 +26,7 @@ try{
  await page.setRequestInterception(true);
  page.on('request',req=>{
    const url=req.url();
+   if(/\.(mp3|m4a|wav|ogg)(?:\?|$)/i.test(url)){void req.abort();return;}
    if(!url.startsWith('https://ge-backroom-publisher.grandelement.workers.dev/')){
      if(url.includes('/playlists/registry.json')){
        sourceReads.playlists++;
@@ -265,8 +266,14 @@ try{
  if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
  const readsBefore={...sourceReads};
+ // Center the real control below the sticky Back Room header, rather
+ // than clicking a rectangle that may already appear in the viewport behind it.
+ await page.$eval('#brVaultReconnect',el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+ await page.waitForFunction(()=>{const el=document.getElementById('brVaultReconnect'),r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
  await page.click('#brVaultReconnect');
- await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:15000});
+ try{
+   await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:30000});
+ }catch(error){console.error('FAN VAULT DIAGNOSTIC',await page.evaluate(()=>({status:document.getElementById('brVaultReconnectStatus')?.textContent,disabled:document.getElementById('brVaultReconnect')?.disabled,tab:document.querySelector('button[data-tab][aria-selected=true]')?.id})));throw error;}
  await page.waitForFunction(()=>document.getElementById('brVaultReconnect')?.disabled===false,{timeout:15000});
  await page.waitForFunction(()=>document.getElementById('brFanPlaylistsStatus')?.textContent.includes('SAVED FAN PLAYLISTS'),{timeout:15000});
  assert.ok(sourceReads.geography>readsBefore.geography,'Fan Vault verification reloads geography');

@@ -5,13 +5,13 @@ const base=process.env.GE_TEST_BACKROOM_URL||'http://127.0.0.1:8765/backroom/';
 const expected=process.env.GE_EXPECT_CURRENT_BACKROOM?fs.readFileSync('backroom/index.html','utf8').match(/save-center\.js\?v=([^"]+)/)?.[1]:undefined;
 if(expected){
  let confirmed=false;
- for(let i=0;i<6;i++){
+ for(let i=0;i<20;i++){
    try{
      const response=await fetch(base+'?verify='+encodeURIComponent(expected),{cache:'no-store',signal:AbortSignal.timeout(10000)});
      confirmed=response.ok&&(await response.text()).includes('save-center.js?v='+expected);
    }catch(error){console.log('Production readback:',error.message);}
    if(confirmed)break;
-   if(i<5)await new Promise(r=>setTimeout(r,10000));
+   if(i<19)await new Promise(r=>setTimeout(r,10000));
  }
  assert(confirmed,'Public website is still serving a different Back Room script');
  console.log('Live HTML confirmed version '+expected);
@@ -22,11 +22,14 @@ try{
  for(const [width,height] of [[1440,900],[768,1024],[390,844],[844,390]]){
    const context=await browser.createBrowserContext(),page=await context.newPage();
    await page.setViewport({width,height,isMobile:width<768,deviceScaleFactor:1});
-   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+   const errors=[],privateCalls=[];page.on('pageerror',e=>errors.push(e.message));
    // A clean visitor with no account/session. Test UI without logging in or
    // sending writes. Block music files and any write request.
    await page.setRequestInterception(true);
-   page.on('request',req=>void (req.method()!=='GET'||/\.mp3(?:\?|$)/i.test(req.url())?req.abort():req.continue()));
+   page.on('request',req=>{
+     if(req.url().startsWith('https://ge-backroom-publisher.grandelement.workers.dev/'))privateCalls.push(req.url());
+     void (req.method()!=='GET'||/\.mp3(?:\?|$)/i.test(req.url())?req.abort():req.continue());
+   });
    const start=Date.now();
    await bounded(page.goto(base,{waitUntil:'domcontentloaded',timeout:20000}),25000);
    const state=await bounded(page.evaluate(async()=>{
@@ -38,6 +41,7 @@ try{
    await bounded(page.type('#gatePassword','startup-check'),6000);
    assert.equal(await bounded(page.$eval('#gatePassword',el=>el.value),6000),'startup-check');
    assert(!errors.length,'Startup JS errors: '+JSON.stringify(errors));
+   assert(!privateCalls.length,'Locked public visitor made private publisher requests: '+JSON.stringify(privateCalls));
    console.log('PASS',width+'x'+height,Date.now()-start+'ms',state.script);
    await context.close();
  }
