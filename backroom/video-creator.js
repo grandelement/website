@@ -120,11 +120,6 @@
    const next=['ArrowRight','ArrowDown'].includes(event.key)?(index+1)%tabs.length:['ArrowLeft','ArrowUp'].includes(event.key)?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
    if(next<0)return;event.preventDefault();selectVideoTab(tabs[next],true);
  });
- $('MixerToggle').addEventListener('click',()=>{
-   const expanded=$('MixerToggle').getAttribute('aria-expanded')!=='true';
-   $('MixerToggle').setAttribute('aria-expanded',String(expanded));
-   $('Lab').dataset.mobileOpen=String(expanded);
- });
  const studioHeader=document.querySelector('#backroomMain > header');
  function measureStudioHeader(){
    const height=studioHeader?.getBoundingClientRect().height||0;
@@ -136,7 +131,7 @@
    const locked=new Map();
    const allowed=new Set(['brVideoEffect','brVideoReach','brVideoBlend','brVideoLabLayer','brVideoResetLab','brVideoPresetSelect','brVideoPresetName','brVideoLoadPreset','brVideoSavePreset','brVideoDefaultPreset','brVideoRestoreDefault','brVideoRecord','brVideoStopRecord','brVideoStopPreview']);
    for(const node of $('Controls').querySelectorAll('input,select,button')){
-     if(node.id==='brVideoFullscreen'||allowed.has(node.id)||node.closest('#brVideoLabControls,#brVideoTabs')||node.id==='brVideoMixerToggle')continue;
+     if(node.id==='brVideoFullscreen'||allowed.has(node.id)||node.closest('#brVideoLabControls,#brVideoTabs'))continue;
      locked.set(node,node.disabled);node.disabled=true;
    }
    return ()=>{for(const [node,was] of locked)node.disabled=was;};
@@ -354,7 +349,7 @@
    }
  }
  function queuePreview(){if(liveSession)return;stopPreview();previewTimer=setTimeout(()=>preview(),400);}
- 
+
  const status=t=>$('Status').textContent=t;
  const call=async(options={})=>{const r=await window.GE_BACKROOM_VIDEO_SETTINGS(options);const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Owner sign-in required');return j;};
  const visible=()=>paths.filter(p=>(!$('Album').value||C.album(p)===$('Album').value)&&C.title(p).toLowerCase().includes($('Search').value.trim().toLowerCase()));
@@ -434,7 +429,7 @@
        let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format,mux:muxFixed,prepareMux:installMp4,canvas:$('Preview'),signal:controller.signal,directory:folder,
          status:t=>{status(prefix+t);stage(prefix+t);},progress:(elapsed,total)=>{
            setProgress(Math.min(.95,.95*elapsed/Math.max(total,elapsed,.1)));
-           
+          
          }});
        if(result.blob){
          deliverResult(result,format);status('COMPLETE · '+result.filename+'. If the download did not start, click DOWNLOAD.');

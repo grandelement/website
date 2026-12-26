@@ -252,7 +252,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brVideoPreviewPane .backroomActionRow button[hidden],#brVideoRenderProgress[hidden],#brVideoRenderProgress [hidden]{display:none!important}
 #brVideoRecord{color:#ffd7d9;border-color:#eb5367}
 #brVideoCreate{background:#116486;border-color:#63bdd8}
-#brVideoLab{grid-area:mixer;border:1px solid #285579;border-radius:8px;background:#041521;padding:8px;min-width:0;min-height:0}
+#brVideoLab{min-width:0;min-height:0}
 #brVideoLab h4{margin:0 0 7px;font-size:14px;font-weight:800;color:#b6eaff}
 #brRouteVideoSection label{display:block;font-size:13px;font-weight:650;color:#d7f0ff;line-height:1.25;margin:0 0 7px;min-width:0}
 #brRouteVideoSection label input[type=checkbox]{width:16px;height:16px;vertical-align:middle;margin:0 5px 0 0;accent-color:#60c9ee}
@@ -271,9 +271,8 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #brVideoLabControls output{font-variant-numeric:tabular-nums}
 #brVideoLabControls input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0;height:23px;accent-color:#42b9e9}
 #brVideoLab p,.brVideoSettingsPanel p{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
-#brVideoMixerToggle{display:block;width:100%}
-#brVideoLab[data-mobile-open="false"]{display:none}
-#brVideoSettings{grid-area:right;min-width:0;min-height:0;display:grid;grid-template-areas:"tabs" "mixer" "settings";grid-template-columns:minmax(0,1fr);gap:5px}
+
+#brVideoSettings{grid-area:right;min-width:0;min-height:0;display:grid;grid-template-areas:"tabs" "settings";grid-template-columns:minmax(0,1fr);gap:5px}
 #brVideoTabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch;min-width:0}
 #brRouteVideoSection #brVideoTabs button{min-height:30px;padding:4px 3px;font-size:12px;font-weight:750;overflow-wrap:normal}
 #brVideoTabs button[aria-selected="true"]{background:#14678e;border-color:#99e4ff;color:white}
@@ -295,16 +294,15 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   #brVideoPreviewFrame{height:0;flex:1 1 0;min-height:0}
   #brVideoPreviewFrame:fullscreen{height:100%;flex:none}
   #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr));flex:none}
-  #brVideoMixerToggle{display:none}
-  #brVideoLab[data-mobile-open]{display:block}
-  #brVideoLab,#brVideoSettingsPanels{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-  #brVideoSettings{grid-template-rows:auto minmax(0,1fr) minmax(0,1fr)}
+
+  #brVideoSettingsPanels{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #brVideoSettings{grid-template-rows:auto minmax(0,1fr)}
   #brRouteVideoSection :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea){font-size:14px}
 }
 @media(min-width:1240px){
   #brVideoStudioLayout{grid-template-columns:minmax(0,2.55fr) minmax(510px,2.05fr)}
-  #brVideoSettings{grid-template-areas:"tabs tabs" "mixer settings";grid-template-columns:minmax(245px,1fr) minmax(260px,1.05fr);grid-template-rows:auto minmax(0,1fr)}
-  #brVideoTabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+  #brVideoSettings{grid-template-rows:auto minmax(0,1fr)}
+  #brVideoTabs{grid-template-columns:repeat(8,minmax(0,1fr))}
   #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(min-width:1600px){
@@ -317,14 +315,14 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
 }
 @media(max-width:759px){
-  #brVideoLab{max-height:min(34dvh,330px);overflow:auto;overscroll-behavior:contain}
+
   #brRouteVideoSection #brVideoTabs button{min-height:40px}
   #brRouteVideoSection button{min-height:40px}
 }
 @media(max-width:759px) and (max-height:560px){
   #brVideoPreviewFrame:not(:fullscreen){height:clamp(65px,24dvh,140px)}
   #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
-  #brVideoMixerToggle{min-height:30px}
+
 }
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
@@ -1204,20 +1202,22 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
               <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
               <button type="button" id="brVideoCreate">CREATE VIDEO</button>
             </div>
-            <button type="button" id="brVideoMixerToggle" aria-controls="brVideoLab" aria-expanded="false">EQ MIXER</button>
+
           </div>
           </div>
           <div id="brVideoSettings">
           <nav id="brVideoTabs" role="tablist" aria-label="Video Studio settings">
             <button type="button" role="tab" id="brVideoTabVideo" aria-selected="true" aria-controls="brVideoPanelVideo" tabindex="0">Video</button>
             <button type="button" role="tab" id="brVideoTabArtwork" aria-selected="false" aria-controls="brVideoPanelArtwork" tabindex="-1">Artwork</button>
+            <button type="button" role="tab" id="brVideoTabMixer" aria-selected="false" aria-controls="brVideoLab" tabindex="-1">EQ Mixer</button>
             <button type="button" role="tab" id="brVideoTabIntro" aria-selected="false" aria-controls="brVideoPanelIntro" tabindex="-1">Intro &amp; Title</button>
             <button type="button" role="tab" id="brVideoTabOutro" aria-selected="false" aria-controls="brVideoPanelOutro" tabindex="-1">Outro</button>
             <button type="button" role="tab" id="brVideoTabUniverse" aria-selected="false" aria-controls="brVideoPanelUniverse" tabindex="-1">End Screen</button>
             <button type="button" role="tab" id="brVideoTabExport" aria-selected="false" aria-controls="brVideoPanelExport" tabindex="-1">Export</button>
             <button type="button" role="tab" id="brVideoTabPublish" aria-selected="false" aria-controls="brVideoPanelPublish" tabindex="-1">Publish</button>
           </nav>
-          <div id="brVideoLab" role="region" aria-label="EQ mixer" data-mobile-open="false">
+        <div id="brVideoSettingsPanels">
+          <div id="brVideoLab" class="brVideoSettingsPanel" role="tabpanel" aria-labelledby="brVideoTabMixer" hidden>
             <h4>EQ Mixer</h4>
         <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
         <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
@@ -1254,8 +1254,6 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
             <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
             <p>Video-only settings. Adjust during full preview or recording. The public Radio is unaffected.</p>
           </div>
-
-        <div id="brVideoSettingsPanels">
           <div class="brVideoSettingsPanel" id="brVideoPanelVideo" role="tabpanel" aria-labelledby="brVideoTabVideo">
         <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
         <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
@@ -6724,7 +6722,7 @@ $('gatePassword').focus();
 <script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
 <script src="./video-fixed-encoder.js?v=20261226-fixed60"></script>
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
-<script src="./video-creator.js?v=20261226-selectfps"></script>
+<script src="./video-creator.js?v=20261226-mixertab"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
 <script src="./save-center.js?v=20261224-video"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
