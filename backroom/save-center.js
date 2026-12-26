@@ -10,6 +10,7 @@
  // Secondary tabs are moved out of #backroomTabs into MORE TOOLS.
  // Read the selected tab from the full Back Room, not just the top nav.
  const tab=()=>document.querySelector('#backroomMain button[data-tab][aria-selected="true"]')?.dataset.tab||'radio';
+ const draftTabs=['welcome','about','universe','games','moon','gate'];
  const syncLabel=()=>{
    const privateTab=['access','fans'].includes(tab());
    const video=tab()==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video';
@@ -17,7 +18,7 @@
    if(button.textContent!==label)button.textContent=label;
    const aria=label+' for the selected Back Room section';if(button.getAttribute('aria-label')!==aria)button.setAttribute('aria-label',aria);
    button.title=video?'Save Video Studio settings locally; publish public EQ separately':privateTab?'Save this selected private record to the GE Vault':
-     'Publish this section’s changes to GitHub';
+     draftTabs.includes(tab())?'Save website draft on this device; publish separately':'Use PUBLISH TO GITHUB for shared settings';
  };
  const syncUndo=()=>{const disabled=busy||tab()!=='radio'||window.GE_BACKROOM_RADIO_SECTION?.()!=='video'||!$('brVideoUndo')||$('brVideoUndo').disabled;if(undo&&undo.disabled!==disabled)undo.disabled=disabled;};
  if(undo)undo.addEventListener('click',()=>{syncUndo();if(!undo.disabled)$('brVideoUndo').click();syncUndo();});
@@ -96,6 +97,13 @@
        else show('VIDEO SETTINGS SAVE NOT VERIFIED.','error');
      }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error'))
        .finally(()=>{busy=false;button.disabled=false});
+     return;
+   }
+   if(!publishPublic&&draftTabs.includes(current)){
+     try{
+       if(window.GE_BACKROOM_SAVE_WEBSITE_DRAFT?.()!==true)throw Error('Website draft saver unavailable');
+       show('WEBSITE DRAFT SAVED ON THIS DEVICE · Not published to GitHub','success');
+     }catch(error){show('NOT SAVED · '+String(error.message||error),'error');}
      return;
    }
    if(!publishPublic&&!['access','fans'].includes(current)){show('Use PUBLISH TO GITHUB for this section. Local draft saving is not available here.');return;}

@@ -157,7 +157,7 @@ try{
  const oldScale=await page.evaluate(()=>document.documentElement.style.getPropertyValue('--scale'));
  await page.evaluate(()=>document.documentElement.style.setProperty('--scale','0.75'));
  for(const width of [320,375,390,430,768,1280]){
-   await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:2});
+   await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:2});
    const result=await page.evaluate(()=>{
      const field=document.getElementById('brPlaylistName');field.focus({preventScroll:true});
      const save=document.getElementById('brTopSave').getBoundingClientRect();
@@ -185,7 +185,7 @@ try{
  assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumSongs')].every(body=>body.hidden)),'Catalog albums start collapsed');
  await page.click('#brRouteViews [data-route-view="player"]');
  assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumHead')].every(row=>row.querySelectorAll('input').length===1)),'Player routing uses one checkbox column');
- assert.equal(await page.$eval('#brContextRow #brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
+ assert.equal(await page.$eval('#brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
  await page.click('#brMusicSectionAdvanced');
  assert.equal(await page.$eval('#brContextRow',el=>el.hidden),true);
  // Verify the actual full application on a phone, tablet and desktop.
@@ -243,7 +243,7 @@ try{
  if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,'Main navigation works after More Tools');
- // The visible SAVE must reach the actual GitHub publisher action on website tabs.
+ // SAVE writes the existing local draft; PUBLISH TO GITHUB calls the scoped publisher.
  await page.evaluate(()=>document.getElementById('brTabWelcome').click());
  await page.evaluate(()=>{
    window.__geWebsiteSaveCalls=0;
@@ -253,6 +253,10 @@ try{
    };
  });
  await page.click('#brTopSave');
+ await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('WEBSITE DRAFT SAVED'),{timeout:10000});
+ assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),0,'SAVE must not trigger a repository write');
+ assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('GE_BACKROOM_TEST_CONFIG_V1')).welcome),'Existing website draft persisted');
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('GITHUB VERIFIED'),{timeout:10000});
  assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),1);
  if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');

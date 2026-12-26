@@ -2162,7 +2162,7 @@ async function enterBackroom(){
   $('lockScreen').classList.add('hidden');$('backroomMain').classList.remove('hidden');$('gatePassword').value='';
   await bootBackroom();
 }
-async function lock(){setToken('');serverAuthenticated=false;window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
+async function lock(){setToken('');serverAuthenticated=false;window.GE_BACKROOM_MASTER_READY=false;window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
 async function restorePublisherSession(){
   // A genuine publisher session can be reused until its server expiry.
   // Never store the owner password or mistake the legacy local login for admin access.
@@ -2178,7 +2178,7 @@ async function restorePublisherSession(){
       return true;
     }
   }catch(_e){}
-  setToken('');serverAuthenticated=false;
+  await lock();
   return false;
 }
 async function safeEnterBackroom(){
@@ -2196,6 +2196,7 @@ async function safeEnterBackroom(){
   }
   catch(err){
     console.error('Back Room entry error:',err);
+    await lock();
     message.textContent='Back Room could not open. Please retry. If this continues, the site needs repair.';
   }finally{button.disabled=false;}
 }
@@ -2231,7 +2232,8 @@ async function repoLive(){
   }
 }
 function localDraft(){try{return JSON.parse(localStorage.getItem(WORK_KEY)||'null')}catch(_e){return null}}
-function saveDraft(){collect();localStorage.setItem(WORK_KEY,JSON.stringify(cfg));dirty=false;setStatus('WEBSITE DRAFT SAVED ON THIS DEVICE · Not a Vault playlist or access-code save.')}
+function saveDraft(){collect();localStorage.setItem(WORK_KEY,JSON.stringify(cfg));dirty=false;setStatus('WEBSITE DRAFT SAVED ON THIS DEVICE · Not a Vault playlist or access-code save.');return true;}
+window.GE_BACKROOM_SAVE_WEBSITE_DRAFT=saveDraft;
 function mark(){dirty=true;setStatus('UNSAVED CHANGES')}
 $('exportGithubConfig').addEventListener('click',async()=>{
   // Never export a stale complete configuration: doing so could erase Radio
@@ -6571,7 +6573,10 @@ async function checkServerGithub(){
 let backroomBootPromise=null;
 function bootBackroom(){
  if(backroomBootPromise)return backroomBootPromise;
- backroomBootPromise=bootBackroomOnce().catch(error=>{backroomBootPromise=null;console.error('Back Room startup failed:',error);setStatus('BACK ROOM STARTUP FAILED · '+String(error?.message||error).slice(0,150));throw error;});
+ // Deduplicate only an in-flight boot, never a later authenticated session.
+ const lockButton=$('lockBackroom');
+ lockButton.disabled=true;
+ backroomBootPromise=bootBackroomOnce().catch(error=>{console.error('Back Room startup failed:',error);setStatus('BACK ROOM STARTUP FAILED · '+String(error?.message||error).slice(0,150));throw error;}).finally(()=>{backroomBootPromise=null;lockButton.disabled=false;});
  return backroomBootPromise;
 }
 async function bootBackroomOnce(){
@@ -6612,7 +6617,10 @@ addEventListener('beforeunload',e=>{if(dirty||geGearDirty||geHiddenDirty){e.prev
 // Revalidate an existing owner session automatically; public visitors stay locked.
 // Reuse a valid private Vault session; the embedded GitHub publisher remains locked
 // until its encrypted credential is unlocked with the Back Room passcode.
-if(token())void restorePublisherSession().catch(error=>{console.error('Back Room session restore failed:',error);$('gateMessage').textContent='Saved session failed to load. Please unlock again.';});
+if(token()){
+  $('gateEnter').disabled=true;
+  void restorePublisherSession().then(restored=>{if(!restored)$('gateMessage').textContent='Saved session could not be restored. Please unlock again.';}).catch(error=>{console.error('Back Room session restore failed:',error);$('gateMessage').textContent='Saved session failed to load. Please unlock again.';}).finally(()=>{$('gateEnter').disabled=false;});
+}
 $('gatePassword').focus();
 })();
 </script>
@@ -6753,7 +6761,7 @@ $('gatePassword').focus();
 <script src="./video-renderer.js?v=20261226-fixed60"></script>
 <script src="./video-creator.js?v=20261226-icon-baseline"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
-<script src="./save-center.js?v=20261226-observer-fix"></script>
+<script src="./save-center.js?v=20261226-session-save"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>
