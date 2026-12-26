@@ -2162,7 +2162,7 @@ async function enterBackroom(){
   $('lockScreen').classList.add('hidden');$('backroomMain').classList.remove('hidden');$('gatePassword').value='';
   await bootBackroom();
 }
-async function lock(){setToken('');serverAuthenticated=false;$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
+async function lock(){setToken('');serverAuthenticated=false;window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
 async function restorePublisherSession(){
   // A genuine publisher session can be reused until its server expiry.
   // Never store the owner password or mistake the legacy local login for admin access.
@@ -5566,7 +5566,17 @@ const backroomVaultManagers=(()=>{
   });
   $('brLiveRefresh').addEventListener('click',()=>void refreshLiveRadio(true));
   window.GE_BACKROOM_REFRESH_LIVE_RADIO=()=>void refreshLiveRadio();
-  setInterval(()=>{if(!replacement)void refreshLiveRadio()},5000);
+  let liveRadioPollTimer=0;
+   function updateLiveRadioPolling(){
+     const active=serverAuthenticated&&liveVisible();
+     if(active&&!liveRadioPollTimer){void refreshLiveRadio();liveRadioPollTimer=setInterval(()=>{if(!replacement&&serverAuthenticated&&liveVisible())void refreshLiveRadio()},5000);}
+     else if(!active&&liveRadioPollTimer){clearInterval(liveRadioPollTimer);liveRadioPollTimer=0;}
+   }
+   document.addEventListener('visibilitychange',updateLiveRadioPolling);
+   new MutationObserver(updateLiveRadioPolling).observe($('backroomMain'),{attributes:true,attributeFilter:['class']});
+   new MutationObserver(updateLiveRadioPolling).observe(livePanel,{attributes:true,attributeFilter:['class','hidden','style']});
+   $('backroomTabs')?.addEventListener('click',()=>queueMicrotask(updateLiveRadioPolling));
+   window.GE_BACKROOM_UPDATE_RADIO_POLLING=updateLiveRadioPolling;
   let radio1StatusBusy=false,radio1UseBusy=false,radio1Playlists=[];
   const onAirSelect=$('brRadioLivePlaylist'),onAirUse=$('brRadioLivePlaylistUse');
   const updateOnAirButton=()=>{
@@ -6558,7 +6568,13 @@ async function checkServerGithub(){
   return false;
  }
 }
-async function bootBackroom(){
+let backroomBootPromise=null;
+function bootBackroom(){
+ if(backroomBootPromise)return backroomBootPromise;
+ backroomBootPromise=bootBackroomOnce().catch(error=>{backroomBootPromise=null;console.error('Back Room startup failed:',error);setStatus('BACK ROOM STARTUP FAILED · '+String(error?.message||error).slice(0,150));throw error;});
+ return backroomBootPromise;
+}
+async function bootBackroomOnce(){
   // Migrate the old oversized 115% default once, then honor the slider setting.
   const compactKey='GE_BACKROOM_COMPACT_TEXT_DEFAULT_V1';
   let savedText=localStorage.getItem(TEXT_KEY);
@@ -6577,6 +6593,7 @@ async function bootBackroom(){
   populate();
   await Promise.allSettled([loadMusic(),checkServerGithub(),brPublicPlayerLoad()]);
   window.GE_BACKROOM_MASTER_READY=true;
+   window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();
   await brMasterLoadPublished();
   window.GE_BACKROOM_ROUTER_LOAD?.();
   if(geDJPlaylistReady)syncDJSavedPlaylistsToPublic();
@@ -6595,7 +6612,7 @@ addEventListener('beforeunload',e=>{if(dirty||geGearDirty||geHiddenDirty){e.prev
 // Revalidate an existing owner session automatically; public visitors stay locked.
 // Reuse a valid private Vault session; the embedded GitHub publisher remains locked
 // until its encrypted credential is unlocked with the Back Room passcode.
-if(token())void restorePublisherSession();
+if(token())void restorePublisherSession().catch(error=>{console.error('Back Room session restore failed:',error);$('gateMessage').textContent='Saved session failed to load. Please unlock again.';});
 $('gatePassword').focus();
 })();
 </script>
