@@ -9109,7 +9109,7 @@ Vector ${vector}. ${pair[1]}.`;
     // Effect visibility belongs to its ON/OFF button, not audio transport.
     // Individual renderers release measured energy naturally into silence.
     sunEQAura.style.opacity='1';
-    if(now-sunEQLastPaint<33)return;
+    if(!GE_VIDEO_RENDER_LOCAL&&now-sunEQLastPaint<33)return;
     sunEQLastPaint=now;
 
     if(waveType==='aurora'){updateAuroraSun(live,now);return;}
@@ -10122,9 +10122,10 @@ Vector ${vector}. ${pair[1]}.`;
         document.body.append(videoTitle);
         videoPrepared=true;return videoLabControls();
       },
-      frame({ms,bins,titleProgress,sampleRate=44100,outroElapsed=-1,edits}){
+      frame({ms,bins,titleProgress,sampleRate=44100,outroElapsed=-1,edits,introOpacity=1}){
         if(!videoPrepared||!Number.isFinite(ms)||ms<=lastVideoTime||!Array.isArray(bins)||bins.length!==1024)throw Error('Invalid video frame');
         lastVideoTime=ms;
+        videoLogo.style.opacity=String(Number.isFinite(introOpacity)?clamp(introOpacity,0,1):1);
         if(edits)applyVideoEffects(edits);
         const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate});
         const live=mapped.some(x=>x>1);

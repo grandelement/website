@@ -35,22 +35,51 @@
  }
  // Labels use the actual object coordinates on every frame. Keep them inside
  // the safe frame and avoid the other foreground objects and their labels.
- function linkLabel(ctx,body,lines,W,H,S,obstacles,placed){
-   const gap=S*.014,pad=S*.018,maxWidth=Math.min(W*.46,S*.82);
-   const metrics=lines.map(([value,size])=>{ctx.save();ctx.font='700 '+size+'px system-ui, sans-serif';const measured=ctx.measureText(value).width;const fitted=Math.min(size,size*maxWidth/Math.max(1,measured));const w=Math.min(maxWidth,measured);ctx.restore();return {value,size:fitted,w};});
-   const w=Math.max(...metrics.map(m=>m.w))+pad*2,h=metrics.reduce((a,m)=>a+m.size*1.22,0)+pad;
-   const x=body.x,y=body.y,r=body.r;
+ function linkLabel(ctx,body,lines,qr,W,H,S,obstacles){
+   const gap=S*.018,pad=S*.012,maxWidth=Math.min(W*.43,S*.40);
+   const metrics=lines.map(([value,size])=>{ctx.save();ctx.font='700 '+size+'px system-ui, sans-serif';const measured=ctx.measureText(value).width;const fitted=Math.min(size,size*maxWidth/Math.max(1,measured));ctx.restore();return {value,size:fitted,w:Math.min(maxWidth,measured)};});
+   // Integral pixels and four white modules on every side, including at 720p.
+   const unit=qr?Math.max(1,Math.floor(S*.19/(qr.length+8))):0;
+   const qrSize=qr?(qr.length+8)*unit:0;
+   const w=Math.max(qrSize,...metrics.map(m=>m.w))+pad*2,h=qrSize+metrics.reduce((a,m)=>a+m.size*1.22,0)+pad*3;
+   const {x,y,r}=body;
    const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
-   const boxes=[{x:x-w/2,y:y+r+gap},{x:x-w/2,y:y-r-gap-h},{x:x+r+gap,y:y-h/2},{x:x-r-gap-w,y:y-h/2}].map((p,i)=>{
+   const candidates=[];
+   for(const dx of [-1,0,1])for(const dy of [-1,0,1]){
+     if(!dx&&!dy)continue;
+     candidates.push({x:x-w/2+dx*(r+gap+w/2),y:y-h/2+dy*(r+gap+h/2)});
+   }
+   // Include safe-frame alternatives if objects end up close together.
+   for(const px of [pad,(W-w)/2,W-pad-w])for(const py of [pad,(H-h)/2,H-pad-h])candidates.push({x:px,y:py});
+   const boxes=candidates.map((p,i)=>{
      const rect={x:clamp(p.x,pad,W-pad-w),y:clamp(p.y,pad,H-pad-h),w,h};
-     let score=(Math.abs(rect.x-p.x)+Math.abs(rect.y-p.y))*S+i*S*S*.00008;
-     for(const b of obstacles)score+=overlap(rect,{x:b.x-b.r-gap,y:b.y-b.r-gap,w:2*(b.r+gap),h:2*(b.r+gap)})*10;
-     for(const b of placed)score+=overlap(rect,b)*15;
+     let score=Math.hypot(rect.x+w/2-x,rect.y+h/2-y)*S+i*S*S*.00001;
+     for(const b of obstacles)score+=overlap(rect,{x:b.x-b.r-gap,y:b.y-b.r-gap,w:2*(b.r+gap),h:2*(b.r+gap)})*120;
+
      return {rect,score};
    });
-   const box=boxes.sort((a,b)=>a.score-b.score)[0].rect;placed.push(box);
-   let cy=box.y+pad/2;
+   return {body,metrics,qr,qrSize,unit,pad,maxWidth,boxes:boxes.sort((a,b)=>a.score-b.score),w,h};
+ }
+ function drawLabels(ctx,groups,S){
+   const overlap=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+   let best=Infinity,layout;
+   for(const a of groups[0].boxes)for(const b of groups[1].boxes)for(const c of groups[2].boxes){const score=a.score+b.score+c.score+200*(overlap(a.rect,b.rect)+overlap(a.rect,c.rect)+overlap(b.rect,c.rect));if(score<best){best=score;layout=[a.rect,b.rect,c.rect];}}
+   // Draw all connectors under the panels, never through QR modules.
+   groups.forEach(({body,w,h},i)=>{const box=layout[i],{x,y,r}=body;
+   // Thin connector makes the destination unambiguous even when the orbit is near another body.
+   const ex=clamp(x,box.x,box.x+w),ey=clamp(y,box.y,box.y+h),a=Math.atan2(ey-y,ex-x);
+   ctx.save();ctx.strokeStyle='rgba(160,220,255,.65)';ctx.lineWidth=Math.max(1,S*.0015);ctx.beginPath();ctx.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r);ctx.lineTo(ex,ey);ctx.stroke();ctx.restore();});
+   groups.forEach(({body,metrics,qr,qrSize,unit,pad,maxWidth,w,h},i)=>{const box=layout[i];
+   ctx.save();ctx.fillStyle='rgba(0,7,18,.80)';ctx.fillRect(box.x,box.y,w,h);ctx.restore();
+   let cy=box.y+pad;
    for(const m of metrics){cy+=m.size*.61;title(ctx,m.value,box.x+w/2,cy,m.size,maxWidth);cy+=m.size*.61;}
+   if(qr){
+     const qx=Math.round(box.x+(w-qrSize)/2),qy=Math.round(cy+pad/2);
+     ctx.save();ctx.fillStyle='#fff';ctx.fillRect(qx,qy,qrSize,qrSize);ctx.fillStyle='#000';
+     for(let row=0;row<qr.length;row++)for(let col=0;col<qr.length;col++)if(qr[row][col])ctx.fillRect(qx+(col+4)*unit,qy+(row+4)*unit,unit,unit);
+     ctx.restore();
+   }
+   });
  }
  function urlText(url){return url?new URL(url).host+new URL(url).pathname.replace(/\/$/,''):'';}
  function random(seed){let a=seed>>>0;return()=>{a=(1664525*a+1013904223)>>>0;return a/4294967296;};}
@@ -74,7 +103,9 @@
    const moonRx=Math.min(W*.29,anchor.x-moonR-S*.045,W-anchor.x-moonR-S*.045);
    const moonRy=Math.min(sunR+moonR*3,anchor.y-moonR-S*.025,H-anchor.y-moonR-S*.15);
    const moonPeriod=num(end.moonPeriod,60,10,600);
-   const links=destinations(track),hold=end.holdLinks===true,holdAt=Math.max(0,duration-5);
+   const links=destinations(track),hold=end.holdLinks===true,holdAt=Math.max(0,duration-10);
+   if(!g.GEVideoQR)throw Error("QR encoder unavailable. Reload Back Room.");
+   const qr=Object.fromEntries(Object.entries(links).map(([key,url])=>[key,url?g.GEVideoQR.matrix(url):null]));
    const planets=planetNames.map((name,j)=>{
      const i=O.order.indexOf(name),bp=O.blueprints[i],r=planetR*(.88+(i%4)*.075);
      const cx=W*bp.cx,cy=H*bp.cy,axis=bp.deg*Math.PI/180;
@@ -86,10 +117,11 @@
    const scale=S/936,vw=W/scale,vh=H/scale;
    const rand=(a,b)=>a+(b-a)*rng();
    const wrap=(v,m)=>((v%m)+m)%m;
-   const depthWeights=[40,22,13,8,6,4,3,2,1.3,.7];
-   function depth(){let n=rng()*depthWeights.reduce((a,b)=>a+b,0);for(let i=0;i<10;i++){n-=depthWeights[i];if(n<=0)return i+1;}return 1;}
-   const flyers=Array.from({length:4},(_,i)=>{const level=i===3?Math.min(depth(),5):Math.min(depth(),3),angle=rand(0,TAU),base=18+level*7.2,v=base*rand(.72,1.28),life=rand(2600,4600);return{x:rng()*vw,y:rng()*vh,vx:Math.cos(angle)*v,vy:Math.sin(angle)*v,r:.70+level*.85,depthScale:1,depth:level<=3?'far':level<=5?'back':level<=8?'plane':'front',trailLife:life};});
-   const bodies=Array.from({length:1},()=>{const angle=rand(0,TAU),v=rand(42,95);return{x:rng()*vw,y:rng()*vh,vx:Math.cos(angle)*v,vy:Math.sin(angle)*v};});
+   // Two independent distant Souls and one closer Soul that enters the moving Body.
+   const flyers=[2,5].map(level=>{const angle=rand(0,TAU),v=(18+level*7.2)*rand(.72,1.28);return{x:rng()*vw,y:rng()*vh,vx:Math.cos(angle)*v,vy:Math.sin(angle)*v,r:.70+level*.85,depthScale:1,depth:level===2?'far':'back',trailLife:rand(2600,4600)};});
+   const encounter=duration*.5,bodyV=vw*.019,bodyY=vh*.88,bodyAt=t=>({x:vw*.38+bodyV*t,y:bodyY+vh*.035*Math.sin(t*.65)});
+   const entryStart=Math.max(0,encounter-4.5);
+   const soulAt=t=>{const b=bodyAt(t),u=clamp((encounter-t)/Math.max(.001,encounter-entryStart),0,1);return{x:b.x-vw*.21*u,y:b.y-vh*.10*u};};
    const stars=Array.from({length:Math.min(220,Math.round(vw*vh/8750))},()=>({x:rng()*vw,y:rng()*vh,vx:rand(-1.8,1.8),vy:rand(-1.8,1.8)}));
    function ambient(time){
      ctx.save();ctx.scale(scale,scale);
@@ -103,7 +135,14 @@
        for(let age=Math.floor(fly.trailLife/75)*75;age>=0;age-=75){const tx=x-fly.vx*age/1000,ty=y-fly.vy*age/1000;if(tx>=-pad&&tx<=vw+pad&&ty>=-pad&&ty<=vh+pad)trail.push([tx,ty,now-age]);}
        Souls.draw.call({...fly,x,y,trail},ctx,comet,now);
      }
-     for(const b of bodies){const x=wrap(b.x+b.vx*time+60,vw+120)-60,y=wrap(b.y+b.vy*time+60,vh+120)-60;const w=ship.naturalWidth*.12,h=ship.naturalHeight*.12;ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.vy,b.vx)+Math.PI);ctx.drawImage(ship,-w*.3,-h*.5,w,h);ctx.restore();}
+     const b=bodyAt(time),w=ship.naturalWidth*.12,h=ship.naturalHeight*.12;
+     if(time<encounter){
+       const p=soulAt(time),now=time*1000,trail=[];
+       for(let age=1800;age>=0;age-=75){const q=soulAt(Math.max(0,time-age/1000));trail.push([q.x,q.y,now-age]);}
+       Souls.draw.call({x:p.x,y:p.y,r:6.7,depthScale:1,depth:'plane',trailLife:1800,trail},ctx,comet,now);
+     }
+     const flash=time>=encounter?Math.exp(-(time-encounter)*3):0;
+     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.PI);if(flash>.01){ctx.shadowColor='#5acfff';ctx.shadowBlur=40*flash;}ctx.drawImage(ship,-w*.5,-h*.5,w,h);ctx.restore();
      ctx.restore();
    }
    function draw(seconds){
@@ -134,14 +173,15 @@
      // The labels and readable destination URLs follow their own bodies.
      // When the optional hold is selected, their final positions stay fixed
      // while background Souls, Bodies, planets and radio pulses keep moving.
-     const fs=S*.031,sub=S*.21,caption=S*.019;
+     const fs=S*.034,sub=S*.075,caption=S*.022;
      const sunBody={x:anchor.x,y:anchor.y,r:sunR},moonBody={x:mx,y:my,r:moonR},albumBody={x:ax,y:ay,r:planetR+(featuredR-planetR)*join};
-     const bodies=[sunBody,moonBody,albumBody],placed=[];
-     linkLabel(ctx,sunBody,[['WEBSITE',fs],[urlText(links.website),sub]],W,H,S,bodies,placed);
-     linkLabel(ctx,moonBody,[['RADIO',fs],[urlText(links.radio),sub]],W,H,S,bodies,placed);
+     const bodies=[sunBody,moonBody,albumBody];
+     const sunLabel=linkLabel(ctx,sunBody,[['WEBSITE',fs],[urlText(links.website),sub]],qr.website,W,H,S,bodies);
+     const moonLabel=linkLabel(ctx,moonBody,[['RADIO',fs],[urlText(links.radio),sub]],qr.radio,W,H,S,bodies);
      const albumLines=[[track.album,fs],['LISTEN TO THE ALBUM',caption]];
      if(links.album)albumLines.push([urlText(links.album),sub]);
-     linkLabel(ctx,albumBody,albumLines,W,H,S,bodies,placed);
+     const albumLabel=linkLabel(ctx,albumBody,albumLines,qr.album,W,H,S,bodies);
+     drawLabels(ctx,[sunLabel,moonLabel,albumLabel],S);
      if(t<.65){ctx.globalAlpha=1-smooth(t/.65);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);}
      ctx.restore();
    }
@@ -149,3 +189,4 @@
  }
  g.GEVideoEndScreen={prepare,destinations};
 })(window);
+

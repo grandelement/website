@@ -22,7 +22,7 @@ import urllib.parse
 ROOT = Path(__file__).resolve().parent.parent
 RATE, FFT = 44100, 2048
 EFFECTS = {"rainbow", "spectrum", "aurora", "rainbow-aurora"}
-SIZES = {(1920,1080), (1280,720), (1080,1920)}
+SIZES = {(3840,2160), (1920,1080), (1280,720), (1080,1920)}
 AUDIO = {".mp3",".m4a",".wav",".ogg",".flac"}
 IMAGES = {".png",".jpg",".jpeg",".webp",".gif",".svg",".avif"}
 
@@ -59,7 +59,7 @@ def read_job(path):
         number(ending["zoom"],.1,60,"zoom");number(ending["hold"],0,60,"hold");number(ending["fade"],.1,60,"fade");number(ending["settle"],1,180,"settle")
     elif settings["outro"]!="auto":number(settings["outro"],0,600,"outro")
     number(settings["title_seconds"],1,120,"title duration")
-    if (settings["width"],settings["height"]) not in SIZES or settings["fps"]!=30:
+    if (settings["width"],settings["height"]) not in SIZES or settings["fps"] not in {30,60}:
         raise ValueError("Unsupported dimensions or frame rate.")
     if not isinstance(settings.get("profile",{}).get("profiles"),dict):raise ValueError("Missing Radio EQ profile.")
     if not isinstance(settings.get("fit"),bool) or not isinstance(settings.get("title"),bool):raise ValueError("Invalid display settings.")
@@ -194,7 +194,7 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
                 for i in range(stop):
                     seconds=i/fps;audio_time=seconds-intro
                     progress=seconds/settings["title_seconds"] if audio_time<duration else -1
-                    result=page.evaluate("(x)=>window.GEVideoFrame.frame(x)",{"ms":seconds*1000,"bins":measured.frame(audio_time),"titleProgress":progress,"outroElapsed":audio_time-duration})
+                    result=page.evaluate("(x)=>window.GEVideoFrame.frame(x)",{"ms":seconds*1000,"bins":measured.frame(audio_time),"titleProgress":progress,"outroElapsed":audio_time-duration,"introOpacity":min(1,seconds/max(.0001,min(intro,settings.get("introFade",0)))) if min(intro,settings.get("introFade",0))>0 else 1})
                     encoder.stdin.write(page.screenshot(type="png",animations="allow"))
                     frames+=1
                     if i%fps==0:print(f"{track['title']}: {seconds:.0f}s / audio {duration:.0f}s",flush=True)
