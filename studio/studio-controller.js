@@ -33,7 +33,7 @@ async function loadVideoStudio(){
    const save=async(publish)=>{try{const result=await window.GE_VIDEO_CREATOR.save(publish);$('brVideoStatus').textContent=result?.commit?'SAVED · Radio EQ verified on GitHub; deployment pending.':'SAVED · Video settings on this device.'}catch(e){$('brVideoStatus').textContent='NOT SAVED · '+e.message}};
    $('studioVideoSave').onclick=()=>save(false);$('studioVideoUndo').onclick=()=>$('brVideoUndo').click();$('studioVideoPublish').onclick=()=>save(true);
    await window.GE_VIDEO_CREATOR.open();
- }).catch(e=>{console.error('GE Video Creator initialization failed',e);host.textContent=e.message;const b=document.createElement('button');b.textContent='Reload Studio to retry';b.onclick=()=>location.reload();host.append(b)})
+ })().catch(e=>{console.error('GE Video Creator initialization failed',e);host.textContent=e.message;const b=document.createElement('button');b.textContent='Reload Studio to retry';b.onclick=()=>location.reload();host.append(b)})
  .finally(()=>videoLoading=null);
  return videoLoading;
 }
