@@ -82,3 +82,18 @@ Store each source file by immutable clip ID; video project timelines reference I
   or background-music removal. Use the existing local FFmpeg/Demucs workflow for
   incompatible or long clips and actual vocal isolation. Review permission for the
   edited recording separately before it may go on air.
+
+### Recover local media from the complete Meta archive
+
+Use Meta's Messages JSON export with the full requested date range and media.
+The local importer copies attachments already present in that export into a
+private folder and produces a matching catalog, with no external video fetch:
+
+```sh
+python ge_messenger_import.py "Messenger.zip" --media-dir "GE-Private-Clips" --output "GE-Private-Clips/ge-messenger-links.json" --csv "GE-Private-Clips/ge-messenger-links.csv"
+```
+
+Choose the output folder in Samples → Import folder. Shared timestamps and
+Messenger senders are recorded separately from the original creator. Missing
+external Reel/media references remain in the catalog for review. Neither the
+archive nor its JSON/CSV should be committed to the website repository.

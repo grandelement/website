@@ -14,6 +14,8 @@ on:
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
       - 'video-studio/ge_sample_prepare.py'
+      - 'video-studio/ge_messenger_import.py'
+      - 'tests/ge-messenger-archive.test.py'
       - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
@@ -32,6 +34,8 @@ on:
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
       - 'video-studio/ge_sample_prepare.py'
+      - 'video-studio/ge_messenger_import.py'
+      - 'tests/ge-messenger-archive.test.py'
       - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
@@ -64,6 +68,17 @@ jobs:
       - name: Exercise Studio owner gate, responsive mixer and local sample imports
         if: ${{ !cancelled() }}
         run: node tests/ge-studio-samples-browser.test.mjs
+      - name: Verify local Messenger archive ingestion
+        if: ${{ !cancelled() }}
+        run: python3 tests/ge-messenger-archive.test.py
+      - name: Install MP4 inspection tool
+        if: ${{ !cancelled() }}
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffprobe -version | head -n 1
       - name: Create and inspect a real local CPU-encoded MP4
         if: ${{ !cancelled() }}
         run: node tests/ge-video-mp4-browser.test.mjs

@@ -26,7 +26,7 @@ const message=t=>{if(byId('sampleStatus'))byId('sampleStatus').textContent=t};
 function normalize(x={}){
  const first=(Array.isArray(x.message_sources)?x.message_sources[0]:null)||{};
  return {
-   id:uniqueID(),title:str(x.original_title||x.title||x.name||'',220)||'Untitled sample',
+   id:uniqueID(),title:str(x.original_title||x.title||x.name||(x.media_file||x.attachment_path||'').split(/[\\/]/).at(-1)||'',220)||'Untitled sample',
    sourceURL:http(x.source_url||x.sourceURL),archiveKey:str(x.archiveKey||x.id||x.attachment_path,500),creator:str(x.creator_display_name||x.creator_name||x.creator||x.creator_handle,180),
    creatorProfile:http(x.creator_profile||x.creatorProfile),creatorEmail:str(x.creator_email||x.creatorEmail,180),credit:str(x.creator_credit||x.credit_line||x.credit,500),
    sender:str(x.messenger_sender||x.sender||first.shared_by,180),senderProfile:http(x.messenger_sender_profile||x.senderProfile),
@@ -37,7 +37,7 @@ function normalize(x={}){
    width:Number(x.width)||null,height:Number(x.height)||null,kind:str(x.kind,30)||'review',
    trimStart:0,trimEnd:null,voice:false,voiceState:'Not isolated',rights:'unreviewed',proof:'',notes:str(x.notes,3000),
    occurrences:[...(Array.isArray(x.occurrences)?x.occurrences:[]),...(Array.isArray(x.message_sources)?x.message_sources:[])].slice(0,1000),
-   analysis:null,hash:null,blob:null,sourceRecordId:str(x.sourceRecordId,200),sourceHash:str(x.sourceHash,80)
+   analysis:null,hash:/^[a-f0-9]{64}$/.test(x.sha256||'')?x.sha256:null,blob:null,sourceRecordId:str(x.sourceRecordId,200),sourceHash:str(x.sourceHash,80)
  };
 }
 const canRadio=r=>!!r&&['radio','both','owned'].includes(r.rights)&&!!str(r.proof,4000)&&!!str(r.credit||r.creator,500);
@@ -160,10 +160,10 @@ async function importJSON(files){
      const data=JSON.parse(await file.text()),restore=data.schema==='ge-private-samples-v1'&&confirm('Restore your private Studio metadata backup, including recorded permission evidence? Only choose your own trusted backup.');const items=Array.isArray(data)?data:Array.isArray(data.clips)?data.clips:Array.isArray(data.samples)?data.samples:[data];
      for(const x of items){
        if(!x||typeof x!=='object')continue;
-       const fresh=normalize(x),existing=restore?records.find(r=>r.id===x.id):(fresh.sourceURL&&records.find(r=>r.sourceURL===fresh.sourceURL))||(fresh.archiveKey&&records.find(r=>r.archiveKey===fresh.archiveKey));
+       const fresh=normalize(x),existing=restore?records.find(r=>r.id===x.id):(fresh.sourceURL&&records.find(r=>!r.sourceRecordId&&r.sourceURL===fresh.sourceURL))||(fresh.archiveKey&&records.find(r=>!r.sourceRecordId&&r.archiveKey===fresh.archiveKey));
        const record=existing?await get(existing.id):fresh;
        if(restore&&!existing){fresh.id=str(x.id,200)||fresh.id;fresh.hash=/^[a-f0-9]{64}$/.test(x.hash||'')?x.hash:null;fresh.restoredWithoutMedia=true;fresh.importedAt=str(x.importedAt,80)||fresh.importedAt;fresh.voice=!!x.voice;fresh.voiceState=str(x.voiceState,140)||fresh.voiceState;fresh.trimStart=Math.max(0,Number(x.trimStart)||0);fresh.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null;if(['radio','video','both','owned','requested'].includes(x.rights)&&str(x.proof,4000)&&(fresh.credit||fresh.creator)){fresh.rights=x.rights;fresh.proof=str(x.proof,4000)}}
-       if(existing){for(const k of ['creator','credit','sender','senderProfile','creatorEmail','creatorProfile','sharedAt','createdAt','savedAt','description','sourceFile','sourcePath','tags','colors'])if(!record[k]&&fresh[k])record[k]=fresh[k];const events=new Map([...record.occurrences,...fresh.occurrences].map(e=>[JSON.stringify(e),e]));record.occurrences=[...events.values()].slice(0,1000)}
+       if(existing){if(!record.blob&&fresh.hash){if(record.hash!==fresh.hash){record.rights='unreviewed';record.proof='';}record.hash=fresh.hash;if(fresh.sourceFile)record.sourceFile=fresh.sourceFile;}for(const k of ['creator','credit','sender','senderProfile','creatorEmail','creatorProfile','sharedAt','createdAt','savedAt','description','sourceFile','sourcePath','tags','colors'])if(!record[k]&&fresh[k])record[k]=fresh[k];const events=new Map([...record.occurrences,...fresh.occurrences].map(e=>[JSON.stringify(e),e]));record.occurrences=[...events.values()].slice(0,1000)}
        // Explicit offline analysis output can be imported, never inferred permissions.
        if(x.analysis&&typeof x.analysis==='object'&&!record.blob){record.analysis=x.analysis;record.voiceState=str(x.voiceState,140)||record.voiceState;record.trimStart=Math.max(0,Number(x.trimStart)||0);record.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null}
        await save(record);const ix=records.findIndex(r=>r.id===record.id);if(ix<0)records.push(compact(record));else records[ix]=compact(record);count++;
@@ -313,7 +313,7 @@ function setup(){
  `;
  const action=fn=>()=>Promise.resolve().then(fn).catch(e=>message(e.message));
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
- byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>f.name==='GE-private-sample-metadata.json');if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length)await importJSON(manifest);const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
+ byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length)await importJSON(manifest);const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
  byId('sampleJSON').onchange=action(async()=>{const f=[...byId('sampleJSON').files];byId('sampleJSON').value='';await importJSON(f)});
  byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
  byId('sampleAddURL').onclick=action(async()=>{const u=http(byId('sampleURL').value);if(!u)throw Error('Enter a valid source link');if(records.some(r=>r.sourceURL===u))throw Error('Link already cataloged');const r=normalize({source_url:u,title:'Review source link'});await save(r);byId('sampleURL').value='';await reload();await editSample(r.id)});
