@@ -8,7 +8,12 @@ on:
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
       - 'tests/ge-video-studio-browser.test.mjs'
+      - 'studio/**'
+      - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
+      - 'tests/ge-studio-samples-browser.test.mjs'
+      - 'video-studio/ge_sample_prepare.py'
+      - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
       - 'backroom/save-center.js'
@@ -20,7 +25,12 @@ on:
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
       - 'tests/ge-video-studio-browser.test.mjs'
+      - 'studio/**'
+      - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
+      - 'tests/ge-studio-samples-browser.test.mjs'
+      - 'video-studio/ge_sample_prepare.py'
+      - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
       - 'backroom/save-center.js'
@@ -48,7 +58,9 @@ jobs:
         run: node tests/backroom-access-browser.test.mjs
       - name: Exercise Video Studio settings, EQ and refresh persistence
         if: ${{ !cancelled() }}
-        run: node tests/ge-video-studio-browser.test.mjs
+        run: |
+          node tests/ge-video-studio-browser.test.mjs
+          node tests/ge-studio-samples-browser.test.mjs
       - name: Verify deployed public login screen without signing in
         if: ${{ always() && github.event_name == 'push' }}
         env:

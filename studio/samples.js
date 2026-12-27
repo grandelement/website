@@ -1,0 +1,261 @@
+/* Private, local-only sample catalog; one audio source joins the existing Studio master.
+   Source links are references, not media download instructions. */
+(()=>{
+'use strict';
+const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
+const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
+let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
+let media,source,gain,compressor,analyser,filter,level=100,renderPending=false;
+function openDB(){
+ if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+   const r=indexedDB.open(DB,1);
+   r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'})};
+   r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Close other Studio tabs to open samples'));
+ }).catch(e=>{dbPromise=null;throw e});return dbPromise;
+}
+async function tx(mode,action){
+ const d=await openDB();return new Promise((resolve,reject)=>{const t=d.transaction(STORE,mode);let result;try{const r=action(t.objectStore(STORE));if(r)r.onsuccess=()=>result=r.result}catch(e){t.abort();reject(e)}t.oncomplete=()=>resolve(result);t.onerror=t.onabort=()=>reject(t.error||Error('Sample storage failed'))});
+}
+const save=r=>tx('readwrite',s=>s.put(r)),remove=id=>tx('readwrite',s=>s.delete(id));
+const str=(s,max=1000)=>String(s??'').trim().slice(0,max);
+const http=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}};
+const uniqueID=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);
+const now=()=>new Date().toISOString();
+const compact=r=>{const {blob,...data}=r;return {...data,hasMedia:!!blob}};
+const message=t=>{if(byId('sampleStatus'))byId('sampleStatus').textContent=t};
+function normalize(x={}){
+ const first=(Array.isArray(x.message_sources)?x.message_sources[0]:null)||{};
+ return {
+   id:uniqueID(),title:str(x.original_title||x.title||x.name||'',220)||'Untitled sample',
+   sourceURL:http(x.source_url||x.sourceURL),creator:str(x.creator_display_name||x.creator_name||x.creator||x.creator_handle,180),
+   creatorProfile:http(x.creator_profile||x.creatorProfile),creatorEmail:str(x.creator_email||x.creatorEmail,180),credit:str(x.creator_credit||x.credit_line||x.credit,500),
+   sender:str(x.messenger_sender||x.sender||first.shared_by,180),senderProfile:http(x.messenger_sender_profile||x.senderProfile),
+   sharedAt:str(x.messenger_shared_at||x.sharedAt||first.shared_at,80),
+   createdAt:str(x.post_date||x.createdAt,80),sourceFile:str(x.local_media_filename||x.media_file||x.sourceFile||x.attachment_path,500),
+   importedAt:now(),savedAt:str(x.savedAt||x.saved_at,80),description:str(x.description,3000),tags:str(x.tags,500),colors:str(x.colors,500),
+   duration:Number.isFinite(Number(x.duration_seconds??x.duration))?Number(x.duration_seconds??x.duration):null,
+   width:Number(x.width)||null,height:Number(x.height)||null,kind:str(x.kind,30)||'review',
+   trimStart:0,trimEnd:null,voice:false,voiceState:'Not isolated',rights:'unreviewed',proof:'',notes:str(x.notes,3000),
+   occurrences:[...(Array.isArray(x.occurrences)?x.occurrences:[]),...(Array.isArray(x.message_sources)?x.message_sources:[])].slice(0,1000),
+   analysis:null,hash:null,blob:null
+ };
+}
+const canRadio=r=>!!r&&['radio','both','owned'].includes(r.rights)&&!!str(r.proof,4000)&&!!str(r.credit||r.creator,500);
+const canVideo=r=>!!r&&['video','both','owned'].includes(r.rights)&&!!str(r.proof,4000)&&!!str(r.credit||r.creator,500);
+async function reload(){
+ // Use key cursors rather than copying every media blob into memory for the list.
+ const d=await openDB();records=await new Promise((resolve,reject)=>{
+   const t=d.transaction(STORE,'readonly'),r=t.objectStore(STORE).openCursor(),out=[];
+   r.onsuccess=()=>{const c=r.result;if(c){out.push(compact(c.value));c.continue()}else resolve(out)};r.onerror=()=>reject(r.error);
+ });
+ page=0;render();
+}
+const get=id=>tx('readonly',s=>s.get(id));
+function matches(){
+ const q=(byId('sampleQuery')?.value||'').toLowerCase().trim();
+ const sort=byId('sampleSort')?.value||'importedAt';
+ const rights=byId('sampleRightsFilter')?.value||'';
+ return records.filter(r=>(!rights||r.rights===rights)&&(!q||[r.title,r.sender,r.creator,r.credit,r.tags,r.colors,r.sourceURL,r.description,r.createdAt,r.sharedAt,r.savedAt,r.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>{
+   if(sort==='duration')return (a.duration??Infinity)-(b.duration??Infinity);
+   if(['createdAt','sharedAt','importedAt','savedAt'].includes(sort))return String(b[sort]||'').localeCompare(String(a[sort]||''));
+   return String(a[sort]||'').localeCompare(String(b[sort]||''),undefined,{numeric:true,sensitivity:'base'});
+ });
+}
+function btn(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
+function render(){
+ if(!opened||renderPending)return;renderPending=true;requestAnimationFrame(()=>{
+ renderPending=false;const host=byId('samplesList'),rows=matches();page=Math.max(0,Math.min(page,Math.max(0,Math.ceil(rows.length/PAGE)-1)));host.replaceChildren();
+ for(const item of pending.filter(x=>x.progress<1).slice(0,PAGE)){
+  const row=document.createElement('div');row.className='sampleRow';const p=document.createElement('progress');p.max=1;p.value=item.progress;const text=document.createElement('span');text.textContent=item.name+' · '+item.status;row.append(p,text);host.append(row);
+ }
+ for(const r of rows.slice(page*PAGE,(page+1)*PAGE)){
+   const row=document.createElement('div');row.className='sampleRow';
+   const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');title.textContent=r.title;
+   meta.textContent=[r.creator||'Creator unknown',r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':'Needs authorized file',r.rights,r.colors].filter(Boolean).join(' · ');
+   info.append(title,meta);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!r.hasMedia;
+   row.append(info,load,btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message))));host.append(row);
+ }
+ byId('sampleCount').textContent=rows.length+' / '+records.length+' samples · Page '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/PAGE));
+ byId('samplePagePrev').disabled=page===0;byId('samplePageNext').disabled=(page+1)*PAGE>=rows.length;
+ });
+}
+function waitMedia(el,success,errorEvent='error',ms=10000){
+ return new Promise((resolve,reject)=>{const cleanup=()=>{clearTimeout(timer);el.removeEventListener(success,done);el.removeEventListener(errorEvent,fail)};
+ const done=()=>{cleanup();resolve()},fail=()=>{cleanup();reject(Error('Media cannot be decoded on this browser'))};let timer=setTimeout(()=>{cleanup();reject(Error('Media analysis timed out'))},ms);el.addEventListener(success,done,{once:true});el.addEventListener(errorEvent,fail,{once:true})});
+}
+const rgbNames=['black','white','gray','red','orange','yellow','green','cyan','blue','purple','pink'];
+function colorClass(r,g,b){
+ const h=Math.max(r,g,b),l=Math.min(r,g,b),d=h-l;if(h<28)return 0;if(d<24)return h>215?1:2;
+ let hue=(h===r?(g-b)/d:h===g?2+(b-r)/d:4+(r-g)/d)*60;hue=(hue+360)%360;
+ return hue<15||hue>=345?3:hue<45?4:hue<75?5:hue<155?6:hue<195?7:hue<255?8:hue<295?9:10;
+}
+async function analyzeFile(file,progress){
+ const video=document.createElement('video');video.muted=true;video.preload='metadata';video.playsInline=true;
+ const url=URL.createObjectURL(file);let info={duration:null,width:null,height:null,colors:'',analysis:{source:'local media metadata',frames:[],pattern:'not assessed'}};
+ try{
+   const ready=waitMedia(video,'loadedmetadata');video.src=url;await ready;
+   info.duration=Number.isFinite(video.duration)?video.duration:null;info.width=video.videoWidth||null;info.height=video.videoHeight||null;progress(.4,'Metadata');
+   if(info.width&&info.height&&info.duration>0){
+     const c=document.createElement('canvas');c.width=c.height=48;const ctx=c.getContext('2d',{willReadFrequently:true});const totals=Array(11).fill(0);let mirrored=0,frames=0;
+     for(const ratio of [.15,.38,.62,.85]){
+       const t=Math.min(info.duration-.02,Math.max(0,info.duration*ratio));
+       const seek=waitMedia(video,'seeked','error',8000);video.currentTime=t;await seek;
+       ctx.drawImage(video,0,0,48,48);const pixels=ctx.getImageData(0,0,48,48).data,colors=Array(11).fill(0);let difference=0,spread=0;
+       for(let y=0;y<48;y++)for(let x=0;x<48;x++){
+         const i=(y*48+x)*4,j=(y*48+47-x)*4,k=((47-y)*48+x)*4;const cc=colorClass(pixels[i],pixels[i+1],pixels[i+2]);colors[cc]++;totals[cc]++;
+         for(let ch=0;ch<3;ch++){difference+=Math.abs(pixels[i+ch]-pixels[j+ch])+Math.abs(pixels[i+ch]-pixels[k+ch]);spread+=Math.abs(pixels[i+ch]-pixels[((y*48+((x+13)%48))*4)+ch]);}
+       }
+       const dominant=colors.map((n,i)=>[n,rgbNames[i]]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(a=>a[1]);
+       const symmetry=spread>10000?Math.max(0,1-difference/(2*spread)):0;if(symmetry>.6)mirrored++;frames++;
+       info.analysis.frames.push({time:t,colors:dominant,symmetry:Number(symmetry.toFixed(2))});progress(.4+.4*frames/4,'Color frame '+frames+'/4');
+     }
+     info.colors=totals.map((n,i)=>[n,rgbNames[i]]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]>0).map(x=>x[1]).join(', ');
+     info.analysis.pattern=mirrored>=3?'Symmetry / kaleidoscope candidate (review)':'No strong mirrored pattern detected in sampled frames';
+   }
+ }catch(e){info.analysis.warning=e.message}
+ finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url)}
+ return info;
+}
+async function fileHash(file){
+ if(file.size>128*1024*1024||!crypto.subtle)return null;
+ const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(digest)].map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+async function importFiles(files,attachId=null){
+ if(busy)throw Error('Wait for current import');
+ busy=true;pending=files.map(f=>({name:f.name,progress:0,status:'Queued'}));render();let saved=0,failed=0;
+ try{
+ for(let i=0;i<files.length;i++){
+   const file=files[i],job=pending[i],progress=(p,t)=>{job.progress=p;job.status=t;render()};
+   try{
+     progress(.04,'Reading');const hash=await fileHash(file);const duplicate=hash&&records.find(r=>r.hash===hash);
+     if(duplicate&&!attachId){progress(1,'Duplicate · retained existing sample');continue}
+     const candidates=records.filter(r=>!r.hasMedia&&r.sourceFile&&r.sourceFile.split(/[\\/]/).at(-1)===file.name);
+     const target=attachId?await get(attachId):candidates.length===1?await get(candidates[0].id):null;
+     const item=target||normalize({title:file.name.replace(/\.[^.]+$/,''),sourceFile:file.name});if(target?.blob&&target.hash!==hash){item.rights='unreviewed';item.proof='';if(loaded?.id===item.id){stop();loaded.rights='unreviewed';loaded.proof=''}}item.sourceFile=file.name;item.blob=file;item.hash=hash;
+     const info=await analyzeFile(file,progress);const oldAnalysis=item.analysis,oldDuration=item.duration;Object.assign(item,info);if(item.duration==null)item.duration=oldDuration;item.analysis={...(oldAnalysis||{}),...info.analysis};if(!item.tags&&info.analysis?.pattern?.startsWith('Symmetry'))item.tags='kaleidoscope candidate';
+     progress(.92,'Saving locally');await save(item);const ix=records.findIndex(r=>r.id===item.id);if(ix>=0)records[ix]=compact(item);else records.push(compact(item));
+     saved++;progress(1,hash?'Saved':'Saved · no hash for large file');
+   }catch(e){failed++;progress(0,'Failed · '+e.message)}
+ }
+ message(saved+' new/updated · '+failed+' failed. Files remain in this browser; keep original files and a metadata backup.');
+ }finally{busy=false;render()}
+}
+async function importJSON(files){
+ if(busy)throw Error('Wait for current import');busy=true;let count=0,fail=0;pending=[];render();
+ try{
+ for(const file of files){
+   try{
+     if(file.size>100*1024*1024)throw Error('JSON exceeds 100 MB; split export');
+     const data=JSON.parse(await file.text()),restore=data.schema==='ge-private-samples-v1'&&confirm('Restore your private Studio metadata backup, including recorded permission evidence? Only choose your own trusted backup.');const items=Array.isArray(data)?data:Array.isArray(data.clips)?data.clips:Array.isArray(data.samples)?data.samples:[data];
+     for(const x of items){
+       if(!x||typeof x!=='object')continue;
+       const fresh=normalize(x),existing=(restore&&records.find(r=>r.id===x.id))||(fresh.sourceURL&&records.find(r=>r.sourceURL===fresh.sourceURL));
+       const record=existing?await get(existing.id):fresh;
+       if(restore&&!existing){fresh.id=str(x.id,200)||fresh.id;fresh.importedAt=str(x.importedAt,80)||fresh.importedAt;fresh.voice=!!x.voice;fresh.voiceState=str(x.voiceState,140)||fresh.voiceState;fresh.trimStart=Math.max(0,Number(x.trimStart)||0);fresh.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null;if(['radio','video','both','owned','requested'].includes(x.rights)&&str(x.proof,4000)&&(fresh.credit||fresh.creator)){fresh.rights=x.rights;fresh.proof=str(x.proof,4000)}}
+       if(existing){for(const k of ['creator','credit','sender','senderProfile','creatorEmail','creatorProfile','sharedAt','createdAt','savedAt','description','sourceFile','tags','colors'])if(!record[k]&&fresh[k])record[k]=fresh[k];const events=new Map([...record.occurrences,...fresh.occurrences].map(e=>[JSON.stringify(e),e]));record.occurrences=[...events.values()].slice(0,1000)}
+       // Explicit offline analysis output can be imported, never inferred permissions.
+       if(x.analysis&&typeof x.analysis==='object'){record.analysis=x.analysis;record.voiceState=str(x.voiceState,140)||record.voiceState;record.trimStart=Math.max(0,Number(x.trimStart)||0);record.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null}
+       await save(record);const ix=records.findIndex(r=>r.id===record.id);if(ix<0)records.push(compact(record));else records[ix]=compact(record);count++;
+     }
+   }catch(e){fail++;message(file.name+' · '+e.message)}
+ }
+ message('Imported '+count+' metadata records · '+fail+' file errors. Rights remain unreviewed for new records.');
+ }finally{busy=false;render()}
+}
+async function ensureGraph(){
+ await A.ensure();if(media)return;
+ const ctx=A.context();media=document.createElement('video');media.preload='metadata';media.playsInline=true;
+ source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=10;
+ compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=3;
+ gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
+ source.connect(filter).connect(compressor).connect(gain).connect(analyser).connect(A.bus());
+ media.addEventListener('ended',()=>syncTransport());media.addEventListener('pause',syncTransport);media.addEventListener('play',syncTransport);
+ media.addEventListener('timeupdate',()=>{if(loaded&&Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd){media.pause();media.currentTime=loaded.trimStart||0;}if(byId('samplePosition'))byId('samplePosition').textContent=media.currentTime.toFixed(1)+' s'});
+ const bins=new Uint8Array(analyser.fftSize);
+ const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);
+}
+function syncTransport(){
+ const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
+}
+function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
+async function loadSample(id){
+ if(!A.authorized())throw Error('Owner sign-in required');
+ const token=++generation,r=await get(id);if(!r?.blob)throw Error('Attach a local authorized media file first');
+ if(A.onAir()&&!canRadio(r))throw Error('Radio permission and credit required before loading this sample on air');
+ await ensureGraph();if(token!==generation)return;
+ media.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=URL.createObjectURL(r.blob);loaded=r;
+ const ready=waitMedia(media,'loadedmetadata');media.src=objectURL;await ready;if(token!==generation)return;
+ media.currentTime=Math.min(r.trimStart||0,Math.max(0,media.duration-.02));
+ byId('sampleName').textContent=r.title;byId('mixSampleName').textContent=r.title;syncTransport();message('Loaded · '+r.title+' · '+(canRadio(r)?'Radio use recorded':'Private audition only'));
+}
+async function play(){
+ if(!loaded)throw Error('Load a sample from Samples first');
+ if(A.onAir()&&!canRadio(loaded))throw Error('This sample is not cleared for Radio');
+ await ensureGraph();if(!media.paused){media.pause();return}
+ if(!A.onAir())await A.monitor();
+ if(A.onAir()&&!canRadio(loaded))throw Error('Radio permission and credit required');
+ if(Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd)media.currentTime=loaded.trimStart||0;
+ await media.play();
+}
+function stop(){if(media){media.pause();media.currentTime=loaded?.trimStart||0;}syncTransport()}
+async function adjacent(dir){const options=matches().filter(r=>r.hasMedia&&(!A.onAir()||canRadio(r)));if(!options.length)throw Error('No matching playable samples');let i=options.findIndex(r=>r.id===loaded?.id);i=i<0?(dir>0?0:options.length-1):(i+dir+options.length)%options.length;await loadSample(options[i].id)}
+async function editSample(id){
+ const r=await get(id);if(!r)throw Error('Sample not found');selected=id;
+ const fields=byId('sampleDetails');fields.hidden=false;fields.replaceChildren();
+ const editors={};
+ const entry=(label,key,type='text',value=r[key])=>{
+   const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;
+   if(type==='checkbox')input.checked=!!value;else input.value=value??'';if(type==='number'){input.min=0;input.step=.1}
+   wrap.append(input);fields.append(wrap);editors[key]=input;
+ };
+ for(const [label,key,type] of [['Title','title'],['Original creator / speaker','creator'],['Creator profile URL','creatorProfile'],['Creator-provided email','creatorEmail'],['Credit line','credit'],['Messenger sender','sender'],['Shared timestamp','sharedAt'],['Original creation / post date','createdAt'],['Saved timestamp (if known)','savedAt'],['Source URL','sourceURL'],['Tags / subjects','tags'],['Colors','colors'],['Description / visible text','description','textarea'],['Notes','notes','textarea'],['Trim start (s)','trimStart','number'],['Trim stop (s, blank = end)','trimEnd','number'],['Spoken-word / vocal candidate','voice','checkbox'],['Rights evidence / agreed scope','proof','textarea']])entry(label,key,type);
+ const rights=document.createElement('select');for(const [v,l] of [['unreviewed','Unreviewed · private only'],['requested','Permission requested'],['radio','Approved Radio'],['video','Approved Video'],['both','Approved Radio and Video'],['owned','Owned / fully authorized']])rights.append(new Option(l,v));rights.value=r.rights;const label=document.createElement('label');label.textContent='Permission status';label.append(rights);fields.append(label);
+ const analysis=document.createElement('div');analysis.textContent='Voice: '+r.voiceState+' · '+(r.analysis?.pattern||'Pattern not assessed')+' · '+(r.analysis?.frames||[]).map(f=>Number(f.time).toFixed(1)+'s '+f.colors.join('/')).join(' | ')+' · '+(r.occurrences?.length||0)+' source events';fields.append(analysis);
+ const saveBtn=btn('SAVE METADATA',async()=>{
+   try{
+    const next=await get(id);if(!next)throw Error('Sample was removed');
+    for(const [key,input] of Object.entries(editors)){let v=input.type==='checkbox'?input.checked:input.type==='number'?(input.value===''?null:Number(input.value)):str(input.value,3000);if(['creatorProfile','sourceURL'].includes(key))v=http(v);next[key]=v;}
+    next.trimStart=next.trimStart||0;
+    if(!Number.isFinite(next.trimStart)||next.trimStart<0||next.trimEnd!=null&&(!Number.isFinite(next.trimEnd)||next.trimEnd<=next.trimStart)||next.duration!=null&&(next.trimStart>=next.duration||next.trimEnd!=null&&next.trimEnd>next.duration+.01))throw Error('Invalid trim boundaries');
+    next.rights=rights.value;if(['radio','video','both','owned'].includes(next.rights)&&(!next.proof||!(next.credit||next.creator)))throw Error('Enter permission evidence and creator/credit before approval.');
+    if(loaded?.id===id&&A.onAir()&&!canRadio(next))stop();
+    await save(next);if(loaded?.id===id){loaded=next;byId('sampleName').textContent=next.title;byId('mixSampleName').textContent=next.title}
+    await reload();message('Metadata saved locally');
+   }catch(e){message(e.message)}
+ });
+ fields.append(saveBtn,btn('USE VIDEO BACKGROUND',async()=>{try{const fresh=await get(id);if(!canVideo(fresh)||!fresh.blob)throw Error('Video permission, credit and local media required');if(!/^(video|image)\//.test(fresh.blob.type))throw Error('Select a video/image media file');A.view('video');await loadVideoStudio();if(!window.GE_VIDEO_CREATOR)throw Error('Video Creator unavailable');window.GE_VIDEO_CREATOR.useBackground(fresh.blob,fresh.title)}catch(e){message(e.message)}}),btn('ATTACH MEDIA',()=>{byId('sampleAttach').click()}),btn('PERMISSION REQUEST',()=>{
+   const name=editors.creator.value||'there',title=editors.title.value,link=editors.sourceURL.value;
+   const body='Hi '+name+',\n\nMay Grand Element use “'+title+'”'+(link?' ('+link+')':'')+' in our online Radio and/or music videos? We would credit you as you request. Please let us know which uses you allow, whether editing/voice extraction and monetization are permitted, any limitations, and the exact credit you prefer. We will not broadcast or publish until permission is confirmed.\n\nScott · Grand Element';
+   const area=byId('samplePermissionDraft');area.hidden=false;area.value=body;area.focus();area.select();const mail=byId('sampleMail');const email=editors.creatorEmail.value.trim();mail.hidden=!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);if(!mail.hidden)mail.href='mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Permission request · Grand Element')+'&body='+encodeURIComponent(body);
+ }),btn('DELETE',async()=>{if(!confirm('Remove this sample and its local copy? Keep your original file.'))return;if(loaded?.id===id){stop();generation++;loaded=null;media.removeAttribute('src');media.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';byId('sampleName').textContent=byId('mixSampleName').textContent='No sample'}await remove(id);selected=null;fields.hidden=true;await reload()}));
+ fields.scrollIntoView({block:'nearest'});
+}
+function setup(){
+ if(opened)return;opened=true;
+ byId('studioSamplesHost').innerHTML=`
+  <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div>
+  <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste source link"><button id="sampleAddURL">ADD LINK</button><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div>
+  <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
+  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Local media and metadata only. Voice EQ improves clarity; it does not isolate speech from music.</p>
+  <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleSort" aria-label="Sort samples"><option value="importedAt">Imported newest</option><option value="title">Title A–Z</option><option value="creator">Creator</option><option value="sender">Sender</option><option value="tags">Tags / types</option><option value="colors">Colors</option><option value="duration">Length</option><option value="sharedAt">Shared date</option><option value="createdAt">Original date</option><option value="savedAt">Saved date</option></select><select id="sampleRightsFilter"><option value="">All permission statuses</option><option value="unreviewed">Unreviewed</option><option value="radio">Radio</option><option value="video">Video</option><option value="both">Radio and video</option><option value="owned">Owned</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
+  <div id="samplesList"></div><div id="sampleDetails" class="sampleDetails" hidden></div><textarea id="samplePermissionDraft" rows="7" hidden></textarea><a id="sampleMail" hidden>OPEN EMAIL DRAFT</a>
+ `;
+ const action=fn=>()=>Promise.resolve().then(fn).catch(e=>message(e.message));
+ byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
+ byId('sampleJSON').onchange=action(async()=>{const f=[...byId('sampleJSON').files];byId('sampleJSON').value='';await importJSON(f)});
+ byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
+ byId('sampleAddURL').onclick=action(async()=>{const u=http(byId('sampleURL').value);if(!u)throw Error('Enter a valid source link');if(records.some(r=>r.sourceURL===u))throw Error('Link already cataloged');const r=normalize({source_url:u,title:'Review source link'});await save(r);byId('sampleURL').value='';await reload();await editSample(r.id)});
+ byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
+ byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').onchange=action(async()=>{await ensureGraph();filter.frequency.setTargetAtTime(byId('sampleVoiceEQ').checked?120:10,A.context().currentTime,.05)});
+ byId('sampleComp').oninput=()=>{if(compressor)compressor.ratio.value=Number(byId('sampleComp').value)};
+ for(const id of ['sampleQuery','sampleSort','sampleRightsFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
+ byId('sampleExport').onclick=()=>{const b=new Blob([JSON.stringify({schema:'ge-private-samples-v1',schema_version:1,samples:records},null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='GE-private-sample-metadata.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);message('Metadata backup downloaded. Original media files are NOT included.')};
+ byId('mixSamplePlay').onclick=action(play);byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSampleLevel').oninput=()=>setLevel(byId('mixSampleLevel').value);
+ setLevel(level);
+}
+window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().catch(e=>message(e.message));},
+ beforeBroadcast:()=>{if(loaded&&!canRadio(loaded)){stop();message('Unreviewed sample stopped before public broadcast.');}},
+ getApprovedVideo:async id=>{const r=await get(id);if(!canVideo(r)||!r.blob)throw Error('Video permission and local media required');return r.blob;},
+ list:()=>records.map(r=>({...r})),canRadio,canVideo};
+byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
+})();

@@ -20,3 +20,48 @@ The user states he obtained permissions with a tag/credit via Messenger. For bul
 
 ## For video production
 Store each source file by immutable clip ID; video project timelines reference IDs rather than hard-coded media paths. A replacement only changes the chosen clip asset for that timeline slot. Smooth slow motion requires motion-interpolated frames; export bitrate controls compression, not temporal fluidity. Use test segments to catch motion artifacts. Maintain both source frames and rendered versions, plus complete project manifests for future swap and re-render.
+
+## Studio workflow (local review and radio samples)
+
+- Open **/studio/** with the Back Room owner passcode. **DJ** controls Radio 1
+  through the existing authenticated BLITZ relay; the original DJ Booth remains
+  available as a reference. Radio 2 remains the existing public fallback.
+- **Samples** accepts collector/export JSON or a pasted source link, and local
+  media files you own or are authorized to use. Links with no media remain
+  references, never silently downloaded. Export All Time when available to
+  cover all conversations. The userscript can load older rows in the currently
+  open conversation (0 = no step limit, stop after a stable oldest edge);
+  Messenger may still withhold history, so this is not a guarantee of completeness.
+- Import a metadata JSON before media. Files with an exact unique matching
+  filename attach to that source record; otherwise use EDIT → ATTACH MEDIA.
+  Source sender, original creator, credit, dates and permission scope are separate.
+  Unknown fields stay blank. Color tags and mirrored-pattern candidates come
+  from sampled local frames, not an object-recognition or transcription model.
+- For a local folder of authorized videos, extract WAVs and trim quiet edges:
+  ```sh
+  python ge_sample_prepare.py "/path/to/my/media" --output-dir "/path/to/prepared"
+  ```
+  Import `GE-prepared-samples.json` before the prepared WAV files. The script
+  requires locally installed FFmpeg and FFprobe. It does not identify speech,
+  remove music, or grant permission. Optional `--vocals --model /path/to/local/demucs-model-repo`
+  needs an already installed Demucs and local htdemucs model, and produces a
+  vocal stem that may include singing and residual music. Review it before radio use.
+- **Samples → LOAD**, then PLAY, previous/next, level and compression use the
+  same Studio audio graph as microphone and backing. CUE is headphone monitoring.
+  **DROP → ON TOP** uses the original BLITZ live bus, leaves radio music under
+  the Studio master, and blocks unreviewed samples. Record actual permission
+  and attribution first; the permission-request draft does not send automatically.
+- **Video** in Studio uses the existing 30/60 FPS fixed-frame creator; artwork
+  may be a local silent background video. Video-approved samples can be opened
+  as the background from EDIT. A link without a file cannot be a video background.
+  Use CREATE VIDEO (offline frame timestamps, no live preview/audio) for the
+  smoothest export, or save desktop render instructions for the existing CPU
+  renderer (currently supports still images and the standard EQ timeline, not
+  every end screen or automated EQ option).
+- **Back Room → MUSIC → VIDEO** only maintains the public website's video
+  catalog with approved YouTube and optional Drive IDs. It does not upload to YouTube.
+- Files and private metadata are stored in IndexedDB in that browser profile.
+  Preserve your original media and regularly use BACKUP METADATA; a metadata
+  export alone is not a media backup. Browser site-data clearing removes local
+  samples. No private data goes to the public repository. This is not encrypted
+  at rest or cloud synchronization.

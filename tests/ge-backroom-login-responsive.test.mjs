@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const base=process.env.GE_TEST_BACKROOM_URL||'http://127.0.0.1:8765/backroom/';
 const localHTML=fs.readFileSync('backroom/index.html','utf8');
-const expected=process.env.GE_EXPECT_CURRENT_BACKROOM?['save-center','video-creator','video-renderer','video-end-screen'].map(name=>{
+const expected=process.env.GE_EXPECT_CURRENT_BACKROOM?['save-center','video-catalog-admin','music-section-nav'].map(name=>{
  const url=localHTML.match(new RegExp('\\./'+name+'\\.js\\?v=[^"]+'))?.[0];assert(url,'Missing release script '+name);return {name,url};
 }):null;
 if(expected){

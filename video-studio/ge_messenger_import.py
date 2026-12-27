@@ -133,6 +133,17 @@ def main():
             messages += 1
             sender = msg.get("sender_name") or None
             when = fmt_time(msg.get("timestamp_ms", msg.get("timestamp")))
+            for attachment in msg.get("videos", []) if isinstance(msg.get("videos"),list) else []:
+                if not isinstance(attachment,dict):continue
+                uri=attachment.get("uri")
+                if not isinstance(uri,str) or uri.startswith(("http://","https://")):continue
+                # Preserve the archive-relative path; no automatic extraction or network retrieval.
+                path=Path(uri)
+                if path.is_absolute() or ".." in path.parts:continue
+                key="attachment:"+uri
+                entry=entries.setdefault(key,{"id":"GEV-"+hashlib.sha256(key.encode()).hexdigest()[:12],"source_url":None,"category":"local_export_attachment","attachment_path":uri,"media_file":path.name,"creator_name":None,"credit_line":None,"rights_status":"unreviewed","message_sources":[]})
+                event={"conversation":conversation,"shared_by":sender,"shared_at":when,"file_in_export":source_path}
+                if event not in entry["message_sources"]:entry["message_sources"].append(event)
             for link in urls_from_message(msg):
                 if link not in entries:
                     entries[link] = {
@@ -168,7 +179,7 @@ def main():
                     "shared_at", "rights_status", "creator_name", "creator_handle"])
         for item in result["clips"]:
             for s in item["message_sources"]:
-                w.writerow([item["id"], item["category"], item["source_url"],
+                w.writerow([item["id"], item["category"], item.get("source_url") or item.get("attachment_path"),
                             s["conversation"], s["shared_by"], s["shared_at"],
                             item["rights_status"], "", ""])
     print(f"Processed {threads} conversations, {messages} messages and "

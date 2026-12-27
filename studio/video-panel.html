@@ -1,0 +1,150 @@
+<div id="brRouteVideoSection"><div class="studioVideoActions"><button id="studioVideoSave">SAVE</button><button id="studioVideoUndo">UNDO EQ</button><button id="studioVideoPublish">PUBLISH RADIO EQ</button><a href="../backroom/">VIDEO CATALOG</a></div>      <fieldset id="brVideoControls" disabled aria-label="GE Video Studio">
+        <div id="brVideoStudioLayout">
+          <div id="brVideoDock">
+          <div id="brVideoPreviewPane">
+            <p id="brVideoAnalysisStatus" role="status"></p>
+            <div id="brVideoPreviewFrame">
+              <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
+              <canvas id="brVideoPreview" aria-label="Video composition preview"></canvas>
+            <button type="button" id="brVideoFullscreen" aria-pressed="false">⛶ FULLSCREEN</button>
+            </div>
+            <div class="backroomActionRow">
+              <button type="button" id="brVideoFullPreview">FULL PREVIEW</button>
+              <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
+              <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
+              <button type="button" id="brVideoRecord">● RECORD</button>
+              <button type="button" id="brVideoStopRecord" hidden>STOP &amp; SAVE</button>
+              <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
+              <button type="button" id="brVideoCreate">CREATE VIDEO</button>
+            </div>
+
+          </div>
+          </div>
+          <div id="brVideoSettings">
+          <nav id="brVideoTabs" role="tablist" aria-label="Video Studio settings">
+            <button type="button" role="tab" id="brVideoTabVideo" aria-selected="true" aria-controls="brVideoPanelVideo" tabindex="0">Video</button>
+            <button type="button" role="tab" id="brVideoTabArtwork" aria-selected="false" aria-controls="brVideoPanelArtwork" tabindex="-1">Artwork</button>
+            <button type="button" role="tab" id="brVideoTabMixer" aria-selected="false" aria-controls="brVideoLab" tabindex="-1">EQ</button>
+            <button type="button" role="tab" id="brVideoTabIntro" aria-selected="false" aria-controls="brVideoPanelIntro" tabindex="-1">Intro &amp; Title</button>
+            <button type="button" role="tab" id="brVideoTabOutro" aria-selected="false" aria-controls="brVideoPanelOutro" tabindex="-1">Outro</button>
+            <button type="button" role="tab" id="brVideoTabUniverse" aria-selected="false" aria-controls="brVideoPanelUniverse" tabindex="-1">End Screen</button>
+            <button type="button" role="tab" id="brVideoTabExport" aria-selected="false" aria-controls="brVideoPanelExport" tabindex="-1">Export</button>
+          </nav>
+        <div id="brVideoSettingsPanels">
+          <div id="brVideoLab" class="brVideoSettingsPanel" role="tabpanel" aria-labelledby="brVideoTabMixer" hidden>
+            <h4>EQ Mixer</h4><button type="button" id="brVideoUndo" disabled>UNDO EQ</button>
+        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
+        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+            <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
+            <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
+            <details id="brVideoPresetTools" open>
+              <summary>EQ presets &amp; automation</summary>
+              <div id="brVideoPresetList" aria-label="All EQ presets"></div>
+              <p>Check Public Radio beside a saved preset, then press PUBLISH TO GITHUB at the top. Unchecked looks remain on this device.</p>
+              <label>Saved EQ preset <select id="brVideoPresetSelect"></select></label>
+              <label>New preset name <input id="brVideoPresetName" type="text" maxlength="80" placeholder="Name your EQ look"></label>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoLoadPreset">LOAD</button>
+                <button type="button" id="brVideoSavePreset">SAVE PRESET</button>
+                <button type="button" id="brVideoDefaultPreset">SET AS DEFAULT</button>
+                <button type="button" id="brVideoRestoreDefault">LOAD DEFAULT</button>
+              </div>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoDeletePreset">DELETE PRESET</button>
+                <button type="button" id="brVideoExportPresets">EXPORT PRESETS</button>
+                <button type="button" id="brVideoImportPresets">IMPORT PRESETS</button>
+                <input id="brVideoPresetFile" type="file" accept=".json,application/json" hidden>
+              </div>
+              <p id="brVideoPresetStatus" role="status" aria-live="polite">Saved presets and Video Studio settings are retained on this device. SAVE publishes checked presets to Radio.</p>
+              <label><input id="brVideoMorph" type="checkbox"> Automatically fade to a saved EQ preset</label>
+              <div id="brVideoMorphOptions" hidden>
+                <label>Fade to <select id="brVideoMorphTarget"></select></label>
+                <label>Transition duration (seconds) <input id="brVideoMorphTime" type="number" min="5" max="600" value="60"></label>
+                <label><input id="brVideoMorphRepeat" type="checkbox"> Fade back and forth</label>
+                <p>Starts from the current EQ. Same effect and blend mode only. A manual EQ adjustment takes over.</p>
+              </div>
+              <label><input id="brVideoHueDrift" type="checkbox"> Slowly rotate EQ colors</label>
+              <div id="brVideoHueOptions" hidden><label>Seconds per full color cycle <input id="brVideoHueTime" type="number" min="10" max="600" value="180"></label></div>
+            </details>
+            <div id="brVideoLabControls"></div>
+            <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
+            <p>Adjust during preview or recording. Only explicitly checked saved presets are published to Radio.</p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelVideo" role="tabpanel" aria-labelledby="brVideoTabVideo">
+        <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
+        <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
+        <div style="display:flex;flex-wrap:wrap;gap:.5rem">
+          <button type="button" id="brVideoSelect">SELECT VISIBLE</button>
+          <button type="button" id="brVideoClear">CLEAR</button>
+          <span id="brVideoCount" aria-live="polite"></span>
+        </div>
+        <div id="brVideoTracks"></div>
+        <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
+        <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelArtwork" role="tabpanel" aria-labelledby="brVideoTabArtwork" hidden>
+        <label>Background <select id="brVideoBackground"><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
+        <div id="brVideoBackgroundLibraryLabel" hidden><label>GE background <select id="brVideoBackgroundLibrary"></select></label></div>
+        <p id="brVideoSourceNote"></p><div id="brVideoBackgroundFileLabel" hidden><label>Background image / video <input id="brVideoBackgroundFile" type="file" accept="image/*,video/*,.mp4,.mov,.webm"></label></div>
+        <label>Background framing <select id="brVideoFit"><option value="full">Fill screen</option><option value="fit">Fit entire picture</option></select></label>
+        <label>Resolution <select id="brVideoSize"><option value="3840x2160">4K · 16:9</option><option value="1920x1080" selected>1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
+        <label>Frame rate <select id="brVideoFps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
+        <label>Center icon <select id="brVideoIcon"><option value="sun">GE Blue Sun (default)</option><option value="ship">GE Ship / Body</option><option value="comet">GE Soul / Comet</option><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
+        <div id="brVideoIconLibraryLabel" hidden><label>GE center icon <select id="brVideoIconLibrary"></select></label></div>
+        <div id="brVideoLogoFileLabel" hidden><label>Icon file <input id="brVideoLogoFile" type="file" accept="image/*"></label></div>
+        <label><input id="brVideoRoundLogo" type="checkbox" checked> Circular center icon</label>
+        <label for="brVideoIconSize">Center icon size: <output id="brVideoIconSizeValue" for="brVideoIconSize">100%</output><input id="brVideoIconSize" type="range" min="12.5" max="200" step="2.5" value="100"></label>
+        <button type="button" id="brVideoRefreshArtwork" hidden>REFRESH IMAGE FOLDERS</button>
+        <p id="brVideoArtworkStatus" role="status" hidden></p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelIntro" role="tabpanel" aria-labelledby="brVideoTabIntro" hidden>
+        <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
+        <label>Icon fade-in (seconds) <input id="brVideoIntroFade" type="number" min="0" max="60" step="0.1" value="3"></label>
+        <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
+        <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelOutro" role="tabpanel" aria-labelledby="brVideoTabOutro" hidden>
+        <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
+        <div id="brVideoOutroLogoOptions">
+          <label>Icon zoom (seconds) <input id="brVideoOutroZoom" type="number" min="0.1" max="60" step="0.1" value="3"></label>
+          <label>Hold full-size icon (seconds) <input id="brVideoOutroHold" type="number" min="0" max="60" step="0.1" value="1"></label>
+        </div>
+        <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
+        <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
+        <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelUniverse" role="tabpanel" aria-labelledby="brVideoTabUniverse" hidden>
+        <label><input id="brVideoUniverse" type="checkbox" checked> Enable end screen</label>
+        <div id="brVideoUniverseOptions">
+          <label>End screen view <select id="brVideoUniverseView"><option value="universe">Universe · website planets</option><option value="ship">Ship · original cockpit</option></select></label>
+          <label>Video windows <select id="brVideoUniverseTiles"><option value="0">None · original scene</option><option value="2">2 videos</option><option value="4">4 videos</option><option value="6">6 windows · visual only</option><option value="8">8 windows · visual only</option></select></label>
+          <label><input id="brVideoUniverseMotion" type="checkbox" checked> Planet movement</label>
+          <label id="brVideoUniverseQRLabel"><input id="brVideoUniverseQR" type="checkbox" checked> Website, radio and album QR codes</label>
+          <p id="brVideoUniverseLayoutNote" role="status"></p>
+          <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
+          <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
+          <label><input id="brVideoUniverseHoldLinks" type="checkbox" checked> Hold link targets for YouTube (last 10 seconds)</label>
+          <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
+          <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
+          <p>Video window guides appear in preview only; the exported video has clean window frames. Add up to four clickable elements in YouTube Studio. Use SAVE at the top to remember this layout.</p>
+        </div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelExport" role="tabpanel" aria-labelledby="brVideoTabExport" hidden>
+        <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
+        <div id="brVideoMp4Help"><button type="button" id="brVideoInstallMp4">PREPARE VIDEO ENCODER</button><p id="brVideoMp4Status" role="status">EQ is prepared automatically when you choose a song file. The local encoding engine downloads on first use. Large videos may exceed device memory.</p></div>
+        <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
+        <p>Set resolution and 30/60 FPS in Artwork. Keep this tab open until COMPLETE. Fixed-frame export renders every frame at the selected frame rate on a separate canvas (no live export preview), even if rendering takes longer than playback. No song files are uploaded.</p>
+        <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
+          </div>
+        </div>
+        </div>
+        </div>
+      </fieldset>
+      <div id="brVideoRenderProgress" hidden>
+        <progress id="brVideoProgress" value="0" max="1"></progress>
+        <output id="brVideoProgressLabel">0%</output>
+        <button type="button" id="brVideoCancel" hidden>CANCEL CREATION</button>
+        <a id="brVideoDownload" hidden>DOWNLOAD VIDEO</a>
+      </div>
+      <p id="brVideoStatus" role="status" aria-live="polite">Owner sign-in required.</p>
+</div>

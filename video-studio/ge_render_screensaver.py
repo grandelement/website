@@ -52,6 +52,8 @@ def read_job(path):
     data=json.loads(Path(path).read_text(encoding="utf-8"))
     if data.get("schema")!="ge-video-job-v1":raise ValueError("Not a GE video job.")
     settings=data["settings"]
+    if settings.get("universe") or (settings.get("automation") or {}).get("morph") or (settings.get("automation") or {}).get("hueSeconds"):
+        raise ValueError("Use the Studio fixed-frame exporter for end scenes or EQ automation; CPU desktop renderer does not yet implement those features.")
     if settings.get("effect") not in EFFECTS:raise ValueError("Invalid effect.")
     number(settings["reach"],1,100,"reach");number(settings["intro"],0,60,"intro")
     if settings["outro"] in {"logo","fade","settle"}:
@@ -172,7 +174,7 @@ def render(browser,settings,track,source,background,logo,target,replace=False,ro
                 page.wait_for_function("window.GEVideoFrame && window.GELiveAudioEQ",timeout=30000)
                 page.evaluate("options=>window.GEVideoFrame.prepare(options)",
                     {"effect":settings["effect"],"reach":settings["reach"],"profile":settings["profile"],"overrides":settings.get("overrides"),"blend":settings.get("blend"),"background":bg,"logo":sun,
-                     "fit":settings["fit"],"roundLogo":round_logo,"title":track["title"] if settings["title"] else "","ending":ending})
+                     "fit":settings["fit"],"roundLogo":round_logo,"iconScale":settings.get("iconScale",1),"title":track["title"] if settings["title"] else "","ending":ending})
                 # Assert both images decoded and local Radio's actual sun is centered.
                 page.evaluate("""() => {
                     const bg=document.getElementById('bgImage'),sun=document.getElementById('geFloatingSun'),logo=document.getElementById('geFloatingSunImg');
@@ -254,7 +256,7 @@ def main():
     from playwright.sync_api import sync_playwright
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):raise RuntimeError("Install FFmpeg and FFprobe first.")
     with sync_playwright() as p:
-        options={"headless":True}
+        options={"headless":True,"args":["--disable-gpu","--disable-accelerated-2d-canvas","--disable-dev-shm-usage"]}
         if args.browser:options["executable_path"]=args.browser
         browser=p.chromium.launch(**options)
         try:

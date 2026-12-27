@@ -17,7 +17,7 @@
    const label='SAVE',blocked=privateTab||tab()==='finance';if(publish&&publish.disabled!==blocked)publish.disabled=blocked;
    if(button.textContent!==label)button.textContent=label;
    const aria=label+' for the selected Back Room section';if(button.getAttribute('aria-label')!==aria)button.setAttribute('aria-label',aria);
-   button.title=video?'Save Video Studio settings locally; publish public EQ separately':privateTab?'Save this selected private record to the GE Vault':
+   button.title=video?'Save public video catalog draft locally; publish separately':privateTab?'Save this selected private record to the GE Vault':
      draftTabs.includes(tab())?'Save website draft on this device; publish separately':'Use PUBLISH TO GITHUB for shared settings';
  };
  const syncUndo=()=>{const disabled=busy||tab()!=='radio'||window.GE_BACKROOM_RADIO_SECTION?.()!=='video'||!$('brVideoUndo')||$('brVideoUndo').disabled;if(undo&&undo.disabled!==disabled)undo.disabled=disabled;};
@@ -90,11 +90,11 @@
    const current=tab();
    if(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()==='video'){
      if(busy)return;
-     if(!window.GE_VIDEO_CREATOR?.save){show('Video settings saver unavailable. Nothing saved.','error');return;}
-     busy=true;button.disabled=true;show('SAVING VIDEO STUDIO SETTINGS…');
-     Promise.resolve().then(()=>window.GE_VIDEO_CREATOR.save(publishPublic)).then(result=>{
-       if(result?.ok)show(result.commit?'STUDIO SAVED · RADIO EQ GITHUB VERIFIED · '+result.commit.slice(0,12)+'. Deployment not yet verified.':'VIDEO STUDIO SAVED ON THIS DEVICE','success');
-       else show('VIDEO SETTINGS SAVE NOT VERIFIED.','error');
+     if(!window.GE_VIDEO_CATALOG_ADMIN?.publish){show('Video catalog unavailable. Nothing saved.','error');return;}
+     busy=true;button.disabled=true;show(publishPublic?'PUBLISHING PUBLIC VIDEO CATALOG…':'SAVING VIDEO CATALOG DRAFT…');
+     Promise.resolve().then(()=>publishPublic?window.GE_VIDEO_CATALOG_ADMIN.publish():window.GE_VIDEO_CATALOG_ADMIN.saveDraft()).then(result=>{
+       if(result?.ok)show(result.commit?'VIDEO CATALOG GITHUB VERIFIED · '+result.commit.slice(0,12)+'. Deployment not yet verified.':'VIDEO CATALOG DRAFT SAVED ON THIS DEVICE','success');
+       else if(!result?.cancelled)show('VIDEO CATALOG SAVE NOT VERIFIED.','error');
      }).catch(error=>show('NOT SAVED · '+String(error.message||error),'error'))
        .finally(()=>{busy=false;button.disabled=false});
      return;

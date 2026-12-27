@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.1.0
+// @version      0.2.0
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/messages/*
@@ -11,7 +11,6 @@
 // @run-at       document-idle
 // @grant        GM_getValue
 // @grant        GM_setValue
-// @grant        GM_download
 // @grant        GM_addStyle
 // @noframes
 // ==/UserScript==
@@ -25,7 +24,8 @@
 
   const STORE = 'ge_studios_video_collector_v1';
   let clips = readStore();
-  let loading = false;
+  const byURL = new Map(clips.map(c => [c.source_url,c]));
+  let loading = false, stopRequested=false;
   let statusEl, countEl, resultsEl, searchEl, maxEl;
   let search = '';
   const VIDEO_EXT = /\.(mp4|mov|m4v|webm|gif|m3u8)(?:[?#]|$)/i;
@@ -65,7 +65,7 @@
     return 'GEV-' + (h>>>0).toString(16).padStart(8,'0');
   }
   function readStore() {
-    try { const a = JSON.parse(GM_getValue(STORE, '[]')); return Array.isArray(a) ? a : []; } catch { return []; }
+    try { const a = JSON.parse(GM_getValue(STORE, '[]')); return Array.isArray(a) ? a.map(c=>{if(c.right_to_use?.status==='confirmed_by_GE_Studios_via_Messenger'&&!c.right_to_use?.proof_private_ref)c.right_to_use={status:'unreviewed',scope:null,proof_private_ref:null};return c}) : []; } catch { return []; }
   }
   function persist() {
     try { GM_setValue(STORE, JSON.stringify(clips)); }
@@ -78,7 +78,7 @@
     if (t) {
       const v = t.getAttribute('datetime') || t.getAttribute('data-utime');
       const d = /^\d+$/.test(v || '') ? new Date(Number(v)*1000) : new Date(v);
-      if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0,10);
+      if (!Number.isNaN(d.getTime())) return d.toISOString();
     }
     return null; // Never use today's date as an invented post/publication date.
   }
@@ -99,7 +99,10 @@
     const title = clean(el.getAttribute?.('title') || el.getAttribute?.('aria-label') ||
       heading?.innerText || el.innerText || '', 180);
     const duration = v && Number.isFinite(v.duration) ? Math.round(v.duration*100)/100 : null;
-    return {title:title || null, source_text:text || null, thumbnail:poster,
+    const sender = box?.querySelector('[data-testid="message-sender"],[data-sender-name],[data-testid="message_sender"]');
+    const senderName=clean(sender?.getAttribute('data-sender-name')||sender?.textContent||'',180)||null;
+    const senderProfile=sender?.closest('a[href]')?.href||sender?.querySelector('a[href]')?.href||null;
+    return {title:title || null, source_text:text || null, thumbnail:poster, senderName, senderProfile,
       shared_at:timestamp(box), duration_seconds:duration, message_href:location.href};
   }
   function creatorFromLink(u) {
@@ -111,7 +114,7 @@
   function add(url, meta={}, origin='rendered_message') {
     const u = norm(url);
     if (!u || !isVideo(u)) return false;
-    let x = clips.find(c => c.source_url === u);
+    let x = byURL.get(u);
     if (!x) {
       const creator = creatorFromLink(u);
       x = {
@@ -119,19 +122,24 @@
         original_title:meta.title || null, creator_handle:creator,
         creator_display_name:null, creator_profile:null, copyright_owner:null,
         post_date:null, messenger_shared_at:meta.shared_at || null,
+        messenger_sender:meta.senderName||null, messenger_sender_profile:meta.senderProfile||null, creator_email:null,
         added_at:new Date().toISOString(), description:meta.source_text || '',
         comments_visible:null, creator_credit:creator || null, duration_seconds:meta.duration_seconds ?? null,
         thumbnail_url:meta.thumbnail || null, direct_media_url:null, local_media_filename:null,
-        right_to_use:{status:'confirmed_by_GE_Studios_via_Messenger',
-          scope:'attribution-required; verify any other agreed limitations', proof_private_ref:null},
+        occurrences:(meta.shared_at||meta.senderName)?[{shared_at:meta.shared_at||null,sender:meta.senderName||null,conversation:meta.message_href||location.href}]:[],
+        right_to_use:{status:'unreviewed', scope:null, proof_private_ref:null},
         shared_from_page:meta.message_href || location.href, origins:[origin],
         selected:false, notes:''
       };
-      clips.push(x);
+      clips.push(x);byURL.set(u,x);
       return true;
     }
     x.origins ||= [];
     if (!x.origins.includes(origin)) x.origins.push(origin);
+    if(!x.messenger_sender&&meta.senderName)x.messenger_sender=meta.senderName;
+    if(!x.messenger_sender_profile&&meta.senderProfile)x.messenger_sender_profile=meta.senderProfile;
+    x.occurrences ||= [];
+    if(meta.shared_at||meta.senderName){const occurrence={shared_at:meta.shared_at||null,sender:meta.senderName||null,conversation:meta.message_href||location.href};if(!x.occurrences.some(o=>JSON.stringify(o)===JSON.stringify(occurrence)))x.occurrences.push(occurrence);}
     if (!x.original_title && meta.title) x.original_title=meta.title;
     if (!x.thumbnail_url && meta.thumbnail) x.thumbnail_url=meta.thumbnail;
     if (!x.description && meta.source_text) x.description=meta.source_text;
@@ -139,11 +147,11 @@
     if (x.duration_seconds == null && meta.duration_seconds != null) x.duration_seconds=meta.duration_seconds;
     return false;
   }
-  function scanOpen() {
+  function scanOpen(area=null,quiet=false) {
     let added=0;
     // We deliberately avoid invisible scripts, API payloads, authentication tokens and unrelated account data.
     const scopes = [...document.querySelectorAll('main,[role="main"]')];
-    const root = scopes.sort((a,b)=>(b.querySelectorAll('a[href]').length)-(a.querySelectorAll('a[href]').length))[0] || document.body;
+    const root = area || scopes.sort((a,b)=>(b.querySelectorAll('a[href]').length)-(a.querySelectorAll('a[href]').length))[0] || document.body;
     const anchors = [...root.querySelectorAll('a[href]')];
     for (const a of anchors) {
       if (a.closest('#ge-video-panel')) continue;
@@ -153,7 +161,7 @@
       const vid=findMessage(a).querySelector('video');
       const src = vid?.currentSrc || vid?.src;
       if (src && /^https?:/.test(src) && isVideo(src)) {
-        const rec=clips.find(c=>c.source_url===u);
+        const rec=byURL.get(u);
         if (rec && !rec.direct_media_url) rec.direct_media_url=src;
       }
     }
@@ -162,45 +170,46 @@
       const u=v.currentSrc || v.getAttribute('src') || v.querySelector('source[src]')?.src;
       if (u && /^https?:/.test(u) && isVideo(u)) {
         if (add(u,getMeta(v),'visible_video_player')) added++;
-        const rec=clips.find(c=>c.source_url===norm(u));
+        const rec=byURL.get(norm(u));
         if (rec) rec.direct_media_url=u;
       }
     }
-    persist();render();
-    setStatus('Found ' + added + ' new links. Catalog total: ' + clips.length + '. Current rendered conversation only.');
+    persist();if(!quiet)render();
+    if(!quiet)setStatus('Found ' + added + ' new links. Catalog total: ' + clips.length + '. Current rendered conversation only.');
   }
   async function loadOlder() {
-    if (loading) { loading=false; setStatus('Stopping after current scroll.'); return; }
-    loading=true;
-    const max = Math.min(100,Math.max(1,Number(maxEl.value)||20));
-    const roots=[...document.querySelectorAll('main,[role="main"],[role="log"],[role="feed"],[role="grid"]')];
-    const candidates=[];
-    for (const root of [...roots,document.body]) {
-      const elems=[root,...root.querySelectorAll('*')];
-      for (const el of elems) {
-        if (!el || el.closest?.('#ge-video-panel')) continue;
-        if (el.scrollHeight > el.clientHeight+200 && el.clientHeight>140 && el.clientHeight < innerHeight*1.6) {
-          const st=getComputedStyle(el), scrollable=/(auto|scroll)/.test(st.overflowY);
-          if (scrollable) candidates.push(el);
-        }
+    if (loading) {stopRequested=true;setStatus('Stopping after current scroll.');return;}
+    loading=true;stopRequested=false;
+    const max=Math.min(10000,Math.max(0,Number(maxEl.value)||0));
+    const candidates=[...document.querySelectorAll('main *,[role="main"] *,[role="log"],[role="grid"]')]
+      .filter(e=>!e.closest('#ge-video-panel')&&e.clientHeight>140&&e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY))
+      .map(e=>({e,score:e.querySelectorAll('[role="row"],[data-testid*="message"],video').length*10000+e.clientHeight*e.clientWidth/1000}))
+      .sort((a,b)=>b.score-a.score);
+    const area=candidates[0]?.e;
+    if(!area){scanOpen();loading=false;setStatus('No scrollable conversation detected. Open a conversation with older messages.');return;}
+    const conversation=location.href;
+    const fingerprint=()=>{const nodes=[...area.querySelectorAll('[role="row"],[role="listitem"],[data-testid*="message"],time,video')];const first=nodes.slice(0,6).map(n=>clean(n.textContent,220)+' '+(n.getAttribute('datetime')||'')+' '+(n.getAttribute('src')||'')).join('|');return area.scrollHeight+'|'+nodes.length+'|'+first;};
+    let stagnant=0,i=0,reason='Paused by you';
+    try{
+      while(!stopRequested&&(!max||i<max)){
+        if(!area.isConnected||location.href!==conversation){reason='Conversation changed';break;}
+        scanOpen(area,true);const before=fingerprint();
+        // Scan before every movement: virtualized rows can disappear while scrolling.
+        const reversed=getComputedStyle(area).flexDirection==='column-reverse'||area.scrollTop<0;
+        const limit=reversed?-(area.scrollHeight-area.clientHeight):0;
+        area.scrollTop=Math.max(limit,area.scrollTop-Math.max(120,Math.floor(area.clientHeight*.8)));
+        area.dispatchEvent(new Event('scroll',{bubbles:true}));
+        await new Promise(r=>setTimeout(r,1500));
+        scanOpen(area,true);i++;
+        const after=fingerprint(),atStart=reversed?area.scrollTop<=-(area.scrollHeight-area.clientHeight)+3:area.scrollTop<=2;
+        stagnant=atStart&&before===after?stagnant+1:0;
+        setStatus('Loading conversation · '+i+' steps · '+clips.length+' links · '+stagnant+'/12 stable at oldest edge. Click again to pause.');
+        if(i%8===0)renderCount();
+        if(stagnant>=12){reason='No further history appeared after 18 seconds at the oldest edge; completeness is not guaranteed';break;}
       }
-      if (candidates.length) break;
-    }
-    candidates.sort((a,b)=>(b.clientHeight*b.clientWidth)-(a.clientHeight*a.clientWidth));
-    const area=candidates[0];
-    if (!area) { setStatus('No scrollable conversation detected. Open a thread and use Scan.');loading=false;return; }
-    let stagnant=0, seen=clips.length;
-    for (let i=0;i<max && loading;i++) {
-      area.scrollTop=0;
-      area.dispatchEvent(new Event('scroll',{bubbles:true}));
-      await new Promise(resolve=>setTimeout(resolve,1100));
-      scanOpen();
-      if (clips.length===seen) stagnant++; else {stagnant=0;seen=clips.length;}
-      setStatus('Loading older messages: '+(i+1)+'/'+max+' | links '+clips.length);
-      if(stagnant>=6) break;
-    }
-    loading=false;
-    setStatus('Scroll scan complete. '+clips.length+' unique links saved. Other conversations must be opened separately.');
+      if(!stopRequested&&max&&i>=max)reason='Configured step limit reached';
+    }catch(e){reason='Interrupted: '+String(e.message||e);}
+    finally{loading=false;persist();render();setStatus(reason+'. '+clips.length+' unique links saved. Resume if needed; use Meta All Time export for other conversations.');}
   }
   function slug(s) {
     return clean(s,140).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').replace(/^\.+|\.+$/g,'').slice(0,85) || 'Untitled';
@@ -218,7 +227,7 @@
   }
   function saveCsv() {
     const fields=['id','source_url','original_title','creator_handle','creator_display_name',
-      'creator_profile','post_date','messenger_shared_at','duration_seconds','description',
+      'creator_profile','creator_email','messenger_sender','messenger_sender_profile','post_date','messenger_shared_at','duration_seconds','description',
       'comments_visible','creator_credit','right_to_use','direct_media_url','local_media_filename'];
     const q=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v).replace(/"/g,'""')+'"';
     const data=[fields.map(q).join(','),...clips.map(c=>fields.map(k=>q(c[k])).join(','))].join('\r\n');
@@ -249,25 +258,9 @@
   }
   function downloadSelected() {
     const chosen=clips.filter(c=>c.selected);
-    if (!chosen.length) {setStatus('Select at least one clip.');return;}
-    let downloadable=0;
-    for (const c of chosen) {
-      // Every clip gets a full metadata sidecar; no information has to be forced into a filename.
-      saveJson(basename(c)+'.metadata.json',c);
-      const link=c.direct_media_url || (VIDEO_EXT.test(c.source_url)?c.source_url:null);
-      if (!link || !/^https?:/.test(link)) continue; // blob: and protected page shares cannot be downloaded here.
-      const ext=(link.match(/\.(mp4|mov|m4v|webm|gif)(?:[?#]|$)/i)||[])[1]||'mp4';
-      const filename=basename(c)+'.'+ext.toLowerCase();
-      c.local_media_filename=filename;
-      downloadable++;
-      try {
-        GM_download({url:link,name:filename,saveAs:false,
-          onerror:e=>setStatus('Some downloads failed. Direct media links may expire: '+(e?.error||'unknown'))});
-      } catch(e) {setStatus('Download refused: '+String(e).slice(0,100));}
-    }
-    persist();
-    setStatus('Metadata saved for '+chosen.length+' clips; started '+downloadable+
-      ' directly accessible file downloads. Social share pages need separate lawful file retrieval.');
+    if(!chosen.length){setStatus('Select at least one clip.');return;}
+    saveJson('GE-Selected-Media.json',{schema_version:1,clips:chosen});
+    setStatus('Exported '+chosen.length+' source records. Obtain authorized media files through the original account/creator; import them with this JSON into Studio.');
   }
   function textInput(value, onChange, placeholder='') {
     const i=document.createElement('input');i.value=value||'';i.placeholder=placeholder;
@@ -283,7 +276,7 @@
   function render() {
     renderCount();
     resultsEl.replaceChildren();
-    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.description,c.source_url].join(' ').toLowerCase().includes(search));
+    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.source_url].join(' ').toLowerCase().includes(search));
     for (const c of filtered.slice(0,200)) {
       const row=document.createElement('div'); row.className='ge-clip';
       const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;
@@ -300,6 +293,7 @@
       const fields=[
         ['Creator title','original_title'],['Creator @tag','creator_handle'],
         ['Creator name','creator_display_name'],['Creator profile URL','creator_profile'],
+        ['Creator-provided email','creator_email'],['Messenger sender','messenger_sender'],
         ['Original post date YYYY-MM-DD','post_date'],['Credit text','creator_credit'],
         ['Duration (seconds)','duration_seconds'],['Comments/description','description'],
         ['Notes','notes'],['Direct video URL (optional)','direct_media_url']
@@ -350,7 +344,7 @@
     const controls=document.createElement('div');controls.className='ge-controls';
     const buttons=document.createElement('div');buttons.className='ge-buttons';
     buttons.append(createButton('SCAN OPEN CHAT',scanOpen),createButton('LOAD OLDER + SCAN',loadOlder));
-    maxEl=document.createElement('input');maxEl.type='number';maxEl.min='1';maxEl.max='100';maxEl.value='20';maxEl.style.maxWidth='56px';maxEl.title='Maximum older-message scroll attempts';
+    maxEl=document.createElement('input');maxEl.type='number';maxEl.min='0';maxEl.max='10000';maxEl.value='0';maxEl.style.maxWidth='56px';maxEl.title='0 = continue until oldest edge appears stable; otherwise step limit';
     buttons.append(maxEl);
     const manual=document.createElement('div');manual.style.display='flex';manual.style.gap='5px';
     const linkInput=document.createElement('input');linkInput.placeholder='Paste direct video/share URL…';
@@ -361,12 +355,12 @@
     }));
     const actions=document.createElement('div');actions.className='ge-buttons';
     actions.append(createButton('SELECT ALL SHOWN',()=>{
-      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.description,c.source_url].join(' ').toLowerCase().includes(search));
+      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.source_url].join(' ').toLowerCase().includes(search));
       matching.forEach(c=>c.selected=true);persist();render();
     }),createButton('CLEAR SELECTION',()=>{clips.forEach(c=>c.selected=false);persist();render()}));
     const exports=document.createElement('div');exports.className='ge-buttons';
     exports.append(createButton('EXPORT JSON',exportJson),createButton('CSV',saveCsv),
-      createButton('DOWNLOAD SELECTED',downloadSelected),createButton('VIDEO PROJECT',createProject));
+      createButton('EXPORT SELECTED SIDECARS',downloadSelected),createButton('VIDEO PROJECT',createProject));
     searchEl=document.createElement('input');searchEl.placeholder='Search title / creator / description…';
     searchEl.addEventListener('input',()=>{search=searchEl.value.toLowerCase();render();});
     controls.append(buttons,manual,actions,exports,searchEl);
