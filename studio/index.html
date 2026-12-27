@@ -126,7 +126,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
  <input id="geZoomRange" type="range" min="100" max="220" step="5" value="120" aria-label="GE Studio display zoom">
  <button type="button" id="geZoomUp" aria-label="Increase display text">+</button><output id="geZoomRead">120%</output>
 </div>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO</h1><p>Creative workspace. Enter the radio password once on this device, or open Studio from the DJ Booth and it will be passed automatically.</p><input id="password" type="password" autocomplete="current-password" placeholder="DJ password"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO</h1><p>Creative workspace. Enter your Back Room owner password. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner password"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell">
  <div class="topMeta"><div class="brand">GE STUDIO <span style="color:var(--accent);font-size:8px">FRAMEWORK 2</span></div><div class="status" id="radioStatus">RADIO LINK</div></div>
@@ -218,8 +218,20 @@ let inputSettings={level:100,filter:0,delay:18,delayTime:320,feedback:18,reverb:
 function saveInput(){try{localStorage.setItem('geStudioInputV2',JSON.stringify(inputSettings))}catch(e){}}
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
 function headers(extra={}){return Object.assign({},extra,{'X-GE-DJ-Key':key})}function api(path,opt={}){opt.headers=headers(opt.headers||{});opt.cache='no-store';opt.mode='cors';return fetch(GE_DJ_CONTROL_BRIDGE+path,opt)}
-async function verify(k){key=String(k||'');const r=await api('/control/status');if(!r.ok)throw new Error('Password was not accepted.');status=await r.json();sessionStorage.setItem('geDjPassword',key);try{localStorage.setItem('geDjPassword',key)}catch(e){};$('lock').classList.add('hide');$('radioStatus').textContent='RADIO CONNECTED';warmStudioSources().catch(function(e){console.warn('Studio source warm-up:',e)});startPoll()}
-$('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await ensureAudio();await verify($('password').value);$('loginStatus').textContent=''}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
+const OWNER_TOKEN='GE_BACKROOM_PUBLISH_SESSION_V1';
+async function verify(k,restore=false){
+ const token=sessionStorage.getItem(OWNER_TOKEN);
+ if(restore&&!token)return;
+ const r=await fetch('https://ge-backroom-publisher.grandelement.workers.dev'+(restore?'/session':'/login'),{method:restore?'GET':'POST',headers:{'Content-Type':'application/json',...(restore?{Authorization:'Bearer '+token}:{})},...(restore?{}:{body:JSON.stringify({password:String(k||'')})}),cache:'no-store',signal:AbortSignal.timeout(28000)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok||(restore?d.ok!==true:!d.token))throw Error('Owner passcode not accepted or publisher unavailable.');
+ if(!restore)sessionStorage.setItem(OWNER_TOKEN,d.token);
+ $('lock').classList.add('hide');$('password').value='';$('loginStatus').textContent='';
+ key=String(k||sessionStorage.getItem('geDjPassword')||'');
+ $('radioStatus').textContent='RADIO CONNECTING';
+ try{const rr=await api('/control/status',{signal:AbortSignal.timeout(12000)});if(!rr.ok)throw Error('Radio authentication unavailable');status=await rr.json();$('radioStatus').textContent='RADIO CONNECTED';startPoll()}catch(e){$('radioStatus').textContent='RADIO DISCONNECTED'}
+}
+$('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await verify($('password').value);$('loginStatus').textContent=''}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
 window.addEventListener('message',async e=>{if(e.origin!==API)return;if(e.data?.type==='ge-dj-auth'&&e.data.key){try{await verify(String(e.data.key))}catch(err){}}});
 function startPoll(){clearInterval(poller);poller=setInterval(poll,1200);poll()}async function poll(){try{const r=await api('/control/status');if(r.ok){status=await r.json();$('radioStatus').textContent='RADIO CONNECTED';if(status.broadcast?.owner==='studio'&&status.broadcast?.active){$('dropState').textContent='Studio master is LIVE on radio.'}else if(dropActive){dropActive=false;dropMode='';updateDropUi()}}}catch(e){$('radioStatus').textContent='RADIO LINK OFFLINE'}}
 function showView(name){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===name))}
@@ -382,6 +394,6 @@ function geResetZoomMeasurements(){
 })();
 
 
-const saved=sessionStorage.getItem('geDjPassword')||localStorage.getItem('geDjPassword');if(saved)verify(saved).catch(()=>sessionStorage.removeItem('geDjPassword'));
+verify('',true).catch(()=>sessionStorage.removeItem(OWNER_TOKEN));
 </script>
 </body></html>
