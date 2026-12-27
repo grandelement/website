@@ -41,7 +41,12 @@ try{
  const enter=async()=>{
    await page.goto(base,{waitUntil:'domcontentloaded',timeout:60000});
    await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide'),{timeout:40000});
-   await page.waitForFunction(()=>!document.getElementById('brVideoControls').disabled&&document.getElementById('brVideoTracks').querySelector('input'),{timeout:40000});
+   try{
+     await page.waitForFunction(()=>document.querySelector('#brVideoControls:not([disabled])')&&document.querySelector('#brVideoTracks input'),{timeout:40000});
+   }catch(error){
+     console.error('Video startup diagnostic',JSON.stringify(await page.evaluate(()=>({hash:location.hash,active:document.querySelector('.view.on')?.id,host:document.getElementById('studioVideoHost')?.textContent.slice(0,300),status:document.getElementById('brVideoStatus')?.textContent,creator:!!window.GE_VIDEO_CREATOR,modules:[...document.scripts].map(s=>s.src).filter(Boolean)}))),errors);
+     throw error;
+   }
  };
  await enter();
  await click('brVideoTabMixer');

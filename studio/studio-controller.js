@@ -13,9 +13,10 @@ const videoScripts=[
 const loadedStudioScripts=new Set();
 async function loadVideoStudio(){
  if(!ownerReady)return;
- if(window.GE_VIDEO_CREATOR)return;
  if(videoLoading)return videoLoading;
+ if(window.GE_VIDEO_CREATOR){if($('brVideoControls')?.disabled)return window.GE_VIDEO_CREATOR.open();return;}
  const host=$('studioVideoHost');
+ host.textContent='Loading Video Creator…';
  videoLoading=(async()=>{
    const response=await fetch('/studio/video-panel.html?v=20261226-integrated',{cache:'no-cache'});
    if(!response.ok)throw Error('Video Creator panel unavailable');
@@ -32,7 +33,7 @@ async function loadVideoStudio(){
    const save=async(publish)=>{try{const result=await window.GE_VIDEO_CREATOR.save(publish);$('brVideoStatus').textContent=result?.commit?'SAVED · Radio EQ verified on GitHub; deployment pending.':'SAVED · Video settings on this device.'}catch(e){$('brVideoStatus').textContent='NOT SAVED · '+e.message}};
    $('studioVideoSave').onclick=()=>save(false);$('studioVideoUndo').onclick=()=>$('brVideoUndo').click();$('studioVideoPublish').onclick=()=>save(true);
    await window.GE_VIDEO_CREATOR.open();
- }).catch(e=>{host.textContent=e.message;const b=document.createElement('button');b.textContent='Reload Studio to retry';b.onclick=()=>location.reload();host.append(b)})
+ }).catch(e=>{console.error('GE Video Creator initialization failed',e);host.textContent=e.message;const b=document.createElement('button');b.textContent='Reload Studio to retry';b.onclick=()=>location.reload();host.append(b)})
  .finally(()=>videoLoading=null);
  return videoLoading;
 }
