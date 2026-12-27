@@ -310,7 +310,14 @@
      if(hasSong)command.push('-af','atrim=start='+seconds(start)+':end='+seconds(end)+',asetpts=PTS-STARTPTS,adelay='+Math.round(delay*1000)+':all=1,apad');
      command.push('-t',seconds(duration));
      if(format==='mp4'){
-       command.push(...(encoded.extension==='h264'?['-c:v','copy']:['-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p']),'-c:a','aac','-b:a','320k','-movflags','+faststart');
+       // WebCodecs emits frames in presentation order (verified by the fixed
+       // encoder), but raw Annex B has no container timestamps. Rebuild the
+       // packet clock explicitly instead of inheriting H.264 VUI rounding.
+       // 90 kHz is divisible by both supported rates (30 / 60).
+       const ticks=90000/encoded.fps;
+       if(encoded.extension==='h264')command.push('-c:v','copy','-bsf:v','setts=time_base=1/90000:pts=N*'+ticks+':dts=N*'+ticks+':duration='+ticks);
+       else command.push('-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p','-r',String(encoded.fps),'-fps_mode','cfr');
+       command.push('-video_track_timescale','90000','-c:a','aac','-b:a','320k','-movflags','+faststart');
      }else command.push('-c:v','copy','-c:a','libopus','-b:a','192k');
      const code=await Promise.race([new Promise((_,reject)=>{stallReject=reject;resetStall();}),ffmpeg.exec([...command,output])]);clearTimeout(stallTimer);
      if(code!==0)throw Error('Final video mux failed (code '+code+').');

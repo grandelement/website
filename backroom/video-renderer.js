@@ -131,7 +131,7 @@
  }
  const timedEnding=settings=>['logo','fade','settle'].includes(settings.outro);
  const outroDuration=settings=>settings.outro==='logo'?settings.ending.zoom+settings.ending.hold+settings.ending.fade:settings.outro==='fade'?settings.ending.fade:settings.outro==='settle'?settings.ending.settle+1:settings.outro==='auto'?0:settings.outro;
- const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed>=settings.outro);
+ const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed+1e-8>=settings.outro);
  async function prepareUniverse(track,settings,canvas,signal,status){
    if(!settings.universe)return null;
    if(!window.GEVideoEndScreen)throw Error('End screen module unavailable. Reload Back Room.');
@@ -193,7 +193,7 @@
      if(finished)return true;
      if(endStarted!==null){
        scene.draw(Math.min(scene.duration,time-endStarted));
-       return finished=time-endStarted>=scene.duration;
+       return finished=time-endStarted+1e-8>=scene.duration;
      }
      const songTime=time-settings.intro;
      const state=await frame.capture(time*1000,analysis().view(spectrum,songTime),time<audioEnd?time/settings.title_seconds:-1,spectrum.sampleRate,time-audioEnd);

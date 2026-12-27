@@ -8,7 +8,7 @@ const videoScripts=[
  '/config/universe-souls.js?v=20261225-shared','/backroom/vendor/qrcode/qrcode.js?v=20261226',
  '/backroom/video-end-screen.js?v=20261226-ship-universe','/config/eq-presets.js?v=20261226-icon-baseline',
  '/backroom/video-eq-analysis.js?v=20261226-fixed60','/backroom/video-fixed-encoder.js?v=20261226-stall-guard',
- '/backroom/video-renderer.js?v=20261226-motion-source','/backroom/video-creator.js?v=20261226-media-prep'
+ '/backroom/video-renderer.js?v=20261226-frameclock','/backroom/video-creator.js?v=20261226-frameclock'
 ];
 const loadedStudioScripts=new Set();
 async function loadVideoStudio(){

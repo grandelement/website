@@ -365,6 +365,6 @@ window.addEventListener('resize',()=>requestAnimationFrame(syncGeDisplayBarSpace
 window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue()},view:showView};
 window.addEventListener('DOMContentLoaded',()=>{const saved=sessionStorage.getItem('geDjPassword')||'';verify(saved,true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261226-media-prep"></script>
+<script src="./studio-controller.js?v=20261226-frameclock"></script>
 <script src="./samples.js?v=20261226-media-prep"></script>
 </body></html>

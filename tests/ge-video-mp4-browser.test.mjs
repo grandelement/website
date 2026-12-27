@@ -7,12 +7,16 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 const root='http://127.0.0.1:8765/',config=JSON.parse(fs.readFileSync('config/site-live.json','utf8'));
+const fps=Number(process.env.GE_TEST_FPS||30);assert([30,60].includes(fps));
 const fixture=fs.mkdtempSync(path.join(os.tmpdir(),'ge-mp4-'));
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-setuid-sandbox','--disable-gpu','--disable-accelerated-2d-canvas']});
 try{
  const page=await browser.newPage();await page.setViewport({width:1440,height:900});
  const errors=[],writes=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>void d.accept());
- await page.evaluateOnNewDocument(()=>sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1','fixture-only'));
+ await page.evaluateOnNewDocument(forceVP8=>{
+   sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1','fixture-only');
+   if(forceVP8&&window.VideoEncoder){const original=VideoEncoder.isConfigSupported.bind(VideoEncoder);VideoEncoder.isConfigSupported=config=>config.codec.startsWith('avc1')?Promise.resolve({supported:false,config}):original(config);}
+ },process.env.GE_TEST_FORCE_VP8==='1');
  await page.setRequestInterception(true);
  page.on('request',r=>{
    const url=r.url();
@@ -34,7 +38,7 @@ try{
  const client=await page.createCDPSession();
  await client.send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:fixture,eventsEnabled:true});
  // Set local original audio and artwork through actual file inputs.
- await page.evaluate(async()=>{
+ await page.evaluate(async(fps)=>{
    document.querySelector('#brVideoTracks input').click();
    const put=(id,f)=>{const d=new DataTransfer();d.items.add(f);const el=document.getElementById(id);el.files=d.files;el.dispatchEvent(new Event('change',{bubbles:true}))};
    const set=(id,v)=>{const el=document.getElementById(id);el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}))};
@@ -46,9 +50,9 @@ try{
    const image=await new Promise(r=>c.toBlob(r,'image/png'));
    set('brVideoBackground','local');put('brVideoBackgroundFile',new File([image],'fixture.png',{type:'image/png'}));
    set('brVideoIcon','local');put('brVideoLogoFile',new File([image],'icon.png',{type:'image/png'}));
-   set('brVideoIntro','0');set('brVideoOutroMode','manual');set('brVideoOutro','0.1');set('brVideoSize','1280x720');set('brVideoFps','30');set('brVideoFormat','mp4');
+   set('brVideoIntro','0');set('brVideoOutroMode','manual');set('brVideoOutro','0.1');set('brVideoSize','1280x720');set('brVideoFps',String(fps));set('brVideoFormat','mp4');
    const u=document.getElementById('brVideoUniverse');u.checked=false;u.dispatchEvent(new Event('change',{bubbles:true}));
- });
+ },fps);
  // CREATE VIDEO is intentionally not a real-time screen recording.
  await page.click('#brVideoCreate');
  try{await page.waitForFunction(()=>document.getElementById('brVideoStatus').textContent.includes('COMPLETE ·'),{timeout:180000});}catch(e){throw Error('MP4 creation did not finish: '+await page.$eval('#brVideoStatus',x=>x.textContent)+' / '+await page.$eval('#brVideoPreviewStatus',x=>x.textContent)+' / '+errors.join('; '));}
@@ -57,9 +61,15 @@ try{
  assert(file,'No playable MP4 downloaded');
  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',path.join(fixture,file)],{encoding:'utf8'}));
  const v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
- assert(v&&a,JSON.stringify(info));assert.equal(v.width,1280);assert.equal(v.height,720);assert.equal(v.codec_name,'h264');assert.equal(a.codec_name,'aac');assert.equal(v.avg_frame_rate,'30/1');
+ assert(v&&a,JSON.stringify(info));assert.equal(v.width,1280);assert.equal(v.height,720);assert.equal(v.codec_name,'h264');assert.equal(a.codec_name,'aac');assert.equal(v.avg_frame_rate,fps+'/1',JSON.stringify(v));assert.equal(v.r_frame_rate,fps+'/1');
  assert(Math.abs(Number(info.format.duration)-.6)<.12,JSON.stringify(info.format));
- assert(Number(v.nb_frames)>=18&&Number(v.nb_frames)<=19,JSON.stringify(v));
+ const expected=Math.round(.6*fps)+1;
+ assert.equal(Number(v.nb_frames),expected,JSON.stringify(v));
+ assert.equal(v.time_base,'1/90000');assert.equal(Number(v.duration_ts),expected*90000/fps);
+ const packets=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_packets','-of','json',path.join(fixture,file)],{encoding:'utf8'})).packets;
+ assert.equal(packets.length,expected);
+ const ordered=packets.map(p=>({pts:Number(p.pts),duration:Number(p.duration)})).sort((a,b)=>a.pts-b.pts);
+ for(let i=0;i<expected;i++){assert.equal(ordered[i].pts,i*90000/fps,'non-contiguous presentation timestamp at '+i);assert.equal(ordered[i].duration,90000/fps,'incorrect duration at '+i);}
  assert.equal(writes.length,0);
- console.log('PASS: real Studio CREATE VIDEO with CPU/software encoding, actual H.264+AAC MP4 download, 720p 30 FPS, duration '+info.format.duration+'s, '+v.nb_frames+' frames; no external media or live writes.');
+ console.log('PASS: real Studio CREATE VIDEO with CPU/software encoding, actual H.264+AAC MP4 download, 720p '+fps+' FPS, exact packet timestamps; duration '+info.format.duration+'s, '+v.nb_frames+' frames; no external media or live writes.');
 }finally{await browser.close();fs.rmSync(fixture,{recursive:true,force:true})}
