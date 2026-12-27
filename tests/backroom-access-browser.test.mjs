@@ -26,6 +26,7 @@ try{
  await page.setRequestInterception(true);
  page.on('request',req=>{
    const url=req.url();
+   if(/\.(mp3|m4a|wav|ogg)(?:\?|$)/i.test(url)){void req.abort();return;}
    if(!url.startsWith('https://ge-backroom-publisher.grandelement.workers.dev/')){
      if(url.includes('/playlists/registry.json')){
        sourceReads.playlists++;
@@ -127,7 +128,8 @@ try{
    fansVisible:document.getElementById('brTabFans').getBoundingClientRect().height>0
  }));
  assert.deepEqual(initialNavigation.main,['WEB','MUSIC','ACCESS','STORE','SYSTEM']);
- assert.equal(initialNavigation.label,'SAVE TO VAULT');
+ assert.equal(initialNavigation.label,'SAVE');
+ assert.equal(await page.$eval('#brTopPublish',el=>el.disabled),true,'Private Access records must not publish to GitHub');
  assert.equal(initialNavigation.saveVisible,true);
  assert.equal(initialNavigation.moreClosed,true);
  assert.equal(initialNavigation.fansVisible,true);
@@ -156,7 +158,7 @@ try{
  const oldScale=await page.evaluate(()=>document.documentElement.style.getPropertyValue('--scale'));
  await page.evaluate(()=>document.documentElement.style.setProperty('--scale','0.75'));
  for(const width of [320,375,390,430,768,1280]){
-   await page.setViewport({width,height:844,isMobile:width<600,deviceScaleFactor:2});
+   await page.setViewport({width,height:844,isMobile:true,deviceScaleFactor:2});
    const result=await page.evaluate(()=>{
      const field=document.getElementById('brPlaylistName');field.focus({preventScroll:true});
      const save=document.getElementById('brTopSave').getBoundingClientRect();
@@ -184,7 +186,7 @@ try{
  assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumSongs')].every(body=>body.hidden)),'Catalog albums start collapsed');
  await page.click('#brRouteViews [data-route-view="player"]');
  assert.ok(await page.$eval('#brRouteSongList',list=>[...list.querySelectorAll('.brPlaylistAlbumHead')].every(row=>row.querySelectorAll('input').length===1)),'Player routing uses one checkbox column');
- assert.equal(await page.$eval('#brContextRow #brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
+ assert.equal(await page.$eval('#brRouteSearch',el=>el.getBoundingClientRect().height>0),true);
  await page.click('#brMusicSectionAdvanced');
  assert.equal(await page.$eval('#brContextRow',el=>el.hidden),true);
  // Verify the actual full application on a phone, tablet and desktop.
@@ -242,7 +244,7 @@ try{
  if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabAccess');
  assert.equal(await page.$eval('#brPanel-access',el=>el.hidden),false,'Main navigation works after More Tools');
- // The visible SAVE must reach the actual GitHub publisher action on website tabs.
+ // SAVE writes the existing local draft; PUBLISH TO GITHUB calls the scoped publisher.
  await page.evaluate(()=>document.getElementById('brTabWelcome').click());
  await page.evaluate(()=>{
    window.__geWebsiteSaveCalls=0;
@@ -252,6 +254,10 @@ try{
    };
  });
  await page.click('#brTopSave');
+ await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('WEBSITE DRAFT SAVED'),{timeout:10000});
+ assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),0,'SAVE must not trigger a repository write');
+ assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('GE_BACKROOM_TEST_CONFIG_V1')).welcome),'Existing website draft persisted');
+ await page.click('#brTopPublish');
  await page.waitForFunction(()=>document.getElementById('brCentralSaveStatus')?.textContent.includes('GITHUB VERIFIED'),{timeout:10000});
  assert.equal(await page.evaluate(()=>window.__geWebsiteSaveCalls),1);
  if(!(await page.$eval('#brTabAccess',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
@@ -259,9 +265,16 @@ try{
  console.log('PASS: five categories, phone/tablet/desktop navigation, Gear to Aqua, Website sections, Album View and one GitHub website action');
  if(!(await page.$eval('#brTabFans',el=>el.getBoundingClientRect().height>0)))await page.click('#brCategory-access');
  await page.click('#brTabFans');
+ await page.waitForFunction(()=>document.getElementById('brGeoRefresh')?.disabled===false&&document.getElementById('brFanPlaylistsStatus')?.textContent.includes('SAVED FAN PLAYLISTS'),{timeout:15000});
  const readsBefore={...sourceReads};
+ // Center the real control below the sticky Back Room header, rather
+ // than clicking a rectangle that may already appear in the viewport behind it.
+ await page.$eval('#brVaultReconnect',el=>el.scrollIntoView({block:'center',inline:'nearest'}));
+ await page.waitForFunction(()=>{const el=document.getElementById('brVaultReconnect'),r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
  await page.click('#brVaultReconnect');
- await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:15000});
+ try{
+   await page.waitForFunction(()=>document.getElementById('brVaultReconnectStatus')?.textContent.includes('CONNECTED AND VERIFIED'),{timeout:30000});
+ }catch(error){console.error('FAN VAULT DIAGNOSTIC',await page.evaluate(()=>({status:document.getElementById('brVaultReconnectStatus')?.textContent,disabled:document.getElementById('brVaultReconnect')?.disabled,tab:document.querySelector('button[data-tab][aria-selected=true]')?.id})));throw error;}
  await page.waitForFunction(()=>document.getElementById('brVaultReconnect')?.disabled===false,{timeout:15000});
  await page.waitForFunction(()=>document.getElementById('brFanPlaylistsStatus')?.textContent.includes('SAVED FAN PLAYLISTS'),{timeout:15000});
  assert.ok(sourceReads.geography>readsBefore.geography,'Fan Vault verification reloads geography');

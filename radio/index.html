@@ -80,7 +80,7 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<link rel="stylesheet" href="./radio-base.css?v=20261224-video" data-ge-css="base">
+<link rel="stylesheet" href="./radio-base.css?v=20261225-live-lab" data-ge-css="base">
 <script id="ge-radio-first-style">document.documentElement.classList.add('ge-radio-ui');</script>
 <script id="ge-safari-request-website-mode" src="../ge-device-view.js?v=20261127-radio53"></script>
 <!-- iPhone Radio: suppress accidental pinch/double-tap zoom while retaining one-finger MUSIC scrolling. -->
@@ -171,7 +171,7 @@ window.addEventListener('unhandledrejection',function(e){
 
 
 <link rel="stylesheet" href="../ge-accessibility.css?v=20261223-ship-controls">
-<link rel="stylesheet" href="./radio-components.css?v=20261224-rotation-eq" data-ge-css="components">
+<link rel="stylesheet" href="./radio-components.css?v=20261226-shared-eq" data-ge-css="components">
 
 
 
@@ -979,6 +979,7 @@ document.addEventListener('DOMContentLoaded',function(){
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="glow" aria-label="Enable Glow effect"><button class="sunlab-modebtn" type="button" data-sun-mode="glow" aria-pressed="false" title="Edit Glow controls">Glow</button></div>
       <div class="sunlab-effect-choice"><input type="checkbox" data-sun-enable="waterfall" aria-label="Enable Waterfall effect"><button class="sunlab-modebtn" type="button" data-sun-mode="waterfall" aria-pressed="false" title="Edit Waterfall controls">Waterfall</button></div>
     </div>
+    <label id="sunNamedPresetRow" hidden>Published EQ look <select id="sunNamedPreset" aria-label="Published EQ look"><option value="">Original effects</option></select></label>
     <div id="sunLabOwnerActions" role="group" aria-label="Authorized EQ publishing controls" hidden><button id="sunLabCopy" type="button" class="sunlab-mini" hidden title="Copy all Sun Lab effect settings to paste into chat">COPY SETTINGS</button><button id="sunLabSave" type="button" class="sunlab-mini" hidden title="Publish all EQ presets to GitHub for every listener">SAVE TO GITHUB</button></div>
     <div id="sunLabEditActions" role="group" aria-label="EQ editing actions">
       <button id="sunLabLocalSave" type="button" class="sunlab-mini" hidden>SAVE</button>
@@ -1014,6 +1015,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="./ge-gate-settings.js?v=20261113-gate-refresh-v2"></script>
 <script src="./ge-gate-audio.js?v=20261225-render-isolation"></script>
 <script src="./sun-pulse-engine.js?v=20261126-independent-effects-v2"></script>
+<script src="../config/eq-presets.js?v=20261226-icon-baseline"></script>
 <script>
 'use strict';
 
@@ -2919,9 +2921,9 @@ async function fetchStaticRadioMaster(signal){
   throw Error('Radio master selections are missing or invalid');
  const measured=new Map((durations?.tracks||[]).filter(t=>t?.kind==='song'&&Number(t.duration_ms)>1000).map(t=>[t.path,t]));
  const approvedTracks=paths.map(path=>{
-  const entry=measured.get(path);
-  if(!entry)throw Error('Radio requires measured audio for '+String(path).split('/').pop());
   const cue=window.GEMusicRouting.radioCue(path,masterPath=>Number(measured.get(masterPath)?.duration_ms));
+  const entry=measured.get(cue?.master_path||path);
+  if(!entry)throw Error('Radio requires measured audio for '+String(path).split('/').pop());
   if(cue){
    // A Radio cue retains its stable selection identity, but the only audio
    // source is the master. Native fragment bounds and transport end checking
@@ -6472,7 +6474,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
   }
   // The video renderer uses this same floating Sun and effect anchors.
   // It does not create another visualizer or start the Radio transport.
-  function prepareVideoCenter(logo,round=true){
+  function prepareVideoCenter(logo,round=true,iconScale=1){
     if(!GE_VIDEO_RENDER_LOCAL)throw Error('Local rendering only');
     const home=normalSun?.getBoundingClientRect();
     if(!home||home.width<=0||home.height<=0)throw Error('Radio centerpiece layout unavailable');
@@ -6483,7 +6485,7 @@ window.addEventListener('touchend',recoverRadioGesture,{capture:true,passive:tru
     sunPinned=true;floatingSun.dataset.centerMode='sun';
     floatingSun.dataset.x='0';floatingSun.dataset.y='0';floatingSun.dataset.scale='1';
     floatingSun.style.transform='translate3d(0px,0px,0) scale(1)';
-    floatingSun.style.setProperty('--ge-center-art-scale','1');
+    floatingSun.style.setProperty('--ge-center-art-scale',String(Math.max(.25,Math.min(4,Number(iconScale)||2))));
     floatingSunImg.hidden=false;floatingSunImg.src=logo;
     floatingSunImg.dataset.artMode=round?'sun':'body';floatingSunImg.dataset.current='true';
     document.body.classList.remove('sun-faded','ge-eq-overlay','iam-studio-open','hud-revealing','ge-live-video');
@@ -6993,7 +6995,7 @@ async function registerServiceWorker(){
     plasma:{...SUN_LAB_DEFAULTS,waveType:'plasma',distance:-220,thickness:90,dynamics:105,brightness:160,hue:0,bass:72,mid:110,treble:128,compression:0,smoothing:0,glow:0,mist:0},
     // Spectrum defaults match the working test settings. Zero-value controls that did nothing are hidden.
     spectrum:{"waveType":"spectrum","effectTransparency":22,"position":-2,"distance":220,"thickness":30,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":43,"mid":43,"treble":111,"compression":51,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":6,"spectrumGain":76,"bandColorMix":42,"lowHue":255,"midHue":220,"highHue":171,"gap":0},
-    rainbow:{"waveType":"spectrum","effectTransparency":22,"position":-2,"distance":220,"thickness":30,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":64,"mid":64,"treble":1000,"compression":0,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":6,"spectrumGain":78,"bandColorMix":70,"lowHue":230,"midHue":50,"highHue":0,"gap":0,"rainbowLowThreshold":12,"rainbowRedThreshold":58},
+    rainbow:{"waveType":"spectrum","effectTransparency":2,"position":0,"distance":220,"thickness":33,"contrast":115,"dynamics":380,"glow":0,"mist":0,"blueDepth":177,"outerFade":68,"tipWhite":0,"brightness":155,"hue":1,"hueMix":0,"altHue":-17,"bass":65,"mid":75,"treble":545,"compression":0,"smoothing":0,"pulseDepth":98,"pulseSensitivity":0,"pulseAttack":100,"pulseRelease":100,"pulseNoiseFloor":8,"radialOn":true,"cascadeOn":false,"cascadeSpeed":58,"glowOnly":false,"spectrumSpeed":8,"spectrumGain":78,"bandColorMix":70,"lowHue":230,"midHue":50,"highHue":0,"gap":0,"rainbowLowThreshold":33,"rainbowRedThreshold":58},
     // Glow is now a true two-layer corona rather than a wide set of bars/rings.
     glow:{...SUN_LAB_DEFAULTS,waveType:'glow',innerGlowReach:18,innerGlowStrength:140,innerGlowHue:205,outerGlowReach:42,outerGlowStrength:140,outerGlowHue:188,bass:10,mid:187,treble:220,compression:0,smoothing:0},
     // Waterfall remains locked to the existing implementation and working profile.
@@ -7252,6 +7254,7 @@ async function registerServiceWorker(){
     try{
       localStorage.setItem(SUN_PUBLIC_PREF_KEY,JSON.stringify(sunPublicPrefs));
       localStorage.setItem(SUN_REACH_KEY,JSON.stringify(sunEffectReach));
+      localStorage.setItem(SUN_NAMED_KEY,sunNamedActive);
       persistSunBlend();
       personalSunStatus('SAVED ON THIS DEVICE');
     }catch(_){personalSunStatus('NOT SAVED · Storage unavailable');}
@@ -7287,6 +7290,11 @@ async function registerServiceWorker(){
   function validSunMode(mode){return Object.hasOwn(SUN_MODE_WAVE,mode);}
   function sunModePreference(){try{return localStorage.getItem(SUN_MODE_SELECTED_KEY)}catch(_){return null}}
   function selectSunPreference(mode){try{localStorage.setItem(SUN_MODE_SELECTED_KEY,mode)}catch(_){}}
+  function sunProfileBounds(mode,key,control){
+    if(key==='position')return sunOriginBounds(mode);
+    const max=['bass','mid','treble'].includes(key)?(['spectrum','rainbow'].includes(mode)?1000:key==='bass'?200:220):Number(control.dataset.ownerMax??control.max);
+    return [Number(control.dataset.ownerMin??control.min),max];
+  }
   function normalizedSunProfile(mode,source){
     const base={effectTransparency:0,...SUN_MODE_DEFAULTS[mode]};
     for(const [key,value] of Object.entries(source||{})){
@@ -7295,28 +7303,65 @@ async function registerServiceWorker(){
       if(!control)continue;
       if(control.type==='checkbox'){if(typeof value==='boolean')base[key]=value;continue;}
       if(typeof value==='number'&&Number.isFinite(value)){
-        if(key==='position'){base[key]=clamp(value,...sunOriginBounds(mode));continue;}
-        const max=['bass','mid','treble'].includes(key)?(['spectrum','rainbow'].includes(mode)?1000:key==='bass'?200:220):Number(control.dataset.ownerMax??control.max);
-        base[key]=Math.max(Number(control.dataset.ownerMin??control.min),Math.min(max,value));
+        base[key]=clamp(value,...sunProfileBounds(mode,key,control));
       }
     }
     return {...base,waveType:SUN_MODE_WAVE[mode]};
+  }
+  let sunNamedPresets=[],sunNamedActive='';
+  const SUN_NAMED_KEY='GE_SUN_NAMED_PRESET_V1';
+  function syncNamedSunPresets(raw){
+    const select=$('sunNamedPreset'),row=$('sunNamedPresetRow');if(!select||!row)return;
+    sunNamedPresets=window.GEVideoEQPresets?.cleanPublished(raw?.namedPresets)||[];
+    select.replaceChildren(new Option('Original effects',''),...sunNamedPresets.map(p=>new Option(p.name,p.name)));
+    row.hidden=!sunNamedPresets.length||GE_VIDEO_RENDER_LOCAL||geRadioSunLabPrivateAllowed();
+    select.value=sunNamedActive;
+    select.onchange=()=>{applyNamedSunPreset(select.value);};
+  }
+  function applyNamedSunPreset(name){
+    if(GE_VIDEO_RENDER_LOCAL||geRadioSunLabPrivateAllowed())return;
+    const item=sunNamedPresets.find(p=>p.name===name);
+    const base=publishedSunEQ?.profiles||{};
+    const mode=item?.snapshot.effect;
+    sunNamedActive=item?.name||'';
+    sunModeProfiles=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(key=>[key,normalizedSunProfile(key,{...base[key],...item?.snapshot.overrides?.[key]})]));
+    if(item){
+      const edit=mode==='rainbow-aurora'?'rainbow':mode;
+      sunEnabledModes=new Set(mode==='aurora'?['aurora']:mode==='rainbow-aurora'?['spectrum','aurora']:['spectrum']);
+      sunSpectrumBlend=mode==='spectrum'?0:100;
+      for(const m of ['spectrum','rainbow','aurora'])sunEffectReach[m]=item.snapshot.reach;
+      sunLabEditMode=edit;spectrumSize=item.snapshot.reach;
+    }else{
+      sunLabEditMode=validSunMode(sunModePreference())?sunModePreference():'spectrum';
+      for(const m of ['spectrum','rainbow','aurora'])sunEffectReach[m]=originalSunReach(m);
+    }
+    sunLab={...sunModeProfiles[sunLabEditMode]};sunEQLastPaint=0;sunEQCascadeHistory=[];
+    applySunLabUI();setSunModeVisibility(sunLabEditMode);ensureSunEQ(sunLab.waveType);syncSunEnabledAudio();
+    if(!audio.paused)void ensureLiveEQ();
+    const select=$('sunNamedPreset');if(select)select.value=sunNamedActive;
+    personalSunStatus('UNSAVED · SAVE to keep');
   }
   function setPublishedSunEQ(raw){
     publishedSunEQ=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:null;
     const selected=validSunMode(sunModePreference())?sunModePreference():
       validSunMode(raw?.defaultMode)?raw.defaultMode:'spectrum';
     sunModeProfiles=Object.fromEntries(Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,raw?.profiles?.[mode])]));
-    sunLabEditMode=selected;sunLab={...sunModeProfiles[selected]};sunEQDraft=false;clearSunUndo();
+    sunNamedActive='';sunLabEditMode=selected;sunLab={...sunModeProfiles[selected]};sunEQDraft=false;clearSunUndo();
     applySunLabUI();setSunModeVisibility(selected);ensureSunEQ(sunLab.waveType);
     sunEQLastPaint=0;sunEQCascadeHistory=[];
+    syncNamedSunPresets(raw);
+    if(!GE_VIDEO_RENDER_LOCAL&&!geRadioSunLabPrivateAllowed()){
+      let saved='';try{saved=localStorage.getItem(SUN_NAMED_KEY)||'';}catch(_){}
+      if(sunNamedPresets.some(p=>p.name===saved))applyNamedSunPreset(saved);
+    }
   }
   function saveSunLab(){/* Advanced presets are memory-only until owner publishes. */}
   function saveSunModeProfiles(){/* Never save advanced values to listener storage. */}
   function saveCurrentSunMode(){if(sunLabEditMode&&geRadioSunLabPrivateAllowed())sunModeProfiles[sunLabEditMode]={...sunLab};}
   function updateSunEditorAccess(){
     const editor=geRadioSunLabPrivateAllowed();
-    if(sunEQWasEditor&&!editor)setPublishedSunEQ(publishedSunEQ);
+    if((sunEQWasEditor&&!editor)||(editor&&sunNamedActive))setPublishedSunEQ(publishedSunEQ);
+    syncNamedSunPresets(publishedSunEQ);
     if(sunEQWasEditor!==editor)clearSunUndo();
     sunEQWasEditor=editor;
     sunLabPanel?.classList.toggle('ge-sunlab-public',!editor);
@@ -7446,7 +7491,7 @@ async function registerServiceWorker(){
     button.disabled=true;
     try{
       saveCurrentSunMode();stashSunOwnerDraft();
-      const next={version:1,defaultMode:sunLabEditMode||'spectrum',profiles:Object.fromEntries(
+      const next={...publishedSunEQ,version:1,defaultMode:sunLabEditMode||'spectrum',profiles:Object.fromEntries(
         Object.keys(SUN_MODE_WAVE).map(mode=>[mode,normalizedSunProfile(mode,sunModeProfiles[mode])]))};
       const latest=await sunPublisher(),current=latest.settings?.visual;
       if(!current||typeof current!=='object')throw Error('Published visual settings are missing.');
@@ -8914,7 +8959,7 @@ Vector ${vector}. ${pair[1]}.`;
     // Existing measured waves keep propagating at the selected speed until
     // they leave the visible field. Only the effect button removes the layer.
     if(!history.length&&!levels.some(v=>v>.001))return;
-    sunSpectrumPhase+=Math.min(dt,100)*pitch*speed/45;
+    sunSpectrumPhase+=(GE_VIDEO_RENDER_LOCAL?dt:Math.min(dt,100))*pitch*speed/45;
     const head={levels,distance:sunSpectrumPhase};
     history.push(head);
     if(history.length>SUN_RIPPLE_HISTORY_LIMIT)history.splice(0,120);
@@ -9106,7 +9151,7 @@ Vector ${vector}. ${pair[1]}.`;
     // Effect visibility belongs to its ON/OFF button, not audio transport.
     // Individual renderers release measured energy naturally into silence.
     sunEQAura.style.opacity='1';
-    if(now-sunEQLastPaint<33)return;
+    if(!GE_VIDEO_RENDER_LOCAL&&now-sunEQLastPaint<33)return;
     sunEQLastPaint=now;
 
     if(waveType==='aurora'){updateAuroraSun(live,now);return;}
@@ -10070,27 +10115,60 @@ Vector ${vector}. ${pair[1]}.`;
   if(GE_VIDEO_RENDER_LOCAL){
     // One renderer: local deterministic frames and measured offline FFT enter
     // the same updateSunEQ path that drives the normal Radio screensaver.
-    let videoPrepared=false,videoTitle=null,lastVideoTime=-1;
+    let videoPrepared=false,videoTitle=null,videoFade=null,videoLogo=null,videoFitScale=1,videoEnding=null,lastVideoTime=-1;
+    let videoBaseProfiles=null;
+    const videoModes=['spectrum','rainbow','aurora'];
+    function videoLabControls(){
+      return Object.fromEntries(videoModes.map(mode=>{
+        const ids=[...new Set(['slEffectTransparency','slPosition',...(SUN_MODE_CONTROLS[mode]||[])])];
+        return [mode,ids.map(id=>{
+          const input=$(id),key=id.charAt(2).toLowerCase()+id.slice(3),label=document.querySelector('label[for="'+id+'"]');
+          if(!input||input.type!=='range'||!Object.hasOwn(sunModeProfiles[mode],key))return null;
+          const [min,max]=sunProfileBounds(mode,key,input);
+          return {key,label:label?.textContent||key,min,max,step:Number(input.step)||1,value:sunModeProfiles[mode][key],base:videoBaseProfiles?.[mode]?.[key]??sunModeProfiles[mode][key]};
+        }).filter(Boolean)];
+      }));
+    }
+    function applyVideoEffects({effect,reach,overrides={},blend='radio'}){
+      if(!['rainbow','spectrum','aurora','rainbow-aurora'].includes(effect))throw Error('Unsupported video effect');
+      if(!Number.isFinite(reach)||reach<1||reach>100)throw Error('Invalid effect reach');
+      const schema=videoLabControls();
+      for(const mode of videoModes){
+        const edits={};
+        for(const field of schema[mode])if(Number.isFinite(overrides?.[mode]?.[field.key]))edits[field.key]=overrides[mode][field.key];
+        sunModeProfiles[mode]=normalizedSunProfile(mode,{...videoBaseProfiles[mode],...edits});
+        sunEffectReach[mode]=reach;
+      }
+      sunEnabledModes=new Set(effect==='aurora'?['aurora']:effect==='rainbow-aurora'?['spectrum','aurora']:['spectrum']);
+      sunSpectrumBlend=effect==='spectrum'?0:100;
+      sunLabEditMode=effect==='rainbow-aurora'?'rainbow':effect;
+      sunLab={...sunModeProfiles[sunLabEditMode]};
+      document.body.dataset.videoEffectBlend=blend==='normal'?'normal':'radio';
+    }
     window.GEVideoFrame={
       async prepare(options){
         if(videoPrepared)throw Error('Open a fresh renderer for each song');
-        if(!['rainbow','spectrum','aurora','rainbow-aurora'].includes(options.effect))throw Error('Unsupported video effect');
         setPublishedSunEQ(options.profile);
-        sunEnabledModes=new Set(options.effect==='aurora'?['aurora']:options.effect==='rainbow-aurora'?['spectrum','aurora']:['spectrum']);
-        sunSpectrumBlend=options.effect==='spectrum'?0:100;
-        sunLabEditMode=options.effect==='rainbow-aurora'?'rainbow':options.effect;
-        sunLab={...sunModeProfiles[sunLabEditMode]};
-        for(const mode of ['spectrum','rainbow','aurora'])sunEffectReach[mode]=options.reach;
+        videoBaseProfiles=Object.fromEntries(videoModes.map(mode=>[mode,{...sunModeProfiles[mode]}]));
+        applyVideoEffects({effect:options.effect,reach:options.reach,overrides:options.overrides,blend:options.blend});
         await window.GEBackgrounds.prepareVideo(options.background,options.fit);
-        await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo);
+        await window.GEHUD.prepareVideoCenter(options.logo,options.roundLogo,options.iconScale);
+        videoLogo=document.getElementById('geFloatingSunImg');
+        const logoBounds=videoLogo.getBoundingClientRect();
+        videoFitScale=Math.max(1,Math.min(innerWidth/logoBounds.width,innerHeight/logoBounds.height));
+        videoEnding=options.ending;
+        if(videoEnding&&(!['logo','fade','settle'].includes(videoEnding.mode)||!Number.isFinite(videoEnding.settle)||videoEnding.settle<1||videoEnding.settle>180||!Number.isFinite(videoEnding.zoom)||videoEnding.zoom<.1||videoEnding.zoom>60||!Number.isFinite(videoEnding.hold)||videoEnding.hold<0||videoEnding.hold>60||!Number.isFinite(videoEnding.fade)||videoEnding.fade<.1||videoEnding.fade>60))throw Error('Invalid logo ending timing');
+        videoFade=document.createElement('div');videoFade.id='geVideoFade';document.body.append(videoFade);
         videoTitle=document.createElement('div');videoTitle.id='geVideoTitle';
         videoTitle.textContent=options.title||'';videoTitle.hidden=true;
         document.body.append(videoTitle);
-        videoPrepared=true;
+        videoPrepared=true;return videoLabControls();
       },
-      frame({ms,bins,titleProgress,sampleRate=44100}){
+      frame({ms,bins,titleProgress,sampleRate=44100,outroElapsed=-1,edits,introOpacity=1}){
         if(!videoPrepared||!Number.isFinite(ms)||ms<=lastVideoTime||!Array.isArray(bins)||bins.length!==1024)throw Error('Invalid video frame');
         lastVideoTime=ms;
+        videoLogo.style.opacity=String(Number.isFinite(introOpacity)?clamp(introOpacity,0,1):1);
+        if(edits)applyVideoEffects(edits);
         const mapped=window.GELiveAudioEQ.mapFrame({bins:Uint8Array.from(bins),fftSize:2048,sampleRate});
         const live=mapped.some(x=>x>1);
         eqData=mapped;spectrumRawBins=live?mapped:null;spectrumRawLayout='log';
@@ -10100,7 +10178,7 @@ Vector ${vector}. ${pair[1]}.`;
         if(!videoTitle.hidden){
           // Perspective expansion from ~1px to beyond the entire frame.
           const scale=Math.exp(Math.log(.003)+progress*Math.log(14/.003));
-          const alpha=Math.min(1,progress/.20)*Math.pow(Math.min(1,(1-progress)/.38),1.5);
+          const alpha=Math.min(1,.25+progress/.20)*Math.pow(Math.min(1,(1-progress)/.38),1.5);
           videoTitle.style.transform='translate(-50%,-50%) scale('+scale+')';
           videoTitle.style.opacity=String(alpha);
           videoTitle.style.filter='blur('+Math.min(3,Math.max(0,(progress-.66)*7))+'px)';
@@ -10122,7 +10200,26 @@ Vector ${vector}. ${pair[1]}.`;
             tail ||= state.sunSpectrumPeak>.001||state.sunSpectrumHistory.slice(0,count).some(value=>value>.001);
           }
         }
-        return {live,tail};
+        let finished=false;
+        if(videoEnding&&Number.isFinite(outroElapsed)&&outroElapsed>=0){
+          const {mode,zoom,hold,fade,settle}=videoEnding;
+          if(mode==='settle'){
+            // Allow the measured waves to travel naturally; only any residual
+            // effect fades in the last 1.5s, then hold the undisturbed artwork.
+            const alpha=1-clamp((outroElapsed-Math.max(0,settle-1.5))/Math.min(settle,1.5),0,1);
+            sunAuraRoot.style.opacity=String(alpha);sunFogRoot.style.opacity=String(alpha);
+            finished=outroElapsed>=settle+1;
+          }else{
+            if(mode==='logo'){
+              const t=clamp(outroElapsed/zoom,0,1),ease=t*t*(3-2*t);
+              videoLogo.style.transform='scale('+lerp(1,videoFitScale,ease)+')';
+            }
+            const alpha=clamp((outroElapsed-(mode==='logo'?zoom+hold:0))/fade,0,1);
+            videoFade.style.opacity=String(alpha);
+            finished=alpha>=1;
+          }
+        }
+        return {live,tail,finished};
       }
     };
   }
@@ -11890,7 +11987,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 <script defer src="./live-spectrum.js?v=20261224-video"></script>
 <script>
 if(window.__GE_VIDEO_RENDER_SANDBOX__===true){
- const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-direct';document.head.append(bridge);
+ const bridge=document.createElement('script');bridge.src='./video-frame-bridge.js?v=20261225-eq-presets';document.head.append(bridge);
 }
 </script>
 <!-- Song-specific saved FFT snapshots retired: only real audio FFT drives Sun EQ. -->

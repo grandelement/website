@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.24-radio-network-choice';
+const VERSION='2026.12.26-radio-shared-eq';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -25,7 +25,7 @@ const REQUIRED=[
  './ge-gate-audio.js','./ge-gate-settings.js',
  '../ge-vault-client.js','../ge-device-view.js','../ge-accessibility.js','../ge-accessibility.css',
  './manifest.json','./track-durations.json','./loudness.json','./offline-assets.json',
- '../playlists/registry.json','../config/site-live.json','../config/album-colors.js','../config/music-routing.js',
+ '../playlists/registry.json','../config/site-live.json','../config/album-colors.js','../config/music-routing.js','../config/eq-presets.js',
  './manifest.webmanifest',
  '../ge-images/images/ge-logo-2.jpg','../ge-images/images/favicon-square.jpg','../ge-images/images/ge-logo-4-cutout.png','../ge-images/images/ge-logo-3-transparent.png','../ge-images/img/31.gif',
  ...ARTWORK.map(name=>'../ge-images/images/Grand Element - '+encodeURIComponent(name)+'.jpg')

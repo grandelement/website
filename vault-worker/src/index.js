@@ -1,3 +1,4 @@
+const VAULT_READ_REVISION = "d1-quota-v1";
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -15,6 +16,7 @@ function json(data, status = 200, headers = {}) {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-ge-vault-read-revision": VAULT_READ_REVISION,
       ...headers,
     },
   });
@@ -344,94 +346,6 @@ async function ingestComment(request, env) {
 
 
 
-function cleanEventName(value) {
-  const name = String(value || "").trim().toLowerCase();
-  return /^[a-z0-9][a-z0-9._:-]{0,63}$/.test(name) ? name : "";
-}
-
-function safePath(value) {
-  const text = String(value || "").trim();
-  if (!text) return "";
-  try {
-    const u = new URL(text, "https://example.invalid");
-    return (u.pathname || "/").slice(0, 500);
-  } catch {
-    return text.split("?")[0].split("#")[0].slice(0, 500);
-  }
-}
-
-function safeReferrer(value) {
-  const text = String(value || "").trim();
-  if (!text) return "";
-  try {
-    const u = new URL(text);
-    return (u.origin + (u.pathname || "/")).slice(0, 700);
-  } catch {
-    return text.split("?")[0].split("#")[0].slice(0, 700);
-  }
-}
-
-async function savePublicFanEvent(request, env) {
-  const body = await readBody(request);
-  const eventType = cleanEventName(body.event_type);
-  if (!eventType) return json({ ok: false, error: "Invalid event type." }, 400);
-
-  const visitor = await visitorIdentity(request, env);
-  const t = now();
-  const meta = body.metadata && typeof body.metadata === "object" ? body.metadata : {};
-
-  if (visitor.ip_hash) {
-    const recent = await env.VAULT_DB.prepare(
-      "SELECT COUNT(*) AS n FROM fan_events WHERE ip_hash=? AND occurred_at>?",
-    ).bind(visitor.ip_hash, t - 600).first();
-    if (Number(recent?.n || 0) >= 600) {
-      return json({ ok: false, error: "Event rate limit reached." }, 429);
-    }
-  }
-
-  const eventId = id("event");
-  await env.VAULT_DB.prepare(
-    `INSERT INTO fan_events
-      (id,occurred_at,fan_id,anon_id,session_id,surface,event_type,page_url,page_path,track_id,track_title,album,playlist_id,share_target,referrer,utm_source,utm_medium,utm_campaign,utm_content,utm_term,ip_hash,ip_ciphertext,user_agent,language,country,region,city,timezone,cf_colo,cf_asn,cf_as_org,metadata_json)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  ).bind(
-    eventId,
-    t,
-    null,
-    String(body.anon_id || "").slice(0, 160) || null,
-    String(body.session_id || "").slice(0, 160) || null,
-    String(body.surface || "website").slice(0, 80) || "website",
-    eventType,
-    safePath(body.page_url || body.page_path || ""),
-    safePath(body.page_path || ""),
-    String(body.track_id || meta.track_id || meta.src || "").slice(0, 300) || null,
-    String(body.track_title || meta.track_title || meta.title || "").slice(0, 300) || null,
-    String(body.album || meta.album || "").slice(0, 160) || null,
-    String(body.playlist_id || meta.playlist_id || "").slice(0, 160) || null,
-    String(body.share_target || meta.share_target || meta.method || "").slice(0, 120) || null,
-    safeReferrer(body.referrer || request.headers.get("referer") || ""),
-    String(body.utm_source || meta.utm_source || "").slice(0, 160) || null,
-    String(body.utm_medium || meta.utm_medium || "").slice(0, 160) || null,
-    String(body.utm_campaign || meta.utm_campaign || "").slice(0, 200) || null,
-    String(body.utm_content || meta.utm_content || "").slice(0, 200) || null,
-    String(body.utm_term || meta.utm_term || "").slice(0, 200) || null,
-    visitor.ip_hash || null,
-    visitor.ip_ciphertext || null,
-    request.headers.get("user-agent") || null,
-    String(body.language || meta.language || "").slice(0, 80) || null,
-    visitor.country,
-    visitor.region,
-    visitor.city,
-    visitor.timezone,
-    visitor.cf_colo,
-    visitor.cf_asn,
-    visitor.cf_as_org,
-    cleanJson(meta),
-  ).run();
-
-  return json({ ok: true, id: eventId }, 201);
-}
-
 function publicGameScore(row) {
   let record = {};
   try { record = JSON.parse(row.record_json || "{}"); } catch {}
@@ -483,7 +397,7 @@ async function savePublicGameScore(request, env) {
 
   if (visitor.ip_hash) {
     const recent = await env.VAULT_DB.prepare(
-      "SELECT COUNT(*) AS n FROM game_score_versions WHERE ip_hash=? AND recorded_at>?",
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM game_score_versions WHERE ip_hash=? AND recorded_at>? LIMIT 60)",
     ).bind(visitor.ip_hash, t - 600).first();
     if (Number(recent?.n || 0) >= 60) {
       return json({ ok: false, error: "Score rate limit reached." }, 429);
@@ -655,7 +569,7 @@ async function savePublicReflection(request, env) {
   // counted as new posts.
   if (visitor.ip_hash) {
     const recent = await env.VAULT_DB.prepare(
-      "SELECT COUNT(*) AS n FROM comments WHERE source='radio-soul-reflection' AND ip_hash=? AND created_at>?",
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM comments WHERE source='radio-soul-reflection' AND ip_hash=? AND created_at>? LIMIT 6)",
     ).bind(visitor.ip_hash, t - 600).first();
     if (Number(recent?.n || 0) >= 6) {
       return json({ ok: false, error: "Please wait before placing another reflection." }, 429);
@@ -740,7 +654,7 @@ async function ingestPublicFanEvent(request, env, providedBody = null, providedV
   // enough for real media events but blocks runaway loops and scripted floods.
   if (visitor.ip_hash && !rateChecked) {
     const recent = await env.VAULT_DB.prepare(
-      "SELECT COUNT(*) AS n FROM fan_events WHERE ip_hash=? AND occurred_at>?"
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM fan_events WHERE ip_hash=? AND occurred_at>? LIMIT 180)"
     ).bind(visitor.ip_hash, t - 60).first();
     if (Number(recent?.n || 0) >= 180) {
       return json({ ok: false, error: "Event rate limit reached." }, 429);
@@ -837,15 +751,14 @@ async function ingestPublicFanEventBatch(request, env) {
       return json({ ok:false, error:"Each batch event needs a unique client event ID." }, 400);
     ids.add(event.client_event_id);
     const anon = safeAnonId(event.anon_id), sess = safeSessionId(event.session_id);
-    if (!batchAnon) batchAnon = anon;
-    if (!batchSession) batchSession = sess;
+    if (ids.size === 1) { batchAnon = anon; batchSession = sess; }
     if (anon !== batchAnon || sess !== batchSession)
       return json({ ok:false, error:"One fan session per event batch." }, 400);
   }
   const visitor = await visitorIdentity(request,env);
   if (visitor.ip_hash) {
     const recent = await env.VAULT_DB.prepare(
-      "SELECT COUNT(*) AS n FROM fan_events WHERE ip_hash=? AND occurred_at>?"
+      "SELECT COUNT(*) AS n FROM (SELECT 1 FROM fan_events WHERE ip_hash=? AND occurred_at>? LIMIT 180)"
     ).bind(visitor.ip_hash,now()-60).first();
     if (Number(recent?.n || 0) + events.length > 180)
       return json({ ok:false, error:"Event rate limit reached." }, 429);
@@ -1607,17 +1520,27 @@ async function adminFanGeography(env,url){
  if(page!=="ALL"){filters.push("page_path=?");args.push(page)}
  const where=filters.join(" AND ");
  const statement=sql=>env.VAULT_DB.prepare(sql).bind(...args).all();
- const [states,types,totals,ledger,pages,surfaces,songs,campaignSources,rawReferrers]=await Promise.all([
+ // A time-bounded count is needed for the report itself. Do it first:
+ // empty ranges must not execute seven more aggregations or count the lifetime ledger.
+ // Grouping on a TEXT expression prevents SQLite from preferring the dimension-first
+ // indexes and scanning history merely to avoid a temporary GROUP BY sort.
+ const totals=await env.VAULT_DB.prepare("SELECT COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors,COUNT(DISTINCT session_id) AS sessions,MAX(occurred_at) AS last_seen FROM fan_events WHERE "+where).bind(...args).first();
+ let ledger=null;
+ if(!Number(totals?.events||0)){
+  // The empty-report message only needs to distinguish no records from no match.
+  // Seek the latest actual visitor rather than COUNT(*) over all historical events.
+  const latest=await env.VAULT_DB.prepare("SELECT occurred_at AS last_seen FROM fan_events WHERE anon_id IS NOT NULL AND anon_id<>'' AND anon_id<>'ge-radio-station' ORDER BY occurred_at DESC LIMIT 1").first();
+  ledger={has_events:!!latest,last_seen:latest?.last_seen??null};
+ }
+ const [states,types,pages,surfaces,songs,campaignSources,rawReferrers]=Number(totals?.events||0)>0?await Promise.all([
   statement("SELECT COALESCE(NULLIF(region,''),'Unknown') AS state, COALESCE(NULLIF(country,''),'Unknown') AS country,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors,COUNT(DISTINCT session_id) AS sessions FROM fan_events WHERE "+where+" GROUP BY country,region ORDER BY visitors DESC,events DESC LIMIT 120"),
-  statement("SELECT event_type,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" GROUP BY event_type ORDER BY events DESC LIMIT 70"),
-  env.VAULT_DB.prepare("SELECT COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors,COUNT(DISTINCT session_id) AS sessions,MAX(occurred_at) AS last_seen FROM fan_events WHERE "+where).bind(...args).first(),
-  env.VAULT_DB.prepare("SELECT COUNT(*) AS events,MAX(occurred_at) AS last_seen FROM fan_events WHERE anon_id IS NOT NULL AND anon_id<>'' AND anon_id<>'ge-radio-station'").first(),
+  statement("SELECT event_type,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" GROUP BY event_type || '' ORDER BY events DESC LIMIT 70"),
   statement("SELECT COALESCE(NULLIF(page_path,''),'(no page recorded)') AS page,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" GROUP BY page_path ORDER BY events DESC LIMIT 60"),
-  statement("SELECT COALESCE(NULLIF(surface,''),'unknown') AS surface,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" GROUP BY surface ORDER BY events DESC LIMIT 20"),
+  statement("SELECT COALESCE(NULLIF(surface,''),'unknown') AS surface,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" GROUP BY surface || '' ORDER BY events DESC LIMIT 20"),
   statement("SELECT track_title AS song,COUNT(*) AS events,COUNT(DISTINCT anon_id) AS visitors FROM fan_events WHERE "+where+" AND track_title IS NOT NULL AND track_title<>'' GROUP BY track_title ORDER BY events DESC LIMIT 50"),
   statement("SELECT utm_source AS source,COUNT(*) AS events FROM fan_events WHERE "+where+" AND utm_source IS NOT NULL AND utm_source<>'' GROUP BY utm_source ORDER BY events DESC LIMIT 30"),
   statement("SELECT referrer,COUNT(*) AS events FROM fan_events WHERE "+where+" AND referrer IS NOT NULL AND referrer<>'' GROUP BY referrer ORDER BY events DESC LIMIT 250")
- ]);
+ ]):Array.from({length:7},()=>({results:[]}));
  // Referrer URLs are reduced to hostnames; no tracking/query strings exposed.
  const hosts=new Map();
  for(const row of rawReferrers.results||[]){
@@ -1632,7 +1555,7 @@ async function adminFanGeography(env,url){
  const referrerHosts=[...hosts].sort((a,b)=>b[1]-a[1]).slice(0,30)
   .map(([host,events])=>({host,events}));
  return {ok:true,period,country,state,event,page,generated_at:now(),
-  totals:totals||{},ledger:ledger||{events:0,last_seen:null},
+  totals:totals||{},ledger,
   states:states.results||[],event_types:types.results||[],
   pages:pages.results||[],surfaces:surfaces.results||[],
   songs:songs.results||[],campaign_sources:campaignSources.results||[],
@@ -1685,7 +1608,7 @@ async function adminFanVisitors(env,url){
   "COUNT(DISTINCT e.session_id) AS sessions,MAX(e.fan_id) AS fan_id,"+
   "MAX(f.display_name) AS fan_name,MAX(e.country) AS country,MAX(e.region) AS region "+
   "FROM fan_events e LEFT JOIN fans f ON f.id=e.fan_id WHERE "+
-  filters.join(" AND ")+" GROUP BY e.anon_id ORDER BY last_activity DESC LIMIT 300"
+  filters.join(" AND ")+" GROUP BY e.anon_id || '' ORDER BY last_activity DESC LIMIT 300"
  ).bind(...binds).all();
  return {ok:true,period,country,state,event,page,visitors:rows.results||[],
   note:"Each visitor is one anonymous browser identifier, not a verified person."};
@@ -2188,7 +2111,7 @@ async function adminFanAccess(request,env){
     "SELECT f.id,f.display_name,f.last_seen_at,l.code_id,a.label AS code_label FROM fans f LEFT JOIN fan_code_links l ON l.fan_id=f.id LEFT JOIN access_codes a ON a.id=l.code_id ORDER BY f.last_seen_at DESC LIMIT 300"
    ).all(),
    env.VAULT_DB.prepare(
-    "SELECT anon_id,MAX(occurred_at) AS last_activity,MAX(fan_id) AS fan_id FROM fan_events WHERE occurred_at>=? AND anon_id IS NOT NULL GROUP BY anon_id ORDER BY last_activity DESC LIMIT 100"
+    "SELECT anon_id,MAX(occurred_at) AS last_activity,MAX(fan_id) AS fan_id FROM fan_events WHERE occurred_at>=? AND anon_id IS NOT NULL GROUP BY anon_id || '' ORDER BY last_activity DESC LIMIT 100"
    ).bind(now()-recentWindowSeconds).all()
   ]);
   return json({ok:true,fans:fans.results||[],recent:recent.results||[],
@@ -2360,7 +2283,12 @@ async function ensureAccessCodeTables(env){
   let allPresent=true;
   for(const query of required){
     try{await env.VAULT_DB.prepare(query).first()}
-    catch(_){allPresent=false;break}
+    catch(error){
+      // Quota, binding and connectivity errors are not missing-schema errors.
+      // Do not run repair writes when D1 is unavailable or the daily budget is exhausted.
+      if(!/no such table|does not exist|no such column/i.test(String(error?.message||error)))throw error;
+      allPresent=false;break;
+    }
   }
   if(allPresent)return false;
   const statements=[
@@ -2700,9 +2628,13 @@ async function accessAdminChange(request,env){
 // increment uses. Suspension/revocation are checked on every verification.
 // This DOES NOT turn Radio 1/2 into personalized broadcasts.
 async function accessMusicSession(request,env){
-  const policy=await env.VAULT_DB.prepare("SELECT enabled FROM access_code_policy WHERE id=1").first();
-  if(policy?.enabled===0)return json({ok:false,error:"Access codes are disabled."},403);
   const body=await readBody(request),action=String(body.action||"redeem"),t=now();
+  // Reject invalid public requests before performing any D1 read. A real
+  // signed request still verifies the current master policy and code every time.
+  async function policyEnabled(){
+    const policy=await env.VAULT_DB.prepare("SELECT enabled FROM access_code_policy WHERE id=1").first();
+    return policy?.enabled!==0;
+  }
   const query=String.raw`SELECT a.*,COALESCE(c.playlist_ids_json,'[]') AS playlist_ids_json,
    COALESCE(c.track_paths_json,'[]') AS track_paths_json,d.deleted_at
    FROM access_codes a LEFT JOIN access_code_content c ON c.code_id=a.id
@@ -2711,6 +2643,7 @@ async function accessMusicSession(request,env){
   if(action==="redeem"){
     const hash=await accessCodeHash(body.code,env);
     if(!hash)return json({ok:false,error:"Invalid Music code."},403);
+    if(!(await policyEnabled()))return json({ok:false,error:"Access codes are disabled."},403);
     row=await env.VAULT_DB.prepare(query+" WHERE a.code_hash=?").bind(hash).first();
   }else if(action==="verify"){
     const token=String(body.token||""),parts=token.split(".");
@@ -2725,6 +2658,7 @@ async function accessMusicSession(request,env){
     const expected=await hmacHex("ge-music-session-v1:"+codeId+"."+until+"."+nonce,env.VAULT_HASH_KEY);
     if(!constantTimeEqual(sig,expected))
       return json({ok:false,error:"Music session invalid."},403);
+    if(!(await policyEnabled()))return json({ok:false,error:"Access codes are disabled."},403);
     row=await env.VAULT_DB.prepare(query+" WHERE a.id=?").bind(codeId).first();
   }else return json({ok:false,error:"Unknown Music session action."},400);
   if(!row||!row.enabled||row.revoked_at||row.deleted_at)

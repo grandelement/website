@@ -22,6 +22,10 @@ const validator=source.slice(source.indexOf('function validateVideoRecords('),so
 const validate=vm.runInContext(fn+'\n'+validator+'\nvalidateVideoRecords',context);
 assert.ok(validate({records:{[p]:{youtube_id:id}}},manifest));
 assert.ok(validate({records:{}},manifest));
+assert.ok(validate({records:{[p]:{youtube_id:id}},order:[p]},manifest));
+assert.ok(!validate({records:{[p]:{youtube_id:id}},order:[]},manifest));
+assert.ok(!validate({records:{[p]:{youtube_id:id}},order:["unknown"]},manifest));
+assert.equal(C.orderedPaths({records:{a:{},b:{}},order:["b","a"]}).join(","),"b,a");
 assert.ok(!validate({records:{[p]:{youtube_id:id,download_id:'https://wrong.example'}}},manifest));
 assert.ok(!validate({records:{[p]:{youtube_id:id,extra:true}}},manifest));
 assert.ok(!validate({records:{'ge-music/music/../private.mp3':{youtube_id:id}}},manifest));

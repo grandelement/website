@@ -11,8 +11,8 @@ button,input,textarea,select{font:inherit}
 /* Editable fields must never trigger iOS Safari's automatic focus zoom. Keep controls compact independently. */
 :is(input:not([type]),input[type=text],input[type=email],input[type=number],input[type=password],input[type=search],input[type=url],input[type=tel],input[type=date],input[type=datetime-local],select,textarea,[contenteditable=true]){font-size:var(--br-field-font)}
 .hidden{display:none!important}
-#lockScreen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#082641 0,#01050d 52%,#000 100%);padding:24px}
-.lockCard{width:min(92vw,420px);text-align:center}.blueSun{width:min(72vw,390px);aspect-ratio:1;margin:0 auto 12px;background:url('./backroom-sun.webp') center/contain no-repeat;filter:drop-shadow(0 0 22px rgba(30,158,255,.30));animation:sunBreath 3.8s ease-in-out infinite}@keyframes sunBreath{50%{transform:scale(1.018);filter:drop-shadow(0 0 28px rgba(40,175,255,.38)) brightness(1.04)}}
+#lockScreen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(circle at 50% 42%,#082641 0,#01050d 52%,#000 100%);padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))}
+.lockCard{width:min(92vw,420px);max-width:100%;min-width:0;text-align:center;margin:auto}.blueSun{width:min(72vw,390px,32dvh);aspect-ratio:1;margin:0 auto 12px;background:url('./backroom-sun.webp') center/contain no-repeat;filter:drop-shadow(0 0 22px rgba(30,158,255,.30));animation:sunBreath 3.8s ease-in-out infinite}@keyframes sunBreath{50%{transform:scale(1.018);filter:drop-shadow(0 0 28px rgba(40,175,255,.38)) brightness(1.04)}}
 .lockSub{margin-top:0;font-size:clamp(17px,4.8vw,22px);letter-spacing:.3em;color:#8edfff;font-weight:900}.lockCard label{display:block;text-align:left;margin-top:28px}.lockCard input{width:100%;margin-top:7px;padding:14px;border-radius:13px;border:1px solid #3977a4;background:#04111e;color:#fff}.lockCard button{width:100%;margin-top:10px;padding:14px;border-radius:13px;border:1px solid #7de1ff;background:#0d5f8d;color:#fff;font-weight:1000}.lockMsg{min-height:24px;margin-top:10px;color:#aadcf6;font-size:13px}
 main{width:min(960px,100%);margin:auto;padding:env(safe-area-inset-top) 14px calc(30px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:30;margin:0 -14px 14px;padding:5px 14px;background:rgba(2,7,17,.96);backdrop-filter:blur(12px);border-bottom:1px solid rgba(120,220,255,.2)}h1{margin:0;font-size:calc(22px * var(--scale))}.sub{color:var(--muted);font-size:calc(13px * var(--scale))}
@@ -226,6 +226,109 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 #backroomMain .backroomGroupContents>p{
   font-size:clamp(13px,calc(14px * var(--scale)),18px);
 }
+/* Video Studio: dedicated two-pane desktop workspace, compact tablet layout,
+   and a persistent preview with normal document scrolling on phones. */
+#backroomMain:has(#brTabRadio[aria-selected="true"]):has(#brMusicSectionVideo[aria-selected="true"]){width:100%;max-width:none;--br-control-font:clamp(12px,calc(13px * var(--scale)),16px)}
+#brRouteVideoSection{font-size:13px;line-height:1.3;min-width:0}
+#brVideoControls{border:0;padding:0;margin:0;min-inline-size:0;min-width:0}
+#brVideoStudioLayout{display:grid;grid-template-areas:"preview" "right";grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;align-items:start}
+#brVideoDock{grid-area:preview;position:sticky;top:var(--br-video-header-height,0px);z-index:20;background:#071827;padding:4px 0;min-width:0}
+#brVideoPreviewPane{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0}
+#brVideoPreviewStatus,#brVideoAnalysisStatus{margin:0;color:#b5d6e9;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+#brVideoPreviewStatus[data-state="complete"]{font-size:18px;font-weight:850;color:#a5f8c1;background:#103725;border:1px solid #55b981;border-radius:6px;padding:8px}
+#brVideoPreviewStatus[data-state="error"]{color:#ffd0d0}
+#brVideoProgressLabel{font-weight:750;color:#b6eaff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#brVideoPreviewFrame{display:flex;flex-direction:column;position:relative;width:100%;height:clamp(88px,29dvh,280px);min-height:0;background:#000;border:1px solid #395572;border-radius:7px;overflow:hidden}
+#brVideoPreview{display:block;width:100%;height:0;min-height:0;flex:1 1 0;object-fit:contain;background:#000}
+#brVideoPreviewFrame #brVideoPreviewStatus{padding:6px 112px 6px 7px;min-height:34px;box-sizing:border-box}
+#brVideoPreviewFrame:fullscreen #brVideoPreviewStatus{position:absolute;bottom:12px;left:12px;right:12px;z-index:1;min-height:0;padding:8px 12px;background:rgba(0,0,0,.65);border-radius:6px}
+#brVideoPreviewFrame:fullscreen #brVideoPreviewStatus[data-state="complete"]{background:#103725;font-size:24px}
+#brRouteVideoSection #brVideoFullscreen{position:absolute;top:8px;right:8px;z-index:1;min-height:32px;padding:5px 9px;background:rgba(7,24,39,.85);border:1px solid #80bad7;color:#eefaff;font-size:12px}
+#brVideoPreviewFrame:fullscreen{width:100%;height:100%;border:0;border-radius:0;background:#000;flex:none}
+@media(hover:hover){#brVideoPreviewFrame:fullscreen #brVideoFullscreen:not(:hover):not(:focus-visible){opacity:.25}}
+#brRouteVideoSection button{font-size:13px;line-height:1.2;font-weight:750;min-height:36px;padding:6px 8px;border-radius:6px;white-space:normal;min-width:0}
+#brRouteVideoSection .backroomActionRow button{font-size:13px;line-height:1.2;font-weight:750;min-height:36px;padding:6px 8px}
+#brVideoPreviewPane .backroomActionRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0;align-items:stretch}
+#brVideoPreviewPane .backroomActionRow button[hidden],#brVideoRenderProgress[hidden],#brVideoRenderProgress [hidden]{display:none!important}
+#brVideoRecord{color:#ffd7d9;border-color:#eb5367}
+#brVideoCreate{background:#116486;border-color:#63bdd8}
+#brVideoLab{min-width:0;min-height:0}
+#brVideoLab h4{margin:0 0 7px;font-size:14px;font-weight:800;color:#b6eaff}
+#brRouteVideoSection label{display:block;font-size:13px;font-weight:650;color:#d7f0ff;line-height:1.25;margin:0 0 7px;min-width:0}
+#brRouteVideoSection label input[type=checkbox]{width:16px;height:16px;vertical-align:middle;margin:0 5px 0 0;accent-color:#60c9ee}
+#brRouteVideoSection :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea){height:auto;min-height:32px;width:100%;min-width:0;max-width:100%;font-size:16px;padding:4px 7px;border:1px solid #28516d;border-radius:5px;background:#04111e;color:#fff}
+#brRouteVideoSection label :is(select,input:not([type=checkbox]):not([type=range]):not([type=file])){display:block;margin-top:3px}
+#brRouteVideoSection input[type=file]{display:block;width:100%;min-width:0;max-width:100%;font-size:13px;margin-top:4px;white-space:normal}
+#brRouteVideoSection input[type=file]::file-selector-button{font:inherit;background:#0c2940;border:1px solid #285579;color:#fff;padding:5px 6px;border-radius:5px;cursor:pointer}
+#brVideoPresetTools{border:1px solid #285579;border-radius:6px;padding:6px;margin:5px 0 8px}
+#brVideoPresetTools summary{cursor:pointer;font-weight:750;color:#b6eaff;font-size:13px;padding:4px 0}
+#brVideoPresetTools .backroomActionRow{gap:4px;margin:5px 0}
+#brVideoPresetTools .backroomActionRow button{flex:1 1 95px}
+#brVideoPresetTools input[type=file][hidden]{display:none}
+#brVideoPresetList{display:grid;gap:4px;margin:6px 0}
+#brVideoPresetList .brEQPresetRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;border-bottom:1px solid #285579;padding:4px 0}
+#brVideoPresetList .brEQPresetRow>span{flex:1 1 120px;min-width:0}
+#brVideoPresetList .brEQPresetRow label{margin:0;white-space:nowrap}
+#brVideoPresetList .brEQPresetRow button{min-height:32px}
+#brVideoLabControls{padding:0 2px}
+#brVideoLabControls label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:center;margin:0 0 5px}
+#brVideoLabControls label span{margin:0}
+#brVideoLabControls output{font-variant-numeric:tabular-nums}
+#brVideoLabControls input[type=range]{grid-column:1/-1;width:100%;min-width:0;margin:0;height:23px;accent-color:#42b9e9}
+#brVideoLab p,.brVideoSettingsPanel p{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+
+#brVideoSettings{grid-area:right;min-width:0;min-height:0;display:grid;grid-template-areas:"tabs" "settings";grid-template-columns:minmax(0,1fr);gap:5px}
+#brVideoTabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch;min-width:0}
+#brRouteVideoSection #brVideoTabs button{min-height:30px;padding:4px 3px;font-size:12px;font-weight:750;overflow-wrap:normal}
+#brVideoTabs button[aria-selected="true"]{background:#14678e;border-color:#99e4ff;color:white}
+#brVideoSettingsPanels{grid-area:settings;border:1px solid #285579;border-radius:8px;background:#061522;padding:8px;min-width:0;min-height:0}
+.brVideoSettingsPanel[hidden]{display:none!important}
+.brVideoSettingsPanel{min-width:0}
+#brVideoTracks{max-height:clamp(105px,25dvh,260px);overflow:auto;overscroll-behavior:contain;border:1px solid #285579;border-radius:5px;margin:6px 0 8px;padding:4px}
+#brVideoTracks label{padding:4px 2px;margin:0;min-height:26px;border-bottom:1px solid #17354a;overflow-wrap:anywhere}
+#brVideoTracks label:last-child{border:0}
+#brVideoPublication{min-inline-size:0;min-width:0;margin:0;padding:6px;border:1px solid #285579;border-radius:5px}
+#brVideoRenderProgress{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 0}
+#brVideoRenderProgress progress{width:auto;flex:1 1 120px;min-width:0}
+#brVideoDownload{font-size:13px;color:#b6eaff;font-weight:750}
+#brVideoStatus{font-size:12px;line-height:1.25;margin:5px 0 0;overflow-wrap:anywhere;color:#b5d6e9}
+@media(min-width:760px){
+  #brVideoStudioLayout{grid-template-areas:"preview right";grid-template-columns:minmax(0,1.55fr) minmax(270px,1fr);grid-template-rows:minmax(0,1fr);height:max(300px,calc(100dvh - var(--br-video-header-height,125px) - 88px));align-items:stretch}
+  #brVideoDock{position:static;z-index:auto;padding:0;height:100%;min-height:0}
+  #brVideoPreviewPane{height:100%}
+  #brVideoPreviewFrame{height:0;flex:1 1 0;min-height:0}
+  #brVideoPreviewFrame:fullscreen{height:100%;flex:none}
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr));flex:none}
+
+  #brVideoSettingsPanels{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  #brVideoSettings{grid-template-rows:auto minmax(0,1fr)}
+  #brRouteVideoSection :is(input:not([type=checkbox]):not([type=range]):not([type=file]),select,textarea){font-size:14px}
+}
+@media(min-width:1240px){
+  #brVideoStudioLayout{grid-template-columns:minmax(0,2.55fr) minmax(510px,2.05fr)}
+  #brVideoSettings{grid-template-rows:auto minmax(0,1fr)}
+  #brVideoTabs{grid-template-columns:repeat(8,minmax(0,1fr))}
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1600px){
+  #brVideoPreviewPane .backroomActionRow{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(min-width:760px) and (max-height:560px){
+  #brVideoStudioLayout{height:max(215px,calc(100dvh - var(--br-video-header-height,110px) - 55px))}
+  #brVideoTabs{display:flex;overflow-x:auto;scrollbar-width:thin}
+  #brRouteVideoSection #brVideoTabs button{flex:1 0 auto;min-height:30px;padding:4px 7px}
+  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
+}
+@media(max-width:759px){
+
+  #brRouteVideoSection #brVideoTabs button{min-height:40px}
+  #brRouteVideoSection button{min-height:40px}
+}
+@media(max-width:759px) and (max-height:560px){
+  #brVideoPreviewFrame:not(:fullscreen){height:clamp(65px,24dvh,140px)}
+  #brVideoPreviewPane .backroomActionRow button{min-height:30px;padding:4px}
+
+}
 #backroomMain :is(button,a,summary,input,textarea,select):focus-visible{
   outline:2px solid #a4eeff;
   outline-offset:2px;
@@ -349,6 +452,7 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 /* Radio remains an independent owner tab with its existing player controls. */
 #brGeneralPublicChecks label {display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #376987;border-radius:7px;padding:9px 4px;font-size:12px;font-weight:800}
 #brGeneralPublicChecks input {width:18px;height:18px;flex-shrink:0}
+.brMasterActions{display:grid;grid-template-columns:1fr .85fr .85fr 1.85fr;gap:4px;width:100%;margin:5px 0}.brMasterActions button{min-width:0;width:100%;white-space:nowrap;padding:8px 2px;font-size:clamp(9px,2.5vw,13px);letter-spacing:0}
 </style>
 <style id="br-access-compact-ui">
 #brPanel-access .brAccessTop{display:grid;gap:8px;margin-bottom:10px}
@@ -739,7 +843,9 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
   <button id="brTabMoon" type="button" role="tab" data-tab="moon" aria-selected="false">MOON</button>
   <button id="brTabGate" type="button" role="tab" data-tab="gate" aria-selected="false">GATE</button>
   <button id="brTabFans" type="button" role="tab" data-tab="fans" aria-selected="false">FANS</button>
-  <button id="brTopSave" type="button" aria-label="Save current public settings to GitHub" aria-controls="brCentralSaveStatus" title="Save changes to GitHub; private fan and access settings use the Vault">SAVE TO GITHUB</button>
+  <button id="brTopSave" type="button" aria-label="Save selected Back Room settings" aria-controls="brCentralSaveStatus" title="Save selected settings; publish public changes separately">SAVE</button>
+  <button id="brTopUndo" type="button" disabled title="Undo the last Video Studio EQ edit">UNDO</button>
+  <button id="brTopPublish" type="button">PUBLISH TO GITHUB</button>
   <button id="brTabScores" type="button" role="tab" data-tab="scores" aria-selected="false">SCORES</button>
   <button id="brTabPresets" type="button" role="tab" data-tab="presets" aria-selected="false" hidden aria-hidden="true" tabindex="-1" style="display:none!important">PRESETS</button>
   <button id="brTabPlaylists" type="button" role="tab" data-tab="playlists" aria-selected="false" hidden aria-hidden="true" tabindex="-1">PLAYLISTS</button>
@@ -1085,51 +1191,165 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
     </div>
     </div>
     <div id="brRouteVideoSection" data-br-music-section-panel="video" role="tabpanel" aria-labelledby="brMusicSectionVideo" hidden>
-      <h3>GE Video Studio</h3>
-      <p>Select the catalog song, choose its original audio file, then create a playable video on this computer. Rendering does not use BLITZ.</p>
-      <p><a href="../video/" target="_blank" rel="noopener">OPEN PUBLIC VIDEO CATALOG</a></p>
-      <fieldset id="brVideoControls" disabled>
+      <fieldset id="brVideoControls" disabled aria-label="GE Video Studio">
+        <div id="brVideoStudioLayout">
+          <div id="brVideoDock">
+          <div id="brVideoPreviewPane">
+            <p id="brVideoAnalysisStatus" role="status"></p>
+            <div id="brVideoPreviewFrame">
+              <p id="brVideoPreviewStatus" role="status">Choose a song to see your video.</p>
+              <canvas id="brVideoPreview" aria-label="Video composition preview"></canvas>
+            <button type="button" id="brVideoFullscreen" aria-pressed="false">⛶ FULLSCREEN</button>
+            </div>
+            <div class="backroomActionRow">
+              <button type="button" id="brVideoFullPreview">FULL PREVIEW</button>
+              <button type="button" id="brVideoPlayPreview">PREVIEW INTRO</button>
+              <button type="button" id="brVideoPreviewEnding">PREVIEW ENDING</button>
+              <button type="button" id="brVideoRecord">● RECORD</button>
+              <button type="button" id="brVideoStopRecord" hidden>STOP &amp; SAVE</button>
+              <button type="button" id="brVideoStopPreview" hidden>STOP PREVIEW</button>
+              <button type="button" id="brVideoCreate">CREATE VIDEO</button>
+            </div>
+
+          </div>
+          </div>
+          <div id="brVideoSettings">
+          <nav id="brVideoTabs" role="tablist" aria-label="Video Studio settings">
+            <button type="button" role="tab" id="brVideoTabVideo" aria-selected="true" aria-controls="brVideoPanelVideo" tabindex="0">Video</button>
+            <button type="button" role="tab" id="brVideoTabArtwork" aria-selected="false" aria-controls="brVideoPanelArtwork" tabindex="-1">Artwork</button>
+            <button type="button" role="tab" id="brVideoTabMixer" aria-selected="false" aria-controls="brVideoLab" tabindex="-1">EQ</button>
+            <button type="button" role="tab" id="brVideoTabIntro" aria-selected="false" aria-controls="brVideoPanelIntro" tabindex="-1">Intro &amp; Title</button>
+            <button type="button" role="tab" id="brVideoTabOutro" aria-selected="false" aria-controls="brVideoPanelOutro" tabindex="-1">Outro</button>
+            <button type="button" role="tab" id="brVideoTabUniverse" aria-selected="false" aria-controls="brVideoPanelUniverse" tabindex="-1">End Screen</button>
+            <button type="button" role="tab" id="brVideoTabExport" aria-selected="false" aria-controls="brVideoPanelExport" tabindex="-1">Export</button>
+            <button type="button" role="tab" id="brVideoTabPublish" aria-selected="false" aria-controls="brVideoPanelPublish" tabindex="-1">Publish</button>
+          </nav>
+        <div id="brVideoSettingsPanels">
+          <div id="brVideoLab" class="brVideoSettingsPanel" role="tabpanel" aria-labelledby="brVideoTabMixer" hidden>
+            <h4>EQ Mixer</h4><button type="button" id="brVideoUndo" disabled>UNDO EQ</button>
+        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Water / Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
+        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+            <label>Effect blend <select id="brVideoBlend"><option value="radio">Radio original</option><option value="normal">Normal · for light artworks</option></select></label>
+            <div id="brVideoLabLayerLabel" hidden><label>Adjust layer <select id="brVideoLabLayer"><option value="rainbow">Rainbow</option><option value="aurora">Aurora</option></select></label></div>
+            <details id="brVideoPresetTools" open>
+              <summary>EQ presets &amp; automation</summary>
+              <div id="brVideoPresetList" aria-label="All EQ presets"></div>
+              <p>Check Public Radio beside a saved preset, then press PUBLISH TO GITHUB at the top. Unchecked looks remain on this device.</p>
+              <label>Saved EQ preset <select id="brVideoPresetSelect"></select></label>
+              <label>New preset name <input id="brVideoPresetName" type="text" maxlength="80" placeholder="Name your EQ look"></label>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoLoadPreset">LOAD</button>
+                <button type="button" id="brVideoSavePreset">SAVE PRESET</button>
+                <button type="button" id="brVideoDefaultPreset">SET AS DEFAULT</button>
+                <button type="button" id="brVideoRestoreDefault">LOAD DEFAULT</button>
+              </div>
+              <div class="backroomActionRow">
+                <button type="button" id="brVideoDeletePreset">DELETE PRESET</button>
+                <button type="button" id="brVideoExportPresets">EXPORT PRESETS</button>
+                <button type="button" id="brVideoImportPresets">IMPORT PRESETS</button>
+                <input id="brVideoPresetFile" type="file" accept=".json,application/json" hidden>
+              </div>
+              <p id="brVideoPresetStatus" role="status" aria-live="polite">Saved presets and Video Studio settings are retained on this device. SAVE publishes checked presets to Radio.</p>
+              <label><input id="brVideoMorph" type="checkbox"> Automatically fade to a saved EQ preset</label>
+              <div id="brVideoMorphOptions" hidden>
+                <label>Fade to <select id="brVideoMorphTarget"></select></label>
+                <label>Transition duration (seconds) <input id="brVideoMorphTime" type="number" min="5" max="600" value="60"></label>
+                <label><input id="brVideoMorphRepeat" type="checkbox"> Fade back and forth</label>
+                <p>Starts from the current EQ. Same effect and blend mode only. A manual EQ adjustment takes over.</p>
+              </div>
+              <label><input id="brVideoHueDrift" type="checkbox"> Slowly rotate EQ colors</label>
+              <div id="brVideoHueOptions" hidden><label>Seconds per full color cycle <input id="brVideoHueTime" type="number" min="10" max="600" value="180"></label></div>
+            </details>
+            <div id="brVideoLabControls"></div>
+            <button type="button" id="brVideoResetLab">RESET TO RADIO PRESET</button>
+            <p>Adjust during preview or recording. Only explicitly checked saved presets are published to Radio.</p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelVideo" role="tabpanel" aria-labelledby="brVideoTabVideo">
         <label>Album <select id="brVideoAlbum"><option value="">All albums</option></select></label>
         <label>Find a song <input id="brVideoSearch" type="search" placeholder="Song title"></label>
         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
           <button type="button" id="brVideoSelect">SELECT VISIBLE</button>
-          <button type="button" id="brVideoClear">CLEAR SELECTION</button>
+          <button type="button" id="brVideoClear">CLEAR</button>
           <span id="brVideoCount" aria-live="polite"></span>
         </div>
-        <div id="brVideoTracks" style="max-height:19rem;overflow:auto"></div>
+        <div id="brVideoTracks"></div>
         <label>Original song file(s) <input id="brVideoAudioFiles" type="file" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aiff" multiple></label>
         <p>For a batch, select matching original song files. The browser will ask where to save the completed videos.</p>
-        <h4>Render settings</h4>
-        <label>Effect <select id="brVideoEffect"><option value="rainbow">Rainbow</option><option value="spectrum">Spectrum</option><option value="aurora">Aurora</option><option value="rainbow-aurora">Rainbow + Aurora</option></select></label>
-        <label>Effect reach (%) <input id="brVideoReach" type="number" min="1" max="100" value="100"></label>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelArtwork" role="tabpanel" aria-labelledby="brVideoTabArtwork" hidden>
+        <label>Background <select id="brVideoBackground"><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
+        <div id="brVideoBackgroundLibraryLabel" hidden><label>GE background <select id="brVideoBackgroundLibrary"></select></label></div>
+        <div id="brVideoBackgroundFileLabel" hidden><label>Background file <input id="brVideoBackgroundFile" type="file" accept="image/*"></label></div>
+        <label>Background framing <select id="brVideoFit"><option value="full">Fill screen</option><option value="fit">Fit entire picture</option></select></label>
+        <label>Resolution <select id="brVideoSize"><option value="3840x2160">4K · 16:9</option><option value="1920x1080" selected>1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
+        <label>Frame rate <select id="brVideoFps"><option value="30">30 FPS</option><option value="60" selected>60 FPS</option></select></label>
+        <label>Center icon <select id="brVideoIcon"><option value="sun">GE Blue Sun (default)</option><option value="ship">GE Ship / Body</option><option value="comet">GE Soul / Comet</option><option value="album">Song album artwork</option><option value="library">Choose from GE image folders</option><option value="local">Choose from computer</option></select></label>
+        <div id="brVideoIconLibraryLabel" hidden><label>GE center icon <select id="brVideoIconLibrary"></select></label></div>
+        <div id="brVideoLogoFileLabel" hidden><label>Icon file <input id="brVideoLogoFile" type="file" accept="image/*"></label></div>
+        <label><input id="brVideoRoundLogo" type="checkbox" checked> Circular center icon</label>
+        <label for="brVideoIconSize">Center icon size: <output id="brVideoIconSizeValue" for="brVideoIconSize">100%</output><input id="brVideoIconSize" type="range" min="12.5" max="200" step="2.5" value="100"></label>
+        <button type="button" id="brVideoRefreshArtwork" hidden>REFRESH IMAGE FOLDERS</button>
+        <p id="brVideoArtworkStatus" role="status" hidden></p>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelIntro" role="tabpanel" aria-labelledby="brVideoTabIntro" hidden>
         <label>Intro silence (seconds) <input id="brVideoIntro" type="number" min="0" max="60" step="0.1" value="3"></label>
-        <label>Outro <select id="brVideoOutroMode"><option value="auto">Wait for effects to finish</option><option value="manual">Manual duration</option></select></label>
-        <label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label>
+        <label>Icon fade-in (seconds) <input id="brVideoIntroFade" type="number" min="0" max="60" step="0.1" value="3"></label>
         <label><input id="brVideoTitle" type="checkbox" checked> Animated song title</label>
         <label>Title duration (seconds) <input id="brVideoTitleTime" type="number" min="1" max="120" value="12"></label>
-        <label>Background <select id="brVideoFit"><option value="full">Album art · fill screen</option><option value="fit">Album art · fit entire picture</option></select></label>
-        <label>Resolution <select id="brVideoSize"><option value="1920x1080">1080p · 16:9</option><option value="1280x720">720p · 16:9</option><option value="1080x1920">1080p · 9:16</option></select></label>
-        <label>Custom background (optional) <input id="brVideoBackgroundFile" type="file" accept="image/*"></label>
-        <label>Center logo (optional · defaults to GE Blue Sun) <input id="brVideoLogoFile" type="file" accept="image/*"></label>
-        <label><input id="brVideoRoundLogo" type="checkbox" checked> Round center logo</label>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelOutro" role="tabpanel" aria-labelledby="brVideoTabOutro" hidden>
+        <label>Outro <select id="brVideoOutroMode"><option value="logo">Zoom &amp; fade to black</option><option value="fade">Fade to black</option><option value="settle">EQ settles · return to artwork</option><option value="auto">Wait until all effects finish</option><option value="manual">Manual duration</option></select></label>
+        <div id="brVideoOutroLogoOptions">
+          <label>Icon zoom (seconds) <input id="brVideoOutroZoom" type="number" min="0.1" max="60" step="0.1" value="3"></label>
+          <label>Hold full-size icon (seconds) <input id="brVideoOutroHold" type="number" min="0" max="60" step="0.1" value="1"></label>
+        </div>
+        <div id="brVideoOutroFadeOptions"><label>Fade to black (seconds) <input id="brVideoOutroFade" type="number" min="0.1" max="60" step="0.1" value="1.5"></label></div>
+        <div id="brVideoOutroSettleOptions" hidden><label>Let EQ settle (seconds) <input id="brVideoOutroSettle" type="number" min="1" max="180" step="1" value="20"></label></div>
+        <div id="brVideoOutroManualOptions" hidden><label>Manual outro (seconds) <input id="brVideoOutro" type="number" min="0" max="600" step="0.1" value="10" disabled></label></div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelUniverse" role="tabpanel" aria-labelledby="brVideoTabUniverse" hidden>
+        <label><input id="brVideoUniverse" type="checkbox" checked> Enable end screen</label>
+        <div id="brVideoUniverseOptions">
+          <label>End screen view <select id="brVideoUniverseView"><option value="universe">Universe · website planets</option><option value="ship">Ship · original cockpit</option></select></label>
+          <label>Video windows <select id="brVideoUniverseTiles"><option value="0">None · original scene</option><option value="2">2 videos</option><option value="4">4 videos</option><option value="6">6 windows · visual only</option><option value="8">8 windows · visual only</option></select></label>
+          <label><input id="brVideoUniverseMotion" type="checkbox" checked> Planet movement</label>
+          <label id="brVideoUniverseQRLabel"><input id="brVideoUniverseQR" type="checkbox" checked> Website, radio and album QR codes</label>
+          <p id="brVideoUniverseLayoutNote" role="status"></p>
+          <label>End screen (seconds) <input id="brVideoUniverseDuration" type="number" min="5" max="20" value="20"></label>
+          <label>Orbit speed (×) <input id="brVideoUniverseSpeed" type="number" min="0.25" max="6" step="0.25" value="2"></label>
+          <label><input id="brVideoUniverseHoldLinks" type="checkbox" checked> Hold link targets for YouTube (last 10 seconds)</label>
+          <button type="button" id="brVideoPreviewUniverse">PREVIEW END SCREEN</button>
+          <p id="brVideoUniverseLinks">Select a song to see its end-screen destinations.</p>
+          <p>Video window guides appear in preview only; the exported video has clean window frames. Add up to four clickable elements in YouTube Studio. Use SAVE at the top to remember this layout.</p>
+        </div>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelExport" role="tabpanel" aria-labelledby="brVideoTabExport" hidden>
         <label>Video format <select id="brVideoFormat"><option value="mp4">MP4 · recommended</option><option value="webm">WebM</option></select></label>
+        <div id="brVideoMp4Help"><button type="button" id="brVideoInstallMp4">PREPARE VIDEO ENCODER</button><p id="brVideoMp4Status" role="status">EQ is prepared automatically when you choose a song file. The local encoding engine downloads on first use. Large videos may exceed device memory.</p></div>
         <label id="brVideoFolderLabel"><input id="brVideoFolder" type="checkbox"> Save to chosen folder instead of Downloads (batch required)</label>
-        <button type="button" id="brVideoCreate">CREATE VIDEO</button>
-        <p>Keep this tab open. A video takes approximately as long to create as the song plus its intro and outro. No song files are uploaded.</p>
+        <p>Set resolution and 30/60 FPS in Artwork. Keep this tab open until COMPLETE. Fixed-frame export renders every frame at the selected frame rate on a separate canvas (no live export preview), even if rendering takes longer than playback. No song files are uploaded.</p>
         <details><summary>Advanced desktop batch renderer</summary><p>For high-quality offline rendering with the existing desktop utility, save its instructions. This is not a video file.</p><button type="button" id="brVideoExport">SAVE RENDER SETTINGS (JSON)</button></details>
+          </div>
+          <div class="brVideoSettingsPanel" id="brVideoPanelPublish" role="tabpanel" aria-labelledby="brVideoTabPublish" hidden>
         <fieldset id="brVideoPublication" disabled>
         <legend>Publish an approved video</legend>
+        <p><a href="../video/" target="_blank" rel="noopener">Open public video catalog</a></p>
         <label>Recording <select id="brVideoPublishTrack"></select></label>
         <label>YouTube URL or ID <input id="brVideoYouTube" type="text" placeholder="https://youtu.be/…"></label>
         <label><input id="brVideoAllowDownload" type="checkbox"> Allow public download (optional)</label>
         <label>Public Drive file ID <input id="brVideoDrive" type="text" disabled placeholder="Only if you intentionally shared the file"></label>
-        <p>Use the top PUBLISH VIDEO button to save this recording to the public catalog.</p>
+        <button type="button" id="brVideoSavePublication">SAVE / PUBLISH VIDEO</button>
         <button type="button" id="brVideoUnpublish">REMOVE FROM CATALOG</button>
+        <h4>Published video catalog</h4><button type="button" id="brVideoRefreshCatalog">REFRESH CATALOG</button><ol id="brVideoCatalogList"></ol><button type="button" id="brVideoSaveOrder" disabled>SAVE CATALOG ORDER</button><p id="brVideoCatalogStatus" role="status"></p>
         </fieldset>
+          </div>
+        </div>
+        </div>
+        </div>
       </fieldset>
-      <div id="brVideoRenderProgress" hidden style="margin-top:12px">
-        <canvas id="brVideoPreview" aria-label="Video creation preview" hidden style="display:block;max-width:100%;height:auto;background:black"></canvas>
-        <progress id="brVideoProgress" value="0" max="1" style="width:100%"></progress>
+      <div id="brVideoRenderProgress" hidden>
+        <progress id="brVideoProgress" value="0" max="1"></progress>
+        <output id="brVideoProgressLabel">0%</output>
         <button type="button" id="brVideoCancel" hidden>CANCEL CREATION</button>
         <a id="brVideoDownload" hidden>DOWNLOAD VIDEO</a>
       </div>
@@ -1540,8 +1760,9 @@ function installBackroomTabs(){
   const headerRow=header.querySelector('.brHeaderRow')||header.insertBefore(document.createElement('div'),header.firstChild);
   headerRow.className='brHeaderRow';
   const topSave=$('brTopSave'),catalogUpdate=$('brRouteRefresh');
-  if(catalogUpdate)headerRow.append(catalogUpdate);
-  if(topSave)headerRow.append(topSave);
+  const actionRow=document.createElement('div');actionRow.className='brMasterActions';
+  for(const control of [catalogUpdate,topSave,$('brTopUndo'),$('brTopPublish')])if(control)actionRow.append(control);
+  headerRow.after(actionRow);
   nav.replaceChildren(primary,secondary,legacyTabMount);nav.removeAttribute('role');nav.setAttribute('aria-label','Back Room control deck');
   header.append(nav);
   const contextual=document.createElement('div');contextual.id='brContextRow';contextual.hidden=true;header.append(contextual);
@@ -1946,7 +2167,7 @@ async function enterBackroom(){
   $('lockScreen').classList.add('hidden');$('backroomMain').classList.remove('hidden');$('gatePassword').value='';
   await bootBackroom();
 }
-async function lock(){setToken('');serverAuthenticated=false;$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
+async function lock(){setToken('');serverAuthenticated=false;window.GE_BACKROOM_MASTER_READY=false;window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();$('backroomMain').classList.add('hidden');$('lockScreen').classList.remove('hidden');$('gatePassword').focus()}
 async function restorePublisherSession(){
   // A genuine publisher session can be reused until its server expiry.
   // Never store the owner password or mistake the legacy local login for admin access.
@@ -1962,7 +2183,7 @@ async function restorePublisherSession(){
       return true;
     }
   }catch(_e){}
-  setToken('');serverAuthenticated=false;
+  await lock();
   return false;
 }
 async function safeEnterBackroom(){
@@ -1980,6 +2201,7 @@ async function safeEnterBackroom(){
   }
   catch(err){
     console.error('Back Room entry error:',err);
+    await lock();
     message.textContent='Back Room could not open. Please retry. If this continues, the site needs repair.';
   }finally{button.disabled=false;}
 }
@@ -2015,7 +2237,8 @@ async function repoLive(){
   }
 }
 function localDraft(){try{return JSON.parse(localStorage.getItem(WORK_KEY)||'null')}catch(_e){return null}}
-function saveDraft(){collect();localStorage.setItem(WORK_KEY,JSON.stringify(cfg));dirty=false;setStatus('WEBSITE DRAFT SAVED ON THIS DEVICE · Not a Vault playlist or access-code save.')}
+function saveDraft(){collect();localStorage.setItem(WORK_KEY,JSON.stringify(cfg));dirty=false;setStatus('WEBSITE DRAFT SAVED ON THIS DEVICE · Not a Vault playlist or access-code save.');return true;}
+window.GE_BACKROOM_SAVE_WEBSITE_DRAFT=saveDraft;
 function mark(){dirty=true;setStatus('UNSAVED CHANGES')}
 $('exportGithubConfig').addEventListener('click',async()=>{
   // Never export a stale complete configuration: doing so could erase Radio
@@ -5350,7 +5573,17 @@ const backroomVaultManagers=(()=>{
   });
   $('brLiveRefresh').addEventListener('click',()=>void refreshLiveRadio(true));
   window.GE_BACKROOM_REFRESH_LIVE_RADIO=()=>void refreshLiveRadio();
-  setInterval(()=>{if(!replacement)void refreshLiveRadio()},5000);
+  let liveRadioPollTimer=0;
+   function updateLiveRadioPolling(){
+     const active=serverAuthenticated&&liveVisible();
+     if(active&&!liveRadioPollTimer){void refreshLiveRadio();liveRadioPollTimer=setInterval(()=>{if(!replacement&&serverAuthenticated&&liveVisible())void refreshLiveRadio()},5000);}
+     else if(!active&&liveRadioPollTimer){clearInterval(liveRadioPollTimer);liveRadioPollTimer=0;}
+   }
+   document.addEventListener('visibilitychange',updateLiveRadioPolling);
+   new MutationObserver(updateLiveRadioPolling).observe($('backroomMain'),{attributes:true,attributeFilter:['class']});
+   new MutationObserver(updateLiveRadioPolling).observe(livePanel,{attributes:true,attributeFilter:['class','hidden','style']});
+   $('backroomTabs')?.addEventListener('click',()=>queueMicrotask(updateLiveRadioPolling));
+   window.GE_BACKROOM_UPDATE_RADIO_POLLING=updateLiveRadioPolling;
   let radio1StatusBusy=false,radio1UseBusy=false,radio1Playlists=[];
   const onAirSelect=$('brRadioLivePlaylist'),onAirUse=$('brRadioLivePlaylistUse');
   const updateOnAirButton=()=>{
@@ -5508,7 +5741,9 @@ const backroomVaultManagers=(()=>{
     if(tab==='music')void refreshPlaylists();
     if(tab==='fans'){
       const fan=$('brCodeFansPanel');
-      if(fan){fan.open=false;fan.open=true;}
+      if(fan&&!fan.open)fan.open=true;
+      window.GE_BACKROOM_SHOW_FAN_STATS?.();
+      void refreshFanPlaylistVault();
     }
   }
   function init(){
@@ -5723,7 +5958,13 @@ const backroomVaultManagers=(()=>{
         showCodeEditor(fanCode.value);
         $('brTabAccess').click();
       });
-      async function refreshFanDirectory(){
+      let fanDirectoryRequest=null;
+      function refreshFanDirectory(){
+        if(fanDirectoryRequest)return fanDirectoryRequest;
+        fanDirectoryRequest=readFanDirectory().finally(()=>{fanDirectoryRequest=null});
+        return fanDirectoryRequest;
+      }
+      async function readFanDirectory(){
         if(!authReady()){fanStatus.textContent='SIGN IN REQUIRED';return;}
         fanStatus.textContent='READING PRIVATE VAULT FAN RECORDS…';
         try{
@@ -6241,11 +6482,14 @@ async function loadBackroomScores(){
 $('brScoresRefresh').addEventListener('click',()=>void loadBackroomScores());
 window.GE_BACKROOM_SHOW_SCORES=()=>{if(!brScoresLoaded)void loadBackroomScores();};
 
+let fanPlaylistVaultBusy=false;
 async function refreshFanPlaylistVault(){
- const host=$('brFanPlaylistsList'),status=$('brFanPlaylistsStatus');
- host.replaceChildren();
+ if(fanPlaylistVaultBusy)return;
+ const host=$('brFanPlaylistsList'),status=$('brFanPlaylistsStatus'),button=$('brFanPlaylistsRefresh');
  const key=token();
  if(!key){status.textContent='BACK ROOM OWNER SIGN-IN REQUIRED.';return}
+ fanPlaylistVaultBusy=true;button.disabled=true;
+ host.replaceChildren();
  status.textContent='CONNECTING TO PRIVATE GE VAULT…';
  try{
   const response=await api('/manage/fan-playlists',{method:'GET'});
@@ -6274,8 +6518,11 @@ async function refreshFanPlaylistVault(){
    item.append(ol);host.append(item);
   }
  }catch(error){status.textContent='NOT LOADED · '+String(error.message||error)}
+ finally{fanPlaylistVaultBusy=false;button.disabled=false;}
 }
 $('brFanPlaylistsRefresh').addEventListener('click',()=>void refreshFanPlaylistVault());
+// The separate geography controller uses the same authenticated playlist loader.
+window.GE_BACKROOM_REFRESH_FAN_PLAYLIST_VAULT=refreshFanPlaylistVault;
 function improveBackroomLabels(){
   // Only format setting labels; do not alter their underlying input IDs or values.
   const keywords=['MINI BODY','AUTOPILOT','GEAR','METEOR','SOUL','BODY','PLANET','RADIO','MOON','GATE','WELCOME','ABOUT','MUSIC','GAME','FAN','SCORE','PRESET','DEFAULT','MAXIMUM','MINIMUM','CONTACT','TITLE','MESSAGE','ARRANGEMENT','SAVED','TEXT','PLAYER','ACCESS','SHUFFLE'];
@@ -6335,7 +6582,16 @@ async function checkServerGithub(){
   return false;
  }
 }
-async function bootBackroom(){
+let backroomBootPromise=null;
+function bootBackroom(){
+ if(backroomBootPromise)return backroomBootPromise;
+ // Deduplicate only an in-flight boot, never a later authenticated session.
+ const lockButton=$('lockBackroom');
+ lockButton.disabled=true;
+ backroomBootPromise=bootBackroomOnce().catch(error=>{console.error('Back Room startup failed:',error);setStatus('BACK ROOM STARTUP FAILED · '+String(error?.message||error).slice(0,150));throw error;}).finally(()=>{backroomBootPromise=null;lockButton.disabled=false;});
+ return backroomBootPromise;
+}
+async function bootBackroomOnce(){
   // Migrate the old oversized 115% default once, then honor the slider setting.
   const compactKey='GE_BACKROOM_COMPACT_TEXT_DEFAULT_V1';
   let savedText=localStorage.getItem(TEXT_KEY);
@@ -6354,6 +6610,7 @@ async function bootBackroom(){
   populate();
   await Promise.allSettled([loadMusic(),checkServerGithub(),brPublicPlayerLoad()]);
   window.GE_BACKROOM_MASTER_READY=true;
+   window.GE_BACKROOM_UPDATE_RADIO_POLLING?.();
   await brMasterLoadPublished();
   window.GE_BACKROOM_ROUTER_LOAD?.();
   if(geDJPlaylistReady)syncDJSavedPlaylistsToPublic();
@@ -6372,7 +6629,10 @@ addEventListener('beforeunload',e=>{if(dirty||geGearDirty||geHiddenDirty){e.prev
 // Revalidate an existing owner session automatically; public visitors stay locked.
 // Reuse a valid private Vault session; the embedded GitHub publisher remains locked
 // until its encrypted credential is unlocked with the Back Room passcode.
-if(token())void restorePublisherSession();
+if(token()){
+  $('gateEnter').disabled=true;
+  void restorePublisherSession().then(restored=>{if(!restored)$('gateMessage').textContent='Saved session could not be restored. Please unlock again.';}).catch(error=>{console.error('Back Room session restore failed:',error);$('gateMessage').textContent='Saved session failed to load. Please unlock again.';}).finally(()=>{$('gateEnter').disabled=false;});
+}
 $('gatePassword').focus();
 })();
 </script>
@@ -6407,12 +6667,12 @@ $('gatePassword').focus();
     // or Access Codes editor reloads as prerequisites for verified fan reads.
     // Those managers have separate buttons and separate error reporting.
     void refresh();
-    void refreshFanPlaylistVault();
+    void window.GE_BACKROOM_REFRESH_FAN_PLAYLIST_VAULT();
    }
   }catch(error){status.textContent='VERIFICATION FAILED · '+String(error.message||error)}
   finally{button.disabled=false}
  });
- let busy=false;
+ let busy=false, lastLoadedAt=0;
  const text=(id,value)=>{$(id).textContent=String(value)};
  async function refresh(keepOptions=false){
   if(busy)return;
@@ -6465,8 +6725,10 @@ $('gatePassword').focus();
    }
    document.dispatchEvent(new CustomEvent('ge-backroom-fan-stats',{detail:data}));
    const matched=Number(totals.events||0);
-   const ledgerChecked=!!data.ledger&&Number.isFinite(Number(data.ledger.events));
-   const stored=ledgerChecked?Number(data.ledger.events):0;
+   // New Vault sends an exact historical existence check, not a costly lifetime count.
+   // Accept the previous response shape during a rolling release.
+   const ledgerChecked=typeof data.ledger?.has_events==='boolean'||(!!data.ledger&&Number.isFinite(Number(data.ledger.events)));
+   const stored=data.ledger?.has_events===true||Number(data.ledger?.events||0)>0;
    const last=Number(data.ledger?.last_seen||0);
    const lastText=last?' · LAST RECORD '+new Date(last*1000).toLocaleString():'';
    if(matched){
@@ -6474,18 +6736,23 @@ $('gatePassword').focus();
    }else if(!ledgerChecked){
      text('brGeoStatus','NO MATCHING RECENT EVENTS · Historical event total not yet verified. Try LAST 30 DAYS / ALL COUNTRIES.');
    }else if(stored){
-     text('brGeoStatus','NO EVENTS MATCH THIS FILTER · '+stored+' HISTORICAL FAN EVENTS STORED'+lastText+' · Try LAST 30 DAYS / ALL COUNTRIES.');
+     text('brGeoStatus','NO EVENTS MATCH THIS FILTER · HISTORICAL FAN EVENTS STORED'+lastText+' · Try LAST 30 DAYS / ALL COUNTRIES.');
    }else{
      text('brGeoStatus','VAULT CONNECTED BUT NO FAN EVENTS STORED · Check first-party visitor telemetry delivery. This is not proof nobody visited.');
    }
+   lastLoadedAt=Date.now();
   }catch(e){text('brGeoStatus','VAULT READ FAILED · '+String(e.message||e))}
   finally{busy=false;$('brGeoRefresh').disabled=false}
  }
  $('brGeoRefresh').addEventListener('click',()=>void refresh());
  for(const id of selectors)$(id).addEventListener('change',()=>void refresh(id==='brGeoState'||id==='brGeoEvent'||id==='brGeoPage'));
  panel.querySelectorAll('[data-ge-geo-period]').forEach(b=>b.addEventListener('click',()=>{$('brGeoPeriod').value=b.dataset.geGeoPeriod;void refresh()}));
- document.querySelectorAll('#brTabFans').forEach(b=>b.addEventListener('click',()=>{if(sessionStorage.getItem(tokenKey))void refresh()}));
- if(sessionStorage.getItem(tokenKey))void refresh();
+ // This is also called by the signed-in Back Room's authoritative tab router.
+ // A recent report remains available during navigation; REFRESH VAULT is always explicit.
+ window.GE_BACKROOM_SHOW_FAN_STATS=()=>{
+  if($('brTabFans')?.getAttribute('aria-selected')==='true'&&sessionStorage.getItem(tokenKey)&&
+     (!lastLoadedAt||Date.now()-lastLoadedAt>=60000))void refresh();
+ };
 })();
 </script>
 <script src="./fan-visitor-drilldown.js?v=20261123-fan-v1"></script>
@@ -6495,11 +6762,18 @@ $('gatePassword').focus();
 <script src="../config/album-colors.js?v=20261116-a"></script>
 <script src="../config/music-routing.js?v=20261224-video"></script>
 <script src="./music-router.js?v=20261224-video"></script>
-<script src="../video/catalog-shared.js?v=20261224-video"></script>
-<script src="./video-renderer.js?v=20261225-direct"></script>
-<script src="./video-creator.js?v=20261225-direct"></script>
+<script src="../video/catalog-shared.js?v=20261226-order"></script>
+<script src="../config/universe-orbits.js?v=20261225-end-screen"></script>
+<script src="../config/universe-souls.js?v=20261225-shared"></script>
+<script src="./vendor/qrcode/qrcode.js?v=20261226"></script>
+<script src="./video-end-screen.js?v=20261226-ship-universe"></script>
+<script src="../config/eq-presets.js?v=20261226-icon-baseline"></script>
+<script src="./video-eq-analysis.js?v=20261226-fixed60"></script>
+<script src="./video-fixed-encoder.js?v=20261226-stall-guard"></script>
+<script src="./video-renderer.js?v=20261226-ship-universe"></script>
+<script src="./video-creator.js?v=20261226-ship-universe"></script>
 <script src="./music-section-nav.js?v=20261224-video"></script>
-<script src="./save-center.js?v=20261224-video"></script>
+<script src="./save-center.js?v=20261226-fan-session-save"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>
