@@ -119,7 +119,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
  .workspace{bottom:7px!important}
 }
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261226-integrated">
+<link rel="stylesheet" href="./studio-panels.css?v=20261226-sample-batch">
 </head>
 <body>
 <div class="geDisplayZoomBar" id="geDisplayZoomBar" aria-label="Display zoom">
@@ -164,7 +164,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
 </div>
 <audio id="radioCue" preload="none" playsinline crossorigin="anonymous" src="https://radio.grandelement.blitz.cloud/dj-cue.mp3"></audio>
 
-<div class="modal" id="dropModal"><div class="modalBox"><h2>DROP TO RADIO</h2><p>How should the automated radio music behave while the Studio master fades in?</p><div class="choice"><button class="green" data-drop="ontop">ON TOP · KEEP RADIO UNDER IT</button><button class="gold" data-drop="stop">STOP RADIO MUSIC · FADE IT OUT</button><button data-drop="cancel">CANCEL</button></div></div></div>
+<div class="modal" id="dropModal"><div class="modalBox"><h2>DROP TO RADIO</h2><p>How should the automated radio music behave while the Studio master fades in?</p><div class="choice"><button class="green" data-drop="top">ON TOP · KEEP RADIO UNDER IT</button><button class="gold" data-drop="stop">STOP RADIO MUSIC · FADE IT OUT</button><button data-drop="cancel">CANCEL</button></div></div></div>
 
 <div class="fxPanel" id="inputFxPanel"><div class="panelHead"><h2>INPUT EFFECTS</h2><button id="closeInputFx">CLOSE</button></div><div class="bigSlider"><label><span>FREQUENCY</span><span id="fxFilterRead">0</span></label><input id="fxFilter" type="range" min="-100" max="100" value="0"></div><div class="bigSlider"><label><span>SEND A · DELAY</span><span id="fxDelayRead">18%</span></label><input id="fxDelay" type="range" min="0" max="100" value="18"></div><div class="bigSlider"><label><span>DELAY TIME</span><span id="fxDelayTimeRead">320ms</span></label><input id="fxDelayTime" type="range" min="40" max="1200" value="320"></div><div class="bigSlider"><label><span>FEEDBACK</span><span id="fxFeedbackRead">18%</span></label><input id="fxFeedback" type="range" min="0" max="85" value="18"></div><div class="bigSlider"><label><span>SEND B · REVERB</span><span id="fxReverbRead">12%</span></label><input id="fxReverb" type="range" min="0" max="100" value="12"></div><div class="bigSlider"><label><span>COMP THRESHOLD</span><span id="fxThresholdRead">-12 dB</span></label><input id="fxThreshold" type="range" min="-40" max="-2" value="-12"></div><div class="bigSlider"><label><span>COMP RATIO</span><span id="fxRatioRead">5:1</span></label><input id="fxRatio" type="range" min="1" max="20" value="5"></div></div>
 
@@ -215,7 +215,7 @@ function installTouchMixer(rootSelector,gridSelector){
 }
 let syncTouchFaders=function(){};
 
-let dropStarting=false;let key='',status=null,poller=0,ctx=null,masterBus=null,masterGain=null,masterAnalyser=null,monitorGain=null,studioLiveGain=null,pcmProcessor=null,pcmMute=null,liveSocket=null,dropActive=false,dropMode='';let rtcPc=null,rtcDest=null,rtcSessionId='',rtcMid='',liveTransport='';
+let dropStarting=false,dropStopping=false,dropHandoff=false,livePriming=false;let key='',status=null,poller=0,ctx=null,masterBus=null,masterGain=null,masterAnalyser=null,monitorGain=null,studioLiveGain=null,pcmProcessor=null,pcmMute=null,liveSocket=null,dropActive=false,dropMode='';let rtcPc=null,rtcDest=null,rtcSessionId='',rtcMid='',liveTransport='';
 let bgAudio=null,bgSource=null,bgGain=null,bgAnalyser=null,bgMuted=false,bgMeterRAF=0;
 let inputStream=null,inputSource=null,inputFilter=null,inputComp=null,inputGain=null,inputSum=null,inputDelay=null,inputDelayWet=null,inputDelayFb=null,inputReverb=null,inputReverbWet=null,inputAnalyser=null,inputMeterRAF=0;
 let radioNode=null,radioAnalyser=null,radioMonitorGain=null,radioRAF=0,radioMonitorOn=false;
@@ -233,7 +233,7 @@ async function ownerAPI(path,opt={}){
 window.GE_BACKROOM_VIDEO_SETTINGS=async(options={})=>{if(!ownerReady)throw Error('Owner sign-in required');return ownerAPI('/manage/public-settings',options)};
 window.GE_BACKROOM_READ_MUSIC_MANIFEST=async()=>{const r=await fetch('/radio/manifest.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Music manifest unavailable');return r.json()};
 async function connectRadio(k){
- if(dropActive||dropStarting)return false;
+ if(dropActive||dropStarting||dropStopping)return false;
  key=String(k||'');if(!ownerReady){radioReady=false;return false;}
  try{radioAuthMode='owner';let r=await api('/control/status');if(!r.ok&&key){radioAuthMode='direct';r=await api('/control/status')}if(!r.ok)throw Error('BLITZ owner bridge and supplied code were not accepted');status=await r.json();radioReady=true;if(radioAuthMode==='direct'&&key)sessionStorage.setItem('geDjPassword',key);else sessionStorage.removeItem('geDjPassword');$('radioStatus').textContent='RADIO CONNECTED';startPoll();return true;}
  catch(e){radioReady=false;clearInterval(poller);sessionStorage.removeItem('geDjPassword');$('radioStatus').textContent='RADIO DISCONNECTED';$('studioDJStatus').textContent='BLITZ not connected · '+e.message;return false}
@@ -252,7 +252,7 @@ async function verify(k,restore=false){
 }
 $('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await verify($('password').value)}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
 window.addEventListener('message',async e=>{if(e.origin!==API)return;if(e.data?.type==='ge-dj-auth'&&e.data.key){try{await verify(String(e.data.key))}catch(err){$('loginStatus').textContent=err.message}}});
-let polling=false;function startPoll(){clearInterval(poller);poller=setInterval(poll,1800);poll()}async function poll(){if(polling||!radioReady)return;polling=true;try{const r=await api('/control/status');if(r.ok){status=await r.json();$('radioStatus').textContent='RADIO CONNECTED';renderStudioDJ(status);if(status.broadcast?.owner==='studio'&&status.broadcast?.active){$('dropState').textContent='Studio master is LIVE on radio.'}else if(dropActive&&!dropStarting){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}}else throw Error('BLITZ status '+r.status)}catch(e){$('radioStatus').textContent='RADIO LINK OFFLINE';$('studioDJStatus').textContent='BLITZ not verified';$('studioRadioSkip').disabled=true;$('studioSaveFade').disabled=true}finally{polling=false}}
+let polling=false;function startPoll(){clearInterval(poller);poller=setInterval(poll,1800);poll()}async function poll(){if(polling||!radioReady)return;polling=true;try{const r=await api('/control/status');if(r.ok){status=await r.json();$('radioStatus').textContent='RADIO CONNECTED';renderStudioDJ(status);if(dropActive&&status.broadcast?.owner==='studio'&&status.broadcast?.active){const src=status.broadcast.sources?.find(x=>x.owner==='studio')||status.broadcast;const receiving=Number(src.frames_received)>0&&src.last_chunk_age!=null&&Number(src.last_chunk_age)<3;$('dropState').textContent=receiving?'Studio audio received by BLITZ · '+(status.public_master?.ok===true?'public master reports healthy':'public master unverified'):'Studio connected · waiting for received audio'}else if(dropActive&&!dropStarting&&!dropStopping){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}}else throw Error('BLITZ status '+r.status)}catch(e){$('radioStatus').textContent='RADIO LINK OFFLINE';$('studioDJStatus').textContent='BLITZ not verified';$('studioRadioSkip').disabled=true;$('studioSaveFade').disabled=true}finally{polling=false}}
 function showView(name){if(!ownerReady||!$('view-'+name))return;if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===name));if(name==='video')loadVideoStudio();if(name==='samples')window.GESamples?.open();if(name==='dj'&&status)renderStudioDJ(status);requestAnimationFrame(syncGeDisplayBarSpace)}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));$('bottomMixer').onclick=()=>showView('mixer');$('mixDrop').onclick=()=>showView('drop');
 function openDjDirect(){const w=window.open(API+'/dj/','ge-dj');if(!w){location.href=API+'/dj/';return}if(!key||radioAuthMode!=='direct')return;let n=0,t=setInterval(()=>{try{w.postMessage({type:'ge-studio-auth',key},API)}catch(e){}if(++n>15)clearInterval(t)},300)}
@@ -294,7 +294,7 @@ function bindInputThreshold(el){if(!el)return;let drag=false;const set=e=>{const
 function setMaster(v){$('mixMasterLevel').value=v;requestAnimationFrame(syncTouchFaders);$('mixMasterRead').textContent=Math.round(v)+'%';if(masterGain)masterGain.gain.value=Number(v)/100}$('mixMasterLevel').oninput=function(){setMaster(this.value)};
 
 const PCM_WORKLET='class GEStudioPCM extends AudioWorkletProcessor{constructor(){super();this.on=false;this.n=960;this.l=new Float32Array(this.n);this.r=new Float32Array(this.n);this.p=0;this.port.onmessage=e=>{if(e.data&&e.data.type==="on"){this.on=!!e.data.value;if(!this.on)this.p=0}}}emit(){const o=new Int16Array(this.n*2);for(let i=0;i<this.n;i++){let l=Math.max(-1,Math.min(1,this.l[i])),r=Math.max(-1,Math.min(1,this.r[i]));o[i*2]=l<0?Math.round(l*32768):Math.round(l*32767);o[i*2+1]=r<0?Math.round(r*32768):Math.round(r*32767)}this.port.postMessage(o.buffer,[o.buffer]);this.p=0}process(ins,outs){const x=ins[0]||[],o=outs[0]||[],l=x[0],r=x[1]||l;if(o[0]&&l)o[0].set(l);if(o[1]&&r)o[1].set(r);if(!this.on||!l)return true;for(let i=0;i<l.length;i++){this.l[this.p]=l[i]||0;this.r[this.p]=(r&&r[i])||0;this.p++;if(this.p===this.n)this.emit()}return true}}registerProcessor("ge-studio-pcm",GEStudioPCM);';
-async function ensurePcm(){await ensureAudio();if(pcmProcessor)return;if(!ctx.audioWorklet)throw new Error('This browser cannot run the low-latency radio bridge.');const blob=new Blob([PCM_WORKLET],{type:'application/javascript'}),url=URL.createObjectURL(blob);try{await ctx.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}pcmProcessor=new AudioWorkletNode(ctx,'ge-studio-pcm',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});pcmMute=ctx.createGain();pcmMute.gain.value=0;studioLiveGain.connect(pcmProcessor);pcmProcessor.connect(pcmMute).connect(ctx.destination);pcmProcessor.port.onmessage=e=>{const b=e.data;if(dropActive&&liveSocket?.readyState===WebSocket.OPEN&&b?.byteLength&&liveSocket.bufferedAmount<196608){try{liveSocket.send(b)}catch(err){}}}}
+async function ensurePcm(){await ensureAudio();if(pcmProcessor)return;if(!ctx.audioWorklet)throw new Error('This browser cannot run the low-latency radio bridge.');const blob=new Blob([PCM_WORKLET],{type:'application/javascript'}),url=URL.createObjectURL(blob);try{await ctx.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}pcmProcessor=new AudioWorkletNode(ctx,'ge-studio-pcm',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});pcmMute=ctx.createGain();pcmMute.gain.value=0;studioLiveGain.connect(pcmProcessor);pcmProcessor.connect(pcmMute).connect(ctx.destination);pcmProcessor.port.onmessage=e=>{const b=e.data;if((dropActive||livePriming)&&liveSocket?.readyState===WebSocket.OPEN&&b?.byteLength&&liveSocket.bufferedAmount<196608){try{liveSocket.send(b)}catch(err){}}}}
 
 function waitIceComplete(pc,timeout=7000){if(pc.iceGatheringState==='complete')return Promise.resolve();return new Promise((resolve,reject)=>{const t=setTimeout(()=>{cleanup();reject(new Error('WebRTC ICE gathering timed out.'))},timeout),f=()=>{if(pc.iceGatheringState==='complete'){cleanup();resolve()}};function cleanup(){clearTimeout(t);pc.removeEventListener('icegatheringstatechange',f)}pc.addEventListener('icegatheringstatechange',f)})}
 function waitRtcConnected(pc,timeout=9000){if(pc.connectionState==='connected')return Promise.resolve();return new Promise((resolve,reject)=>{const t=setTimeout(()=>{cleanup();reject(new Error('WebRTC media connection timed out.'))},timeout),f=()=>{if(pc.connectionState==='connected'){cleanup();resolve()}else if(['failed','closed'].includes(pc.connectionState)){cleanup();reject(new Error('WebRTC media connection failed.'))}};function cleanup(){clearTimeout(t);pc.removeEventListener('connectionstatechange',f)}pc.addEventListener('connectionstatechange',f)})}
@@ -311,41 +311,80 @@ async function startWebRtcBroadcast(){
  if(!ar.ok||!ad.ok)throw new Error(ad.error||'Could not attach Studio WebRTC audio to radio.');
  liveTransport='webrtc'
 }
+async function studioControlStatus(){
+ const r=await api('/control/status');if(!r.ok)throw Error('Cannot verify Radio 1 ownership');
+ const d=await r.json();if(!d.broadcast||typeof d.broadcast.active!=='boolean'||typeof d.broadcast.owner!=='string')throw Error('BLITZ did not report broadcast ownership');
+ status=d;return d;
+}
+function assertStudioAvailable(d){
+ const b=d.broadcast,rt=d.source_ingest?.realtime;
+ if(b.active&&b.owner!=='studio')throw Error('Radio live input is already owned by '+b.owner+'. The original DJ is unchanged.');
+ if(rt?.owner&&rt.owner!=='none'&&rt.owner!=='studio')throw Error('Radio realtime input is already owned by '+rt.owner+'. The original DJ is unchanged.');
+}
+async function studioControlPost(path,body){
+ const r=await api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
+ if(!r.ok||d.ok!==true)throw Error(d.error||'BLITZ '+path+' failed');return d;
+}
 async function startDirectBroadcast(){
- await ensurePcm();const sr=await api('/control/broadcast/session',{method:'POST'}),sd=await sr.json();if(!sr.ok||!sd.ok)throw new Error(sd.error||'Could not create live session.');
- const br=await api('/control/broadcast/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'performance',transport:'websocket',owner:'studio'})}),bd=await br.json();if(!br.ok||!bd.ok)throw new Error(bd.error||'Radio live bus is already in use.');
- liveSocket=new WebSocket(API.replace(/^http/,'ws')+'/control/live?token='+encodeURIComponent(sd.token));liveSocket.binaryType='arraybuffer';
- try{await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('Studio radio connection timed out.')),5000);liveSocket.onopen=()=>{clearTimeout(t);res()};liveSocket.onerror=()=>{clearTimeout(t);rej(new Error('Studio radio connection failed.'))}})}catch(e){await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'studio'})}).catch(()=>{});throw e}
- liveTransport='direct'
+ await ensurePcm();
+ // The backend's default owner is "dj"; explicitly reserve Studio instead.
+ const sd=await studioControlPost('/control/broadcast/session',{owner:'studio'});
+ if(sd.owner!=='studio'||typeof sd.token!=='string'||!sd.token)throw Error('BLITZ did not issue a Studio-owned audio session');
+ let started=false;
+ try{
+   const br=await studioControlPost('/control/broadcast/start',{mode:'performance',transport:'websocket',owner:'studio'});started=true;
+   if(br.broadcast?.owner!=='studio'||br.broadcast?.active!==true)throw Error('Studio is not the exclusive live input');
+   const socket=new WebSocket(API.replace(/^http/,'ws')+'/control/live?token='+encodeURIComponent(sd.token));liveSocket=socket;socket.binaryType='arraybuffer';
+   await new Promise((resolve,reject)=>{let timer;const cleanup=()=>{clearTimeout(timer);socket.onopen=socket.onerror=socket.onclose=null};const fail=()=>{cleanup();reject(Error('Studio radio WebSocket failed or closed'))};timer=setTimeout(fail,5000);socket.onopen=()=>{cleanup();resolve()};socket.onerror=socket.onclose=fail});
+   socket.onclose=()=>{if(liveSocket===socket&&dropActive&&!dropStopping){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}};
+   socket.onerror=()=>{if(liveSocket===socket&&dropActive&&!dropStopping){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}};
+   liveTransport='direct';livePriming=true;pcmProcessor.port.postMessage({type:'on',value:true});
+ }catch(e){if(liveSocket){try{liveSocket.close()}catch(_){}liveSocket=null}if(started)await studioControlPost('/control/broadcast/stop',{owner:'studio',force:false}).catch(()=>{});throw e}
 }
 async function startBroadcast(){
- if(status?.source_ingest?.realtime_configured){
+ const d=await studioControlStatus();assertStudioAvailable(d);
+ // Legacy realtime error cleanup can forcibly close another owner's session.
+ // Use the original owner-scoped WebSocket path unless the backend advertises
+ // the corrected realtime ownership contract.
+ if(d.source_ingest?.realtime_configured&&d.source_ingest?.owner_scoped_realtime_cleanup===true){
   try{await startWebRtcBroadcast();return}catch(e){
     try{rtcPc?.close()}catch(_e){}rtcPc=null;rtcSessionId='';rtcMid='';
-    await api('/control/realtime/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'studio',force:true})}).catch(()=>{});
+    await studioControlPost('/control/realtime/stop',{owner:'studio',force:false}).catch(()=>{});
+    assertStudioAvailable(await studioControlStatus());
     console.warn('GE WebRTC fallback:',e);
   }
  }
  await startDirectBroadcast()
 }
 async function beginDrop(mode){
- if(dropActive||dropStarting)return;if(!ownerReady||!radioReady)throw Error('Connect Radio 1 first.');window.GESamples?.beforeBroadcast();dropStarting=true;try{await ensureAudio();$('dropState').textContent='Connecting Studio master…';
- studioLiveGain.gain.cancelScheduledValues(ctx.currentTime);studioLiveGain.gain.setValueAtTime(1,ctx.currentTime);
- await startBroadcast();dropActive=true;dropMode=mode;if(liveTransport==='direct')pcmProcessor.port.postMessage({type:'on',value:true});
- const rr=await api('/control/drop/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode})}),rd=await rr.json().catch(()=>({}));
- if(!rr.ok||!rd.ok){await stopDrop(true);throw new Error(rd.error||'Could not start the radio handoff.')}
- updateDropUi();$('dropState').textContent=mode==='stop'?'Studio LIVE · server faded radio out.':'Studio LIVE · on top of radio.';poll()}catch(e){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);if(dropActive||liveTransport)await stopDrop(true);throw e;}finally{dropStarting=false}
+ if(dropActive||dropStarting||dropStopping)return;if(!ownerReady||!radioReady)throw Error('Connect Radio 1 first.');
+ window.GESamples?.beforeBroadcast();dropStarting=true;dropHandoff=false;
+ try{
+  await ensureAudio();$('dropState').textContent='Connecting Studio master…';
+  studioLiveGain.gain.cancelScheduledValues(ctx.currentTime);studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);
+  await startBroadcast();const current=await studioControlStatus();assertStudioAvailable(current);
+  if(current.broadcast.owner!=='studio'||!current.broadcast.active)throw Error('BLITZ Studio ownership readback failed');
+  await studioControlPost('/control/drop/start',{mode,owner:'studio'});dropHandoff=true;
+  dropActive=true;livePriming=false;dropMode=mode;studioLiveGain.gain.setValueAtTime(1,ctx.currentTime);if(liveTransport==='direct')pcmProcessor.port.postMessage({type:'on',value:true});
+  updateDropUi();$('dropState').textContent='Studio connected · verifying received audio';poll()
+ }catch(e){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);if(dropActive||liveTransport)await stopDrop(true);throw e}finally{dropStarting=false}
 }
 async function stopDrop(fast=false){
- if(!dropActive&&!fast)return;
- await api('/control/drop/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'studio',fast:!!fast})}).catch(()=>{});
- pcmProcessor?.port.postMessage({type:'on',value:false});
- if(liveTransport==='webrtc'){try{rtcPc?.close()}catch(e){}rtcPc=null;rtcSessionId='';rtcMid='';await api('/control/realtime/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'studio',force:!!fast})}).catch(()=>{})}
- else{try{liveSocket?.close()}catch(e){}liveSocket=null;await api('/control/broadcast/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:'studio',force:!!fast})}).catch(()=>{})}
- liveTransport='';if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);dropActive=false;dropMode='';updateDropUi();$('dropState').textContent='Studio master is local.';poll()
+ if(dropStopping||!dropActive&&!liveTransport&&!fast)return;dropStopping=true;
+ // Immediately mute and stop local packets before any network requests.
+ livePriming=false;if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);pcmProcessor?.port.postMessage({type:'on',value:false});
+ const transport=liveTransport;dropActive=false;liveTransport='';updateDropUi();
+ let verified=true;
+ try{
+  // The legacy drop-stop endpoint changes the global station mixer. Never
+  // call it if another input has taken ownership or ownership is unknown.
+  if(dropHandoff){try{const d=await studioControlStatus();if(d.broadcast.owner==='studio'||!d.broadcast.active&&d.broadcast.owner==='none')await studioControlPost('/control/drop/stop',{owner:'studio',fast:!!fast});else verified=false}catch(_){verified=false}}
+  if(transport==='webrtc'){try{rtcPc?.close()}catch(e){}rtcPc=null;rtcSessionId='';rtcMid='';try{await studioControlPost('/control/realtime/stop',{owner:'studio',force:false})}catch(_){verified=false}}
+  if(transport==='direct'){try{liveSocket?.close()}catch(e){}liveSocket=null;try{await studioControlPost('/control/broadcast/stop',{owner:'studio',force:false})}catch(_){verified=false}}
+ }finally{dropHandoff=false;dropMode='';dropStopping=false;$('dropState').textContent=verified?'Studio master is local.':'Studio muted locally · server release not verified';poll()}
 }
 function updateDropUi(){[$('dropBig'),$('bottomDrop')].filter(Boolean).forEach(b=>{b.classList.toggle('live',dropActive);b.textContent=dropActive?'STOP DROP':(b.id==='dropBig'?'DROP TO RADIO':'DROP')})}
-function requestDrop(){if(dropStarting)return;if(dropActive){stopDrop();return}$('dropModal').classList.add('show')}$('dropBig').onclick=requestDrop;if($('bottomDrop'))$('bottomDrop').onclick=requestDrop;document.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{const m=b.dataset.drop;$('dropModal').classList.remove('show');if(m!=='cancel')beginDrop(m).catch(e=>{$('dropState').textContent=e.message||String(e);alert(e.message||e)})});
+function requestDrop(){if(dropStarting||dropStopping)return;if(dropActive){stopDrop();return}$('dropModal').classList.add('show')}$('dropBig').onclick=requestDrop;if($('bottomDrop'))$('bottomDrop').onclick=requestDrop;document.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{const m=b.dataset.drop;$('dropModal').classList.remove('show');if(m!=='cancel')beginDrop(m).catch(e=>{$('dropState').textContent=e.message||String(e);alert(e.message||e)})});
 
 syncTouchFaders=installTouchMixer('#view-mixer','.mixer');setBgLevel(100);setInputLevel(inputSettings.level);setMaster(100);syncInputFx();refreshDevices();updateDropUi();syncTouchFaders();
 
@@ -366,5 +405,5 @@ window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir
 window.addEventListener('DOMContentLoaded',()=>{const saved=sessionStorage.getItem('geDjPassword')||'';verify(saved,true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
 <script src="./studio-controller.js?v=20261226-frameclock"></script>
-<script src="./samples.js?v=20261226-media-prep"></script>
+<script src="./samples.js?v=20261226-sample-batch"></script>
 </body></html>

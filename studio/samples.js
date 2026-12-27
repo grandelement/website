@@ -5,7 +5,16 @@
 const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
 const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
-let media,source,gain,compressor,analyser,filter,level=100,renderPending=false;
+let media,source,gain,compressor,analyser,filter,level=100,renderPending=false,cancelRequested=false;
+const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
+let mix={level:100,voiceEQ:false,ratio:3};
+try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.voiceEQ=saved.voiceEQ===true;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
+level=mix.level;
+function persistMix(){try{localStorage.setItem(MIX_KEY,JSON.stringify(mix))}catch(_){}}
+function startJob(items){busy=true;cancelRequested=false;pending=items.map(name=>({name,progress:0,status:'Queued',state:'queued'}));render()}
+function updateJob(job,p,status,state='running'){Object.assign(job,{progress:p,status,state});render()}
+function endJob(){if(cancelRequested)for(const job of pending)if(job.state==='queued')Object.assign(job,{status:'Cancelled',state:'cancelled'});busy=false;render()}
+
 function openDB(){
  if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
    const r=indexedDB.open(DB,1);
@@ -17,6 +26,14 @@ async function tx(mode,action){
  const d=await openDB();return new Promise((resolve,reject)=>{const t=d.transaction(STORE,mode);let result;try{const r=action(t.objectStore(STORE));if(r)r.onsuccess=()=>result=r.result}catch(e){t.abort();reject(e)}t.oncomplete=()=>resolve(result);t.onerror=t.onabort=()=>reject(t.error||Error('Sample storage failed'))});
 }
 const save=r=>tx('readwrite',s=>s.put(r)),remove=id=>tx('readwrite',s=>s.delete(id));
+async function saveBatch(batch){
+ const d=await openDB();return new Promise((resolve,reject)=>{
+   const t=d.transaction(STORE,'readwrite'),store=t.objectStore(STORE);
+   t.oncomplete=()=>resolve();t.onerror=t.onabort=()=>reject(t.error||Error('Sample batch storage failed'));
+   try{for(const row of batch)store.put(row)}catch(e){try{t.abort()}catch(_){}reject(e)}
+ });
+}
+
 const str=(s,max=1000)=>String(s??'').trim().slice(0,max);
 const http=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}};
 const uniqueID=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2);
@@ -34,8 +51,8 @@ function normalize(x={}){
    createdAt:str(x.post_date||x.createdAt,80),sourceFile:str(x.local_media_filename||x.media_file||x.sourceFile||x.attachment_path,500),sourcePath:str(x.attachment_path||x.sourcePath,1000),originalSourceFile:str(x.originalSourceFile,500),
    importedAt:now(),savedAt:str(x.savedAt||x.saved_at,80),description:str(x.description,3000),tags:str(x.tags,500),colors:str(x.colors,500),
    duration:(x.duration_seconds??x.duration)!=null&&Number.isFinite(Number(x.duration_seconds??x.duration))?Number(x.duration_seconds??x.duration):null,
-   width:Number(x.width)||null,height:Number(x.height)||null,kind:str(x.kind,30)||'review',
-   trimStart:0,trimEnd:null,voice:false,voiceState:'Not isolated',rights:'unreviewed',proof:'',notes:str(x.notes,3000),
+   width:Number(x.width)||null,height:Number(x.height)||null,kind:str(x.kind,30)||'review',manualOrder:Number.isFinite(x.manualOrder)?x.manualOrder:null,
+   trimStart:0,trimEnd:null,voice:!!x.voice,voiceState:'Not isolated',rights:'unreviewed',proof:'',notes:str(x.notes,3000),
    occurrences:[...(Array.isArray(x.occurrences)?x.occurrences:[]),...(Array.isArray(x.message_sources)?x.message_sources:[])].slice(0,1000),
    analysis:null,hash:/^[a-f0-9]{64}$/.test(x.sha256||'')?x.sha256:null,blob:null,sourceRecordId:str(x.sourceRecordId,200),sourceHash:str(x.sourceHash,80)
  };
@@ -54,9 +71,10 @@ const get=id=>tx('readonly',s=>s.get(id));
 function matches(){
  const q=(byId('sampleQuery')?.value||'').toLowerCase().trim();
  const sort=byId('sampleSort')?.value||'importedAt';
- const rights=byId('sampleRightsFilter')?.value||'';
- return records.filter(r=>(!rights||r.rights===rights)&&(!q||[r.title,r.sender,r.creator,r.credit,r.tags,r.colors,r.sourceURL,r.description,r.createdAt,r.sharedAt,r.savedAt,r.notes,r.analysis?.pattern,r.sourcePath].join(' ').toLowerCase().includes(q))).sort((a,b)=>{
+ const rights=byId('sampleRightsFilter')?.value||'',type=byId('sampleTypeFilter')?.value||'';
+ return records.filter(r=>(!rights||r.rights===rights)&&(!type||(type==='voice'?r.voice:type==='pattern'?r.analysis?.pattern?.startsWith('Symmetry'):type==='link'?!r.hasMedia:type==='media'?r.hasMedia:type==='video'?r.kind==='video'||!!r.width:type==='audio'?r.kind==='audio'||(r.hasMedia&&!r.width&&/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(r.sourceFile||'')):r.kind===type))&&(!q||[r.title,r.sender,r.creator,r.credit,r.tags,r.colors,r.sourceURL,r.description,r.createdAt,r.sharedAt,r.savedAt,r.notes,r.analysis?.pattern,r.sourcePath,(Array.isArray(r.analysis?.speech_segments)?r.analysis.speech_segments.map(x=>x?.text).join(' '):''),r.occurrences?.map(x=>[x.shared_by,x.sender,x.conversation,x.shared_at].join(' ')).join(' ')].join(' ').toLowerCase().includes(q))).sort((a,b)=>{
    if(sort==='duration')return (a.duration??Infinity)-(b.duration??Infinity);
+   if(sort==='manualOrder')return (a.manualOrder??Number.MAX_SAFE_INTEGER)-(b.manualOrder??Number.MAX_SAFE_INTEGER)||String(a.id).localeCompare(String(b.id));
    if(['createdAt','sharedAt','importedAt','savedAt'].includes(sort))return String(b[sort]||'').localeCompare(String(a[sort]||''));
    return String(a[sort]||'').localeCompare(String(b[sort]||''),undefined,{numeric:true,sensitivity:'base'});
  });
@@ -65,7 +83,14 @@ function btn(text,fn){const b=document.createElement('button');b.type='button';b
 function render(){
  if(!opened||renderPending)return;renderPending=true;requestAnimationFrame(()=>{
  renderPending=false;const host=byId('samplesList'),rows=matches();page=Math.max(0,Math.min(page,Math.max(0,Math.ceil(rows.length/PAGE)-1)));host.replaceChildren();
- for(const item of pending.filter(x=>x.progress<1).slice(0,PAGE)){
+  const active=pending.filter(x=>x.state==='running'||x.state==='queued'),failures=pending.filter(x=>x.state==='failed');
+ const completed=pending.length-active.length-failures.length-pending.filter(x=>x.state==='cancelled').length;
+ const queue=byId('sampleQueueSummary');queue.hidden=!pending.length;
+ queue.textContent=pending.length?completed+' completed · '+failures.length+' failed · '+active.length+' remaining'+(cancelRequested?' · Cancel requested':''):'';
+ byId('sampleCancel').disabled=!busy||!active.length;byId('sampleClearQueue').disabled=busy||!pending.length;byId('sampleSelectPage').disabled=busy;byId('sampleUnselect').disabled=busy;
+ byId('samplePrepareSelected').disabled=busy||!records.some(r=>marked.has(r.id)&&r.hasMedia);
+ byId('sampleSelectedCount').textContent=marked.size+' selected';
+ for(const item of [...active,...failures].slice(0,PAGE)){
   const row=document.createElement('div');row.className='sampleRow';const p=document.createElement('progress');p.max=1;p.value=item.progress;const text=document.createElement('span');text.textContent=item.name+' · '+item.status;row.append(p,text);host.append(row);
  }
  for(const r of rows.slice(page*PAGE,(page+1)*PAGE)){
@@ -73,7 +98,10 @@ function render(){
    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');title.textContent=r.title;
    meta.textContent=[r.creator||'Creator unknown',r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':'Needs authorized file',r.rights,r.colors].filter(Boolean).join(' · ');
    info.append(title,meta);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!r.hasMedia;
-   row.append(info,load,btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message))));host.append(row);
+   const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
+   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');row.append(check,info,load,edit);
+   if(byId('sampleSort').value==='manualOrder'){const up=btn('↑',()=>void moveSample(r.id,-1).catch(e=>message(e.message))),down=btn('↓',()=>void moveSample(r.id,1).catch(e=>message(e.message)));up.disabled=busy;down.disabled=busy;row.append(up,down);row.classList.add('sampleOrder')}
+   host.append(row);
  }
  byId('sampleCount').textContent=rows.length+' / '+records.length+' samples · Page '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/PAGE));
  byId('samplePagePrev').disabled=page===0;byId('samplePageNext').disabled=(page+1)*PAGE>=rows.length;
@@ -122,10 +150,10 @@ async function fileHash(file){
 }
 async function importFiles(files,attachId=null){
  if(busy)throw Error('Wait for current import');
- busy=true;pending=files.map(f=>({name:f.name,progress:0,status:'Queued'}));render();let saved=0,failed=0;
+ startJob(files.map(f=>f.name));let saved=0,failed=0,duplicates=0;
  try{
- for(let i=0;i<files.length;i++){
-   const file=files[i],job=pending[i],progress=(p,t)=>{job.progress=p;job.status=t;render()};
+ for(let i=0;i<files.length&&!cancelRequested;i++){
+   const file=files[i],job=pending[i],progress=(p,t,state='running')=>updateJob(job,p,t,state);
    try{
      progress(.04,'Reading');const hash=await fileHash(file);const duplicate=hash&&records.find(r=>r.hasMedia&&r.hash===hash);
      const rel=(file.webkitRelativePath||'').replace(/\\/g,'/');
@@ -135,49 +163,68 @@ async function importFiles(files,attachId=null){
      const byName=missing.filter(r=>r.sourceFile&&r.sourceFile.split(/[\\/]/).at(-1)===file.name);
      const candidates=exact.length?exact:byHash.length?byHash:byName;
      const target=attachId?await get(attachId):candidates.length===1?await get(candidates[0].id):null;
-     if(duplicate&&!attachId&&!target){progress(1,'Duplicate · retained existing sample');continue}
-     if(candidates.length>1&&!attachId){failed++;progress(0,'Ambiguous source · attach using EDIT');continue}
+     if(duplicate&&!attachId&&!target){duplicates++;progress(1,'Duplicate · retained existing sample','done');continue}
+     if(candidates.length>1&&!attachId){failed++;progress(0,'Ambiguous source · attach using EDIT','failed');continue}
      const item=target||normalize({title:file.name.replace(/\.[^.]+$/,''),sourceFile:file.name,sourcePath:rel});
      // Permission is not transferable to replacement media or an unverifiable backup.
      if(target&&(target.blob||target.hash||target.restoredWithoutMedia)&&(!hash||target.hash!==hash)){
        item.rights='unreviewed';item.proof='';if(loaded?.id===item.id){stop();loaded.rights='unreviewed';loaded.proof=''}
      }
      delete item.restoredWithoutMedia;item.sourceFile=file.name;if(rel&&!item.sourcePath)item.sourcePath=rel;item.blob=file;item.hash=hash;
-     const info=await analyzeFile(file,progress);const oldAnalysis=item.analysis,oldDuration=item.duration;Object.assign(item,info);if(item.duration==null)item.duration=oldDuration;item.analysis={...(oldAnalysis||{}),...info.analysis};if(!item.tags&&info.analysis?.pattern?.startsWith('Symmetry'))item.tags='kaleidoscope candidate';
+     const info=await analyzeFile(file,progress);info.kind=info.width&&info.height?'video':file.type.startsWith('audio/')||/\.(wav|mp3|flac|m4a|aac|ogg)$/i.test(file.name)?'audio':'review';const oldAnalysis=item.analysis,oldDuration=item.duration;Object.assign(item,info);if(item.duration==null)item.duration=oldDuration;item.analysis={...(oldAnalysis||{}),...info.analysis};if(!item.tags&&info.analysis?.pattern?.startsWith('Symmetry'))item.tags='kaleidoscope candidate';
      progress(.92,'Saving locally');await save(item);const ix=records.findIndex(r=>r.id===item.id);if(ix>=0)records[ix]=compact(item);else records.push(compact(item));
-     saved++;progress(1,hash?'Saved':'Saved · no hash for large file');
-   }catch(e){failed++;progress(0,'Failed · '+e.message)}
+     saved++;progress(1,hash?'Saved':'Saved · no hash for large file','done');
+   }catch(e){failed++;progress(0,'Failed · '+e.message,'failed')}
  }
- message(saved+' new/updated · '+failed+' failed. Files remain in this browser; keep original files and a metadata backup.');
- }finally{busy=false;render()}
+ message(saved+' new/updated · '+duplicates+' duplicates · '+failed+' failed'+(cancelRequested?' · Cancelled after current file':'')+'. Keep original files and a metadata backup.');
+ }finally{endJob()}
 }
 async function importJSON(files){
- if(busy)throw Error('Wait for current import');busy=true;let count=0,fail=0;pending=[];render();
+ if(busy)throw Error('Wait for current import');
+ startJob(files.map(f=>f.name));let count=0,fail=0;
  try{
- for(const file of files){
+ for(let fi=0;fi<files.length&&!cancelRequested;fi++){
+   const file=files[fi],job=pending[fi];let added=0;
    try{
+     updateJob(job,0.01,'Reading catalog');
      if(file.size>100*1024*1024)throw Error('JSON exceeds 100 MB; split export');
      const data=JSON.parse(await file.text()),restore=data.schema==='ge-private-samples-v1'&&confirm('Restore your private Studio metadata backup, including recorded permission evidence? Only choose your own trusted backup.');const items=Array.isArray(data)?data:Array.isArray(data.clips)?data.clips:Array.isArray(data.samples)?data.samples:[data];
-     for(const x of items){
-       if(!x||typeof x!=='object')continue;
-       const fresh=normalize(x),existing=restore?records.find(r=>r.id===x.id):(fresh.sourceURL&&records.find(r=>!r.sourceRecordId&&r.sourceURL===fresh.sourceURL))||(fresh.archiveKey&&records.find(r=>!r.sourceRecordId&&r.archiveKey===fresh.archiveKey));
-       const record=existing?await get(existing.id):fresh;
-       if(restore&&!existing){fresh.id=str(x.id,200)||fresh.id;fresh.hash=/^[a-f0-9]{64}$/.test(x.hash||'')?x.hash:null;fresh.restoredWithoutMedia=true;fresh.importedAt=str(x.importedAt,80)||fresh.importedAt;fresh.voice=!!x.voice;fresh.voiceState=str(x.voiceState,140)||fresh.voiceState;fresh.trimStart=Math.max(0,Number(x.trimStart)||0);fresh.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null;if(['radio','video','both','owned','requested'].includes(x.rights)&&str(x.proof,4000)&&(fresh.credit||fresh.creator)){fresh.rights=x.rights;fresh.proof=str(x.proof,4000)}}
-       if(existing){if(!record.blob&&fresh.hash){if(record.hash!==fresh.hash){record.rights='unreviewed';record.proof='';}record.hash=fresh.hash;if(fresh.sourceFile)record.sourceFile=fresh.sourceFile;}for(const k of ['creator','credit','sender','senderProfile','creatorEmail','creatorProfile','sharedAt','createdAt','savedAt','description','sourceFile','sourcePath','tags','colors'])if(!record[k]&&fresh[k])record[k]=fresh[k];const events=new Map([...record.occurrences,...fresh.occurrences].map(e=>[JSON.stringify(e),e]));record.occurrences=[...events.values()].slice(0,1000)}
-       // Explicit offline analysis output can be imported, never inferred permissions.
+     // Build indexes once per source. A batch commits atomically before its
+     // records become visible; duplicate identifiers inside a batch merge too.
+     const byID=new Map(records.map((r,i)=>[r.id,i])),byURL=new Map(),byArchive=new Map(),staged=new Map();
+     const remember=r=>{if(!r.sourceRecordId){if(r.sourceURL&&!byURL.has(r.sourceURL))byURL.set(r.sourceURL,r.id);if(r.archiveKey&&!byArchive.has(r.archiveKey))byArchive.set(r.archiveKey,r.id)}};
+     records.forEach(remember);
+     const flush=async()=>{if(!staged.size)return;await saveBatch(staged.values());for(const row of staged.values()){const i=byID.get(row.id);if(i==null){byID.set(row.id,records.length);records.push(compact(row))}else records[i]=compact(row)}staged.clear()};
+     for(let i=0;i<items.length&&!cancelRequested;i++){
+       const x=items[i];if(!x||typeof x!=='object')continue;
+       const fresh=normalize(x),existingId=restore&&typeof x.id==='string'&&(byID.has(x.id)||staged.has(x.id))?x.id:!restore&&((fresh.sourceURL&&byURL.get(fresh.sourceURL))||(fresh.archiveKey&&byArchive.get(fresh.archiveKey)));
+       const record=existingId?(staged.get(existingId)||await get(existingId)):fresh;
+       if(restore&&!existingId){fresh.id=str(x.id,200)||fresh.id;fresh.hash=/^[a-f0-9]{64}$/.test(x.hash||'')?x.hash:null;fresh.restoredWithoutMedia=true;fresh.importedAt=str(x.importedAt,80)||fresh.importedAt;fresh.voice=!!x.voice;fresh.voiceState=str(x.voiceState,140)||fresh.voiceState;fresh.trimStart=Math.max(0,Number(x.trimStart)||0);fresh.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null;if(['radio','video','both','owned','requested'].includes(x.rights)&&str(x.proof,4000)&&(fresh.credit||fresh.creator)){fresh.rights=x.rights;fresh.proof=str(x.proof,4000)}}
+       if(existingId){if(!record.blob&&fresh.hash){if(record.hash!==fresh.hash){record.rights='unreviewed';record.proof='';}record.hash=fresh.hash;if(fresh.sourceFile)record.sourceFile=fresh.sourceFile;}for(const k of ['creator','credit','sender','senderProfile','creatorEmail','creatorProfile','sharedAt','createdAt','savedAt','description','sourceFile','sourcePath','tags','colors'])if(!record[k]&&fresh[k])record[k]=fresh[k];const events=new Map([...record.occurrences,...fresh.occurrences].map(e=>[JSON.stringify(e),e]));record.occurrences=[...events.values()].slice(0,1000)}
+       // Explicit local offline analysis is accepted; never infer rights.
        if(x.analysis&&typeof x.analysis==='object'&&!record.blob){record.analysis=x.analysis;record.voiceState=str(x.voiceState,140)||record.voiceState;record.trimStart=Math.max(0,Number(x.trimStart)||0);record.trimEnd=Number.isFinite(x.trimEnd)?x.trimEnd:null}
-       await save(record);const ix=records.findIndex(r=>r.id===record.id);if(ix<0)records.push(compact(record));else records[ix]=compact(record);count++;
+       staged.set(record.id,record);remember(record);added++;
+       if(staged.size>=64||i%64===63){await flush();count+=added;added=0;updateJob(job,(i+1)/items.length,'Catalog '+(i+1)+' / '+items.length);await new Promise(r=>setTimeout(r,0))}
      }
-   }catch(e){fail++;message(file.name+' · '+e.message)}
+     await flush();count+=added;
+     updateJob(job,cancelRequested?job.progress:1,cancelRequested?'Cancelled · committed batches retained':'Catalog saved',cancelRequested?'cancelled':'done');
+   }catch(e){fail++;updateJob(job,job.progress,'Failed · '+e.message,'failed');message(file.name+' · '+e.message)}
  }
- message('Imported '+count+' metadata records · '+fail+' file errors. Rights remain unreviewed for new records.');
- }finally{busy=false;render()}
+ message('Imported '+count+' metadata records · '+fail+' file errors'+(cancelRequested?' · Cancelled':'')+'. Rights remain unreviewed for new records.');
+ }finally{endJob()}
+}
+async function moveSample(id,delta){
+ if(busy)throw Error('Wait for current job');
+ const all=records.slice().sort((a,b)=>(a.manualOrder??Number.MAX_SAFE_INTEGER)-(b.manualOrder??Number.MAX_SAFE_INTEGER)||String(a.id).localeCompare(String(b.id))),i=all.findIndex(r=>r.id===id);
+ if(i<0||i+delta<0||i+delta>=all.length)return;
+ [all[i],all[i+delta]]=[all[i+delta],all[i]];busy=true;
+ try{for(let j=0;j<all.length;j+=64){const batch=[];for(let k=j;k<Math.min(j+64,all.length);k++){if(all[k].manualOrder===k)continue;const r=await get(all[k].id);if(r){r.manualOrder=k;batch.push(r)}}if(batch.length)await saveBatch(batch)}await reload();message('Manual order saved locally')}finally{busy=false;render()}
 }
 async function ensureGraph(){
  await A.ensure();if(media)return;
  const ctx=A.context();if(!ctx||!A.bus())throw Error('Studio audio graph is not ready');media=document.createElement('video');media.preload='metadata';media.playsInline=true;
- source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=10;
- compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=3;
+ source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.voiceEQ?120:10;
+ compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.ratio;
  gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
  source.connect(filter).connect(compressor).connect(gain).connect(analyser).connect(A.bus());
  media.addEventListener('ended',()=>syncTransport());media.addEventListener('pause',syncTransport);media.addEventListener('play',syncTransport);
@@ -188,7 +235,7 @@ async function ensureGraph(){
 function syncTransport(){
  const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
 }
-function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
+function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));mix.level=level;persistMix();if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
 async function loadSample(id){
  if(!A.authorized())throw Error('Owner sign-in required');
  const token=++generation,r=await get(id);if(!r?.blob)throw Error('Attach a local authorized media file first');
@@ -211,6 +258,7 @@ async function play(){
 function stop(){if(media){media.pause();media.currentTime=loaded?.trimStart||0;}syncTransport()}
 async function adjacent(dir){const options=matches().filter(r=>r.hasMedia&&(!A.onAir()||canRadio(r)));if(!options.length)throw Error('No matching playable samples');let i=options.findIndex(r=>r.id===loaded?.id);i=i<0?(dir>0?0:options.length-1):(i+dir+options.length)%options.length;await loadSample(options[i].id)}
 async function editSample(id){
+ if(busy)throw Error('Wait for current job');
  const r=await get(id);if(!r)throw Error('Sample not found');selected=id;
  const fields=byId('sampleDetails');fields.hidden=false;fields.replaceChildren();
  const editors={};
@@ -221,10 +269,13 @@ async function editSample(id){
  };
  for(const [label,key,type] of [['Title','title'],['Original creator / speaker','creator'],['Creator profile URL','creatorProfile'],['Creator-provided email','creatorEmail'],['Credit line','credit'],['Messenger sender','sender'],['Shared timestamp','sharedAt'],['Original creation / post date','createdAt'],['Saved timestamp (if known)','savedAt'],['Source URL','sourceURL'],['Tags / subjects','tags'],['Colors','colors'],['Description / visible text','description','textarea'],['Notes','notes','textarea'],['Trim start (s)','trimStart','number'],['Trim stop (s, blank = end)','trimEnd','number'],['Spoken-word / vocal candidate','voice','checkbox'],['Rights evidence / agreed scope','proof','textarea']])entry(label,key,type);
  const rights=document.createElement('select');for(const [v,l] of [['unreviewed','Unreviewed · private only'],['requested','Permission requested'],['radio','Approved Radio'],['video','Approved Video'],['both','Approved Radio and Video'],['owned','Owned / fully authorized']])rights.append(new Option(l,v));rights.value=r.rights;const label=document.createElement('label');label.textContent='Permission status';label.append(rights);fields.append(label);
- const analysis=document.createElement('div');analysis.textContent='Voice: '+r.voiceState+' · '+(r.analysis?.pattern||'Pattern not assessed')+' · '+(r.analysis?.frames||[]).map(f=>Number(f.time).toFixed(1)+'s '+f.colors.join('/')).join(' | ')+' · '+(r.occurrences?.length||0)+' source events';fields.append(analysis);
+ const analysis=document.createElement('div');analysis.textContent='Voice: '+r.voiceState+' · '+(r.analysis?.pattern||'Pattern not assessed')+' · '+(Array.isArray(r.analysis?.frames)?r.analysis.frames:[]).map(f=>Number(f.time).toFixed(1)+'s '+(Array.isArray(f.colors)?f.colors.join('/'):'')).join(' | ')+' · '+(r.occurrences?.length||0)+' source events';fields.append(analysis);
+ const speech=r.analysis?.speech_segments;
+ if(Array.isArray(speech)&&speech.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Speech timecodes · automated, review before use';details.append(summary);const transcript=document.createElement('textarea');transcript.readOnly=true;transcript.rows=8;transcript.value=speech.map(seg=>Number(seg.start).toFixed(2)+'–'+Number(seg.end).toFixed(2)+' s · '+str(seg.text,1000)).join('\n');details.append(transcript);fields.append(details)}
+
  const saveBtn=btn('SAVE METADATA',async()=>{
    try{
-    const next=await get(id);if(!next)throw Error('Sample was removed');
+    if(busy)throw Error('Wait for current job');const next=await get(id);if(!next)throw Error('Sample was removed');
     for(const [key,input] of Object.entries(editors)){let v=input.type==='checkbox'?input.checked:input.type==='number'?(input.value===''?null:Number(input.value)):str(input.value,3000);if(['creatorProfile','sourceURL'].includes(key))v=http(v);next[key]=v;}
     next.trimStart=next.trimStart||0;
     if(!Number.isFinite(next.trimStart)||next.trimStart<0||next.trimEnd!=null&&(!Number.isFinite(next.trimEnd)||next.trimEnd<=next.trimStart)||next.duration!=null&&(next.trimStart>=next.duration||next.trimEnd!=null&&next.trimEnd>next.duration+.01))throw Error('Invalid trim boundaries');
@@ -238,7 +289,7 @@ async function editSample(id){
    const name=editors.creator.value||'there',title=editors.title.value,link=editors.sourceURL.value;
    const body='Hi '+name+',\n\nMay Grand Element use “'+title+'”'+(link?' ('+link+')':'')+' in our online Radio and/or music videos? We would credit you as you request. Please let us know which uses you allow, whether editing/voice extraction and monetization are permitted, any limitations, and the exact credit you prefer. We will not broadcast or publish until permission is confirmed.\n\nScott · Grand Element';
    const area=byId('samplePermissionDraft');area.hidden=false;area.value=body;area.focus();area.select();const mail=byId('sampleMail');const email=editors.creatorEmail.value.trim();mail.hidden=!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);if(!mail.hidden)mail.href='mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Permission request · Grand Element')+'&body='+encodeURIComponent(body);
- }),btn('DELETE',async()=>{if(!confirm('Remove this sample and its local copy? Keep your original file.'))return;if(loaded?.id===id){stop();generation++;loaded=null;media.removeAttribute('src');media.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';byId('sampleName').textContent=byId('mixSampleName').textContent='No sample'}await remove(id);selected=null;fields.hidden=true;await reload()}));
+ }),btn('DELETE',async()=>{if(busy){message('Wait for current job');return}if(!confirm('Remove this sample and its local copy? Keep your original file.'))return;if(loaded?.id===id){stop();generation++;loaded=null;media.removeAttribute('src');media.load();if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';byId('sampleName').textContent=byId('mixSampleName').textContent='No sample'}await remove(id);marked.delete(id);selected=null;fields.hidden=true;await reload()}));
  fields.scrollIntoView({block:'nearest'});
 }
 // Save locally to the user's chosen folder. No HTTP upload and no shared storage.
@@ -266,15 +317,15 @@ async function backupFolder(){
    message('Folder backup complete · '+saved.length+' records · '+files+' media files. Keep this private.');
  }finally{busy=false}
 }
-async function prepareAudio(id){
- if(busy)throw Error('Wait for the current import or backup');
+async function prepareAudio(id,inBatch=false){
+ if(busy&&!inBatch)throw Error('Wait for the current import or backup');
  const parent=await get(id);
  if(!parent?.blob)throw Error('Attach authorized local media first');
  if(parent.blob.size>128*1024*1024||parent.duration>600)throw Error('Use the local batch audio preparation tool for clips over 128 MB or ten minutes');
  const existing=parent.hash&&records.find(r=>r.hasMedia&&r.sourceRecordId===id&&r.sourceHash===parent.hash);
- if(existing){message('Prepared audio already exists · '+existing.title);return}
+ if(existing){message('Prepared audio already exists · '+existing.title);return 'duplicate'}
  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!Offline)throw Error('Local audio decoding unavailable');
- busy=true;
+ if(!inBatch)busy=true;
  try{
   message('Decoding locally · '+parent.title);
   let audio;
@@ -298,8 +349,16 @@ async function prepareAudio(id){
   const title=parent.title+' · prepared audio',id2=uniqueID(),file=new File([buffer],'GE-audio-'+id2+'.wav',{type:'audio/wav'});
   const output={...parent,id:id2,title,archiveKey:'',sourceRecordId:id,sourceHash:parent.hash||'',sourceFile:file.name,sourcePath:'',blob:file,hash:await fileHash(file),duration:frames/rate,width:null,height:null,kind:'audio',trimStart:0,trimEnd:null,voice:true,voiceState:'Audio extracted; quiet edges trimmed. Not voice isolated.',rights:'unreviewed',proof:'',importedAt:now(),analysis:{...(parent.analysis||{}),source_trim_start:start/rate,source_trim_end:end/rate,original_duration:audio.duration,source_record:id,method:'local PCM RMS edge trim; no speech detection'}};
   delete output.restoredWithoutMedia;
-  await save(output);records.push(compact(output));render();message('Prepared audio saved · '+(frames/rate).toFixed(2)+' s · original retained · confirm separate permission');
- }finally{busy=false}
+  await save(output);records.push(compact(output));render();message('Prepared audio saved · '+(frames/rate).toFixed(2)+' s · original retained · confirm separate permission');return 'saved';
+ }finally{if(!inBatch){busy=false;render()}}
+}
+async function prepareSelected(){
+ if(busy)throw Error('Wait for current job');
+ const chosen=records.filter(r=>marked.has(r.id)&&r.hasMedia);if(!chosen.length)throw Error('Select samples with local media');
+ startJob(chosen.map(r=>r.title));let saved=0,failed=0,duplicates=0;
+ try{for(let i=0;i<chosen.length&&!cancelRequested;i++){const job=pending[i];updateJob(job,.08,'Extracting audio locally');try{const state=await prepareAudio(chosen[i].id,true);if(state==='duplicate')duplicates++;else saved++;updateJob(job,1,state==='duplicate'?'Already prepared':'Audio saved','done')}catch(e){failed++;updateJob(job,0,e.message,'failed')}await new Promise(r=>setTimeout(r,0))}
+ message(saved+' audio clips saved · '+duplicates+' existing · '+failed+' failed'+(cancelRequested?' · Cancelled after current file':'')+' · Originals retained. Music may remain.');
+ }finally{endJob()}
 }
 function setup(){
  if(opened)return;opened=true;
@@ -308,19 +367,23 @@ function setup(){
   <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste source link"><button id="sampleAddURL">ADD LINK</button><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
   <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Local media and metadata only. Voice EQ improves clarity; it does not isolate speech from music.</p>
-  <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleSort" aria-label="Sort samples"><option value="importedAt">Imported newest</option><option value="title">Title A–Z</option><option value="creator">Creator</option><option value="sender">Sender</option><option value="tags">Tags / types</option><option value="colors">Colors</option><option value="duration">Length</option><option value="sharedAt">Shared date</option><option value="createdAt">Original date</option><option value="savedAt">Saved date</option></select><select id="sampleRightsFilter"><option value="">All permission statuses</option><option value="unreviewed">Unreviewed</option><option value="radio">Radio</option><option value="video">Video</option><option value="both">Radio and video</option><option value="owned">Owned</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
-  <div id="samplesList"></div><div id="sampleDetails" class="sampleDetails" hidden></div><textarea id="samplePermissionDraft" rows="7" hidden></textarea><a id="sampleMail" hidden>OPEN EMAIL DRAFT</a>
+  <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleSort" aria-label="Sort samples"><option value="importedAt">Imported newest</option><option value="title">Title A–Z</option><option value="creator">Creator</option><option value="sender">Sender</option><option value="tags">Tags / types</option><option value="colors">Colors</option><option value="duration">Length</option><option value="manualOrder">Manual order</option><option value="sharedAt">Shared date</option><option value="createdAt">Original date</option><option value="savedAt">Saved date</option></select><select id="sampleRightsFilter"><option value="">All permission statuses</option><option value="unreviewed">Unreviewed</option><option value="radio">Radio</option><option value="video">Video</option><option value="both">Radio and video</option><option value="owned">Owned</option></select><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
+  <div class="sampleToolbar"><button id="sampleSelectPage">SELECT PAGE</button><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><div id="sampleDetails" class="sampleDetails" hidden></div><textarea id="samplePermissionDraft" rows="7" hidden></textarea><a id="sampleMail" hidden>OPEN EMAIL DRAFT</a>
  `;
  const action=fn=>()=>Promise.resolve().then(fn).catch(e=>message(e.message));
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
- byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length)await importJSON(manifest);const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
+ byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length){await importJSON(manifest);if(cancelRequested)return}const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
  byId('sampleJSON').onchange=action(async()=>{const f=[...byId('sampleJSON').files];byId('sampleJSON').value='';await importJSON(f)});
  byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
- byId('sampleAddURL').onclick=action(async()=>{const u=http(byId('sampleURL').value);if(!u)throw Error('Enter a valid source link');if(records.some(r=>r.sourceURL===u))throw Error('Link already cataloged');const r=normalize({source_url:u,title:'Review source link'});await save(r);byId('sampleURL').value='';await reload();await editSample(r.id)});
+ byId('sampleAddURL').onclick=action(async()=>{const u=http(byId('sampleURL').value);if(!u)throw Error('Enter a valid source link');if(busy)throw Error('Wait for current job');if(records.some(r=>r.sourceURL===u))throw Error('Link already cataloged');const r=normalize({source_url:u,title:'Review source link'});await save(r);byId('sampleURL').value='';await reload();await editSample(r.id)});
  byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
- byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').onchange=action(async()=>{await ensureGraph();filter.frequency.setTargetAtTime(byId('sampleVoiceEQ').checked?120:10,A.context().currentTime,.05)});
- byId('sampleComp').oninput=()=>{if(compressor)compressor.ratio.value=Number(byId('sampleComp').value)};
- for(const id of ['sampleQuery','sampleSort','sampleRightsFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
+ byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').checked=mix.voiceEQ;byId('sampleVoiceEQ').onchange=action(async()=>{mix.voiceEQ=byId('sampleVoiceEQ').checked;persistMix();if(filter)filter.frequency.setTargetAtTime(mix.voiceEQ?120:10,A.context().currentTime,.05)});
+ byId('sampleComp').value=mix.ratio;byId('sampleComp').oninput=()=>{mix.ratio=Number(byId('sampleComp').value);persistMix();if(compressor)compressor.ratio.value=mix.ratio};
+ for(const id of ['sampleQuery','sampleSort','sampleRightsFilter','sampleTypeFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
+ byId('sampleSelectPage').onclick=()=>{if(!busy){matches().slice(page*PAGE,(page+1)*PAGE).forEach(r=>marked.add(r.id));render()}};
+ byId('sampleUnselect').onclick=()=>{if(!busy){marked.clear();render()}};
+ byId('samplePrepareSelected').onclick=action(prepareSelected);byId('sampleCancel').onclick=()=>{if(busy){cancelRequested=true;message('Stopping after the current file or catalog batch…');render()}};
+ byId('sampleClearQueue').onclick=()=>{if(!busy){pending=[];render()}};
  byId('sampleBackupFolder').hidden=!window.showDirectoryPicker;byId('sampleBackupFolder').onclick=action(backupFolder);
  byId('samplePersist').hidden=!navigator.storage?.persist;byId('samplePersist').onclick=action(async()=>{const kept=await navigator.storage.persist();message(kept?'Persistent browser storage granted. Keep a separate backup.':'Browser did not grant persistent storage; keep a separate backup.')});
  byId('sampleExport').onclick=()=>{const b=new Blob([JSON.stringify({schema:'ge-private-samples-v1',schema_version:1,samples:records},null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='GE-private-sample-metadata.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);message('Metadata backup downloaded. Original media files are NOT included.')};

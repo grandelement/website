@@ -61,7 +61,9 @@ try{
  // Prepare a local WAV with silent edges removed, preserving the original.
  await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRow')].find(e=>e.textContent.includes('private-fixture'));[...row.querySelectorAll('button')].find(b=>b.textContent==='EDIT').click()});
  await page.waitForFunction(()=>[...document.querySelectorAll('#sampleDetails button')].some(b=>b.textContent==='PREPARE AUDIO'));
- await page.evaluate(()=>[...document.querySelectorAll('#sampleDetails button')].find(b=>b.textContent==='PREPARE AUDIO').click());
+ await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRecord')].find(e=>e.textContent.includes('private-fixture'));row.querySelector('input[type=checkbox]').click()});
+ await page.waitForFunction(()=>!document.getElementById('samplePrepareSelected').disabled);
+ await page.click('#samplePrepareSelected');
  await page.waitForFunction(()=>GESamples.list().some(r=>r.sourceRecordId&&r.hasMedia),{timeout:30000});
  const prepared=await page.evaluate(()=>GESamples.list().find(r=>r.sourceRecordId&&r.hasMedia));
  assert(prepared.duration>.45&&prepared.duration<.85,JSON.stringify(prepared));assert.equal(prepared.rights,'unreviewed');assert.equal(prepared.voice,true);assert(prepared.analysis.source_trim_start>.05);assert(prepared.analysis.source_trim_end<1);
@@ -72,6 +74,30 @@ try{
  await page.click('#samplePlay');
  await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10,{timeout:5000});
  assert.equal(writes.length,0,'Private audition may not alter the radio station');
+ // Persist sample mixer settings before reload.
+ await page.evaluate(()=>{for(const [id,v] of [['sampleLevel',87],['sampleComp',7]]){const e=document.getElementById(id);e.value=String(v);e.dispatchEvent(new Event('input',{bubbles:true}))}document.getElementById('sampleVoiceEQ').click()});
+ // A 2,000-record archive exercises batched transactions, duplicate index,
+ // bounded DOM rows, creator grouping, and search across source events.
+ const baseline=await page.evaluate(()=>GESamples.list().length);
+ await page.evaluate(()=>{
+   const clips=Array.from({length:2000},(_,i)=>({id:'GE-BATCH-'+i,title:'Batch test '+i,source_url:'https://example.invalid/clip/'+i,creator_name:'Creator '+(i%4),message_sources:[{shared_by:'Sender '+(i%10),conversation:'Batch conversation '+i}]}));
+   clips.push({...clips[0],message_sources:[{shared_by:'Second Sender',conversation:'Second occurrence'}]});
+   window.__batchUpload=()=>{const d=new DataTransfer();d.items.add(new File([JSON.stringify({clips})],'large.json',{type:'application/json'}));const input=document.getElementById('sampleJSON');input.files=d.files;input.dispatchEvent(new Event('change',{bubbles:true}))};
+   window.__batchUpload();
+ });
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Imported 2001 metadata records'),{timeout:90000});
+ assert.equal(await page.evaluate(()=>GESamples.list().length),baseline+2000);
+ assert.equal(await page.evaluate(()=>GESamples.list().find(r=>r.archiveKey==='GE-BATCH-0').occurrences.length),2);
+ assert(await page.$$eval('.sampleRecord',rows=>rows.length<=60));
+ await page.evaluate(()=>{document.getElementById('sampleStatus').textContent='REIMPORT LARGE';window.__batchUpload()});
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Imported 2001 metadata records'),{timeout:90000});
+ assert.equal(await page.evaluate(()=>GESamples.list().length),baseline+2000);
+ await page.type('#sampleQuery','Second occurrence');
+ await page.waitForFunction(()=>document.querySelectorAll('.sampleRecord').length===1&&document.querySelector('.sampleRecord').textContent.includes('Batch test 0'));
+ await page.evaluate(()=>{const e=document.getElementById('sampleQuery');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));const s=document.getElementById('sampleTypeFilter');s.value='voice';s.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.waitForFunction(()=>document.querySelectorAll('.sampleRecord').length===1&&document.querySelector('.sampleRecord').textContent.includes('prepared audio'));
+ await page.evaluate(()=>{const s=document.getElementById('sampleTypeFilter');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))});
+ 
 
  assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'unreviewed',proof:'',creator:''})));
  assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'radio',proof:'',creator:'Known'})));
@@ -79,8 +105,11 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide'));
  await page.click('[data-view="samples"]');
- await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('samplesList').textContent.includes('Review source link'));
+ await page.waitForFunction(n=>GESamples.list().length===n+2000,{},baseline);
+ assert.equal(await page.$eval('#sampleLevel',e=>e.value),'87');assert.equal(await page.$eval('#sampleComp',e=>e.value),'7');assert.equal(await page.$eval('#sampleVoiceEQ',e=>e.checked),true);
+ await page.type('#sampleQuery','private-fixture');
+ await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture'));
  assert(!errors.length,errors.join('\n'));
  assert.equal(writes.length,0);
- console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, permission gate, duplicate archive imports, local PCM preparation, actual private playback/meter and no on-air writes.');
+ console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, permission gate, duplicate archive imports, local PCM preparation, actual private playback/meter, persistent sample mixer, batch preparation, 2,000-record import and repeat import, type/event search and no on-air writes.');
 }finally{await browser.close()}

@@ -4,10 +4,13 @@ Extract audio, trim leading/trailing quiet sections, retain original references.
 Silence trimming is NOT speech detection or music separation. Optional locally
 installed Demucs extracts vocals (including singing); review before public use.
 Use --vocals only with a locally installed model already cached.
+Optional --speech-model uses an installed local Whisper model to identify
+time-coded speech candidates and trim to the first and last segment.
 """
 import argparse
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -37,9 +40,28 @@ def silence(path,duration):
     end=min(duration,starts[-1]+.12) if starts and (len(starts)>len(ends) or ends and ends[-1]>=duration-.15) else duration
     if end-start<.15:return 0,duration
     return start,end
-def prepare(path,out,vocals=False,model="htdemucs"):
+def audio_duration(path):
+    return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(path)]).stdout)
+def speech_segments(path,model,duration):
+    # Local-only path and local_files_only prevent automatic model downloads.
+    segments,info=model.transcribe(str(path),vad_filter=True,beam_size=3)
+    result=[]
+    for seg in segments:
+        start,end=float(seg.start),float(seg.end)
+        if not math.isfinite(start) or not math.isfinite(end):continue
+        start=max(0,start);end=min(duration,end)
+        if end>start:result.append({"start":round(start,3),"end":round(end,3),"text":seg.text.strip()})
+    return result,getattr(info,"language",None)
+def speech_bounds(segments,duration):
+    if not segments:raise RuntimeError("No speech candidates detected; review the original clip")
+    start=max(0,min(x["start"] for x in segments)-.12)
+    end=min(duration,max(x["end"] for x in segments)+.12)
+    if end-start<.15:raise RuntimeError("Detected speech is too short; review manually")
+    return start,end
+def prepare(path,out,vocals=False,model="htdemucs",speech_model=None):
     digest=hashfile(path);stem=re.sub(r"[^\w .-]","_",path.stem)[:80] or "sample"
-    stem+=f"-{digest[:12]}"
+    variant=("vocals" if vocals else "audio")+("-speech" if speech_model is not None else "")
+    stem+=f"-{digest[:12]}-{variant}"
     target=out/(stem+".wav")
     raw=json.loads(run(["ffprobe","-v","error","-show_format","-show_streams","-of","json",str(path)]).stdout)
     fmt=raw.get("format",{});tags={k.casefold():v for k,v in fmt.get("tags",{}).items()}
@@ -63,25 +85,43 @@ def prepare(path,out,vocals=False,model="htdemucs"):
             isolated=list(Path(temp).rglob("vocals.wav"))
             if len(isolated)!=1:raise RuntimeError("No unique vocal stem was produced")
             source=isolated[0];state="Demucs vocal stem (may include singing/bleed); review spoken content"
-        start,end=silence(source,seconds)
+        actual_duration=audio_duration(source)
+        if actual_duration<=0:raise RuntimeError("Decoded audio has no duration")
+        segments=[];language=None
+        if speech_model is not None:
+            segments,language=speech_segments(source,speech_model,actual_duration)
+            start,end=speech_bounds(segments,actual_duration)
+            state+=" · speech candidate boundaries (automatic transcription requires review)"
+        else:start,end=silence(source,actual_duration)
         partial=target.with_suffix(".partial.wav")
         try:
             run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{start:.6f}","-i",str(source),"-t",f"{end-start:.6f}","-ac","2","-ar","48000","-c:a","pcm_s16le",str(partial)])
-            duration=float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(partial)]).stdout)
+            duration=audio_duration(partial)
             if duration<=0 or abs(duration-(end-start))>.15:raise RuntimeError("Extracted audio duration mismatch")
             partial.replace(target)
         finally:partial.unlink(missing_ok=True)
-    return {"title":tags.get("title") or path.stem,"media_file":target.name,"duration_seconds":duration,"createdAt":tags.get("creation_time"),"creator":tags.get("artist") or tags.get("author"),"description":tags.get("comment") or tags.get("description"),"voiceState":state,"trimStart":0,"trimEnd":None,"analysis":{"original_file":path.name,"sha256":digest,"original_duration":seconds,"source_trim_start":start,"source_trim_end":end,"audio_codec":audio.get("codec_name"),"video_dimensions":[video.get("width"),video.get("height")] if video else None,"container_tags":tags,"prepared_at":iso()},"rights_status":"unreviewed"}
+    return {"id":f"GE-prepared-{digest}-{variant}","title":(tags.get("title") or path.stem)+" · "+variant,"media_file":target.name,"sha256":hashfile(target),"sourceHash":digest,"voice":True,"kind":"audio","duration_seconds":duration,"createdAt":tags.get("creation_time"),"creator":tags.get("artist") or tags.get("author"),"description":tags.get("comment") or tags.get("description"),"voiceState":state,"trimStart":0,"trimEnd":None,"analysis":{"original_file":path.name,"sha256":digest,"original_duration":seconds,"decoded_audio_duration":actual_duration,"speech_segments":segments,"speech_language":language,"source_trim_start":start,"source_trim_end":end,"audio_codec":audio.get("codec_name"),"video_dimensions":[video.get("width"),video.get("height")] if video else None,"container_tags":tags,"prepared_at":iso()},"rights_status":"unreviewed"}
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("input",type=Path,nargs="+");p.add_argument("--output-dir",type=Path,required=True)
     p.add_argument("--vocals",action="store_true");p.add_argument("--model",default="htdemucs",help="Local Demucs model repository directory")
+    p.add_argument("--speech-model",type=Path,help="Local faster-whisper model directory; optional speech timecodes and transcript")
     a=p.parse_args();out=a.output_dir.resolve();out.mkdir(parents=True,exist_ok=True)
+    speech_model=None
+    if a.speech_model:
+        import os
+        path=a.speech_model.expanduser().resolve()
+        if not path.is_dir():p.error("--speech-model must be an existing local model directory")
+        os.environ["HF_HUB_OFFLINE"]="1";os.environ["TRANSFORMERS_OFFLINE"]="1"
+        try:
+            from faster_whisper import WhisperModel
+            speech_model=WhisperModel(str(path),device="cpu",compute_type="int8",local_files_only=True)
+        except Exception as exc:p.error("Cannot load local speech model: "+str(exc))
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):p.error("Local FFmpeg and FFprobe are required")
     files=sorted({f.resolve() for item in a.input for f in ([item] if item.is_file() else item.rglob("*")) if f.is_file() and f.suffix.lower() in MEDIA and not f.resolve().is_relative_to(out)})
     clips=[];failures=[]
     for i,f in enumerate(files,1):
-        try:clips.append(prepare(f,out,a.vocals,a.model));print(f"{i}/{len(files)} Prepared {f.name}",flush=True)
+        try:clips.append(prepare(f,out,a.vocals,a.model,speech_model));print(f"{i}/{len(files)} Prepared {f.name}",flush=True)
         except Exception as e:failures.append({"file":f.name,"error":str(e)});print(f"{i}/{len(files)} FAILED {f.name}: {e}",file=sys.stderr,flush=True)
     manifest=out/"GE-prepared-samples.json";manifest.write_text(json.dumps({"schema_version":1,"clips":clips,"failures":failures},indent=2)+"\n",encoding="utf-8")
     print(f"Prepared {len(clips)} · Failed {len(failures)} · Import {manifest.name}, then the WAV files in Studio.")

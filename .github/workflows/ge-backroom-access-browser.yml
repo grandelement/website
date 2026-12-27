@@ -13,9 +13,13 @@ on:
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
+      - 'tests/ge-studio-broadcast-browser.test.mjs'
+      - 'tests/ge-studio-radio-owner.test.py'
+      - 'radio-backend/control-server.py'
       - 'video-studio/ge_sample_prepare.py'
       - 'video-studio/ge_messenger_import.py'
       - 'tests/ge-messenger-archive.test.py'
+      - 'tests/ge-sample-prepare.test.py'
       - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
@@ -33,9 +37,13 @@ on:
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
+      - 'tests/ge-studio-broadcast-browser.test.mjs'
+      - 'tests/ge-studio-radio-owner.test.py'
+      - 'radio-backend/control-server.py'
       - 'video-studio/ge_sample_prepare.py'
       - 'video-studio/ge_messenger_import.py'
       - 'tests/ge-messenger-archive.test.py'
+      - 'tests/ge-sample-prepare.test.py'
       - 'radio/video-frame-bridge.js'
       - 'backroom/video-end-screen.js'
       - 'backroom/video-renderer.js'
@@ -68,6 +76,11 @@ jobs:
       - name: Exercise Studio owner gate, responsive mixer and local sample imports
         if: ${{ !cancelled() }}
         run: node tests/ge-studio-samples-browser.test.mjs
+      - name: Verify Studio owner-scoped audio handoff with actual mixed PCM
+        if: ${{ !cancelled() }}
+        run: |
+          python3 tests/ge-studio-radio-owner.test.py
+          node tests/ge-studio-broadcast-browser.test.mjs
       - name: Verify local Messenger archive ingestion
         if: ${{ !cancelled() }}
         run: python3 tests/ge-messenger-archive.test.py
@@ -85,6 +98,8 @@ jobs:
           node tests/ge-video-mp4-browser.test.mjs
           GE_TEST_FPS=60 node tests/ge-video-mp4-browser.test.mjs
           GE_TEST_FPS=30 GE_TEST_FORCE_VP8=1 node tests/ge-video-mp4-browser.test.mjs
+          GE_TEST_FPS=60 GE_TEST_WIDTH=1920 GE_TEST_DURATION=8 node tests/ge-video-mp4-browser.test.mjs
+          python3 tests/ge-sample-prepare.test.py
       - name: Verify deployed public login screen without signing in
         if: ${{ always() && github.event_name == 'push' }}
         env:

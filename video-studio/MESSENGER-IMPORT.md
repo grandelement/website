@@ -97,3 +97,29 @@ Choose the output folder in Samples → Import folder. Shared timestamps and
 Messenger senders are recorded separately from the original creator. Missing
 external Reel/media references remain in the catalog for review. Neither the
 archive nor its JSON/CSV should be committed to the website repository.
+
+
+### Large catalog and speech preparation
+
+- The browser imports metadata in bounded transactions of 64 records, deduplicates
+  source identities and shows a paginated catalog. Cancel stops after the current
+  media file or metadata batch; already committed records are preserved.
+- Select individual rows or SELECT PAGE and choose PREPARE SELECTED AUDIO to create
+  separate WAV samples from local media. The queue reports failures without
+  discarding successfully prepared files. Filter spoken/vocal candidates, video,
+  audio, missing media or detected kaleidoscope candidates. Manual order is
+  available under Sort; use the arrow controls to move entries. Sample level,
+  voice EQ and compressor ratio survive a browser refresh.
+- For optional local speech timecodes, install faster-whisper and obtain an
+  appropriate local model through an authorized installation separately. Then:
+  ```sh
+  python ge_sample_prepare.py "authorized-clips" --output-dir "private-prepared" --speech-model "/path/to/local/whisper-model"
+  ```
+  Combine with `--vocals --model /path/to/local/demucs-repo` to prepare a vocal
+  stem first. Neither option fetches models or media automatically. Automatic
+  speech recognition may misidentify singing, words or speakers. It records
+  estimated timecoded segments and trims only the edges around the first and last
+  segment, with padding; interior pauses remain. Review the original and prepared
+  sample, and record permission separately. The original creator remains a
+  metadata field, not an identity guessed by speech recognition. In Studio,
+  speech text becomes searchable and the timecodes appear in the sample editor.
