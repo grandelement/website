@@ -37,16 +37,42 @@ try{
  await page.waitForSelector('#sampleURL');
  await page.type('#sampleURL','https://www.facebook.com/reel/12345');await page.click('#sampleAddURL');
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('Review source link'));
- // Silent WAV fixture: zero PCM, no music or third-party audio, no external uploads.
+ // Local test signal with quiet edges, no music, no external media or uploads.
  await page.evaluate(()=>{
    const data=new Uint8Array(44+8000*2),v=new DataView(data.buffer);const text=(o,s)=>{for(let i=0;i<s.length;i++)data[o+i]=s.charCodeAt(i)};
    text(0,'RIFF');v.setUint32(4,data.length-8,true);text(8,'WAVE');text(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);text(36,'data');v.setUint32(40,data.length-44,true);
+   for(let i=2400;i<5600;i++)v.setInt16(44+i*2,Math.round(12000*Math.sin(2*Math.PI*997*i/8000)),true);
    const file=new File([data],'private-fixture.wav',{type:'audio/wav'}),dt=new DataTransfer();dt.items.add(file);const input=document.getElementById('sampleFiles');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
  });
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('sampleStatus').textContent.includes('new/updated'),{timeout:40000});
  await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRow')].find(e=>e.textContent.includes('private-fixture'));[...row.querySelectorAll('button')].find(b=>b.textContent==='LOAD').click()});
  await page.waitForFunction(()=>document.getElementById('mixSampleName').textContent==='private-fixture');
  assert.equal(writes.length,0,'Local sample loading must not touch radio writes');
+ // The same archive attachment can be imported repeatedly without multiplying rows.
+ const before=await page.evaluate(()=>GESamples.list().length);
+ await page.evaluate(()=>{
+   const x={clips:[{id:'GEV-fixture-id',attachment_path:'messages/inbox/example/videos/fixture.mp4',media_file:'fixture.mp4',message_sources:[{shared_by:'Fixture Sender',shared_at:'2025-01-01T00:00:00Z'}]}]};
+   const upload=()=>{const f=new File([JSON.stringify(x)],'messenger.json',{type:'application/json'}),d=new DataTransfer();d.items.add(f);const i=document.getElementById('sampleJSON');i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))};window.__qaImport=upload;upload();
+ });
+ await page.waitForFunction(n=>GESamples.list().length===n+1,{},before);
+ await page.evaluate(()=>{document.getElementById('sampleStatus').textContent='REIMPORT';window.__qaImport()});
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Imported 1 metadata records'));
+ assert.equal(await page.evaluate(()=>GESamples.list().length),before+1);
+ // Prepare a local WAV with silent edges removed, preserving the original.
+ await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRow')].find(e=>e.textContent.includes('private-fixture'));[...row.querySelectorAll('button')].find(b=>b.textContent==='EDIT').click()});
+ await page.waitForFunction(()=>[...document.querySelectorAll('#sampleDetails button')].some(b=>b.textContent==='PREPARE AUDIO'));
+ await page.evaluate(()=>[...document.querySelectorAll('#sampleDetails button')].find(b=>b.textContent==='PREPARE AUDIO').click());
+ await page.waitForFunction(()=>GESamples.list().some(r=>r.sourceRecordId&&r.hasMedia),{timeout:30000});
+ const prepared=await page.evaluate(()=>GESamples.list().find(r=>r.sourceRecordId&&r.hasMedia));
+ assert(prepared.duration>.45&&prepared.duration<.85,JSON.stringify(prepared));assert.equal(prepared.rights,'unreviewed');assert.equal(prepared.voice,true);assert(prepared.analysis.source_trim_start>.05);assert(prepared.analysis.source_trim_end<1);
+ assert(await page.evaluate(()=>GESamples.list().some(r=>r.title==='private-fixture'&&r.hasMedia)));
+ // Verify the actual local playback button and channel meter, not on-air writes.
+ await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRow')].find(e=>e.textContent.includes('prepared audio'));[...row.querySelectorAll('button')].find(b=>b.textContent==='LOAD').click()});
+ await page.waitForFunction(()=>document.getElementById('mixSampleName').textContent.includes('prepared audio'));
+ await page.click('#samplePlay');
+ await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10,{timeout:5000});
+ assert.equal(writes.length,0,'Private audition may not alter the radio station');
+
  assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'unreviewed',proof:'',creator:''})));
  assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'radio',proof:'',creator:'Known'})));
  assert(await page.evaluate(()=>window.GESamples.canRadio({rights:'radio',proof:'Fixture permission',creator:'Fixture creator'})));
@@ -56,5 +82,5 @@ try{
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('samplesList').textContent.includes('Review source link'));
  assert(!errors.length,errors.join('\n'));
  assert.equal(writes.length,0);
- console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, permission gate and no on-air writes.');
+ console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, permission gate, duplicate archive imports, local PCM preparation, actual private playback/meter and no on-air writes.');
 }finally{await browser.close()}

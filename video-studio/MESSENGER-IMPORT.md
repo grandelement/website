@@ -65,3 +65,20 @@ Store each source file by immutable clip ID; video project timelines reference I
   export alone is not a media backup. Browser site-data clearing removes local
   samples. No private data goes to the public repository. This is not encrypted
   at rest or cloud synchronization.
+
+### Private folder and audio preparation
+
+- Samples → Import folder imports a local folder and, when present, its single
+  GE-private-sample-metadata.json manifest. Repeated Messenger archive imports
+  use their stable source IDs. Ambiguous filenames are left for manual attachment.
+- Samples → Backup to folder (desktop Chrome/Edge) writes a new private subfolder
+  containing each local media file and a catalog JSON written last. Select that
+  folder to restore. Firefox and other unsupported browsers can export the JSON
+  and keep the original clips on disk; no cross-device or online sync is performed.
+  KEEP STORAGE requests persistent browser storage, which does not replace a backup.
+- EDIT → PREPARE AUDIO extracts audio locally using the browser decoder and trims
+  edges below a -48 dB RMS quiet threshold, retaining 120 ms of padding. It saves
+  a separate WAV record and keeps the original video. This is not speech detection
+  or background-music removal. Use the existing local FFmpeg/Demucs workflow for
+  incompatible or long clips and actual vocal isolation. Review permission for the
+  edited recording separately before it may go on air.

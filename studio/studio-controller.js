@@ -8,7 +8,7 @@ const videoScripts=[
  '/config/universe-souls.js?v=20261225-shared','/backroom/vendor/qrcode/qrcode.js?v=20261226',
  '/backroom/video-end-screen.js?v=20261226-ship-universe','/config/eq-presets.js?v=20261226-icon-baseline',
  '/backroom/video-eq-analysis.js?v=20261226-fixed60','/backroom/video-fixed-encoder.js?v=20261226-stall-guard',
- '/backroom/video-renderer.js?v=20261226-motion-source','/backroom/video-creator.js?v=20261226-studio'
+ '/backroom/video-renderer.js?v=20261226-motion-source','/backroom/video-creator.js?v=20261226-media-prep'
 ];
 const loadedStudioScripts=new Set();
 async function loadVideoStudio(){
@@ -18,7 +18,7 @@ async function loadVideoStudio(){
  const host=$('studioVideoHost');
  host.textContent='Loading Video Creator…';
  videoLoading=(async()=>{
-   const response=await fetch('/studio/video-panel.html?v=20261226-integrated',{cache:'no-cache'});
+   const response=await fetch('/studio/video-panel.html?v=20261226-media-prep',{cache:'no-cache'});
    if(!response.ok)throw Error('Video Creator panel unavailable');
    const html=await response.text();
    // Static same-origin authored fragment, never a remote user clip.

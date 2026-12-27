@@ -69,7 +69,7 @@
      const control=(text,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=presetAction(handler);row.append(b);return b;};
      row.append(name);control('LOAD',()=>{recordUndo();$('PresetSelect').value='custom:'+i;applySnapshot(item.snapshot);presetMessage('Loaded '+item.name);});
      const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=item.public;box.disabled=item.snapshot.blend!=='radio';box.setAttribute('aria-label','Public Radio: '+item.name);label.append(box,document.createTextNode('Public Radio'));row.append(label);
-     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press PUBLISH TO GITHUB at the top to publish.'))box.checked=item.public;};
+     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press PUBLISH RADIO EQ at the top to publish.'))box.checked=item.public;};
      control('DELETE',()=>{$('PresetSelect').value='custom:'+i;$('DeletePreset').click();});
      host.append(row);
    });

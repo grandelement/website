@@ -8,6 +8,7 @@ on:
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
       - 'tests/ge-video-studio-browser.test.mjs'
+      - 'tests/ge-video-mp4-browser.test.mjs'
       - 'studio/**'
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
@@ -25,6 +26,7 @@ on:
       - 'tests/ge-backroom-login-responsive.test.mjs'
       - 'tests/ge-backroom-session-lifecycle.test.cjs'
       - 'tests/ge-video-studio-browser.test.mjs'
+      - 'tests/ge-video-mp4-browser.test.mjs'
       - 'studio/**'
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
@@ -48,7 +50,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install headless Chrome client
-        run: npm install --no-save --ignore-scripts puppeteer-core@24
+        run: npm install --no-save --ignore-scripts puppeteer-core@24 @ffmpeg/core@0.12.10
       - name: Start local site and verify locked Back Room
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-backroom-browser.log 2>&1 &
@@ -62,9 +64,60 @@ jobs:
       - name: Exercise Studio owner gate, responsive mixer and local sample imports
         if: ${{ !cancelled() }}
         run: node tests/ge-studio-samples-browser.test.mjs
+      - name: Create and inspect a real local CPU-encoded MP4
+        if: ${{ !cancelled() }}
+        run: node tests/ge-video-mp4-browser.test.mjs
       - name: Verify deployed public login screen without signing in
         if: ${{ always() && github.event_name == 'push' }}
         env:
           GE_TEST_BACKROOM_URL: https://grandelement.com/backroom/
           GE_EXPECT_CURRENT_BACKROOM: "1"
         run: node tests/ge-backroom-login-responsive.test.mjs
+
+  baseline-audit:
+    # Diagnostic only: run the previously failing regression entry points on
+    # the untouched PR base. Never suppress or replace the actual release checks.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts puppeteer-core@24
+      - name: Compare pre-existing failures on main
+        run: |
+          git rev-parse HEAD
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/ge-baseline-http.log 2>&1 &
+          for test in \
+            tests/radio2-failover.test.mjs \
+            tests/ge-home-radio-single-stream.test.mjs \
+            tests/radio-gate-boot.test.mjs \
+            tests/ge-access-code-radio-chain.test.mjs \
+            tests/ge-backroom-album-quick-playlists.test.mjs \
+            tests/ge-backroom-gear-finance-hidden.test.mjs \
+            tests/access-code-workbench.test.mjs \
+            tests/ge-radio-controls-removed.test.mjs \
+            tests/backroom-admin.test.mjs \
+            tests/ge-offline-cold-start-regression.test.mjs \
+            tests/ge-site-control-integrity.test.mjs \
+            .github/scripts/ge-site-qa.mjs \
+            tests/ge-live-sun-eq.test.mjs \
+            tests/ge-radio-standard-guard.test.mjs \
+            tests/ge-blue-sun-touch.test.mjs \
+            tests/ge-offline-browser-cold-start.mjs \
+            tests/ge-radio-album-arrival.test.mjs \
+            tests/ge-music-compact-ui.test.mjs \
+            tests/ge-radio-rotation-browser.test.mjs; do
+            if [ ! -f "$test" ]; then echo "BASELINE MISSING $test"; continue; fi
+            code=0
+            timeout 90s node "$test" >/tmp/ge-baseline-test.log 2>&1 || code=$?
+            echo "BASELINE EXIT $code $test"
+            if [ "$code" != 0 ]; then
+              grep -m 4 -E 'AssertionError|TimeoutError:|ReferenceError|not ok |error:|Error: GE QA FAILURE|ERR_ASSERTION|expected:' /tmp/ge-baseline-test.log | cut -c1-350 || true
+            fi
+          done
