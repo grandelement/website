@@ -29,12 +29,16 @@ try{
  assert.equal(await page.$('#brVideoControls'),null);assert.equal(streamRequests.length,0);assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);
  await page.type('#password','fixture');await page.click('#enter');
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('radioNow').textContent.includes('Fixture song'));
- assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.27-r4');
+ assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.27-r5');
  assert.equal(await page.$eval('#radioStatus',e=>e.dataset.station),'online');
  assert.equal(await page.$eval('#radioDb',e=>e.textContent),'-18');
- await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
+ await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioCue').currentTime>0&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
  assert(streamRequests.length>0,'First tap actually plays fixture stream');
- await page.click('#bottomRadio');await page.waitForFunction(()=>!document.querySelector('#radioCue').hasAttribute('src'));
+ await page.click('#bottomRadio');await page.waitForFunction(()=>!document.querySelector('#radioCue').hasAttribute('src')&&document.querySelector('#radioListen').textContent==='LISTEN');
+ // A second press while the stream is opening must cancel it, not be ignored.
+ await page.evaluate(()=>{document.getElementById('radioListen').click();document.getElementById('bottomRadio').click()});
+ assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);assert.equal(await page.$eval('#radioListen',e=>e.textContent),'LISTEN');
+ console.log('PASS first-tap native audio playback, immediate stop, and cancellation during startup');
  await page.click('[data-view="dj"]');await page.waitForFunction(()=>document.getElementById('studioNow').textContent.includes('Fixture song'));
  for(const [width,height] of [[1440,900],[768,1024],[390,844],[320,568],[844,390],[568,320]]){
    await page.setViewport({width,height});await new Promise(r=>setTimeout(r,250));

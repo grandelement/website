@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio · 2026.12.27-r4</title>
-<meta name="ge-studio-version" content="2026.12.27-r4">
+<title>Grand Element Studio · 2026.12.27-r5</title>
+<meta name="ge-studio-version" content="2026.12.27-r5">
 <style>
 :root{
  --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
@@ -71,13 +71,13 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 @media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261227-r4">
+<link rel="stylesheet" href="./studio-panels.css?v=20261227-r5">
 </head>
 <body>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.27-r4</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.27-r5</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.27-r4</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.27-r5</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
  <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="mixer" aria-pressed="false">MIXER</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="background" aria-pressed="false">BACKING</button><button data-view="input" aria-pressed="false">INPUT</button></nav>
 </div>
 
@@ -160,7 +160,7 @@ let syncTouchFaders=function(){};
 let dropStarting=false,dropStopping=false,dropHandoff=false,livePriming=false;let key='',status=null,poller=0,ctx=null,masterBus=null,masterGain=null,masterAnalyser=null,monitorGain=null,studioLiveGain=null,pcmProcessor=null,pcmMute=null,liveSocket=null,dropActive=false,dropMode='';let rtcPc=null,rtcDest=null,rtcSessionId='',rtcMid='',liveTransport='';
 let bgAudio=null,bgSource=null,bgGain=null,bgAnalyser=null,bgMuted=false,bgMeterRAF=0;
 let inputStream=null,inputSource=null,inputFilter=null,inputComp=null,inputGain=null,inputSum=null,inputDelay=null,inputDelayWet=null,inputDelayFb=null,inputReverb=null,inputReverbWet=null,inputAnalyser=null,inputMeterRAF=0;
-let radioMonitorOn=false,radioToggleBusy=false;
+let radioMonitorOn=false,radioRequested=false,radioAttempt=0;
 let inputSettings={level:100,filter:0,delay:18,delayTime:320,feedback:18,reverb:12,threshold:-12,ratio:5};try{Object.assign(inputSettings,JSON.parse(localStorage.getItem('geStudioInputV2')||'{}'))}catch(e){}
 function saveInput(){try{localStorage.setItem('geStudioInputV2',JSON.stringify(inputSettings))}catch(e){}}
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
@@ -287,8 +287,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&meters.si
 function runStudioMeter(){runMeter(masterAnalyser,'studioMeter','studioDb');runMeter(masterAnalyser,'mixMasterMeter',null)}
 function radioPlaybackState(message,on=radioMonitorOn){
  radioMonitorOn=on;$('radioPlayback').textContent=message;
- $('bottomRadio').classList.toggle('on',on);$('bottomRadio').textContent=on?'RADIO ON':'RADIO';
- $('radioListen').classList.toggle('on',on);$('radioListen').textContent=on?'STOP LISTENING':'LISTEN';
+ $('bottomRadio').classList.toggle('on',on);$('bottomRadio').textContent=radioRequested?(on?'RADIO ON':'CANCEL'):'RADIO';
+ $('radioListen').classList.toggle('on',on);$('radioListen').textContent=radioRequested?'STOP LISTENING':'LISTEN';
  if(!on)updateRadioMeter(status?.radio_meter);
 }
 function freshRadioUrl(a,mp3Only=false){
@@ -300,25 +300,25 @@ async function playRadioUrl(url){
  let timer;try{await Promise.race([radioAudio.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('BLITZ stream timed out.')),10000)})])}finally{clearTimeout(timer)}
 }
 const radioAudio=$('radioCue');
-radioAudio.addEventListener('playing',()=>{radioPlaybackState('BLITZ monitor playing.',true);updateRadioMeter(status?.radio_meter)});
-radioAudio.addEventListener('waiting',()=>{if(!radioAudio.paused)radioPlaybackState('Buffering BLITZ…',true)});
-radioAudio.addEventListener('stalled',()=>{if(!radioAudio.paused)radioPlaybackState('BLITZ stalled · stop and reconnect.',true)});
-radioAudio.addEventListener('error',()=>{if(!radioToggleBusy&&radioAudio.getAttribute('src'))radioPlaybackState('BLITZ stream unavailable · reconnect to retry.',false)});
-radioAudio.addEventListener('ended',()=>radioPlaybackState('BLITZ stream ended.',false));
-radioAudio.addEventListener('pause',()=>{if(radioAudio.getAttribute('src')&&!radioToggleBusy)radioPlaybackState('Monitor paused · tap LISTEN to resume.',false)});
+function releaseRadioSource(){radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load()}
+function stopRadioMonitor(message='Monitor off.'){
+ ++radioAttempt;radioRequested=false;releaseRadioSource();radioPlaybackState(message,false);
+}
+radioAudio.addEventListener('playing',()=>{if(radioRequested){radioPlaybackState('BLITZ monitor playing.',true);updateRadioMeter(status?.radio_meter)}});
+radioAudio.addEventListener('waiting',()=>{if(radioRequested&&!radioAudio.paused)radioPlaybackState('Buffering BLITZ…',radioMonitorOn)});
+radioAudio.addEventListener('stalled',()=>{if(radioRequested&&!radioAudio.paused)radioPlaybackState('Buffering BLITZ…',radioMonitorOn)});
+radioAudio.addEventListener('ended',()=>{if(radioRequested)stopRadioMonitor('BLITZ stream ended. Listen to reconnect.')});
 async function toggleRadioCue(){
- if(radioToggleBusy)return;
- if(!radioAudio.paused&&radioAudio.getAttribute('src')){radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('Monitor off.',false);return}
- radioToggleBusy=true;$('radioListen').disabled=$('bottomRadio').disabled=true;
- radioPlaybackState('Connecting to BLITZ…',false);
+ // Cancel/stop is always available, even if the browser has not resolved play().
+ if(radioRequested){stopRadioMonitor();return}
+ const attempt=++radioAttempt;radioRequested=true;radioPlaybackState('Connecting to BLITZ…',false);
  try{
   try{if(navigator.audioSession)navigator.audioSession.type=inputStream?'play-and-record':'playback'}catch(e){}
   const url=freshRadioUrl(radioAudio);
-  try{await playRadioUrl(url)}catch(e){if(!url.includes('/hls/'))throw e;radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('HLS unavailable · trying BLITZ MP3…',false);await playRadioUrl(freshRadioUrl(radioAudio,true))}
-
+  try{await playRadioUrl(url)}catch(e){if(attempt!==radioAttempt)return;if(!url.includes('/hls/'))throw e;releaseRadioSource();radioPlaybackState('HLS unavailable · trying BLITZ MP3…',false);await playRadioUrl(freshRadioUrl(radioAudio,true))}
+  if(attempt!==radioAttempt)return;
   radioPlaybackState('BLITZ monitor playing.',true);updateRadioMeter(status?.radio_meter);
- }catch(e){radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('BLITZ playback failed · '+(e.message||'tap LISTEN to retry'),false)}
- finally{radioToggleBusy=false;$('radioListen').disabled=$('bottomRadio').disabled=false}
+ }catch(e){if(attempt===radioAttempt)stopRadioMonitor('BLITZ playback failed · '+(e.message||'tap LISTEN to retry'))}
 }
 $('bottomRadio').onclick=$('radioListen').onclick=toggleRadioCue;
 let studioCueOn=false;
@@ -461,6 +461,6 @@ window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));i
 window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue()},view:showView};
 window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261227-r4"></script>
+<script src="./studio-controller.js?v=20261227-r5"></script>
 <script src="./samples.js?v=20261226-sample-batch"></script>
 </body></html>
