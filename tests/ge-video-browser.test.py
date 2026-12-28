@@ -68,11 +68,9 @@ with sync_playwright() as p:
   page.route('**/*',route)
   page.add_init_script("sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1','local-QA-only')")
   err=[];page.on('pageerror',lambda e:err.append(str(e)))
-  page.goto(site+'/backroom/',wait_until='domcontentloaded')
+  page.goto(site+'/studio/#video',wait_until='domcontentloaded')
   try:
-   page.locator('#backroomMain').wait_for(state='visible',timeout=15000)
-   page.locator('#brTabRadio').click(timeout=8000)
-   page.locator('#brMusicSectionVideo').click(timeout=8000)
+   page.locator('#lock').wait_for(state='hidden',timeout=15000)
    page.wait_for_function("document.getElementById('brVideoControls').disabled===false",timeout=16000)
    print('BACKROOM',width,height,page.locator('#brVideoStatus').inner_text(),'errors',err[:3],flush=True)
    page.locator('#brVideoSearch').fill('Energy')
@@ -82,21 +80,19 @@ with sync_playwright() as p:
    page.locator('#brVideoTabArtwork').click()
    page.locator('#brVideoIconSize').fill('175')
    page.locator('#brVideoFps').select_option('30')
-   assert page.locator('#brTopSave').inner_text().strip()=='SAVE'
-   page.locator('#brTopSave').click()
-   page.wait_for_function("document.getElementById('brCentralSaveStatus').textContent.includes('VIDEO STUDIO SAVED')")
+   assert page.locator('#studioVideoSave').inner_text().strip()=='SAVE'
+   page.locator('#studioVideoSave').click()
+   page.wait_for_function("document.getElementById('brVideoStatus').textContent.includes('SAVED')")
    page.locator('#brVideoTabMixer').click()
    page.locator('#brVideoPresetName').fill('QA Rainbow')
    page.locator('#brVideoSavePreset').click()
    page.locator('#brVideoPresetList input').check()
-   page.locator('#brTopSave').click()
-   page.wait_for_function("document.getElementById('brCentralSaveStatus').textContent.includes('RADIO EQ GITHUB VERIFIED')")
+   page.locator('#studioVideoPublish').click()
+   page.wait_for_function("document.getElementById('brVideoStatus').textContent.includes('verified on GitHub')")
    assert settings['visual']['sunEQ']['namedPresets'][0]['name']=='QA Rainbow'
    page.reload(wait_until='domcontentloaded')
-   page.locator('#backroomMain').wait_for(state='visible',timeout=15000)
-   page.locator('#brTabRadio').click(timeout=8000)
-   page.locator('#brMusicSectionVideo').click(timeout=8000)
-   page.wait_for_function("document.getElementById('brVideoControls').disabled===false",timeout=16000)
+   page.locator('#lock').wait_for(state='hidden',timeout=15000)
+   page.wait_for_function("document.getElementById('brVideoControls') && document.getElementById('brVideoControls').disabled===false",timeout=16000)
    page.locator('#brVideoTabArtwork').click()
    assert page.locator('#brVideoIconSize').input_value()=='175'
    assert page.locator('#brVideoFps').input_value()=='30'
@@ -112,8 +108,11 @@ with sync_playwright() as p:
    with page.expect_download(timeout=15000) as d:
     page.locator('#brVideoExport').click()
    job=json.load(open(d.value.path()));assert job['schema']=='ge-video-job-v1' and job['tracks']
-   assert page.locator('#brTopSave').inner_text().strip()=='SAVE'
-   page.locator('#brVideoTabPublish').click()
+   assert page.locator('#studioVideoSave').inner_text().strip()=='SAVE'
+   page.goto(site+'/backroom/',wait_until='domcontentloaded')
+   page.locator('#backroomMain').wait_for(state='visible',timeout=15000)
+   page.locator('#brTabRadio').click();page.locator('#brMusicSectionVideo').click()
+   page.wait_for_function("!document.getElementById('brVideoPublication').disabled")
    page.on('dialog',lambda d:d.accept())
    page.locator('#brVideoYouTube').fill('AbCdEfGhI_1')
    page.locator('#brVideoSavePublication').click();page.wait_for_function("document.getElementById('brVideoStatus').textContent.includes('saved and verified')")
@@ -122,7 +121,7 @@ with sync_playwright() as p:
    print('LAYOUT',state,flush=True);assert state['scroll']<=width+2
    page.screenshot(path=str(fixture/f'backroom-{width}.png'))
   except Exception as e:
-   print('FAIL',width,height,str(e),'errors',err,'status',page.locator('#gateMessage').text_content(),flush=True)
+   print('FAIL',width,height,str(e),'errors',err,'status',page.locator('body').inner_text()[:300],flush=True)
    page.screenshot(path=str(fixture/f'failure-{width}.png'));raise
   context.close()
  # Public page must load only deliberately published records and offer no

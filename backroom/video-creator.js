@@ -6,10 +6,10 @@
  let paths=[],settings=null,requested=false,selection=new Set(),busy=false,controller=null,resultURL=null;
  const DEFAULT_ICON='/ge-images/images/favicon-square.jpg';
  const iconPresets={sun:[DEFAULT_ICON,true],ship:['/ge-images/images/ge-logo-4-cutout.png',false],comet:['/ge-images/images/ge-logo-3-transparent.png',false],album:[null,true],library:[null,true],local:[null,true]};
- let inventory=[],inventoryRequest=null,previewController=null,previewTimer=0;
+ let selectedSampleBackground=null;let inventory=[],inventoryRequest=null,previewController=null,previewTimer=0;
  let labSchema=null,labDrafts={},labRevision=0,liveSession=null,automatedSnapshot=null;
  const EQ=window.GEVideoEQPresets;
- if(!EQ){$('Status').textContent='EQ preset module unavailable. Reload Back Room.';return;}
+ if(!EQ){$('Status').textContent='EQ preset module unavailable. Reload GE Studio.';return;}
  let presetState=EQ.cleanStore({version:1,presets:[],defaultSnapshot:null}),presetReadError='';
  const undoStack=[];let savingStudio=false,restoringUndo=false;
  try{presetState=EQ.read();}catch(e){presetReadError='Saved EQ presets could not be read: '+e.message;}
@@ -69,7 +69,7 @@
      const control=(text,handler)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=presetAction(handler);row.append(b);return b;};
      row.append(name);control('LOAD',()=>{recordUndo();$('PresetSelect').value='custom:'+i;applySnapshot(item.snapshot);presetMessage('Loaded '+item.name);});
      const label=document.createElement('label'),box=document.createElement('input');box.type='checkbox';box.checked=item.public;box.disabled=item.snapshot.blend!=='radio';box.setAttribute('aria-label','Public Radio: '+item.name);label.append(box,document.createTextNode('Public Radio'));row.append(label);
-     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press PUBLISH TO GITHUB at the top to publish.'))box.checked=item.public;};
+     box.onchange=()=>{recordUndo();const next=EQ.clone(presetState);next.presets[i].public=box.checked;if(!writePresets(next,'Public selection staged. Press PUBLISH RADIO EQ at the top to publish.'))box.checked=item.public;};
      control('DELETE',()=>{$('PresetSelect').value='custom:'+i;$('DeletePreset').click();});
      host.append(row);
    });
@@ -227,7 +227,7 @@
    const next=['ArrowRight','ArrowDown'].includes(event.key)?(index+1)%tabs.length:['ArrowLeft','ArrowUp'].includes(event.key)?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:-1;
    if(next<0)return;event.preventDefault();selectVideoTab(tabs[next],true);
  });
- const studioHeader=document.querySelector('#backroomMain > header');
+ const studioHeader=document.querySelector('.topShell');
  function measureStudioHeader(){
    const height=studioHeader?.getBoundingClientRect().height||0;
    $('Controls').style.setProperty('--br-video-header-height',Math.ceil(height)+'px');
@@ -266,7 +266,7 @@
    else if(message.includes('Finalizing')){const match=message.match(/(\d+)%/);setProgress(.95+.04*(Number(match?.[1]||0)/100),'FINALIZING · '+(match?.[0]||'…'));}
    else if(/Encoding final|Combining original|Verifying completed/.test(message))setProgress(null,'FINALIZING…');
  }
- const MP4_LIB='./vendor/ffmpeg/ffmpeg.js?v=0.12.15';
+ const MP4_LIB='/backroom/vendor/ffmpeg/ffmpeg.js?v=0.12.15';
  const MP4_CORE='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
  let mp4Engine=null,mp4Loading=null;
  function mp4Message(message){const el=$('Mp4Status');if(el)el.textContent=message;}
@@ -310,7 +310,14 @@
      if(hasSong)command.push('-af','atrim=start='+seconds(start)+':end='+seconds(end)+',asetpts=PTS-STARTPTS,adelay='+Math.round(delay*1000)+':all=1,apad');
      command.push('-t',seconds(duration));
      if(format==='mp4'){
-       command.push(...(encoded.extension==='h264'?['-c:v','copy']:['-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p']),'-c:a','aac','-b:a','320k','-movflags','+faststart');
+       // WebCodecs emits frames in presentation order (verified by the fixed
+       // encoder), but raw Annex B has no container timestamps. Rebuild the
+       // packet clock explicitly instead of inheriting H.264 VUI rounding.
+       // 90 kHz is divisible by both supported rates (30 / 60).
+       const ticks=90000/encoded.fps;
+       if(encoded.extension==='h264')command.push('-c:v','copy','-bsf:v','setts=time_base=1/90000:pts=N*'+ticks+':dts=N*'+ticks+':duration='+ticks);
+       else command.push('-c:v','libx264','-preset','ultrafast','-crf','17','-pix_fmt','yuv420p','-r',String(encoded.fps),'-fps_mode','cfr');
+       command.push('-video_track_timescale','90000','-c:a','aac','-b:a','320k','-movflags','+faststart');
      }else command.push('-c:v','copy','-c:a','libopus','-b:a','192k');
      const code=await Promise.race([new Promise((_,reject)=>{stallReject=reject;resetStall();}),ffmpeg.exec([...command,output])]);clearTimeout(stallTimer);
      if(code!==0)throw Error('Final video mux failed (code '+code+').');
@@ -411,7 +418,7 @@
    $('ArtworkStatus').hidden=$('RefreshArtwork').hidden;
    if(!$('RefreshArtwork').hidden)loadArtwork();
  }
- function chosenFile(id,mode){const file=mode==='local'?$(id).files[0]:null;if(mode==='local'&&!file)throw Error('Choose the '+(id==='LogoFile'?'center icon':'background')+' file.');return file;}
+ function chosenFile(id,mode){const file=mode==='local'?($(id).files[0]||(id==='BackgroundFile'?selectedSampleBackground:null)):null;if(mode==='local'&&!file)throw Error('Choose the '+(id==='LogoFile'?'center icon':'background')+' file.');return file;}
  function libraryAsset(id){const path=$(id).value;if(!inventory.includes(path))throw Error('Choose a GE '+(id==='IconLibrary'?'center icon':'background')+'.');return assetURL(path);}
  function trackArtwork(p){
    const icon=$('Icon').value,bg=$('Background').value;
@@ -462,29 +469,6 @@
  const call=async(options={})=>{const r=await window.GE_BACKROOM_VIDEO_SETTINGS(options);const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Owner sign-in required');return j;};
  const visible=()=>paths.filter(p=>(!$('Album').value||C.album(p)===$('Album').value)&&C.title(p).toLowerCase().includes($('Search').value.trim().toLowerCase()));
  const count=()=>$('Count').textContent=selection.size+' selected';
- const currentRecords=()=>settings?.videos?.records||{};
- let catalogOrder=[];
- function renderCatalog(reset=false){
-   if(reset)catalogOrder=C.orderedPaths(settings?.videos);
-   const list=$('CatalogList');list.replaceChildren();
-   const move=(p,target)=>{const i=catalogOrder.indexOf(p);if(i<0||target<0||target>=catalogOrder.length||i===target)return;catalogOrder.splice(i,1);catalogOrder.splice(target,0,p);renderCatalog();};
-   catalogOrder.forEach((p,i)=>{
-     const row=document.createElement('li'),label=document.createElement('span');label.textContent=C.title(p)+' · '+C.album(p);row.append(label);
-     const button=(name,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;b.disabled=disabled;row.append(b);};
-     const edit=()=>{$('PublishTrack').value=p;fields();};
-     button('↑',()=>move(p,i-1),i===0);button('↓',()=>move(p,i+1),i===catalogOrder.length-1);
-     button('EDIT',edit,!paths.includes(p));button('REMOVE',()=>{edit();publish(true).catch(e=>status(e.message));},!paths.includes(p));
-     const a=document.createElement('a');a.textContent=' Watch';a.href='https://www.youtube.com/watch?v='+currentRecords()[p].youtube_id;a.target='_blank';a.rel='noopener noreferrer';row.append(a);
-     row.draggable=true;row.ondragstart=e=>e.dataTransfer.setData('text/plain',p);row.ondragover=e=>e.preventDefault();row.ondrop=e=>{e.preventDefault();move(e.dataTransfer.getData('text/plain'),i);};list.append(row);
-   });
-   const dirty=JSON.stringify(catalogOrder)!==JSON.stringify(C.orderedPaths(settings?.videos));
-   $('SaveOrder').disabled=!dirty;$('CatalogStatus').textContent=catalogOrder.length+' published videos'+(dirty?' · Unsaved order':'');
- }
- async function saveCatalog(next){
-   const previous=settings.videos??null,save=await call({method:'POST',body:JSON.stringify({changes:{videos:next},expected:{videos:previous}})});
-   if(!save.commit)throw Error('No GitHub commit confirmed.');const proof=await call();if(JSON.stringify(proof.settings.videos)!==JSON.stringify(next))throw Error('Saved, but readback differs. Reload and verify.');
-   settings=proof.settings;fields();renderCatalog(true);status('GitHub saved and verified · '+String(save.commit).slice(0,8)+'. Website deployment still required.');return {ok:true,commit:save.commit};
- }
  function list(){
    $('Tracks').replaceChildren();
    for(const p of visible()){
@@ -495,26 +479,17 @@
    }
    count();
  }
- function fields(){
-   const r=currentRecords()[$('PublishTrack').value];
-   $('YouTube').value=r?.youtube_id||'';$('AllowDownload').checked=!!r?.download_id;
-   $('Drive').disabled=!$('AllowDownload').checked;$('Drive').value=r?.download_id||'';
- }
  async function open(){
    if(requested||busy)return;requested=true;$('Controls').disabled=true;status('Verifying owner access…');
    try{
      const data=await call();settings=data.settings;syncPublishedEQ();
-     const publicationReady=Object.hasOwn(settings,'videos');$('Publication').disabled=!publicationReady;
      const m=await window.GE_BACKROOM_READ_MUSIC_MANIFEST();paths=C.tracks(m);
      selection=new Set([...selection].filter(p=>paths.includes(p)));
-     const album=$('Album').value,track=$('PublishTrack').value;
+     const album=$('Album').value;
      $('Album').replaceChildren(new Option('All albums',''),...[...new Set(paths.map(C.album))].map(a=>new Option(a,a)));
      $('Album').value=album||'';
-     $('PublishTrack').replaceChildren(...paths.map(p=>new Option(C.title(p)+' · '+C.album(p),p)));
-     if(paths.includes(track))$('PublishTrack').value=track;
-     fields();renderCatalog(true);list();$('Controls').disabled=false;artworkFields();queuePreview();status('Owner verified · '+paths.length+' recordings'+(publicationReady?'':' · Video creation ready; public publishing waits for Publisher deployment.'));
-   }catch(e){status(e.message||String(e));}
-   finally{requested=false}
+     list();$('Controls').disabled=false;artworkFields();queuePreview();status('Owner verified · '+paths.length+' recordings');
+   }catch(e){status(e.message||String(e));}finally{requested=false}
  }
  function num(id,min,max){const input=$(id);const raw=String(input.value??'').trim();const fallback=Number(input.defaultValue);const n=raw===''?fallback:Number(raw);if(Number.isFinite(n)&&n>=min&&n<=max)return n;if(id.startsWith('Outro')&&Number.isFinite(fallback)&&fallback>=min&&fallback<=max){input.value=String(fallback);return fallback;}throw Error('Invalid '+id+' setting.');}
  function renderSettings(profile,site=settings){
@@ -583,30 +558,12 @@
      status('Saved desktop render instructions (JSON), not a video. Use CREATE VIDEO for a playable file.');
    }catch(e){status(e.message||String(e));}finally{busy=false}
  }
- async function publish(remove=false){
-   if(busy||requested||!settings||$('Controls').disabled||$('Publication').disabled)throw Error('Video owner access is not ready. Reopen the Video tab.');busy=true;$('Controls').disabled=true;
-   try{
-     const p=$('PublishTrack').value;
-     if(!paths.includes(p))throw Error('Choose a catalog recording.');
-     const records={...currentRecords()};
-     if(remove){if(!confirm('Remove this video from the GE website catalog? This will not delete it from YouTube.'))return {cancelled:true};delete records[p];}
-     else{
-       const r={youtube_id:C.youtubeId($('YouTube').value)};
-       if($('AllowDownload').checked){r.download_id=$('Drive').value.trim();if(!r.download_id)throw Error('Enter the public Drive file ID.');}
-       if(!C.validRecord(r))throw Error('Enter a valid YouTube URL and optional Drive ID.');
-       if(!confirm('Publish the video on the public GE catalog'+(r.download_id?' and offer a public download':'')+'?'))return {cancelled:true};
-       records[p]=r;
-     }
-     const order=[...catalogOrder.filter(p=>Object.hasOwn(records,p)),...Object.keys(records).filter(p=>!catalogOrder.includes(p))];
-     return await saveCatalog({records,order});
-   }catch(e){status(e.message||String(e));throw e;}finally{busy=false;$('Controls').disabled=false;}
- }
  $('Album').addEventListener('change',()=>{const tracks=visible();selection.clear();tracks.forEach(p=>selection.add(p));list();queuePreview();});$('Search').addEventListener('input',list);
  $('Select').onclick=()=>{visible().forEach(p=>selection.add(p));list();queuePreview();};$('Clear').onclick=()=>{selection.clear();list();queuePreview();};
  $('Icon').onchange=()=>{$('RoundLogo').checked=iconPresets[$('Icon').value][1];artworkFields();queuePreview();};
  $('Background').onchange=()=>{artworkFields();queuePreview();};
  $('LogoFile').onchange=()=>{$('Icon').value='local';$('Icon').dispatchEvent(new Event('change'));};
- $('BackgroundFile').onchange=()=>{$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
+ $('BackgroundFile').onchange=()=>{selectedSampleBackground=null;$('SourceNote').textContent='';$('Background').value='local';$('Background').dispatchEvent(new Event('change'));};
  $('RefreshArtwork').onclick=()=>loadArtwork(true).then(queuePreview);
  for(const id of ['IconLibrary','BackgroundLibrary','RoundLogo','IconSize','Fit','Size','Fps','Title','TitleTime','Intro','IntroFade','Outro','OutroZoom','OutroHold','OutroFade','OutroSettle'])$(id).addEventListener('change',queuePreview);
  $('AudioFiles').addEventListener('change',()=>{prepareSelectedAudio();queuePreview();});
@@ -632,13 +589,9 @@
  $('StopRecord').onclick=()=>{if(liveSession)liveSession.stop=true;};
  $('PlayPreview').onclick=()=>preview('start');$('PreviewEnding').onclick=()=>preview('end');$('StopPreview').onclick=()=>{if(liveSession){if(!liveSession.ready)controller?.abort();else liveSession.stop=true;}else{stopPreview();queuePreview();}};
  $('OutroMode').onchange=()=>{const mode=$('OutroMode').value;$('OutroLogoOptions').hidden=mode!=='logo';$('OutroFadeOptions').hidden=!['logo','fade'].includes(mode);$('OutroSettleOptions').hidden=mode!=='settle';$('OutroManualOptions').hidden=mode!=='manual';$('Outro').disabled=mode!=='manual';queuePreview();};
- $('AllowDownload').onchange=()=>$('Drive').disabled=!$('AllowDownload').checked;
- $('PublishTrack').onchange=fields;$('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();
+ $('Export').onclick=exportJobs;$('Create').onclick=createVideos;$('Cancel').onclick=()=>controller?.abort();
  $('FolderLabel').hidden=typeof window.showDirectoryPicker!=='function';
- $('SavePublication').onclick=()=>publish().catch(e=>status(e.message));
- $('RefreshCatalog').onclick=async()=>{if(busy||requested)return;if(!equal(catalogOrder,C.orderedPaths(settings?.videos))&&!confirm('Discard unsaved catalog order?'))return;try{const fresh=await call();settings=fresh.settings;renderCatalog(true);fields();}catch(e){status(e.message);}};
- $('SaveOrder').onclick=async()=>{if(busy||requested||!settings)return;busy=true;$('Controls').disabled=true;try{await saveCatalog({records:{...currentRecords()},order:[...catalogOrder]});}catch(e){status(e.message);}finally{busy=false;$('Controls').disabled=false;}};
- $('Unpublish').onclick=()=>publish(true).catch(e=>status(e.message||String(e)));
+
 
  function presetAction(fn){return ()=>{try{fn();}catch(e){presetMessage(e.message||String(e));}};}
  $('LoadPreset').onclick=presetAction(()=>{const value=getPreset($('PresetSelect').value);if(!value)throw Error('Choose a preset.');recordUndo();applySnapshot(value);presetMessage('EQ preset loaded.');});
@@ -686,5 +639,8 @@
  for(const id of ['MorphTarget','MorphTime','MorphRepeat','HueTime'])$(id).addEventListener('change',queuePreview);
  populatePresets();applySnapshot(presetState.defaultSnapshot||EQ.builtIn(),true);restoreStudio();
  if(presetReadError)presetMessage(presetReadError);
- window.GE_VIDEO_CREATOR={open,publish,save:saveStudio};
+ window.GE_VIDEO_CREATOR={open,save:saveStudio,useBackground(file,name){
+   if(!file||!(/^(video|image)\//.test(file.type)))throw Error('Select a supported local image/video file.');
+   selectedSampleBackground=file;$('BackgroundFile').value='';$('Background').value='local';$('SourceNote').textContent='Sample background · '+name+' · source audio is not used';artworkFields();queuePreview();
+ }};
 })();

@@ -1,0 +1,36 @@
+/* Compact Studio controls, with touch-sized faders kept in the original mixer. */
+.studioToolbar{display:flex;gap:3px;flex-wrap:wrap;align-items:center;margin:0;flex:0 0 auto}
+.studioToolbar strong{font-size:calc(13px * var(--studio-ui-scale));flex:1 1 130px}
+.studioToolbar button,.studioToolbar select,.studioToolbar input,#studioQueue button,#studioSamplesHost button,#studioSamplesHost select,#studioSamplesHost input:not([type=range]):not([type=checkbox]),#studioSamplesHost textarea{min-height:29px;border:1px solid #3c5364;border-radius:5px;background:#0b1b27;color:#e9f7ff;padding:3px 5px;font-size:calc(11px * var(--studio-ui-scale));min-width:0;max-width:100%;white-space:normal;overflow-wrap:normal}
+.studioToolbar button:disabled{opacity:.4}
+.studioToolbar input[type=number]{width:69px}
+#studioDJStatus,#studioSamplesHost p{font-size:11px;color:var(--muted);margin:2px 0}
+#studioQueue{padding:0;list-style:none;margin:0;overflow:auto;min-height:0;flex:1 1 0;overscroll-behavior:contain}
+#studioQueue li{display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--line);padding:3px 0}
+#studioQueue li span{flex:1;min-width:0;overflow-wrap:normal;font-size:calc(12px * var(--studio-ui-scale))}
+#studioDJPicker[hidden]{display:none}
+#view-video{padding:6px}
+#view-dj a,#studioSamplesHost a{color:#81d7ff}
+#studioSamplesHost{font-size:calc(12px * var(--studio-ui-scale))}
+#studioSamplesHost .sampleToolbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:5px 0}
+#studioSamplesHost .sampleToolbar input[type=search]{flex:1 1 160px}
+#studioSamplesHost .sampleRow{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px;border-bottom:1px solid #31495c;padding:4px;min-height:42px}
+#studioSamplesHost .sampleRow progress{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.23;z-index:-1;appearance:none;accent-color:#70b7d8}
+#studioSamplesHost .sampleRow.sampleRecord{grid-template-columns:22px minmax(0,1fr) auto auto}
+#studioSamplesHost .sampleRow.sampleOrder{grid-template-columns:22px minmax(0,1fr) auto auto auto auto}
+#studioSamplesHost .sampleRecord>div{min-width:0;overflow-x:auto}
+#studioSamplesHost .sampleRecord>input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+#studioSamplesHost .sampleRow strong,#studioSamplesHost .sampleRow small{display:block;overflow-wrap:normal;word-break:normal}
+#studioSamplesHost .sampleRow>span{min-width:0;overflow-x:auto}
+#studioSamplesHost #sampleQueueSummary{font-size:11px;color:var(--muted)}
+#studioSamplesHost button:disabled{opacity:.45}
+#studioSamplesHost .sampleRow small{color:var(--muted)}
+#studioSamplesHost .sampleDetails{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;padding:8px 0}
+#studioSamplesHost .sampleDetails label{display:grid;gap:3px}
+#studioSamplesHost .sampleDetails input[type=checkbox]{width:21px;height:21px;accent-color:var(--accent)}
+#studioSamplesHost .sampleDetails[hidden],#studioSamplesHost [hidden]{display:none}
+#studioSamplesHost .sampleTransport{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+#studioSamplesHost .sampleTransport strong{flex:1 1 170px}
+#studioSamplesHost .sampleTransport input[type=range]{min-width:85px;width:110px}
+
+@media(orientation:landscape) and (max-height:450px){.studioToolbar button,.studioToolbar select,.studioToolbar input,#studioQueue button{min-height:24px;font-size:10px;padding:2px 3px}.studioToolbar strong{font-size:10px;flex:1 1 100px}#studioDJStatus{font-size:10px;margin:0}}

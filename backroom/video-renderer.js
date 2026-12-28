@@ -19,15 +19,15 @@
      const p=pending;pending=null;clearTimeout(p.timer);
      if(msg.error){msg.bitmap?.close();p.reject(Error(msg.error));}else p.resolve(msg);
    }
-   const wait=(id,send,limit=25000)=>new Promise((resolve,reject)=>{
+   const wait=(id,send,limit=25000,transfer=[])=>new Promise((resolve,reject)=>{
      if(done||signal?.aborted)return reject(abortError());
      if(pending)return reject(Error('Renderer already processing a frame.'));
      pending={id,resolve,reject,timer:setTimeout(()=>{pending=null;reject(Error('Radio EQ renderer timed out.'));},limit)};
-     if(send)iframe.contentWindow.postMessage(send,'*'); // opaque sandbox, verified source on every reply
+     if(send)iframe.contentWindow.postMessage(send,'*',transfer); // opaque sandbox, verified source on every reply
    });
    window.addEventListener('message',receive);signal?.addEventListener('abort',dispose,{once:true});
    const ready=wait(undefined,null);
-   iframe.src='../radio/?geVideoRender=1&v=20261226-fixed60';document.body.append(iframe);
+   iframe.src='../radio/?geVideoRender=1&v=20261226-motion-source';document.body.append(iframe);
    return {ready,dispose,request(action,data,limit){const id=++seq;return wait(id,{channel:'ge-video-frame',id,action,...data},limit);}};
  }
  const imageData=blob=>new Promise((resolve,reject)=>{
@@ -71,10 +71,28 @@
      if(!Number.isFinite(video.duration)||Math.abs(video.duration-expectedDuration)>.2+expectedDuration*.0001)throw Error('Video duration differs from the original audio timeline; this export is not reliable.');
    }finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
  }
+ // Decode only the selected local source. Its sound is never connected.
+ async function motionArtwork(file,signal){
+   if(!file||!(/^video\//.test(file.type)||/\.(mp4|mov|webm|m4v)$/i.test(file.name||'')))return null;
+   const video=document.createElement('video');video.muted=true;video.preload='auto';video.playsInline=true;
+   const url=URL.createObjectURL(file);
+   function dispose(){video.removeAttribute('src');video.load();URL.revokeObjectURL(url);}
+   function waitEvent(event,action){return new Promise((resolve,reject)=>{
+     const clean=()=>{clearTimeout(timer);video.removeEventListener(event,done);video.removeEventListener('error',fail);signal?.removeEventListener('abort',abort)};
+     const done=()=>{clean();resolve()},fail=()=>{clean();reject(Error('Local background video could not decode.'))},abort=()=>{clean();reject(abortError())};
+     const timer=setTimeout(fail,15000);video.addEventListener(event,done,{once:true});video.addEventListener('error',fail,{once:true});signal?.addEventListener('abort',abort,{once:true});try{check(signal);action()}catch(e){clean();reject(e)}
+   })}
+   try{
+     await waitEvent('loadeddata',()=>video.src=url);
+     if(!Number.isFinite(video.duration)||video.duration<=0||!video.videoWidth)throw Error('Invalid background video dimensions/duration.');
+     const poster=document.createElement('canvas');poster.width=Math.min(1280,video.videoWidth);poster.height=Math.round(poster.width*video.videoHeight/video.videoWidth);poster.getContext('2d').drawImage(video,0,0,poster.width,poster.height);
+     return {poster:poster.toDataURL('image/jpeg',.9),dispose,async frame(seconds){check(signal);const t=Math.min(video.duration-.001,Math.max(0,seconds%video.duration));if(Math.abs(video.currentTime-t)>.0005)await waitEvent('seeked',()=>video.currentTime=t);check(signal);return createImageBitmap(video)}};
+   }catch(e){dispose();throw e}
+ }
  async function prepareFrame({track,settings,backgroundFile,logoFile,canvas,signal,status,onControls,getLive,onAutomation}){
    const {width,height}=settings;
    status('Reading selected artwork…');
-   const [background,logo]=await Promise.all([artwork(backgroundFile,track.background,signal),artwork(logoFile,track.logo,signal)]);
+   const motion=await motionArtwork(backgroundFile,signal);let background,logo;try{[background,logo]=await Promise.all([motion?Promise.resolve(motion.poster):artwork(backgroundFile,track.background,signal),artwork(logoFile,track.logo,signal)]);}catch(e){motion?.dispose();throw e;}
    check(signal);
    canvas.width=width;canvas.height=height;canvas.hidden=false;
    const paint=canvas.getContext('2d',{alpha:false});if(!paint)throw Error('Video canvas unavailable.');
@@ -99,13 +117,13 @@
        const hueRotation=automation.hueSeconds>0?(songTime/automation.hueSeconds*360)%360:0;
        const fade=Math.min(settings.intro,Math.max(0,Number(settings.introFade)||0));
        const introOpacity=showIntro&&fade>0?Math.max(0,Math.min(1,ms/1000/fade)):1;
-       const r=await frame.request('frame',{frame:{introOpacity,ms,bins:Array.from(bins||zeros),sampleRate,titleProgress,outroElapsed,edits,hueRotation}},10000);
+       const motionFrame=await motion?.frame(ms/1000);let r;try{r=await frame.request('frame',{frame:{introOpacity,ms,bins:Array.from(bins||zeros),sampleRate,titleProgress,outroElapsed,edits,hueRotation},motionFrame},15000,motionFrame?[motionFrame]:[]);}finally{try{motionFrame?.close()}catch(_){}}
        if(!r.bitmap)throw Error('Video frame unavailable.');
        try{check(signal);paint.drawImage(r.bitmap,0,0,width,height);}finally{r.bitmap.close();}
        return r.state;
      }
-     return {dispose:frame.dispose,capture};
-   }catch(e){frame.dispose();throw e;}
+     return {dispose(){frame.dispose();motion?.dispose()},capture};
+   }catch(e){frame.dispose();motion?.dispose();throw e;}
  }
  const analysis=()=>window.GEVideoAnalysis;
  function connectAudio(ctx,buffer,destination){
@@ -113,7 +131,7 @@
  }
  const timedEnding=settings=>['logo','fade','settle'].includes(settings.outro);
  const outroDuration=settings=>settings.outro==='logo'?settings.ending.zoom+settings.ending.hold+settings.ending.fade:settings.outro==='fade'?settings.ending.fade:settings.outro==='settle'?settings.ending.settle+1:settings.outro==='auto'?0:settings.outro;
- const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed>=settings.outro);
+ const outroDone=(settings,elapsed,state)=>elapsed>=0&&(timedEnding(settings)?state.finished:settings.outro==='auto'?!state.tail:elapsed+1e-8>=settings.outro);
  async function prepareUniverse(track,settings,canvas,signal,status){
    if(!settings.universe)return null;
    if(!window.GEVideoEndScreen)throw Error('End screen module unavailable. Reload Back Room.');
@@ -175,7 +193,7 @@
      if(finished)return true;
      if(endStarted!==null){
        scene.draw(Math.min(scene.duration,time-endStarted));
-       return finished=time-endStarted>=scene.duration;
+       return finished=time-endStarted+1e-8>=scene.duration;
      }
      const songTime=time-settings.intro;
      const state=await frame.capture(time*1000,analysis().view(spectrum,songTime),time<audioEnd?time/settings.title_seconds:-1,spectrum.sampleRate,time-audioEnd);

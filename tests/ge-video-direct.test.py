@@ -51,9 +51,8 @@ with sync_playwright() as p:
         page=ctx.new_page();errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.add_init_script("try{sessionStorage.setItem('GE_BACKROOM_PUBLISH_SESSION_V1','local-QA-only')}catch(_){}")
-        page.goto(site+'/backroom/',wait_until='domcontentloaded')
-        page.locator('#backroomMain').wait_for(state='visible',timeout=16000)
-        page.locator('#brTabRadio').click();page.locator('#brMusicSectionVideo').click()
+        page.goto(site+'/studio/#video',wait_until='domcontentloaded')
+        page.locator('#lock').wait_for(state='hidden',timeout=16000)
         page.wait_for_function("document.getElementById('brVideoControls').disabled===false",timeout=16000)
         page.locator('#brVideoSearch').fill('Energy')
         page.locator('#brVideoTracks input[type=checkbox]').first.check()

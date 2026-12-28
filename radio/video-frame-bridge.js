@@ -7,10 +7,10 @@
  const origin=location.origin;
  let ready=false,locked=false,roundCenter=true;
  function opacity(node){const n=Number(getComputedStyle(node).opacity);return Number.isFinite(n)?n:1;}
- function drawImage(img,round=false){
-   if(!img||!img.naturalWidth||img.hidden)return;
+ function drawImage(img,round=false,source=img){
+   if(!img||!(source.naturalWidth||source.width)||img.hidden)return;
    const r=img.getBoundingClientRect(),s=getComputedStyle(img);if(!r.width||!r.height||s.display==='none')return;
-   const fit=!round&&s.objectFit==='contain'?'contain':'cover',iw=img.naturalWidth,ih=img.naturalHeight;
+   const fit=!round&&s.objectFit==='contain'?'contain':'cover',iw=source.naturalWidth||source.width,ih=source.naturalHeight||source.height;
    const scale=(fit==='contain'?Math.min:Math.max)(r.width/iw,r.height/ih),w=iw*scale,h=ih*scale;
    const position=s.objectPosition.split(' ').map(x=>x.endsWith('%')?parseFloat(x)/100:.5);
    ctx.save();ctx.globalAlpha=opacity(img);
@@ -18,14 +18,14 @@
      ctx.shadowColor='rgba(63,190,255,.38)';ctx.shadowBlur=18;ctx.fillStyle='#071322';ctx.fill();ctx.shadowBlur=0;ctx.clip();}
    else {ctx.beginPath();ctx.rect(r.x,r.y,r.width,r.height);ctx.clip();}
    if(s.filter!=='none')ctx.filter=s.filter;
-   ctx.drawImage(img,r.x+(r.width-w)*(position[0]??.5),r.y+(r.height-h)*(position[1]??.5),w,h);ctx.restore();
+   ctx.drawImage(source,r.x+(r.width-w)*(position[0]??.5),r.y+(r.height-h)*(position[1]??.5),w,h);ctx.restore();
  }
- function compose(hueRotation=0){
+ function compose(hueRotation=0,motionFrame=null){
    const hue=Number.isFinite(hueRotation)?((hueRotation%360)+360)%360:0;
    if(hue!==0&&typeof ctx.filter!=='string')throw Error('EQ color drift is unavailable in this browser. Disable color rotation.');
    ctx.fillStyle='#000';ctx.fillRect(0,0,out.width,out.height);
-   if(document.body.classList.contains('ge-bg-fit'))drawImage(id('bgFitBackdrop'));
-   drawImage(id('bgImage'));
+   if(document.body.classList.contains('ge-bg-fit'))drawImage(id('bgFitBackdrop'),false,motionFrame||id('bgFitBackdrop'));
+   drawImage(id('bgImage'),false,motionFrame||id('bgImage'));
    // Render the very same canvases that are painted on the website, at their
    // actual layout bounds and published transparency. No separate EQ algorithm.
    for(const canvas of id('sunEQAura').querySelectorAll('canvas.sun-spectrum-field')){
@@ -54,8 +54,8 @@
  function reply(data,transfer=[]){parent.postMessage(data,origin,transfer);}
  window.addEventListener('message',async event=>{
    if(event.source!==parent||event.origin!==origin||event.data?.channel!=='ge-video-frame')return;
-   const {id:seq,action,options,frame}=event.data;
-   if(locked){reply({channel:'ge-video-frame',id:seq,error:'Renderer is busy'});return;}
+   const {id:seq,action,options,frame,motionFrame}=event.data;
+   if(locked){motionFrame?.close?.();reply({channel:'ge-video-frame',id:seq,error:'Renderer is busy'});return;}
    locked=true;
    try{
      if(action==='prepare'){
@@ -66,11 +66,11 @@
        roundCenter=options.roundLogo!==false;const controls=await window.GEVideoFrame.prepare(options);ready=true;
        reply({channel:'ge-video-frame',id:seq,ready:true,width:out.width,height:out.height,controls});
      }else if(action==='frame'&&ready){
-       const state=window.GEVideoFrame.frame(frame),bitmap=await compose(frame.hueRotation);
+       const state=window.GEVideoFrame.frame(frame),bitmap=await compose(frame.hueRotation,motionFrame);
        reply({channel:'ge-video-frame',id:seq,state,bitmap},[bitmap]);
      }else throw Error('Video renderer is not ready.');
    }catch(e){reply({channel:'ge-video-frame',id:seq,error:e.message||String(e)});}
-   finally{locked=false}
+   finally{motionFrame?.close?.();locked=false}
  });
  // GEVideoFrame and the same FFT mapper may finish initializing at different times.
  const start=performance.now();

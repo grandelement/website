@@ -970,6 +970,8 @@ def realtime_cleanup(owner=None, force=False, stop_broadcast=True):
         current = str(state.get("owner", "none") or "none")
         if owner and current not in {"none", owner} and not force:
             raise RuntimeError(f"Realtime transport is owned by {current}.")
+        if owner and current == "none":
+            return state  # no owned reservation; do not stop another PCM input
         REALTIME_STATE.update({
             "owner": "none", "session_id": "", "mid": "", "track_name": "",
             "adapter_id": "", "ingest_token": "", "mode": "off", "created_at": 0.0,
@@ -3308,6 +3310,7 @@ class Handler(BaseHTTPRequestHandler):
                 "source_ingest": {
                     "architecture": "automation-plus-dj-mic-public-master-mix",
                     "realtime_configured": realtime_configured(),
+                    "owner_scoped_realtime_cleanup": True,
                     "realtime": realtime_state(),
                     "voice_mount": "",
                     "live_mount": "",
@@ -3846,6 +3849,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_auth(): return
             try:
                 body = self.read_body_json()
+                if body.get("owner") == "studio":
+                    current = broadcast_engine().status()
+                    if not current.get("active") or current.get("owner") != "studio":
+                        raise RuntimeError("Studio does not own the live input.")
                 result = drop_start(body.get("mode", "top"))
                 self.json_response({"ok": True, **result})
             except Exception as exc:
@@ -3856,6 +3863,10 @@ class Handler(BaseHTTPRequestHandler):
             if not self.require_auth(): return
             try:
                 body = self.read_body_json()
+                if body.get("owner") == "studio":
+                    current = broadcast_engine().status()
+                    if current.get("active") and current.get("owner") != "studio":
+                        raise RuntimeError("Another live source owns the station mixer.")
                 result = drop_stop(bool(body.get("fast", False)))
                 self.json_response({"ok": True, **result})
             except Exception as exc:
@@ -3996,7 +4007,8 @@ class Handler(BaseHTTPRequestHandler):
                 })
             except Exception as exc:
                 try:
-                    realtime_cleanup(owner=(locals().get("owner") or None), force=True, stop_broadcast=False)
+                    if locals().get("owner") and realtime_state().get("owner") == owner:
+                        realtime_cleanup(owner=owner, force=False, stop_broadcast=False)
                 except Exception:
                     pass
                 self.json_response({"ok": False, "error": str(exc)}, 503)
@@ -4035,7 +4047,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.json_response({"ok": True, "broadcast": bstate, "transport": "webrtc-opus-cloudflare"})
             except Exception as exc:
                 try:
-                    realtime_cleanup(owner=(locals().get("owner") or None), force=True, stop_broadcast=True)
+                    if locals().get("owner") and realtime_state().get("owner") == owner:
+                        realtime_cleanup(owner=owner, force=False, stop_broadcast=True)
                 except Exception:
                     pass
                 self.json_response({"ok": False, "error": str(exc)}, 503)
