@@ -73,12 +73,11 @@ try{
  await page.waitForFunction(()=>GESamples.list().some(r=>r.rights==='owned'));
  await page.evaluate(()=>[...document.querySelector('.sampleRecord').querySelectorAll('button')].find(b=>b.textContent==='LOAD').click());
  await page.waitForFunction(()=>document.getElementById('mixSampleName').textContent==='sample-fixture');
- await page.click('#bottomMic');await page.waitForFunction(()=>document.getElementById('bottomMic').textContent==='MIC READY');
- await drop();
+ await page.click('#bottomAir');await page.waitForFunction(()=>document.getElementById('bottomMic').textContent==='MIC READY');
  await page.waitForFunction(()=>document.getElementById('bottomDrop').textContent==='STOP DROP');
  assert(handoff);assert.deepEqual(writes.slice(0,3).map(x=>x.route),['/control/broadcast/session','/control/broadcast/start','/control/drop/start']);
  assert.equal(writes[0].body.owner,'studio');assert.equal(writes[2].body.mode,'top');assert(!writes.some(x=>x.route.includes('/realtime/')));
- await page.click('#samplePlay');
+ await page.click('[data-view="samples"]');await page.click('#samplePlay');
  await page.waitForFunction(()=>window.__gePcm.some(p=>p.mic>.005&&p.sample>.005),{timeout:15000});
  // Simulate takeover by another live owner; no global drop/stop or force.
  owner='dj';active=true;

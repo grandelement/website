@@ -75,7 +75,7 @@ async function replaceStudioTrack(track){
  }catch(e){$('studioDJStatus').textContent=e.message}
 }
 const picker=document.createElement('div');picker.id='studioDJPicker';picker.className='studioToolbar';picker.hidden=true;$('studioQueue').before(picker);
-$('studioRadioReconnect').onclick=()=>connectRadio(key);
+$('studioRadioReconnect').onclick=()=>connectRadio();
 $('studioRadioRefresh').onclick=()=>poll();
 $('studioRadioSkip').onclick=()=>djEdit(async(fresh,before)=>{if(fresh.now?.slot!==before.now?.slot)throw Error('Track changed. Retry.');await djPost('/control/skip',{})});
 for(const id of ['studioFade','studioIDFade'])$(id).oninput=()=>$(id).dataset.dirty='1';

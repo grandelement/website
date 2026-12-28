@@ -2,145 +2,94 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio</title>
+<title>Grand Element Studio · 2026.12.27-r4</title>
+<meta name="ge-studio-version" content="2026.12.27-r4">
 <style>
-:root{--bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#94a3b1;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e}
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}button,input,select{font:inherit}button{touch-action:manipulation}
-.lock{position:fixed;z-index:200;inset:0;background:#030507;display:flex;align-items:center;justify-content:center;padding:18px}.lock.hide{display:none}.login{width:min(390px,100%);border:1px solid var(--line);background:#0a0f14;border-radius:18px;padding:18px}.login h1{margin:0;font-size:24px}.login p{color:var(--muted);font-size:11px;line-height:1.45}.login input{width:100%;min-height:54px;margin:12px 0;border:1px solid #43515e;background:#040608;color:#fff;border-radius:10px;padding:0 12px;font-size:18px}.login button{width:100%;min-height:54px;border:1px solid var(--accent);background:#153a33;color:#fff;border-radius:10px;font-weight:950}.loginStatus{font-size:10px;color:#ff8798;min-height:15px;margin-top:8px}
-.topShell{position:fixed;z-index:80;left:0;right:0;top:0;background:rgba(3,5,7,.98);border-bottom:1px solid var(--line);padding:max(6px,env(safe-area-inset-top)) 7px 6px}.topMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}.brand{font-weight:950;letter-spacing:.08em;font-size:12px}.status{font-size:8px;color:var(--accent);font-weight:900}.nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}.nav button,.bottomBtns button{appearance:none;border:1px solid #3c4955;background:#10171f;color:#fff;border-radius:9px;min-height:41px;font-size:8px;font-weight:950}.nav button.on{background:#15382f;border-color:var(--accent)}
-.workspace{position:fixed;left:7px;right:7px;top:91px;bottom:143px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(180deg,var(--panel),var(--panel2));overflow:hidden}.view{display:none;width:100%;height:100%;overflow:auto;padding:10px}.view.on{display:block}.viewHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}.viewTitle{font-size:18px;font-weight:950}.viewNote{font-size:9px;color:var(--muted);line-height:1.35}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card{border:1px solid #2d3944;background:#070b10;border-radius:11px;padding:9px}.cardTitle{font-size:10px;font-weight:950}.sourceBtn,.smallBtn{appearance:none;border:1px solid #3c4956;background:#111820;color:white;border-radius:9px;min-height:45px;padding:0 10px;font-size:9px;font-weight:950}.sourceBtn{width:100%;display:flex;align-items:center;justify-content:center}.sourceBtn input{display:none}.sourceBtn.primary{border-color:var(--accent);background:#14382f}.smallBtn.on{background:#17392f;border-color:var(--accent)}
-.trackName{font-size:15px;font-weight:950;margin:7px 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sub{font-size:9px;color:var(--muted);line-height:1.35}
-.hmeter{position:relative;height:14px;background:#020304;border:1px solid #34414c;border-radius:999px;margin:8px 0;overflow:visible}.fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#55d8c1 0 70%,#ffd067 70% 88%,#ff667c 88%)}.peak{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff;left:0}.db{font-size:8px;color:var(--muted);text-align:right}
-.bigSlider{margin:11px 0}.bigSlider label{display:flex;justify-content:space-between;gap:8px;font-size:9px;font-weight:900}.bigSlider input{width:100%;height:38px}.buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
-.mixer{display:grid;grid-template-columns:repeat(4,minmax(80px,1fr));gap:8px;height:calc(100% - 38px)}.strip{min-width:0;border:1px solid #2f3c47;background:#070b10;border-radius:12px;padding:8px;text-align:center;overflow:auto}.strip.master{border-color:#4c8fca}.strip h3{font-size:10px;margin:0}.strip small{font-size:7px;color:var(--muted);display:block;min-height:18px}.vf{writing-mode:vertical-lr;direction:rtl;-webkit-appearance:slider-vertical;width:42px;height:min(38vh,230px);margin:5px auto}.read{font-size:10px;font-weight:950}.stripBtns{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}.stripBtns button{min-height:36px;border:1px solid #3a4753;background:#111820;color:#fff;border-radius:7px;font-size:7px;font-weight:900}.stripBtns button.on{background:#17392f;border-color:var(--accent)}
-.radioFrameWrap{height:calc(100% - 42px);border:1px solid #2d3944;border-radius:10px;overflow:hidden;background:#000}.radioFrame{width:100%;height:100%;border:0}
-.dropCard{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:100%;text-align:center;gap:10px}.dropCard h2{font-size:28px;margin:0}.dropCard p{font-size:10px;color:var(--muted);max-width:520px;line-height:1.45}.dropBig{appearance:none;width:min(420px,92%);min-height:74px;border:2px solid #57e58e;background:#123b25;color:#eaffef;border-radius:15px;font-size:18px;font-weight:950}.dropBig.live{border-color:var(--red);background:#5a1722}.dropState{font-size:10px;color:var(--accent);min-height:16px}
-.bottom{position:fixed;z-index:85;left:0;right:0;bottom:0;background:rgba(3,5,7,.99);border-top:1px solid var(--line);padding:6px max(7px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}.meters{display:grid;grid-template-columns:1fr 1fr;gap:7px}.meterRow{display:grid;grid-template-columns:45px 1fr 36px;gap:5px;align-items:center}.meterRow b{font-size:7px}.meterRow .hmeter{margin:0}.meterRow span{font-size:7px;color:var(--muted);text-align:right}.bottomBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px}.bottomBtns .drop{border-color:var(--green);background:#123b25}.bottomBtns .drop.live{border-color:var(--red);background:#5a1722}
-.modal{position:fixed;z-index:150;inset:0;background:rgba(0,0,0,.84);display:none;align-items:center;justify-content:center;padding:14px}.modal.show{display:flex}.modalBox{width:min(460px,100%);background:#0a0f14;border:1px solid #43515d;border-radius:16px;padding:14px}.modalBox h2{margin:0 0 7px}.modalBox p{font-size:10px;color:var(--muted);line-height:1.4}.choice{display:grid;gap:7px}.choice button{min-height:54px;border:1px solid #3f4c58;background:#111820;color:#fff;border-radius:10px;font-weight:950}.choice .green{border-color:var(--green);background:#143c25}.choice .gold{border-color:var(--gold);background:#403013}
-.fxPanel{position:fixed;z-index:120;inset:0;background:#030507;display:none;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));overflow:auto}.fxPanel.show{display:block}.panelHead{display:flex;justify-content:space-between;align-items:center}.panelHead h2{margin:0}.panelHead button{min-height:44px;border:1px solid #41505c;background:#111820;color:#fff;border-radius:9px;padding:0 12px;font-weight:900}
-@media(orientation:landscape) and (max-height:650px){
- .topShell{right:auto;bottom:0;width:126px;border-right:1px solid var(--line);border-bottom:0;padding:8px 6px}.topMeta{display:block}.topMeta .status{margin-top:4px}.nav{grid-template-columns:1fr;margin-top:8px}.nav button{min-height:44px}
- .workspace{left:134px;right:178px;top:7px;bottom:7px}
- .bottom{left:auto;right:0;top:0;bottom:0;width:170px;border-left:1px solid var(--line);border-top:0;padding:8px 6px;overflow:auto}.meters{grid-template-columns:1fr}.meterRow{grid-template-columns:38px 1fr 30px}.bottomBtns{grid-template-columns:1fr 1fr;margin-top:10px}.bottomBtns button{min-height:48px}
- .vf{height:45vh}.view{padding:8px}
+:root{
+ --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
+ --scale:1;--studio-ui-scale:var(--scale);--ui:clamp(10px,calc(11px * var(--scale)),15px);--button:clamp(29px,calc(31px * var(--scale)),40px);--gap:5px;
 }
-@media(max-width:470px){.workspace{top:91px;bottom:143px}.mixer{gap:4px}.strip{padding:6px 3px}.vf{width:30px}.viewTitle{font-size:16px}}
-
-/* framework 2.1 mixer fit + draggable compressor marker */
-#view-mixer{overflow:hidden}
-#view-mixer .mixer{min-height:0}
-#view-mixer .strip{overflow:hidden;display:flex;flex-direction:column;min-height:0}
-#view-mixer .vf{height:clamp(72px,calc(100dvh - 390px),230px)!important;min-height:72px}
-.threshold{position:absolute;z-index:4;top:-4px;bottom:-4px;width:3px;background:#fff;border-radius:2px;left:80%;box-shadow:0 0 0 1px #000,0 0 6px rgba(255,255,255,.7);touch-action:none}.threshold:after{content:"COMP";position:absolute;top:-12px;left:50%;transform:translateX(-50%);font-size:6px;font-weight:950;color:#fff;background:#111;padding:1px 3px;border-radius:3px}
-@media(orientation:landscape) and (max-height:650px){#view-mixer .vf{height:clamp(68px,42vh,190px)!important}}
-
-
-/* framework 2.2 single-mixer Studio + shared bottom controls */
-.bottomBtns{grid-template-columns:repeat(6,1fr)!important}.bottomBtns button{min-height:48px}
-.bottomBtns button.on{background:#17392f;border-color:var(--accent)}.bottomBtns .mic.on{background:#8a2235;border-color:#ff657b}
-#view-mixer .strip.master .stripBtns{grid-template-columns:1fr!important}
-@media(max-width:560px){.workspace{bottom:151px}.bottomBtns button{font-size:7px;min-height:47px}}
-
-
-/* GE touch-first mixer rule: full-travel rails, fat full-width fader handles, no accidental page movement */
-#view-mixer .mixer{
-  grid-template-columns:repeat(4,minmax(80px,1fr))!important;
-  overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x;overscroll-behavior-x:contain;
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+body{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--gap);padding:env(safe-area-inset-top) max(5px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(5px,env(safe-area-inset-left));font-size:var(--ui)}
+button,input,select{font:inherit;min-width:0}
+button,.sourceBtn{touch-action:manipulation;cursor:pointer;appearance:none;background:#111820;color:var(--text);border:1px solid var(--line);border-radius:5px;font-size:var(--ui);font-weight:750;min-height:var(--button);padding:3px 5px;white-space:normal;overflow-wrap:normal;word-break:normal}
+button:focus-visible,.sourceBtn:focus-within,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button:disabled{opacity:.55;cursor:wait}button.on,.sourceBtn.primary{border-color:var(--accent);background:#15382f}
+.lock{position:fixed;z-index:200;inset:0;background:var(--bg);display:grid;place-items:center;padding:12px}.lock.hide{display:none}
+.login{width:min(360px,100%);border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:14px;display:grid;gap:8px}
+.login h1{margin:0;font-size:20px}.login p{color:var(--muted);margin:0;line-height:1.3}.login input{width:100%;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:5px;padding:6px 10px;font-size:16px}.login button{border-color:var(--accent);background:#15382f}.loginStatus{color:var(--red);min-height:14px}
+.topShell,.bottom{min-width:0;display:grid;gap:4px;padding:4px 0;background:var(--bg)}
+.topShell{border-bottom:1px solid var(--line)}.bottom{border-top:1px solid var(--line)}
+.topMeta{display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0}
+.brand{font-weight:850;letter-spacing:.04em;white-space:nowrap}.status{font-size:var(--ui);color:var(--muted);text-align:right;white-space:nowrap}.status[data-station="online"]{color:var(--green)}.status[data-station="error"]{color:var(--red)}
+.geDisplayZoomBar{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;margin-top:auto}
+.geDisplayZoomBar button{min-height:27px;width:28px;padding:0;font-size:15px}.geDisplayZoomBar output{font-variant-numeric:tabular-nums;color:var(--accent);min-width:34px;text-align:center}
+.nav,.bottomBtns{display:grid;gap:3px}.nav{grid-template-columns:repeat(7,minmax(0,1fr))}.nav button{font-size:clamp(9px,2.4vw,12px);padding:3px 1px}.bottomBtns{grid-template-columns:repeat(5,minmax(0,1fr))}.micAir.live{background:#7b2936;border-color:var(--red)}
+.workspace{min-height:0;min-width:0;overflow:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:6px}
+.view{display:none;width:100%;height:100%;min-height:0;min-width:0;padding:6px;overflow:hidden;gap:5px;grid-template-rows:auto minmax(0,1fr)}
+.view.on{display:grid}.viewHead{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.viewTitle{font-size:clamp(12px,calc(14px * var(--scale)),18px);font-weight:850}.viewNote,.sub{color:var(--muted);line-height:1.25}
+.card{border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:6px;min-height:0;min-width:0;display:flex;flex-direction:column;gap:5px}
+.sourceBtn{display:flex;align-items:center;justify-content:center;text-align:center}.sourceBtn input{position:absolute;width:1px;height:1px;opacity:0}
+.trackName{font-size:clamp(11px,calc(13px * var(--scale)),16px);font-weight:750;overflow-wrap:break-word;line-height:1.2}
+.hmeter{position:relative;height:9px;flex:none;background:#020304;border:1px solid var(--line);border-radius:999px;overflow:visible;margin:3px 0}.fill{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#55d8c1 0 70%,#ffd067 70% 88%,#ff667c 88%)}
+.bigSlider{display:grid;gap:2px}.bigSlider label{display:flex;justify-content:space-between;gap:4px;font-weight:700}.bigSlider input{width:100%;margin:0;height:34px}
+.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.buttons>*{min-width:0}
+#inputDevice{width:100%;min-height:var(--button);background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:3px}
+.mixer{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;min-height:0;min-width:0}
+.strip{display:flex;flex-direction:column;gap:3px;min-height:0;min-width:0;overflow:hidden;border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:4px;text-align:center}.strip.master{border-color:#4c8fca}.strip h3{font-size:var(--ui);margin:0;line-height:1.1}.strip small{font-size:10px;color:var(--muted);line-height:1.1}.read{font-weight:850}.stripBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.stripBtns button{padding:2px;font-size:var(--ui);min-height:var(--button)}.strip.master .stripBtns:last-child{grid-template-columns:1fr}
+.strip .vf{display:none}.strip small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stripBtns button{font-size:clamp(8px,1.9vw,11px)}.brand .version{color:var(--accent);font-size:10px;letter-spacing:0}.view#view-dj.on{display:flex;flex-direction:column;gap:3px}.view#view-video.on,.view#view-samples.on{display:block;overflow:auto;overscroll-behavior:contain}.view#view-drop.on{display:flex;align-items:center;justify-content:center}.micAir.live{background:#7b2936;border-color:var(--red)}
+.touchFader{position:relative;flex:1 1 auto;min-height:0;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;--fader-thumb:clamp(28px,9dvh,56px)}
+.touchFaderRail{position:absolute;top:8px;bottom:8px;left:50%;width:15px;transform:translateX(-50%);border-radius:999px;background:#0b1720;border:1px solid #46637a}
+.touchFaderFill{position:absolute;left:50%;bottom:8px;width:15px;transform:translateX(-50%);border-radius:999px;background:var(--blue);pointer-events:none}
+.touchFaderThumb{position:absolute;left:4px;right:4px;height:min(var(--fader-thumb),100%);border-radius:7px;background:#f1f5f7;border:3px solid #1b2731;box-shadow:0 2px 6px #0008;pointer-events:none}
+.touchFader:focus-visible .touchFaderThumb,.touchFader.dragging .touchFaderThumb{outline:2px solid var(--blue);outline-offset:1px}
+body.geFaderDragging{overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+.threshold{position:absolute;z-index:4;top:-3px;bottom:-3px;width:3px;background:white;border-radius:2px;left:80%;touch-action:none}
+input[type=range]:not(.vf){appearance:none;-webkit-appearance:none;background:transparent;min-height:28px;touch-action:none;accent-color:var(--accent)}
+input[type=range]:not(.vf)::-webkit-slider-runnable-track{height:8px;border-radius:999px;background:#17232d;border:1px solid var(--line)}
+input[type=range]:not(.vf)::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:7px;background:#f1f5f7;border:2px solid #1b2731}
+input[type=range]:not(.vf)::-moz-range-track{height:8px;border-radius:999px;background:#17232d;border:1px solid var(--line)}
+input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radius:7px;background:#f1f5f7;border:2px solid #1b2731}
+.dropCard{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:6px}.dropCard p{margin:0;color:var(--muted);max-width:440px}.dropBig{width:min(360px,100%);border-color:var(--green);background:#123b25}.dropBig.live{border-color:var(--red);background:#5a1722}.dropState{color:var(--accent)}
+.meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.meterRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px;align-items:center}.meterRow .hmeter{margin:0}.meterRow span{color:var(--muted);text-align:right;min-width:24px;font-variant-numeric:tabular-nums}.bottomBtns .mic.on{background:#15382f;border-color:var(--accent)}
+.modal{position:fixed;z-index:150;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:8px}.modal.show{display:flex}.modalBox{width:min(460px,100%);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px}.modalBox h2{margin:0 0 5px;font-size:16px}.modalBox p{color:var(--muted);margin:0 0 6px}.choice{display:grid;gap:4px}.choice .green{border-color:var(--green);background:#143c25}.choice .gold{border-color:var(--gold);background:#403013}
+.fxPanel{position:fixed;z-index:120;inset:0;background:var(--bg);display:none;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));grid-template-rows:auto minmax(0,1fr);gap:5px}.fxPanel.show{display:grid}.panelHead{display:flex;justify-content:space-between;align-items:center;gap:5px}.panelHead h2{margin:0;font-size:16px}
+.fxGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:4px;min-height:0}.fxGrid .bigSlider{align-content:center;border:1px solid var(--line);padding:5px;border-radius:5px}
+.radioDetails,.radioActions{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0}.connectionStatus{color:var(--muted);line-height:1.25}.queueLine{line-height:1.2;color:var(--muted)}.micStatus{color:var(--muted);line-height:1.25}.micStatus[data-live="true"]{color:var(--red);font-weight:800}.connectionStatus[data-error="true"]{color:var(--red)}
+@media(min-width:700px) and (min-height:600px){:root{--gap:7px}.view{padding:10px;gap:8px}.card{padding:10px;gap:8px}.strip{padding:8px}.mixer{gap:8px}.topShell,.bottom{padding:6px 0}.fxGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:360px){:root{--ui:clamp(10px,calc(10px * var(--scale)),12px)}.strip{padding:3px 2px}.strip small{font-size:9px}.stripBtns button{padding:2px 1px;font-size:10px}.view{padding:4px}.geDisplayZoomBar button{width:25px}.topMeta{flex-wrap:wrap}}
+@media(orientation:landscape) and (max-height:550px){
+ :root{--gap:3px;--button:clamp(27px,calc(29px * var(--scale)),35px)}
+ body{grid-template-rows:auto minmax(0,1fr) auto}.topShell,.bottom{padding:2px 0;gap:2px}.topShell{grid-template-columns:1fr;align-items:center}.nav button{min-height:25px;font-size:10px}.topMeta{flex-wrap:wrap}.status{text-align:left}.bottom{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center}.meters{grid-template-columns:1fr;gap:2px}.meterRow{font-size:10px}
+ #view-radio .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:5px}.radioDetails,.radioActions{gap:3px}.view{padding:3px;gap:3px}.viewTitle{font-size:12px}.viewNote{display:none}.card{padding:4px;gap:3px}.strip{gap:2px;padding:3px}.strip small{display:none}.stripBtns button{min-height:24px;font-size:9px}.hmeter{height:7px;margin:2px 0}.touchFader{--fader-thumb:clamp(28px,10dvh,44px)}.fxGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.bigSlider input{height:30px}
 }
-#view-mixer .mixer::-webkit-scrollbar{display:none}
-#view-mixer .strip{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
-#view-mixer input.vf{display:none!important}
-.touchFader{position:relative;flex:1 1 auto;min-height:190px;width:100%;margin:7px 0 5px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
-.touchFaderRail{position:absolute;top:11px;bottom:11px;left:50%;width:18px;transform:translateX(-50%);border-radius:999px;background:#0b1720;border:1px solid #46637a;box-shadow:inset 0 0 0 2px rgba(0,0,0,.28)}
-.touchFaderFill{position:absolute;left:50%;bottom:11px;width:18px;transform:translateX(-50%);border-radius:999px;background:#58a5ff;pointer-events:none;box-shadow:0 0 9px rgba(88,165,255,.3)}
-.touchFaderThumb{position:absolute;left:3px;right:3px;height:60px;border-radius:13px;background:#f1f5f7;border:4px solid #1b2731;box-shadow:0 3px 13px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.28);pointer-events:none}
-.touchFader:focus-visible .touchFaderThumb,.touchFader.dragging .touchFaderThumb{outline:3px solid #58a5ff;outline-offset:2px}
-.mixerScrollControl{display:none;grid-template-columns:46px 1fr;gap:8px;align-items:center;min-height:38px;margin-top:5px;padding:2px 5px}
-.mixerScrollControl.show{display:grid}
-.mixerScrollControl b{font-size:7px;color:var(--muted);letter-spacing:.08em}
-.mixerScrollControl input{width:100%;height:36px;touch-action:none}
-body.geFaderDragging{overscroll-behavior:none!important;user-select:none!important;-webkit-user-select:none!important}
-input[type=range]:not(.vf){-webkit-appearance:none;appearance:none;background:transparent;min-height:42px;touch-action:none}
-input[type=range]:not(.vf)::-webkit-slider-runnable-track{height:12px;border-radius:999px;background:#17232d;border:1px solid #40505e}
-input[type=range]:not(.vf)::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:10px;background:#f1f5f7;border:3px solid #1b2731;box-shadow:0 2px 8px rgba(0,0,0,.5)}
-input[type=range]:not(.vf)::-moz-range-track{height:12px;border-radius:999px;background:#17232d;border:1px solid #40505e}
-input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radius:10px;background:#f1f5f7;border:3px solid #1b2731}
-
-#view-mixer .mixer{height:calc(100% - 76px)!important;min-height:0}
-#view-mixer .mixerScrollControl{height:36px}
-@media(max-width:470px){#view-mixer .mixer{grid-template-columns:repeat(4,minmax(80px,1fr))!important}.touchFader{min-height:170px}#view-mixer .strip{padding-left:3px!important;padding-right:3px!important}#view-mixer .strip h3{font-size:clamp(7px,2.2vw,10px)}#view-mixer .strip small{font-size:clamp(6px,1.8vw,7px)}}
-@media(orientation:landscape) and (max-height:650px){.touchFader{min-height:120px}.touchFaderThumb{height:54px}}
-
-
-
-/* Studio Send A/B master access */
-#view-mixer .masterSendBtns{grid-template-columns:1fr 1fr!important;margin-top:6px}
-#view-mixer .masterSendBtns button{min-height:46px!important;border-color:#4b8fc8!important;background:#102a43!important;font-size:8px!important}
-
-/* Responsive mixer sizing: use the whole available width */
-#view-mixer .mixer{grid-template-columns:repeat(4,minmax(80px,1fr))!important}
-#view-mixer .strip{min-width:0!important}
-#view-mixer .touchFaderThumb{height:60px!important;left:3px!important;right:3px!important}
-@media(max-width:470px){#view-mixer .mixer{grid-template-columns:repeat(4,minmax(80px,1fr))!important}}
-
-/* Permanent whole-console display zoom. Audio routing is intentionally untouched. */
-.geDisplayZoomBar{
- position:fixed;z-index:190;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
- width:min(430px,calc(100vw - 16px));min-height:42px;display:grid;
- grid-template-columns:auto 38px minmax(100px,1fr) 38px 48px;gap:6px;align-items:center;
- padding:4px 7px;border:1px solid #40505e;border-radius:11px;background:rgba(5,9,13,.97);
- box-shadow:0 4px 16px rgba(0,0,0,.45);backdrop-filter:blur(10px)
-}
-.geDisplayZoomBar b{font-size:11px;letter-spacing:.08em;white-space:nowrap}
-.geDisplayZoomBar button{min-height:34px;border:1px solid #476275;background:#101923;color:#fff;border-radius:8px;font-size:18px;font-weight:950;padding:0}
-.geDisplayZoomBar input[type=range]{min-width:0;width:100%;height:32px}
-.geDisplayZoomBar output{font-size:11px;font-weight:950;color:var(--accent);text-align:right;font-variant-numeric:tabular-nums}
-.topShell{top:var(--geDisplayTop,54px)!important}
-.workspace{top:var(--geStudioTop,145px)!important}
-.fxPanel{padding-top:calc(58px + env(safe-area-inset-top))!important}
-@media(orientation:landscape) and (max-height:650px){
- .topShell{top:52px!important}
- .workspace{top:var(--geDisplayTop,54px)!important}
-}
-@media(max-width:470px){
- .geDisplayZoomBar{grid-template-columns:auto 34px minmax(74px,1fr) 34px 44px;gap:4px}
- .geDisplayZoomBar b,.geDisplayZoomBar output{font-size:9px}
- .geDisplayZoomBar button{min-height:32px}
- 
-}
-
-/* Dynamic spacing for enlarged Studio controls. */
-@media not all and (orientation:landscape) and (max-height:650px){
- .workspace{bottom:calc(var(--geStudioBottom,143px) + 7px)!important}
-}
-@media (orientation:landscape) and (max-height:650px){
- .workspace{bottom:7px!important}
-}
+@media(max-width:460px) and (orientation:portrait){.nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav button{font-size:10px;min-height:28px}.bottomBtns button{font-size:10px;min-height:33px}.strip{padding:3px 2px}.strip h3{font-size:9px}.stripBtns{grid-template-columns:1fr}.stripBtns button{font-size:9px;min-height:28px}.touchFader{--fader-thumb:clamp(24px,8dvh,48px)}}
+@media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261226-sample-batch">
+<link rel="stylesheet" href="./studio-panels.css?v=20261227-r4">
 </head>
 <body>
-<div class="geDisplayZoomBar" id="geDisplayZoomBar" aria-label="Display zoom">
- <b>TEXT + BUTTONS</b><button type="button" id="geZoomDown" aria-label="Decrease display text">−</button>
- <input id="geZoomRange" type="range" min="80" max="160" step="5" value="100" aria-label="GE Studio display zoom">
- <button type="button" id="geZoomUp" aria-label="Increase display text">+</button><output id="geZoomRead">100%</output>
-</div>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO</h1><p>Enter your Back Room owner passcode. Radio reconnects using the same passcode when BLITZ accepts it.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.27-r4</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span style="color:var(--accent);font-size:8px">FRAMEWORK 2</span></div><div class="status" id="radioStatus">RADIO LINK</div></div>
- <div class="nav"><button data-view="dj" class="on">DJ</button><button data-view="mixer">MIXER</button><button data-view="samples">SAMPLES</button><button data-view="video">VIDEO</button><button data-view="background">BACKING</button><button data-view="input">INPUT</button></div>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.27-r4</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="mixer" aria-pressed="false">MIXER</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="background" aria-pressed="false">BACKING</button><button data-view="input" aria-pressed="false">INPUT</button></nav>
 </div>
 
 <div class="workspace" inert>
- <section class="view" id="view-background"><div class="viewHead"><div><div class="viewTitle">BACKGROUND</div><div class="viewNote">Local backing music. It stays on this device until you deliberately DROP the Studio master to Radio.</div></div></div>
-   <div class="card"><label class="sourceBtn primary">LOAD BACKGROUND FILE<input id="bgFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac"></label><div class="trackName" id="bgName">No background loaded</div><div class="sub">Fast local playback. No server round trip and no automatic beat guessing in this framework.</div><div class="hmeter"><div class="fill" id="bgMeter"></div></div><div class="buttons"><button class="sourceBtn" id="bgPlay">PLAY</button><button class="sourceBtn" id="bgStop">STOP</button></div><div class="bigSlider"><label><span>BACKGROUND LEVEL</span><span id="bgLevelRead">100%</span></label><input id="bgLevel" type="range" min="0" max="150" value="100"></div></div>
+ <section class="view on" id="view-radio"><div class="viewHead"><div class="viewTitle">BLITZ RADIO</div></div><div class="card"><div class="radioDetails"><div class="trackName" id="radioNow">Radio connection not verified</div><div class="sub" id="radioNext"></div><div class="queueLine" id="radioComing"></div><div class="connectionStatus" id="radioConnection" role="status">Sign in to connect to the original BLITZ control bridge.</div></div><div class="radioActions"><div class="buttons"><button class="sourceBtn primary" id="radioListen">LISTEN</button><button class="sourceBtn" id="radioReconnect">RECONNECT</button><button class="sourceBtn" id="radioDj">DJ CONTROLS</button><button class="sourceBtn" id="radioDrop">DROP TO RADIO</button></div><div class="sub" id="radioPlayback" role="status">Monitor off.</div><div id="micStatus" class="micStatus" role="status">Mic off air.</div></div></div></section>
+
+ <section class="view" id="view-background"><div class="viewHead"><div><div class="viewTitle">BACKGROUND</div><div class="viewNote">Local backing track for the Studio master.</div></div></div>
+   <div class="card"><label class="sourceBtn primary">LOAD BACKGROUND FILE<input id="bgFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac"></label><div class="trackName" id="bgName">No background loaded</div><div class="hmeter"><div class="fill" id="bgMeter"></div></div><div class="buttons"><button class="sourceBtn" id="bgPlay">PLAY</button><button class="sourceBtn" id="bgStop">STOP</button></div><div class="bigSlider"><label><span>BACKGROUND LEVEL</span><span id="bgLevelRead">100%</span></label><input id="bgLevel" type="range" min="0" max="150" value="100"></div></div>
  </section>
 
- <section class="view" id="view-input"><div class="viewHead"><div><div class="viewTitle">INPUT</div><div class="viewNote">One flexible Studio input for keyboard, line, interface or microphone. It is part of the Studio master only.</div></div></div>
-   <div class="card"><select id="inputDevice" style="width:100%;min-height:46px;background:#05080b;color:#fff;border:1px solid #3b4955;border-radius:9px;padding:0 9px"><option value="">Default audio input</option></select><div class="hmeter" id="inputThresholdMeter"><div class="fill" id="inputMeter"></div><div class="threshold" id="inputThreshold"></div></div><div class="buttons"><button class="sourceBtn" id="inputOpen">OPEN INPUT</button><button class="sourceBtn" id="inputFx">INPUT FX</button></div><div class="bigSlider"><label><span>INPUT LEVEL</span><span id="inputLevelRead">100%</span></label><input id="inputLevel" type="range" min="0" max="150" value="100"></div></div>
+ <section class="view" id="view-input"><div class="viewHead"><div><div class="viewTitle">INPUT</div><div class="viewNote">Microphone, keyboard or line input.</div></div></div>
+   <div class="card"><select id="inputDevice" ><option value="">Default audio input</option></select><div class="hmeter" id="inputThresholdMeter"><div class="fill" id="inputMeter"></div><div class="threshold" id="inputThreshold"></div></div><div class="buttons"><button class="sourceBtn" id="inputOpen">OPEN INPUT</button><button class="sourceBtn" id="inputFx">INPUT FX</button></div><div class="bigSlider"><label><span>INPUT LEVEL</span><span id="inputLevelRead">100%</span></label><input id="inputLevel" type="range" min="0" max="150" value="100"></div><div class="geDisplayZoomBar" aria-label="Text size"><span>TEXT</span><button id="geZoomDown" aria-label="Decrease text size">−</button><output id="geZoomRead">100%</output><button id="geZoomUp" aria-label="Increase text size">+</button></div></div>
  </section>
 
  <section class="view" id="view-mixer"><div class="viewHead"><div><div class="viewTitle">STUDIO MIXER</div><div class="viewNote">Radio monitor stays separate; DROP sends this master to BLITZ.</div></div></div>
@@ -152,7 +101,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
    </div>
  </section>
 
- <section class="view on" id="view-dj"><div class="studioToolbar"><strong>RADIO 1 · BLITZ</strong><button id="studioRadioReconnect">CONNECT</button><button id="studioRadioRefresh">REFRESH</button><button id="studioRadioSkip" disabled>SKIP</button><button id="studioOriginalDJ">ORIGINAL DJ</button><button id="studioDJDrop">DROP TO RADIO</button></div><p id="studioDJStatus" role="status">Radio not yet connected.</p><div class="studioToolbar"><strong id="studioNow">Now playing —</strong><label>Song fade <input id="studioFade" type="number" min="0" max="30" step=".5" value="8"></label><label>ID fade <input id="studioIDFade" type="number" min="0" max="5" step=".5" value="2"></label><button id="studioSaveFade" disabled>SAVE FADES</button></div><ol id="studioQueue"></ol><a href="../radio/">Radio 2 · existing public fallback (monitor through public Radio)</a></section>
+ <section class="view" id="view-dj"><div class="studioToolbar"><strong>RADIO 1 · BLITZ</strong><button id="studioRadioReconnect">CONNECT</button><button id="studioRadioRefresh">REFRESH</button><button id="studioRadioSkip" disabled>SKIP</button><button id="studioOriginalDJ">ORIGINAL DJ</button><button id="studioDJDrop">DROP TO RADIO</button></div><p id="studioDJStatus" role="status">Radio not yet connected.</p><div class="studioToolbar"><strong id="studioNow">Now playing —</strong><label>Song fade <input id="studioFade" type="number" min="0" max="30" step=".5" value="8"></label><label>ID fade <input id="studioIDFade" type="number" min="0" max="5" step=".5" value="2"></label><button id="studioSaveFade" disabled>SAVE FADES</button></div><ol id="studioQueue"></ol><a href="../radio/">Radio 2 · existing public fallback (monitor through public Radio)</a></section>
  <section class="view" id="view-video"><div id="studioVideoHost"><p>Open Video to load the creator.</p></div></section>
  <section class="view" id="view-samples"><div id="studioSamplesHost"></div></section>
  <section class="view" id="view-drop"><div class="dropCard"><h2>DROP TO RADIO</h2><p>The Studio stays local until you press this. One live browser owns the radio contribution bus at a time, so DJ microphone/line and Studio cannot accidentally fight each other.</p><button class="dropBig" id="dropBig">DROP TO RADIO</button><div class="dropState" id="dropState">Studio master is local.</div></div></section>
@@ -160,16 +109,16 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:32px;height:32px;border-radiu
 
 <div class="bottom" inert>
  <div class="meters"><div class="meterRow"><b>RADIO</b><div class="hmeter"><div class="fill" id="radioMeter"></div></div><span id="radioDb">OFF</span></div><div class="meterRow"><b>STUDIO</b><div class="hmeter"><div class="fill" id="studioMeter"></div></div><span id="studioDb">-60</span></div></div>
- <div class="bottomBtns"><button id="bottomRadio">RADIO</button><button id="bottomCue">CUE ON</button><button class="mic" id="bottomMic">MIC</button><button id="bottomMixer">MIXER</button><button id="bottomDj">DJ</button><button id="bottomDrop">DROP</button></div>
+ <div class="bottomBtns"><button id="bottomRadio">RADIO</button><button id="bottomCue">CUE</button><button class="mic" id="bottomMic">MIC INPUT</button><button class="micAir" id="bottomAir">MIC ON AIR</button><button id="bottomDrop">DROP</button></div>
 </div>
-<audio id="radioCue" preload="none" playsinline crossorigin="anonymous" src="https://radio.grandelement.blitz.cloud/dj-cue.mp3"></audio>
+<audio id="radioCue" preload="none" playsinline></audio>
 
 <div class="modal" id="dropModal"><div class="modalBox"><h2>DROP TO RADIO</h2><p>How should the automated radio music behave while the Studio master fades in?</p><div class="choice"><button class="green" data-drop="top">ON TOP · KEEP RADIO UNDER IT</button><button class="gold" data-drop="stop">STOP RADIO MUSIC · FADE IT OUT</button><button data-drop="cancel">CANCEL</button></div></div></div>
 
 <div class="fxPanel" id="inputFxPanel"><div class="panelHead"><h2>INPUT EFFECTS</h2><button id="closeInputFx">CLOSE</button></div><div class="bigSlider"><label><span>FREQUENCY</span><span id="fxFilterRead">0</span></label><input id="fxFilter" type="range" min="-100" max="100" value="0"></div><div class="bigSlider"><label><span>SEND A · DELAY</span><span id="fxDelayRead">18%</span></label><input id="fxDelay" type="range" min="0" max="100" value="18"></div><div class="bigSlider"><label><span>DELAY TIME</span><span id="fxDelayTimeRead">320ms</span></label><input id="fxDelayTime" type="range" min="40" max="1200" value="320"></div><div class="bigSlider"><label><span>FEEDBACK</span><span id="fxFeedbackRead">18%</span></label><input id="fxFeedback" type="range" min="0" max="85" value="18"></div><div class="bigSlider"><label><span>SEND B · REVERB</span><span id="fxReverbRead">12%</span></label><input id="fxReverb" type="range" min="0" max="100" value="12"></div><div class="bigSlider"><label><span>COMP THRESHOLD</span><span id="fxThresholdRead">-12 dB</span></label><input id="fxThreshold" type="range" min="-40" max="-2" value="-12"></div><div class="bigSlider"><label><span>COMP RATIO</span><span id="fxRatioRead">5:1</span></label><input id="fxRatio" type="range" min="1" max="20" value="5"></div></div>
 
 <script>
-const API='https://radio.grandelement.blitz.cloud', $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const API='https://radio.grandelement.prod.page', $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function installTouchMixer(rootSelector,gridSelector){
   const root=document.querySelector(rootSelector),grid=root&&root.querySelector(gridSelector);if(!root||!grid)return function(){};
   const enhanced=[];
@@ -182,12 +131,12 @@ function installTouchMixer(rootSelector,gridSelector){
     wrap.appendChild(rail);wrap.appendChild(fill);wrap.appendChild(thumb);range.insertAdjacentElement('afterend',wrap);
     function values(){return {min:Number(range.min||0),max:Number(range.max||100),step:Number(range.step||1)||1,val:Number(range.value||0)}}
     function sync(){
-      const v=values(),pct=v.max===v.min?0:clamp((v.val-v.min)/(v.max-v.min),0,1),h=wrap.clientHeight||190,th=thumb.offsetHeight||60,pad=10,travel=Math.max(1,h-(pad*2)-th);
+      const v=values(),pct=v.max===v.min?0:clamp((v.val-v.min)/(v.max-v.min),0,1),h=wrap.clientHeight,th=thumb.offsetHeight,pad=8,travel=Math.max(1,h-(pad*2)-th);
       thumb.style.top=(pad+(1-pct)*travel)+'px';fill.style.height=(pct*Math.max(1,h-pad*2))+'px';
       wrap.setAttribute('aria-valuemin',String(v.min));wrap.setAttribute('aria-valuemax',String(v.max));wrap.setAttribute('aria-valuenow',String(Math.round(v.val*100)/100));
     }
     function setFromPointer(e){
-      const rect=wrap.getBoundingClientRect(),v=values(),th=thumb.offsetHeight||60,pad=10,top=rect.top+pad+th/2,bottom=rect.bottom-pad-th/2;
+      const rect=wrap.getBoundingClientRect(),v=values(),th=thumb.offsetHeight,pad=8,top=rect.top+pad+th/2,bottom=rect.bottom-pad-th/2;
       const pct=clamp((bottom-e.clientY)/Math.max(1,bottom-top),0,1),raw=v.min+pct*(v.max-v.min),snapped=Math.round((raw-v.min)/v.step)*v.step+v.min;
       range.value=String(clamp(snapped,v.min,v.max));sync();range.dispatchEvent(new Event('input',{bubbles:true}));
     }
@@ -202,41 +151,54 @@ function installTouchMixer(rootSelector,gridSelector){
     });
     range.addEventListener('input',sync);range.addEventListener('change',sync);enhanced.push(sync);requestAnimationFrame(sync);
   });
-  const control=document.createElement('div');control.className='mixerScrollControl';control.innerHTML='<b>CHANNELS</b><input type="range" min="0" max="1" value="0" aria-label="Scroll mixer channels">';
-  grid.insertAdjacentElement('afterend',control);const scroller=control.querySelector('input');
-  function updateScroll(){
-    const max=Math.max(0,grid.scrollWidth-grid.clientWidth);control.classList.toggle('show',max>3);scroller.max=String(Math.max(1,Math.round(max)));if(document.activeElement!==scroller)scroller.value=String(Math.round(grid.scrollLeft));
-  }
-  scroller.addEventListener('input',function(){grid.scrollLeft=Number(this.value)||0});
-  grid.addEventListener('scroll',function(){if(document.activeElement!==scroller)scroller.value=String(Math.round(grid.scrollLeft))},{passive:true});
-  if(window.ResizeObserver){const ro=new ResizeObserver(function(){updateScroll();enhanced.forEach(function(fn){fn()})});ro.observe(grid);root._geMixerResizeObserver=ro}else window.addEventListener('resize',updateScroll);
-  requestAnimationFrame(updateScroll);
-  return function(){enhanced.forEach(function(fn){fn()});updateScroll()};
+  const syncAll=()=>enhanced.forEach(fn=>fn());
+  if(window.ResizeObserver){const ro=new ResizeObserver(syncAll);ro.observe(grid);root._geMixerResizeObserver=ro}else window.addEventListener('resize',syncAll);
+  return syncAll;
 }
 let syncTouchFaders=function(){};
 
 let dropStarting=false,dropStopping=false,dropHandoff=false,livePriming=false;let key='',status=null,poller=0,ctx=null,masterBus=null,masterGain=null,masterAnalyser=null,monitorGain=null,studioLiveGain=null,pcmProcessor=null,pcmMute=null,liveSocket=null,dropActive=false,dropMode='';let rtcPc=null,rtcDest=null,rtcSessionId='',rtcMid='',liveTransport='';
 let bgAudio=null,bgSource=null,bgGain=null,bgAnalyser=null,bgMuted=false,bgMeterRAF=0;
 let inputStream=null,inputSource=null,inputFilter=null,inputComp=null,inputGain=null,inputSum=null,inputDelay=null,inputDelayWet=null,inputDelayFb=null,inputReverb=null,inputReverbWet=null,inputAnalyser=null,inputMeterRAF=0;
-let radioNode=null,radioAnalyser=null,radioMonitorGain=null,radioRAF=0,radioMonitorOn=false;
+let radioMonitorOn=false,radioToggleBusy=false;
 let inputSettings={level:100,filter:0,delay:18,delayTime:320,feedback:18,reverb:12,threshold:-12,ratio:5};try{Object.assign(inputSettings,JSON.parse(localStorage.getItem('geStudioInputV2')||'{}'))}catch(e){}
 function saveInput(){try{localStorage.setItem('geStudioInputV2',JSON.stringify(inputSettings))}catch(e){}}
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
-function headers(extra={}){const t=sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1');return {...extra,...(radioAuthMode==='direct'&&key?{'X-GE-DJ-Key':key}:t?{Authorization:'Bearer '+t}:{})}}function api(path,opt={}){opt.headers=headers(opt.headers||{});opt.cache='no-store';opt.mode='cors';opt.signal=opt.signal||AbortSignal.timeout(12000);return fetch(GE_DJ_CONTROL_BRIDGE+path,opt)}
+function headers(extra={}){const t=sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1');return {...extra,...(radioAuthMode==='direct'&&key?{'X-GE-DJ-Key':key}:t?{Authorization:'Bearer '+t}:{})}}function api(path,opt={}){opt.headers=headers(opt.headers||{});opt.cache='no-store';opt.mode='cors';opt.signal=opt.signal||timeoutSignal(12000);return fetch(GE_DJ_CONTROL_BRIDGE+path,opt)}
+function timeoutSignal(ms){if(AbortSignal.timeout)return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal}
 const PUBLISHER='https://ge-backroom-publisher.grandelement.workers.dev',OWNER_TOKEN='GE_BACKROOM_PUBLISH_SESSION_V1';
 let ownerReady=false,radioReady=false,authPending=false,radioAuthMode="owner";
 async function ownerAPI(path,opt={}){
  const token=sessionStorage.getItem(OWNER_TOKEN)||'';
  const headers={'Content-Type':'application/json',...(opt.headers||{})};if(token)headers.Authorization='Bearer '+token;
- return fetch(PUBLISHER+path,{cache:'no-store',...opt,headers,signal:AbortSignal.timeout(28000)});
+ return fetch(PUBLISHER+path,{cache:'no-store',...opt,headers,signal:timeoutSignal(28000)});
 }
 window.GE_BACKROOM_VIDEO_SETTINGS=async(options={})=>{if(!ownerReady)throw Error('Owner sign-in required');return ownerAPI('/manage/public-settings',options)};
-window.GE_BACKROOM_READ_MUSIC_MANIFEST=async()=>{const r=await fetch('/radio/manifest.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Music manifest unavailable');return r.json()};
-async function connectRadio(k){
- if(dropActive||dropStarting||dropStopping)return false;
- key=String(k||'');if(!ownerReady){radioReady=false;return false;}
- try{radioAuthMode='owner';let r=await api('/control/status');if(!r.ok&&key){radioAuthMode='direct';r=await api('/control/status')}if(!r.ok)throw Error('BLITZ owner bridge and supplied code were not accepted');status=await r.json();radioReady=true;if(radioAuthMode==='direct'&&key)sessionStorage.setItem('geDjPassword',key);else sessionStorage.removeItem('geDjPassword');$('radioStatus').textContent='RADIO CONNECTED';startPoll();return true;}
- catch(e){radioReady=false;clearInterval(poller);sessionStorage.removeItem('geDjPassword');$('radioStatus').textContent='RADIO DISCONNECTED';$('studioDJStatus').textContent='BLITZ not connected · '+e.message;return false}
+window.GE_BACKROOM_READ_MUSIC_MANIFEST=async()=>{const r=await fetch('/radio/manifest.json',{cache:'no-store',signal:timeoutSignal(15000)});if(!r.ok)throw Error('Music manifest unavailable');return r.json()};
+function setRadioConnection(connected,message,publicOnline=false){
+ radioReady=connected;$('radioStatus').textContent=connected?'RADIO CONNECTED':publicOnline?'BLITZ ONLINE':'RADIO OFFLINE';
+ $('radioStatus').dataset.station=connected||publicOnline?'online':'error';$('radioConnection').textContent=message;
+ $('radioConnection').dataset.error=String(!connected);if(!connected){$('studioRadioSkip').disabled=true;$('studioSaveFade').disabled=true;$('studioDJStatus').textContent=message;}
+}
+function displayRadioTracks(d){
+ $('radioNow').textContent=d?.now?.title||'Now playing unavailable';
+ $('radioNext').textContent=d?.next?.title?'NEXT: '+d.next.title:'';
+ const titles=Array.isArray(d?.coming)?d.coming.slice(0,2).map(t=>t.title).filter(Boolean):[];
+ $('radioComing').textContent=titles.length?'COMING: '+titles.join(' · '):'';
+}
+function studioSource(d){const b=d?.broadcast;return !!(b?.active&&(b.owner==='studio'||b.sources?.some(x=>x.owner==='studio')))}
+async function publicRadioStatus(){
+ const r=await fetch(API+'/control/public-now',{cache:'no-store',credentials:'omit',signal:timeoutSignal(7000)});
+ const d=await r.json();if(!r.ok||!d.ok||!d.now)throw Error('Public BLITZ status unavailable.');return d;
+}
+function updateRadioMeter(m){
+ const valid=m?.active&&Number.isFinite(Number(m.db));
+ $('radioMeter').style.width=(valid?clamp(Number(m.pct)||0,0,100):0)+'%';
+ $('radioDb').textContent=valid?String(Math.round(Number(m.db))):'—';
+}
+async function connectRadio(){
+ if(!ownerReady||dropActive||dropStarting||dropStopping)return false;
+ $('radioStatus').textContent='BLITZ CONNECTING';radioAuthMode='owner';startPoll();return true;
 }
 async function verify(k,restore=false){
  if(authPending)return;authPending=true;
@@ -247,43 +209,135 @@ async function verify(k,restore=false){
   const d=await r.json().catch(()=>({}));if(!r.ok||(restore?d.ok!==true:typeof d.token!=='string'||!d.token))throw Error('Owner passcode not accepted or publisher unavailable.');
   if(!restore)sessionStorage.setItem(OWNER_TOKEN,d.token);
   ownerReady=true;document.querySelectorAll('.topShell,.workspace,.bottom').forEach(el=>el.inert=false);$('lock').classList.add('hide');$('password').value='';$('loginStatus').textContent='';
-  const initial=location.hash.slice(1);showView(document.getElementById('view-'+initial)?initial:'dj');await connectRadio(k||sessionStorage.getItem('geDjPassword'));
+  const initial=location.hash.slice(1);showView(document.getElementById('view-'+initial)?initial:'radio');await connectRadio();
  }finally{authPending=false}
 }
 $('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await verify($('password').value)}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
-window.addEventListener('message',async e=>{if(e.origin!==API)return;if(e.data?.type==='ge-dj-auth'&&e.data.key){try{await verify(String(e.data.key))}catch(err){$('loginStatus').textContent=err.message}}});
-let polling=false;function startPoll(){clearInterval(poller);poller=setInterval(poll,1800);poll()}async function poll(){if(polling||!radioReady)return;polling=true;try{const r=await api('/control/status');if(r.ok){status=await r.json();$('radioStatus').textContent='RADIO CONNECTED';renderStudioDJ(status);if(dropActive&&status.broadcast?.owner==='studio'&&status.broadcast?.active){const src=status.broadcast.sources?.find(x=>x.owner==='studio')||status.broadcast;const receiving=Number(src.frames_received)>0&&src.last_chunk_age!=null&&Number(src.last_chunk_age)<3;$('dropState').textContent=receiving?'Studio audio received by BLITZ · '+(status.public_master?.ok===true?'public master reports healthy':'public master unverified'):'Studio connected · waiting for received audio'}else if(dropActive&&!dropStarting&&!dropStopping){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}}else throw Error('BLITZ status '+r.status)}catch(e){$('radioStatus').textContent='RADIO LINK OFFLINE';$('studioDJStatus').textContent='BLITZ not verified';$('studioRadioSkip').disabled=true;$('studioSaveFade').disabled=true}finally{polling=false}}
-function showView(name){if(!ownerReady||!$('view-'+name))return;if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===name));if(name==='video')loadVideoStudio();if(name==='samples')window.GESamples?.open();if(name==='dj'&&status)renderStudioDJ(status);requestAnimationFrame(syncGeDisplayBarSpace)}
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));$('bottomMixer').onclick=()=>showView('mixer');$('mixDrop').onclick=()=>showView('drop');
-function openDjDirect(){const w=window.open(API+'/dj/','ge-dj');if(!w){location.href=API+'/dj/';return}if(!key||radioAuthMode!=='direct')return;let n=0,t=setInterval(()=>{try{w.postMessage({type:'ge-studio-auth',key},API)}catch(e){}if(++n>15)clearInterval(t)},300)}
-$('bottomDj').onclick=()=>showView('dj');$('studioOriginalDJ').onclick=openDjDirect;
+window.addEventListener('message',e=>{
+ if(!ownerReady||e.origin!==API||e.source!==window.opener||e.data?.type!=='ge-dj-auth'||typeof e.data.key!=='string')return;
+ key=e.data.key;radioAuthMode='direct';startPoll();
+});
+let polling=false;
+function startPoll(){clearTimeout(poller);poll()}
+async function poll(){
+ if(polling||!ownerReady)return;polling=true;
+ try{
+  const rr=await api('/control/status');const d=await rr.json().catch(()=>({}));if(!rr.ok||!d.now)throw Error(d.error||'BLITZ HTTP '+rr.status);
+  status=d;setRadioConnection(true,'BLITZ control connected.');displayRadioTracks(d);updateRadioMeter(d.radio_meter);renderStudioDJ(d);
+  if(dropActive&&!dropStarting&&!dropStopping){
+   if(studioSource(d)){const src=d.broadcast.sources?.find(x=>x.owner==='studio')||d.broadcast;const receiving=Number(src.frames_received)>0&&src.last_chunk_age!=null&&Number(src.last_chunk_age)<3;
+     $('dropState').textContent=receiving?'Studio audio received by BLITZ':'Studio connected · waiting for audio';
+     setAirState(receiving?'STUDIO AUDIO RECEIVED':'Studio contribution connected; audio unverified',true);
+   }else{if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}
+  }
+ }catch(e){
+  status=null;updateRadioMeter(null);
+  try{const d=await publicRadioStatus();displayRadioTracks(d);setRadioConnection(false,'Station online; controls unavailable.',true)}
+  catch(_){setRadioConnection(false,'Radio control unavailable. '+(e.message||''));displayRadioTracks(null)}
+  if(dropActive)setAirState('Live status unverified · stop or reconnect.',false);
+ }finally{polling=false;clearTimeout(poller);poller=setTimeout(poll,document.hidden?30000:5000)}
+}
+function showView(name){
+ if(!ownerReady||!$('view-'+name))return;if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+name));
+ document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===name;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});
+ if(name==='video')loadVideoStudio();if(name==='samples')window.GESamples?.open();if(name==='dj'&&status)renderStudioDJ(status);
+ requestAnimationFrame(()=>{syncWorkspaceSize();syncTouchFaders()});
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));
+$('mixDrop').onclick=$('radioDrop').onclick=()=>showView('drop');$('radioDj').onclick=()=>showView('dj');$('radioReconnect').onclick=connectRadio;
+function openDjDirect(){const w=window.open(API+'/dj/','ge-dj');if(!w){alert('Allow pop-ups to open the original DJ Booth. Studio stays open.');return}if(!key||radioAuthMode!=='direct')return;let n=0,t=setInterval(()=>{try{w.postMessage({type:'ge-studio-auth',key},API)}catch(e){}if(++n>15||w.closed)clearInterval(t)},300)}
+$('studioOriginalDJ').onclick=openDjDirect;
 
 function makeImpulse(seconds){const n=Math.floor(ctx.sampleRate*seconds),b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const a=b.getChannelData(c);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6)}return b}
-async function ensureAudio(){if(ctx){if(ctx.state==='suspended')await ctx.resume();return}const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC({sampleRate:48000,latencyHint:'interactive'});masterBus=ctx.createGain();masterGain=ctx.createGain();masterGain.gain.value=1;masterAnalyser=ctx.createAnalyser();masterAnalyser.fftSize=256;monitorGain=ctx.createGain();monitorGain.gain.value=0;studioLiveGain=ctx.createGain();studioLiveGain.gain.value=0;masterBus.connect(masterGain).connect(masterAnalyser);masterAnalyser.connect(monitorGain).connect(ctx.destination);masterAnalyser.connect(studioLiveGain);runStudioMeter();try{radioNode=ctx.createMediaElementSource($('radioCue'));radioAnalyser=ctx.createAnalyser();radioAnalyser.fftSize=256;radioMonitorGain=ctx.createGain();radioMonitorGain.gain.value=0;radioNode.connect(radioAnalyser);radioAnalyser.connect(radioMonitorGain).connect(ctx.destination);runRadioMeter()}catch(e){}if(ctx.state==='suspended')await ctx.resume()}
-async function warmStudioRadio(){await ensureAudio();const a=$('radioCue');try{if(a.paused){a.preload='auto';await a.play()}if(radioMonitorGain)radioMonitorGain.gain.setTargetAtTime(radioMonitorOn?1:0,ctx.currentTime,.01);return true}catch(e){return false}}
+let audioInit=null;
+async function ensureAudio(){
+ if(!audioInit){
+  audioInit=(async()=>{
+   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Web Audio is not available.');
+   ctx=new AC({latencyHint:'interactive',sampleRate:48000});
+   masterBus=ctx.createGain();masterGain=ctx.createGain();masterGain.gain.value=Number($('mixMasterLevel').value)/100;
+   masterAnalyser=ctx.createAnalyser();masterAnalyser.fftSize=256;monitorGain=ctx.createGain();monitorGain.gain.value=0;
+   studioLiveGain=ctx.createGain();studioLiveGain.gain.value=0;
+   masterBus.connect(masterGain).connect(masterAnalyser);masterAnalyser.connect(monitorGain).connect(ctx.destination);masterAnalyser.connect(studioLiveGain);
+   runStudioMeter();
+  })().catch(e=>{audioInit=null;ctx=null;throw e});
+ }
+ await audioInit;if(ctx.state!=='running')await ctx.resume();
+}
 async function studioHeadphonesLikely(){try{if(!navigator.mediaDevices?.enumerateDevices)return null;const ds=await navigator.mediaDevices.enumerateDevices(),labels=ds.filter(function(d){return d.kind==='audiooutput'}).map(function(d){return String(d.label||'').toLowerCase()}).join(' ');if(/headphone|headset|airpods|airpod|beats|earbud|buds|bluetooth/.test(labels))return true;if(labels&&/speaker|ipad|iphone|macbook|built-in/.test(labels))return false}catch(e){}return null}
 async function allowStudioCue(){try{if(sessionStorage.getItem('geCueHeadphonesConfirmed')==='1')return true}catch(e){}const known=await studioHeadphonesLikely();if(known===true)return true;const ok=confirm('CUE can feed back through the speakers. Connect headphones or AirPods before using CUE, then press OK.');if(ok)try{sessionStorage.setItem('geCueHeadphonesConfirmed','1')}catch(e){}return ok}
 
-function runMeter(an,fill,dbEl){const a=new Uint8Array(an.fftSize);let peak=0,hold=0;const tick=now=>{an.getByteTimeDomainData(a);let sum=0;for(const v of a){const x=(v-128)/128;sum+=x*x}const rms=Math.sqrt(sum/a.length),db=Math.max(-60,rms>0?20*Math.log10(rms):-60),pct=clamp((db+60)/60*100,0,100);$(fill).style.width=pct+'%';if(dbEl)$(dbEl).textContent=db.toFixed(0);requestAnimationFrame(tick)};requestAnimationFrame(tick)}
-function runStudioMeter(){runMeter(masterAnalyser,'studioMeter','studioDb');runMeter(masterAnalyser,'mixMasterMeter',null)}function runRadioMeter(){runMeter(radioAnalyser,'radioMeter',null);$('radioDb').textContent='LIVE'}
-async function toggleRadioCue(){await ensureAudio();if(!(await warmStudioRadio()))return alert('Tap RADIO again to start the monitor.');radioMonitorOn=!radioMonitorOn;if(radioMonitorGain)radioMonitorGain.gain.setTargetAtTime(radioMonitorOn?1:0,ctx.currentTime,.02);$('bottomRadio').classList.toggle('on',radioMonitorOn);$('bottomRadio').textContent=radioMonitorOn?'RADIO ON':'RADIO'}$('bottomRadio').onclick=toggleRadioCue;
+const meters=new Map();let meterFrame=0,lastMeterFrame=0;
+function clearMeter(id){const m=meters.get(id);meters.delete(id);$(id).style.width='0%';if(m?.dbEl)$(m.dbEl).textContent='-60'}
+function runMeter(an,fill,dbEl){meters.set(fill,{an,dbEl,samples:new Uint8Array(an.fftSize)});if(!meterFrame)meterFrame=requestAnimationFrame(tickMeters)}
+function tickMeters(now){
+ meterFrame=0;
+ if(document.hidden)return;
+ if(now-lastMeterFrame<33){if(meters.size)meterFrame=requestAnimationFrame(tickMeters);return}lastMeterFrame=now;
+ for(const [fill,m] of meters){
+  const el=$(fill);if(!el?.getClientRects().length)continue;
+  m.an.getByteTimeDomainData(m.samples);let sum=0;for(const v of m.samples){const x=(v-128)/128;sum+=x*x}
+  const rms=Math.sqrt(sum/m.samples.length),db=Math.max(-60,rms>0?20*Math.log10(rms):-60);
+  el.style.width=clamp((db+60)/60*100,0,100)+'%';if(m.dbEl)$(m.dbEl).textContent=db.toFixed(0);
+ }
+ if(meters.size)meterFrame=requestAnimationFrame(tickMeters);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&meters.size&&!meterFrame)meterFrame=requestAnimationFrame(tickMeters)});
+function runStudioMeter(){runMeter(masterAnalyser,'studioMeter','studioDb');runMeter(masterAnalyser,'mixMasterMeter',null)}
+function radioPlaybackState(message,on=radioMonitorOn){
+ radioMonitorOn=on;$('radioPlayback').textContent=message;
+ $('bottomRadio').classList.toggle('on',on);$('bottomRadio').textContent=on?'RADIO ON':'RADIO';
+ $('radioListen').classList.toggle('on',on);$('radioListen').textContent=on?'STOP LISTENING':'LISTEN';
+ if(!on)updateRadioMeter(status?.radio_meter);
+}
+function freshRadioUrl(a,mp3Only=false){
+ const hls=!mp3Only&&!!(a.canPlayType('application/vnd.apple.mpegurl')||a.canPlayType('application/x-mpegURL'));
+ return API+(hls?'/hls/radio.m3u8':'/stream.mp3')+'?studio='+Date.now();
+}
+async function playRadioUrl(url){
+ radioAudio.src=url;radioAudio.muted=false;radioAudio.volume=1;
+ let timer;try{await Promise.race([radioAudio.play(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('BLITZ stream timed out.')),10000)})])}finally{clearTimeout(timer)}
+}
+const radioAudio=$('radioCue');
+radioAudio.addEventListener('playing',()=>{radioPlaybackState('BLITZ monitor playing.',true);updateRadioMeter(status?.radio_meter)});
+radioAudio.addEventListener('waiting',()=>{if(!radioAudio.paused)radioPlaybackState('Buffering BLITZ…',true)});
+radioAudio.addEventListener('stalled',()=>{if(!radioAudio.paused)radioPlaybackState('BLITZ stalled · stop and reconnect.',true)});
+radioAudio.addEventListener('error',()=>{if(!radioToggleBusy&&radioAudio.getAttribute('src'))radioPlaybackState('BLITZ stream unavailable · reconnect to retry.',false)});
+radioAudio.addEventListener('ended',()=>radioPlaybackState('BLITZ stream ended.',false));
+radioAudio.addEventListener('pause',()=>{if(radioAudio.getAttribute('src')&&!radioToggleBusy)radioPlaybackState('Monitor paused · tap LISTEN to resume.',false)});
+async function toggleRadioCue(){
+ if(radioToggleBusy)return;
+ if(!radioAudio.paused&&radioAudio.getAttribute('src')){radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('Monitor off.',false);return}
+ radioToggleBusy=true;$('radioListen').disabled=$('bottomRadio').disabled=true;
+ radioPlaybackState('Connecting to BLITZ…',false);
+ try{
+  try{if(navigator.audioSession)navigator.audioSession.type=inputStream?'play-and-record':'playback'}catch(e){}
+  const url=freshRadioUrl(radioAudio);
+  try{await playRadioUrl(url)}catch(e){if(!url.includes('/hls/'))throw e;radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('HLS unavailable · trying BLITZ MP3…',false);await playRadioUrl(freshRadioUrl(radioAudio,true))}
+
+  radioPlaybackState('BLITZ monitor playing.',true);updateRadioMeter(status?.radio_meter);
+ }catch(e){radioAudio.pause();radioAudio.removeAttribute('src');radioAudio.load();radioPlaybackState('BLITZ playback failed · '+(e.message||'tap LISTEN to retry'),false)}
+ finally{radioToggleBusy=false;$('radioListen').disabled=$('bottomRadio').disabled=false}
+}
+$('bottomRadio').onclick=$('radioListen').onclick=toggleRadioCue;
 let studioCueOn=false;
 async function toggleStudioCue(){const turningOn=!studioCueOn;if(turningOn&&!(await allowStudioCue()))return;studioCueOn=!studioCueOn;if(monitorGain&&ctx)monitorGain.gain.setTargetAtTime(studioCueOn?1:0,ctx.currentTime,.02);$('bottomCue').classList.toggle('on',studioCueOn);$('bottomCue').textContent=studioCueOn?'CUE ON':'CUE'}
 $('bottomCue').onclick=()=>{ensureAudio().then(toggleStudioCue).catch(e=>alert(e.message||e))};$('bottomCue').textContent='CUE';
 
 
-async function loadBackground(file){if(!file)return;await ensureAudio();if(bgAudio){bgAudio.pause();try{bgSource.disconnect()}catch(e){}}bgAudio=new Audio();bgAudio.preload='auto';bgAudio.loop=false;bgAudio.src=URL.createObjectURL(file);bgSource=ctx.createMediaElementSource(bgAudio);bgGain=ctx.createGain();bgGain.gain.value=Number($('bgLevel').value)/100;bgAnalyser=ctx.createAnalyser();bgAnalyser.fftSize=256;bgSource.connect(bgGain).connect(bgAnalyser).connect(masterBus);$('bgName').textContent=file.name;runMeter(bgAnalyser,'bgMeter',null);runMeter(bgAnalyser,'mixBgMeter',null)}
+async function loadBackground(file){if(!file)return;await ensureAudio();if(bgAudio){bgAudio.pause();URL.revokeObjectURL(bgAudio.src);bgAudio.removeAttribute('src');bgAudio.load();try{bgSource.disconnect();bgGain.disconnect();bgAnalyser.disconnect()}catch(e){}}clearMeter('bgMeter');clearMeter('mixBgMeter');bgAudio=new Audio();bgAudio.preload='auto';bgAudio.loop=false;bgAudio.src=URL.createObjectURL(file);bgSource=ctx.createMediaElementSource(bgAudio);bgGain=ctx.createGain();bgGain.gain.value=bgMuted?0:Number($('bgLevel').value)/100;bgAnalyser=ctx.createAnalyser();bgAnalyser.fftSize=256;bgSource.connect(bgGain).connect(bgAnalyser).connect(masterBus);$('bgName').textContent=file.name;bgAudio.addEventListener('ended',()=>{$('bgPlay').textContent='PLAY';$('mixBgPlay').textContent='PLAY'});runMeter(bgAnalyser,'bgMeter',null);runMeter(bgAnalyser,'mixBgMeter',null)}
 $('bgFile').onchange=e=>{const f=e.target.files?.[0];e.target.value='';loadBackground(f).catch(err=>alert(err.message||err))};$('bgPlay').onclick=async()=>{if(!bgAudio)return alert('Load a background file first.');await ensureAudio();if(bgAudio.paused){await bgAudio.play();$('bgPlay').textContent='PAUSE';$('mixBgPlay').textContent='PAUSE'}else{bgAudio.pause();$('bgPlay').textContent='PLAY';$('mixBgPlay').textContent='PLAY'}};$('mixBgPlay').onclick=$('bgPlay').onclick;$('bgStop').onclick=()=>{if(bgAudio){bgAudio.pause();bgAudio.currentTime=0;$('bgPlay').textContent='PLAY';$('mixBgPlay').textContent='PLAY'}};function setBgLevel(v){$('bgLevel').value=v;$('mixBgLevel').value=v;requestAnimationFrame(syncTouchFaders);$('bgLevelRead').textContent=Math.round(v)+'%';$('mixBgRead').textContent=Math.round(v)+'%';if(bgGain)bgGain.gain.value=(bgMuted?0:Number(v)/100)}$('bgLevel').oninput=function(){setBgLevel(this.value)};$('mixBgLevel').oninput=function(){setBgLevel(this.value)};$('mixBgMute').onclick=function(){bgMuted=!bgMuted;this.classList.toggle('on',bgMuted);if(bgGain)bgGain.gain.value=bgMuted?0:Number($('bgLevel').value)/100};
 
 async function refreshDevices(){if(!navigator.mediaDevices?.enumerateDevices)return;try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'),sel=$('inputDevice'),cur=sel.value;sel.innerHTML='<option value="">Default audio input</option>';ds.forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('Audio input '+(i+1));sel.appendChild(o)});if([...sel.options].some(o=>o.value===cur))sel.value=cur}catch(e){}}
 function buildInput(){inputFilter=ctx.createBiquadFilter();inputFilter.type='allpass';inputComp=ctx.createDynamicsCompressor();inputGain=ctx.createGain();inputSum=ctx.createGain();inputDelay=ctx.createDelay(2);inputDelayWet=ctx.createGain();inputDelayFb=ctx.createGain();inputReverb=ctx.createConvolver();inputReverb.buffer=makeImpulse(2.5);inputReverbWet=ctx.createGain();inputAnalyser=ctx.createAnalyser();inputAnalyser.fftSize=256;inputGain.connect(inputSum);inputGain.connect(inputDelay);inputDelay.connect(inputDelayWet).connect(inputSum);inputDelay.connect(inputDelayFb).connect(inputDelay);inputGain.connect(inputReverb);inputReverb.connect(inputReverbWet).connect(inputSum);inputSum.connect(inputAnalyser).connect(masterBus);applyInput()}
 function applyInput(){if(!ctx)return;const s=inputSettings;if(inputGain)inputGain.gain.value=s.level/100;if(inputComp){inputComp.threshold.value=s.threshold;inputComp.ratio.value=s.ratio}if(inputDelay){inputDelay.delayTime.value=s.delayTime/1000;inputDelayWet.gain.value=s.delay/100;inputDelayFb.gain.value=s.feedback/100}if(inputReverbWet)inputReverbWet.gain.value=s.reverb/100;if(inputFilter){if(Math.abs(s.filter)<2){inputFilter.type='allpass';inputFilter.frequency.value=1000}else if(s.filter<0){inputFilter.type='lowpass';inputFilter.frequency.value=18000*Math.pow(220/18000,Math.abs(s.filter)/100)}else{inputFilter.type='highpass';inputFilter.frequency.value=20*Math.pow(6500/20,s.filter/100)}}saveInput();updateInputThreshold();syncInputFx()}
-async function ensureInputOpen(){await ensureAudio();if(inputStream)return true;const id=$('inputDevice').value,cons={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2},sampleRate:{ideal:48000}};if(id)cons.deviceId={exact:id};inputStream=await navigator.mediaDevices.getUserMedia({audio:cons,video:false});if(!inputGain)buildInput();inputSource=ctx.createMediaStreamSource(inputStream);inputSource.connect(inputFilter).connect(inputComp).connect(inputGain);$('inputOpen').textContent='CLOSE INPUT';$('mixInputOpen').textContent='CLOSE';$('bottomMic').classList.add('on');$('bottomMic').textContent='MIC READY';runMeter(inputAnalyser,'inputMeter',null);runMeter(inputAnalyser,'mixInputMeter',null);await refreshDevices();return true}
-async function toggleInput(){await ensureAudio();if(inputStream){inputStream.getTracks().forEach(t=>t.stop());try{inputSource.disconnect()}catch(e){}inputStream=inputSource=null;$('inputOpen').textContent='OPEN INPUT';$('mixInputOpen').textContent='OPEN';$('bottomMic').classList.remove('on');$('bottomMic').textContent='MIC';return}await ensureInputOpen()}
+async function ensureInputOpen(){await ensureAudio();if(inputStream)return true;if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone unavailable on this browser.');try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}const id=$('inputDevice').value,cons={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2},sampleRate:{ideal:48000}};if(id)cons.deviceId={exact:id};inputStream=await navigator.mediaDevices.getUserMedia({audio:cons,video:false});if(!inputGain)buildInput();inputSource=ctx.createMediaStreamSource(inputStream);inputSource.connect(inputFilter).connect(inputComp).connect(inputGain);$('inputOpen').textContent='CLOSE INPUT';$('mixInputOpen').textContent='CLOSE';$('bottomMic').classList.add('on');$('bottomMic').textContent='MIC READY';runMeter(inputAnalyser,'inputMeter',null);runMeter(inputAnalyser,'mixInputMeter',null);await refreshDevices();return true}
+async function toggleInput(){await ensureAudio();if(inputStream){inputStream.getTracks().forEach(t=>t.stop());try{inputSource.disconnect()}catch(e){}inputStream=inputSource=null;clearMeter('inputMeter');clearMeter('mixInputMeter');$('inputOpen').textContent='OPEN INPUT';$('mixInputOpen').textContent='OPEN';$('bottomMic').classList.remove('on');$('bottomMic').textContent='MIC INPUT';return}await ensureInputOpen()}
 
 $('inputOpen').onclick=()=>toggleInput().catch(e=>alert(e.message||e));$('mixInputOpen').onclick=$('inputOpen').onclick;$('bottomMic').onclick=()=>toggleInput().catch(e=>alert(e.message||e));function setInputLevel(v){inputSettings.level=Number(v);$('inputLevel').value=v;$('mixInputLevel').value=v;requestAnimationFrame(syncTouchFaders);$('inputLevelRead').textContent=Math.round(v)+'%';$('mixInputRead').textContent=Math.round(v)+'%';if(inputGain)inputGain.gain.value=Number(v)/100;saveInput()}$('inputLevel').oninput=function(){setInputLevel(this.value)};$('mixInputLevel').oninput=function(){setInputLevel(this.value)};
 function openInputFx(){$('inputFxPanel').classList.add('show');syncInputFx()}$('inputFx').onclick=openInputFx;$('mixInputFx').onclick=openInputFx;$('closeInputFx').onclick=()=>$('inputFxPanel').classList.remove('show');
-function openStudioFxFocus(kind){openInputFx();requestAnimationFrame(function(){const el=$(kind==='delay'?'fxDelayTime':'fxReverb');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})})}
+function openStudioFxFocus(kind){openInputFx();requestAnimationFrame(()=>$(kind==='delay'?'fxDelayTime':'fxReverb')?.focus({preventScroll:true}))}
 $('studioDelayFx').onclick=function(){openStudioFxFocus('delay')};$('studioReverbFx').onclick=function(){openStudioFxFocus('reverb')};
 function syncInputFx(){const s=inputSettings;$('fxFilter').value=s.filter;$('fxDelay').value=s.delay;$('fxDelayTime').value=s.delayTime;$('fxFeedback').value=s.feedback;$('fxReverb').value=s.reverb;$('fxThreshold').value=s.threshold;$('fxRatio').value=s.ratio;$('fxFilterRead').textContent=Math.round(s.filter);$('fxDelayRead').textContent=Math.round(s.delay)+'%';$('fxDelayTimeRead').textContent=Math.round(s.delayTime)+'ms';$('fxFeedbackRead').textContent=Math.round(s.feedback)+'%';$('fxReverbRead').textContent=Math.round(s.reverb)+'%';$('fxThresholdRead').textContent=Math.round(s.threshold)+' dB';$('fxRatioRead').textContent=Math.round(s.ratio)+':1'}
 [['fxFilter','filter'],['fxDelay','delay'],['fxDelayTime','delayTime'],['fxFeedback','feedback'],['fxReverb','reverb'],['fxThreshold','threshold'],['fxRatio','ratio']].forEach(([id,k])=>{$(id).oninput=function(){inputSettings[k]=Number(this.value);applyInput()}});
@@ -357,7 +411,7 @@ async function startBroadcast(){
  await startDirectBroadcast()
 }
 async function beginDrop(mode){
- if(dropActive||dropStarting||dropStopping)return;if(!ownerReady||!radioReady)throw Error('Connect Radio 1 first.');
+ if(dropActive||dropStarting||dropStopping)return;if(!['top','stop'].includes(mode))throw Error('Invalid handoff mode');if(!ownerReady||!radioReady)throw Error('Connect Radio 1 first.');
  window.GESamples?.beforeBroadcast();dropStarting=true;dropHandoff=false;
  try{
   await ensureAudio();$('dropState').textContent='Connecting Studio master…';
@@ -366,7 +420,7 @@ async function beginDrop(mode){
   if(current.broadcast.owner!=='studio'||!current.broadcast.active)throw Error('BLITZ Studio ownership readback failed');
   await studioControlPost('/control/drop/start',{mode,owner:'studio'});dropHandoff=true;
   dropActive=true;livePriming=false;dropMode=mode;studioLiveGain.gain.setValueAtTime(1,ctx.currentTime);if(liveTransport==='direct')pcmProcessor.port.postMessage({type:'on',value:true});
-  updateDropUi();$('dropState').textContent='Studio connected · verifying received audio';poll()
+  updateDropUi();setAirState('Studio contribution connected; audio unverified',true);$('dropState').textContent='Studio connected · verifying received audio';poll()
  }catch(e){if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);if(dropActive||liveTransport)await stopDrop(true);throw e}finally{dropStarting=false}
 }
 async function stopDrop(fast=false){
@@ -381,29 +435,32 @@ async function stopDrop(fast=false){
   if(dropHandoff){try{const d=await studioControlStatus();if(d.broadcast.owner==='studio'||!d.broadcast.active&&d.broadcast.owner==='none')await studioControlPost('/control/drop/stop',{owner:'studio',fast:!!fast});else verified=false}catch(_){verified=false}}
   if(transport==='webrtc'){try{rtcPc?.close()}catch(e){}rtcPc=null;rtcSessionId='';rtcMid='';try{await studioControlPost('/control/realtime/stop',{owner:'studio',force:false})}catch(_){verified=false}}
   if(transport==='direct'){try{liveSocket?.close()}catch(e){}liveSocket=null;try{await studioControlPost('/control/broadcast/stop',{owner:'studio',force:false})}catch(_){verified=false}}
- }finally{dropHandoff=false;dropMode='';dropStopping=false;$('dropState').textContent=verified?'Studio master is local.':'Studio muted locally · server release not verified';poll()}
+ }finally{dropHandoff=false;dropMode='';dropStopping=false;$('dropState').textContent=verified?'Studio master is local.':'Studio muted locally · server release not verified';setAirState(verified?'Mic off air.':'Local mic stopped; server release unverified.',false);poll()}
 }
-function updateDropUi(){[$('dropBig'),$('bottomDrop')].filter(Boolean).forEach(b=>{b.classList.toggle('live',dropActive);b.textContent=dropActive?'STOP DROP':(b.id==='dropBig'?'DROP TO RADIO':'DROP')})}
+function updateDropUi(){const air=$('bottomAir');air.classList.toggle('live',dropActive);air.textContent=dropActive?'STOP AIR':'MIC ON AIR';[$('dropBig'),$('bottomDrop')].filter(Boolean).forEach(b=>{b.classList.toggle('live',dropActive);b.textContent=dropActive?'STOP DROP':(b.id==='dropBig'?'DROP TO RADIO':'DROP')})}
+function setAirState(message,live){$('micStatus').textContent=message;$('micStatus').dataset.live=String(live);$('bottomAir').classList.toggle('live',live)}
+let micAirBusy=false;
+$('bottomAir').onclick=async()=>{
+ if(micAirBusy||dropStarting||dropStopping)return;showView('radio');micAirBusy=true;$('bottomAir').disabled=true;
+ try{if(dropActive){await stopDrop();return}if(!radioReady)throw Error('Reconnect BLITZ before going live.');
+ const fresh=await studioControlStatus();assertStudioAvailable(fresh);await ensureInputOpen();await beginDrop('top');
+ }catch(e){setAirState(e.message||'Cannot open microphone on BLITZ.',false)}
+ finally{micAirBusy=false;$('bottomAir').disabled=false}
+};
 function requestDrop(){if(dropStarting||dropStopping)return;if(dropActive){stopDrop();return}$('dropModal').classList.add('show')}$('dropBig').onclick=requestDrop;if($('bottomDrop'))$('bottomDrop').onclick=requestDrop;document.querySelectorAll('[data-drop]').forEach(b=>b.onclick=()=>{const m=b.dataset.drop;$('dropModal').classList.remove('show');if(m!=='cancel')beginDrop(m).catch(e=>{$('dropState').textContent=e.message||String(e);alert(e.message||e)})});
 
-syncTouchFaders=installTouchMixer('#view-mixer','.mixer');setBgLevel(100);setInputLevel(inputSettings.level);setMaster(100);syncInputFx();refreshDevices();updateDropUi();syncTouchFaders();
+syncTouchFaders=installTouchMixer('#view-mixer','.mixer');setBgLevel(100);setInputLevel(inputSettings.level);setMaster(100);syncInputFx();updateDropUi();syncTouchFaders();
 
-const GE_DISPLAY_ZOOM_KEY='geDisplayZoomV2';
+const GE_DISPLAY_ZOOM_KEY='geStudioTextSizeV4';
 let geDisplayZoomPct=100;
-function syncGeDisplayBarSpace(){
- const bar=$('geDisplayZoomBar'),bottom=document.querySelector('.bottom'),top=document.querySelector('.topShell'),work=document.querySelector('.workspace');
- document.documentElement.style.setProperty('--geDisplayTop',Math.ceil(bar.getBoundingClientRect().height+12)+'px');
- document.documentElement.style.setProperty('--geStudioBottom',Math.ceil(bottom.getBoundingClientRect().height)+'px');
- document.documentElement.style.setProperty('--geStudioTop',Math.ceil(top.getBoundingClientRect().bottom+5)+'px');
- document.documentElement.style.setProperty('--studio-workspace-height',Math.ceil(work.clientHeight)+'px');
-}
-function applyGeDisplayZoom(v){geDisplayZoomPct=clamp(Number(v)||100,80,160);document.documentElement.style.setProperty('--studio-ui-scale',geDisplayZoomPct/100);$('geZoomRange').value=geDisplayZoomPct;$('geZoomRead').textContent=geDisplayZoomPct+'%';try{localStorage.setItem(GE_DISPLAY_ZOOM_KEY,String(geDisplayZoomPct))}catch(e){}requestAnimationFrame(()=>{syncGeDisplayBarSpace();syncTouchFaders()})}
-try{applyGeDisplayZoom(localStorage.getItem(GE_DISPLAY_ZOOM_KEY)||100)}catch(e){applyGeDisplayZoom(100)}
-$('geZoomRange').oninput=()=>applyGeDisplayZoom($('geZoomRange').value);$('geZoomDown').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct-5);$('geZoomUp').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct+5);
-window.addEventListener('resize',()=>requestAnimationFrame(syncGeDisplayBarSpace));if(window.ResizeObserver){const ro=new ResizeObserver(syncGeDisplayBarSpace);ro.observe(document.querySelector('.topShell'));ro.observe(document.querySelector('.bottom'))}
+function syncWorkspaceSize(){const work=document.querySelector('.workspace');document.documentElement.style.setProperty('--studio-workspace-height',Math.ceil(work.clientHeight)+'px')}
+function applyGeDisplayZoom(v,persist=true){geDisplayZoomPct=clamp(Number(v)||100,100,150);document.documentElement.style.setProperty('--scale',geDisplayZoomPct/100);$('geZoomRead').textContent=geDisplayZoomPct+'%';if(persist)try{localStorage.setItem(GE_DISPLAY_ZOOM_KEY,String(geDisplayZoomPct))}catch(e){}requestAnimationFrame(()=>{syncWorkspaceSize();syncTouchFaders()})}
+try{applyGeDisplayZoom(localStorage.getItem(GE_DISPLAY_ZOOM_KEY)||100,false)}catch(e){applyGeDisplayZoom(100,false)}
+$('geZoomDown').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct-5);$('geZoomUp').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct+5);
+window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));if(window.ResizeObserver){const ro=new ResizeObserver(syncWorkspaceSize);ro.observe(document.querySelector('.workspace'))}
 window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue()},view:showView};
-window.addEventListener('DOMContentLoaded',()=>{const saved=sessionStorage.getItem('geDjPassword')||'';verify(saved,true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
+window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261226-frameclock"></script>
+<script src="./studio-controller.js?v=20261227-r4"></script>
 <script src="./samples.js?v=20261226-sample-batch"></script>
 </body></html>

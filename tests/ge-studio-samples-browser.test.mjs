@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 const base='http://127.0.0.1:8765/studio/';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-setuid-sandbox']});
 try{
- const page=await browser.newPage();const errors=[],writes=[];
+ const page=await browser.newPage();const errors=[],writes=[],streamRequests=[];
+ // A local silent fixture validates actual browser media playback without tuning into the real station.
+ const n=8000*45,wav=Buffer.alloc(44+n*2);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(n*2,40);
  page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>void d.accept());
  await page.setRequestInterception(true);
  page.on('request',q=>{
    const u=q.url(),method=q.method();
+   if(u.startsWith('https://radio.grandelement.prod.page/stream.mp3?')){streamRequests.push(u);return void q.respond({status:200,contentType:'audio/wav',headers:{'Access-Control-Allow-Origin':'*','Accept-Ranges':'none'},body:wav})}
    if(u.startsWith('https://ge-backroom-publisher.grandelement.workers.dev/')){
      const route=new URL(u).pathname;
      const body=route==='/login'?{ok:true,token:'fixture-owner-session-token'}:{ok:true};
@@ -15,7 +18,7 @@ try{
    }
    if(u.startsWith('https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy/')){
      if(method==='POST')writes.push(u);
-     void q.respond({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type, X-GE-DJ-Key','Access-Control-Allow-Methods':'GET, POST, OPTIONS'},body:JSON.stringify({ok:true,now:{slot:'n',title:'Fixture song'},next:{slot:'1',title:'Next'},coming:[{slot:'2',title:'After next'}],public_master:{ok:true},crossfade_seconds:8,station_id_crossfade_seconds:2})});return;
+     void q.respond({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type, X-GE-DJ-Key','Access-Control-Allow-Methods':'GET, POST, OPTIONS'},body:JSON.stringify({ok:true,now:{slot:'n',title:'Fixture song'},next:{slot:'1',title:'Next'},coming:[{slot:'2',title:'After next'}],public_master:{ok:true},radio_meter:{active:true,db:-18,pct:70},crossfade_seconds:8,station_id_crossfade_seconds:2})});return;
    }
    void(u.startsWith('http://127.0.0.1:8765/')||u.startsWith('blob:')?q.continue():q.abort());
  });
@@ -23,14 +26,25 @@ try{
  await page.goto(base,{waitUntil:'domcontentloaded'});
  assert(await page.$eval('#lock',e=>!e.classList.contains('hide')));
  assert(await page.$eval('.workspace',e=>e.inert));
- assert.equal(await page.$('#brVideoControls'),null);
+ assert.equal(await page.$('#brVideoControls'),null);assert.equal(streamRequests.length,0);assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);
  await page.type('#password','fixture');await page.click('#enter');
- await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('studioNow').textContent.includes('Fixture song'));
- for(const [width,height] of [[1440,900],[768,1024],[390,844],[844,390]]){
+ await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('radioNow').textContent.includes('Fixture song'));
+ assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.27-r4');
+ assert.equal(await page.$eval('#radioStatus',e=>e.dataset.station),'online');
+ assert.equal(await page.$eval('#radioDb',e=>e.textContent),'-18');
+ await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
+ assert(streamRequests.length>0,'First tap actually plays fixture stream');
+ await page.click('#bottomRadio');await page.waitForFunction(()=>!document.querySelector('#radioCue').hasAttribute('src'));
+ await page.click('[data-view="dj"]');await page.waitForFunction(()=>document.getElementById('studioNow').textContent.includes('Fixture song'));
+ for(const [width,height] of [[1440,900],[768,1024],[390,844],[320,568],[844,390],[568,320]]){
    await page.setViewport({width,height});await new Promise(r=>setTimeout(r,250));
    const v=await page.evaluate(()=>{const w=document.querySelector('.workspace').getBoundingClientRect(),n=document.querySelector('.topShell').getBoundingClientRect(),b=document.querySelector('.bottom').getBoundingClientRect();return {w:w.width,h:w.height,left:w.left,right:w.right,top:w.top,bottom:w.bottom,headerB:n.bottom,headerR:n.right,bottomT:b.top,bottomL:b.left,ww:innerWidth,wh:innerHeight};});
    assert(v.w>100&&v.h>100,JSON.stringify(v));assert(v.left>=0&&v.top>=0&&v.right<=v.ww+1&&v.bottom<=v.wh+1,JSON.stringify(v));
-   if(width<height||height>650)assert(v.top>=v.headerB-2&&v.bottom<=v.bottomT+2,JSON.stringify(v));
+   assert(v.top>=v.headerB-2&&v.bottom<=v.bottomT+2,JSON.stringify(v));
+   const visible=await page.evaluate(()=>Array.from(document.querySelectorAll('.nav button,.bottomBtns button')).map(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+2}));assert(visible.every(Boolean),width+'×'+height+' header or footer inaccessible');
+   await page.click('[data-view="mixer"]');
+   const mixer=await page.evaluate(()=>{const r=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('.touchFader,#view-mixer button')].every(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.left>=r.left-1&&b.right<=r.right+1&&(!e.classList.contains('touchFader')||b.height>=40)})});assert(mixer,width+'×'+height+' inaccessible mixer');
+   await page.click('[data-view="dj"]');
  }
  await page.setViewport({width:1440,height:900});
  await page.click('[data-view="samples"]');
