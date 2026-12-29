@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.2.0
+// @version      0.2.1
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/messages/*
@@ -52,7 +52,7 @@
     if (h.endsWith('youtube.com')) return /\/(watch|shorts|live|embed)\b/.test(path);
     if (h.endsWith('instagram.com')) return /\/(reel|reels|p|tv)\//.test(path);
     if (h.endsWith('tiktok.com')) return /\/video\/|\/t\//.test(path);
-    if (h.endsWith('facebook.com') || h === 'fb.watch') return h === 'fb.watch' || /\/(videos|reel|watch)\b|video\.php/.test(path);
+    if (h.endsWith('facebook.com') || h === 'fb.watch') return h === 'fb.watch' || /\/(videos|reels?|watch)\b|\/share\/(v|r)\/|video\.php/.test(path);
     if (h.endsWith('vimeo.com') || h.endsWith('streamable.com') || h.endsWith('dailymotion.com')) return path.length > 2;
     if (h === 'x.com' || h === 'twitter.com') return /\/status\//.test(path);
     if (h.endsWith('rumble.com')) return /^\/v/.test(path);
@@ -268,7 +268,7 @@
     return i;
   }
   function createButton(text, click) {
-    const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',click);return b;
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();try{Promise.resolve(click()).catch(e=>setStatus('Action failed: '+String(e.message||e)));}catch(e){setStatus('Action failed: '+String(e.message||e));}});return b;
   }
   function renderCount() {
     if(countEl) countEl.textContent=clips.length+' saved | '+clips.filter(x=>x.selected).length+' selected';
