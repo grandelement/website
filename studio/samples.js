@@ -5,7 +5,7 @@
 const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
 const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
-let media,source,gain,compressor,analyser,filter,localMonitor,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
+let media,source,gain,compressor,analyser,filter,localMonitor,fxDry,fxWet,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
 const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
 let mix={level:100,voiceEQ:false,ratio:3,lastId:null,fx:true};
 try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;mix.voiceEQ=saved.voiceEQ===true;mix.fx=saved.fx!==false;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
@@ -234,12 +234,12 @@ async function ensureGraph(){
  source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.fx&&mix.voiceEQ?120:10;
  compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.fx?mix.ratio:1;
  gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
- source.connect(filter).connect(compressor).connect(gain).connect(analyser).connect(A.bus());
+ fxDry=ctx.createGain();fxWet=ctx.createGain();source.connect(fxDry).connect(gain);source.connect(filter).connect(compressor).connect(fxWet).connect(gain);gain.connect(analyser).connect(A.bus());fxDry.gain.value=mix.fx?0:1;fxWet.gain.value=mix.fx?1:0;
  localMonitor=ctx.createGain();analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
  const bins=new Uint8Array(analyser.fftSize);
  const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);await ready;
 }
-function syncFX(){const b=byId("mixSampleFx");if(b){b.textContent=mix.fx?"FX ON":"FX OFF";b.setAttribute("aria-pressed",String(mix.fx));}if(filter)filter.frequency.setTargetAtTime(mix.fx&&mix.voiceEQ?120:10,A.context().currentTime,.05);if(compressor)compressor.ratio.value=mix.fx?mix.ratio:1;}
+function syncFX(){const b=byId("mixSampleFx");if(b){b.textContent=mix.fx?"FX ON":"FX OFF";b.setAttribute("aria-pressed",String(mix.fx));b.classList.toggle("on",mix.fx);}if(fxDry&&fxWet){const t=A.context().currentTime;fxDry.gain.setTargetAtTime(mix.fx?0:1,t,.015);fxWet.gain.setTargetAtTime(mix.fx?1:0,t,.015);}if(filter)filter.frequency.setTargetAtTime(mix.voiceEQ?120:10,A.context().currentTime,.05);if(compressor)compressor.ratio.value=mix.ratio;}
 function syncTransport(){
  const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
 }
