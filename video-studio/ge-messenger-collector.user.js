@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.3.0
+// @version      0.3.1
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -99,12 +99,27 @@
     const label=clean(card.getAttribute('aria-label')||card.getAttribute('title')||'',180);
     const title=/^(go to link|open attachment)$/i.test(label)?null:label||null;
     const nearby=[];
-    for(const [direction,node] of [['previous',box.previousElementSibling],['next',box.nextElementSibling]]) {
-      if(node?.matches(ROW)&&rawText(node)) nearby.push({direction,text:rawText(node),shared_at:timestamp(node),association:'unconfirmed'});
+    // Walk outward through message wrappers, stopping at the conversation boundary.
+    const boundary=box.closest('[role="log"],[role="grid"],main,[role="main"]');
+    const seen=new Set();
+    for(const direction of ['previous','next']){
+      let cursor=box;
+      for(let depth=0;cursor&&cursor!==boundary&&depth<6;depth++,cursor=cursor.parentElement){
+        const sibling=direction==='previous'?cursor.previousElementSibling:cursor.nextElementSibling;
+        if(!sibling)continue;
+        if(sibling.closest('#ge-video-panel')||sibling.querySelector('video,a[href*="/reel/"],a[href*="/share/r/"],a[href*="/videos/"],a[href*="fb.watch"]'))break;
+        const t=rawText(sibling);
+        if(!t)continue;
+        if(t.length>2000||sibling.querySelectorAll(ROW).length>2)break;
+        if(!seen.has(t)){seen.add(t);nearby.push({direction,text:t,shared_at:timestamp(sibling),association:'unconfirmed_adjacent_message'});}
+        break;
+      }
     }
+    const previewLines=preview.split(/\n/).map(t=>t.trim()).filter(t=>t&&!/^(go to link|play|open attachment)$/i.test(t));
+    const posterCandidate=previewLines[0]||null;
     const messageId=box.getAttribute('data-message-id')||null;
     return {title,source_text:text||null,preview_text:preview||null,
-      message_id:messageId,nearby_messages:nearby,
+      message_id:messageId,nearby_messages:nearby,poster_candidate:posterCandidate,
       thumbnail:v?.getAttribute('poster')||img?.currentSrc||img?.src||null,
       senderName,senderProfile,shared_at:timestamp(box),
       duration_seconds:v&&Number.isFinite(v.duration)?Math.round(v.duration*100)/100:null,
@@ -171,7 +186,8 @@
     x.messenger_text=blocks.join('\n\n');
     x.preview_text=meta.preview_text||x.preview_text||null;
     if(!x.description)x.description=meta.source_text;
-    x.poster_candidate=x.preview_text||null;
+    x.poster_candidate=meta.poster_candidate||x.poster_candidate||null;
+    x.comment_candidates=[...new Set(x.messenger_messages.flatMap(e=>(e.nearby_messages||[]).map(n=>n.text)).filter(Boolean))];
   }
   function scanOpen(area=null,quiet=false) {
     let added=0;
@@ -254,7 +270,7 @@
   function saveCsv() {
     const fields=['id','source_url','original_title','creator_handle','creator_display_name',
       'creator_profile','creator_email','messenger_sender','messenger_sender_profile','post_date','messenger_shared_at','duration_seconds','description',
-      'comments_visible','creator_credit','poster_name','poster_profile','poster_status','poster_candidate','preview_text','messenger_text','messenger_messages','notes','right_to_use','direct_media_url','local_media_filename'];
+      'comments_visible','creator_credit','poster_name','poster_profile','poster_status','poster_candidate','comment_candidates','preview_text','messenger_text','messenger_messages','notes','right_to_use','direct_media_url','local_media_filename'];
     const q=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v).replace(/"/g,'""')+'"';
     const data=[fields.map(q).join(','),...clips.map(c=>fields.map(k=>q(c[k])).join(','))].join('\r\n');
     const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
@@ -302,7 +318,7 @@
   function render() {
     renderCount();
     resultsEl.replaceChildren();
-    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,c.source_url].join(' ').toLowerCase().includes(search));
+    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.source_url].join(' ').toLowerCase().includes(search));
     for (const c of filtered.slice(0,200)) {
       const row=document.createElement('div'); row.className='ge-clip';
       const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;
@@ -322,13 +338,14 @@
         ['Creator-provided email','creator_email'],['Messenger sender','messenger_sender'],
         ['Original post date YYYY-MM-DD','post_date'],['Credit text','creator_credit'],
         ['Duration (seconds)','duration_seconds'],['Comments/description','description'],
-        ['Messenger message text','messenger_text'],['Poster name (verify)','poster_name'],['Poster profile URL','poster_profile'],['Preview text (unverified)','preview_text'],['Notes','notes'],['Direct video URL (optional)','direct_media_url']
+        ['Messenger message text','messenger_text'],['Adjacent comment candidates (review)','comment_candidates'],['Poster name (verify)','poster_name'],['Poster profile URL','poster_profile'],['Preview text (unverified)','preview_text'],['Notes','notes'],['Direct video URL (optional)','direct_media_url']
       ];
       meta.appendChild(summary);
       for (const [label,key] of fields) {
         const wrap=document.createElement('label');wrap.textContent=label;
         let el;
-        if (key==='description'||key==='notes'||key==='messenger_text') {
+        if(key==='comment_candidates'){el=document.createElement('textarea');el.rows=3;el.readOnly=true;el.value=(c.comment_candidates||[]).join('\n\n');}
+        else if (key==='description'||key==='notes'||key==='messenger_text') {
           el=document.createElement('textarea');el.rows=2;el.value=c[key]||'';
           el.addEventListener('change',()=>{c[key]=el.value;persist();});
         } else {
@@ -365,7 +382,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.0';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.1';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
@@ -383,7 +400,7 @@
     }));
     const actions=document.createElement('div');actions.className='ge-buttons';
     actions.append(createButton('SELECT ALL SHOWN',()=>{
-      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,c.source_url].join(' ').toLowerCase().includes(search));
+      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.source_url].join(' ').toLowerCase().includes(search));
       matching.forEach(c=>c.selected=true);persist();render();
     }),createButton('CLEAR SELECTION',()=>{clips.forEach(c=>c.selected=false);persist();render()}));
     const exports=document.createElement('div');exports.className='ge-buttons';
