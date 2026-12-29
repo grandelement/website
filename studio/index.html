@@ -118,7 +118,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
   <div class="fxOutputControl"><label><span>BALANCE</span><b id="fxBalanceVal">C</b></label><input id="fxBalance" type="range" min="-100" max="100" value="0"></div>
 </div>
 <div class="fxControlGrid">
-<div class="bigSlider" data-fx-control="always"><label><span>INPUT GAIN</span><span id="fxPreampVal">+12 dB</span></label><div class="geFxBackdropText" aria-hidden="true"><span class="geFxBackdropName">INPUT GAIN</span><span class="geFxBackdropValue">+12 dB</span></div><input class="fxvf" orient="vertical" id="fxPreamp" type="range" min="0" max="30" step="1" value="12"></div>
+<div class="bigSlider" data-fx-control="always"><label><span>INPUT GAIN</span><span id="fxPreampVal">+12 dB</span></label><div class="geFxBackdropText" aria-hidden="true"><span class="geFxBackdropName">INPUT GAIN</span><span class="geFxBackdropValue">+12 dB</span></div><input class="fxvf" orient="vertical" id="fxPreamp" type="range" min="-60" max="30" step="1" value="12"></div>
 <div class="bigSlider" data-fx-control="always"><label><span>VOCAL COMP</span><span id="fxCompStrengthVal">65%</span></label><div class="geFxBackdropText" aria-hidden="true"><span class="geFxBackdropName">VOCAL COMP</span><span class="geFxBackdropValue">65%</span></div><input class="fxvf" orient="vertical" id="fxCompStrength" type="range" min="0" max="100" step="1" value="65"></div>
 <div class="bigSlider" data-fx-control="eq"><label><span>EQ LOW</span><span id="fxEqLowVal">0 dB</span></label><div class="geFxBackdropText" aria-hidden="true"><span class="geFxBackdropName">EQ LOW</span><span class="geFxBackdropValue">0 dB</span></div><input class="fxvf" orient="vertical" id="fxEqLow" type="range" min="-12" max="12" step="1" value="0"></div>
 <div class="bigSlider" data-fx-control="eq"><label><span>EQ MID</span><span id="fxEqMidVal">0 dB</span></label><div class="geFxBackdropText" aria-hidden="true"><span class="geFxBackdropName">EQ MID</span><span class="geFxBackdropValue">0 dB</span></div><input class="fxvf" orient="vertical" id="fxEqMid" type="range" min="-12" max="12" step="1" value="0"></div>
@@ -373,7 +373,7 @@ function applyChannelFX(name){
  const c=channelSettings[name],g=channelGraphs[name],cs=clamp(Number(c.compStrength)||0,0,100);
  c.compOn=cs>0;c.threshold=-6-cs*.28;c.ratio=1+cs*.11;if(!g)return;
  const enabled=c.enabled!==false,t=ctx.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.015);
- set(g.wet.gain,enabled?1:0);set(g.dry.gain,enabled?0:1);set(g.pre.gain,Math.pow(10,Number(c.preamp||0)/20));set(g.gain.gain,Number(c.level)/100);
+ set(g.wet.gain,enabled?1:0);set(g.dry.gain,enabled?0:1);set(g.pre.gain,Number(c.preamp)<=-60?0:Math.pow(10,Number(c.preamp||0)/20));set(g.gain.gain,Number(c.level)/100);
  for(const [node,key] of [[g.eqLow,'eqLow'],[g.eqMid,'eqMid'],[g.eqHigh,'eqHigh']])set(node.gain,c.eqOn?Number(c[key]||0):0);
  if(name==='mic'){set(g.isoHP.frequency,cs>72?150:cs>35?120:cs>0?80:20);set(g.isoLP.frequency,cs>72?9000:cs>35?12000:cs>0?14000:20000)}set(g.comp.threshold,c.threshold);set(g.comp.ratio,c.ratio);set(g.comp.attack,.012-cs/100*.009);set(g.comp.release,.30-cs/100*.16);
  set(g.delay.delayTime,Number(c.delayTime)/1000);set(g.delayWet.gain,c.delayOn?c.delay/100:0);set(g.fb.gain,c.delayOn?c.feedback/100:0);set(g.reverbWet.gain,c.reverbOn?c.reverb/100:0);
