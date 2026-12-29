@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.3.3
+// @version      0.4.0
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -12,6 +12,8 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @connect      127.0.0.1
 // @noframes
 // ==/UserScript==
 
@@ -271,10 +273,36 @@
     a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(u),60000);
   }
+  let transcribing=false;
+  async function transcribeSelected(){
+    if(transcribing)return;
+    const chosen=clips.filter(c=>c.selected);
+    if(!chosen.length){setStatus('Select videos first.');return;}
+    if(!confirm('Confirm permission to download and transcribe selected videos locally.'))return;
+    const token=prompt('Enter the GE local transcription service key',GM_getValue('ge_service_key',''));
+    if(!token)return;
+    GM_setValue('ge_service_key',token);
+    const request=(method,path,data)=>new Promise((resolve,reject)=>GM_xmlhttpRequest({method,url:'http://127.0.0.1:8765'+path,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:data?JSON.stringify(data):undefined,timeout:30000,onload:r=>{try{if(r.status!==200)throw Error(r.responseText);resolve(JSON.parse(r.responseText));}catch(e){reject(e);}},onerror:()=>reject(Error('Start GE local transcription service first')),ontimeout:()=>reject(Error('Local service timed out'))}));
+    transcribing=true;
+    try{
+      const job=await request('POST','/jobs',{clips:chosen.map(c=>({id:c.id,source_url:c.source_url,local_media_filename:c.local_media_filename}))});
+      while(true){
+        const result=await request('GET','/jobs/'+job.id);
+        for(const record of result.clips||[]){
+          const c=clips.find(x=>x.id===record.id&&x.source_url===record.source_url);
+          if(c)for(const k of ['transcript','transcript_segments','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_error','local_media_filename','download_source_metadata'])if(k in record)c[k]=record[k];
+        }
+        persist();if(resultsEl?.isConnected)render();
+        setStatus(result.status+' · '+(result.clips||[]).filter(c=>c.transcript_status==='complete'||c.transcript_status==='no_speech').length+'/'+chosen.length+' transcribed');
+        if(result.done)break;
+        await new Promise(r=>setTimeout(r,3000));
+      }
+    }finally{transcribing=false;}
+  }
   function saveCsv() {
     const fields=['id','source_url','original_title','creator_handle','creator_display_name',
       'creator_profile','creator_email','messenger_sender','messenger_sender_profile','post_date','messenger_shared_at','duration_seconds','description',
-      'comments_visible','creator_credit','poster_name','poster_profile','poster_status','poster_candidate','comment_candidates','preview_text','messenger_text','messenger_messages','notes','right_to_use','direct_media_url','local_media_filename'];
+      'comments_visible','creator_credit','poster_name','poster_profile','poster_status','poster_candidate','comment_candidates','preview_text','messenger_text','messenger_messages','notes','right_to_use','direct_media_url','local_media_filename','transcript','transcript_segments','transcript_language','transcript_status','transcript_engine','download_source_metadata'];
     const q=v=>'"'+String(v==null?'':typeof v==='object'?JSON.stringify(v):v).replace(/"/g,'""')+'"';
     const data=[fields.map(q).join(','),...clips.map(c=>fields.map(k=>q(c[k])).join(','))].join('\r\n');
     const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
@@ -322,7 +350,7 @@
   function render() {
     renderCount();
     resultsEl.replaceChildren();
-    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.source_url].join(' ').toLowerCase().includes(search));
+    const filtered=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.transcript,c.source_url].join(' ').toLowerCase().includes(search));
     for (const c of filtered.slice(0,200)) {
       const row=document.createElement('div'); row.className='ge-clip';
       const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;
@@ -374,6 +402,7 @@
         }
         info.append(block);
       }
+      if(c.transcript){const t=document.createElement('details');const h=document.createElement('summary');h.textContent='Transcript';const p=document.createElement('div');p.textContent=c.transcript;t.append(h,p);if(search&&c.transcript.toLowerCase().includes(search))t.open=true;info.append(t);}
       info.append(meta);
       const thumbnail=document.createElement('div');thumbnail.className='ge-thumb';
       if (c.thumbnail_url && /^https?:/.test(c.thumbnail_url)) {
@@ -404,7 +433,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.3';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.0';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
@@ -422,12 +451,12 @@
     }));
     const actions=document.createElement('div');actions.className='ge-buttons';
     actions.append(createButton('SELECT ALL SHOWN',()=>{
-      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.source_url].join(' ').toLowerCase().includes(search));
+      const matching=clips.filter(c=>!search || [c.original_title,c.creator_handle,c.creator_display_name,c.messenger_sender,c.description,c.messenger_text,c.notes,c.poster_name,c.poster_candidate,(c.comment_candidates||[]).join(' '),c.transcript,c.source_url].join(' ').toLowerCase().includes(search));
       matching.forEach(c=>c.selected=true);persist();render();
     }),createButton('CLEAR SELECTION',()=>{clips.forEach(c=>c.selected=false);persist();render()}));
     const exports=document.createElement('div');exports.className='ge-buttons';
     exports.append(createButton('EXPORT JSON',exportJson),createButton('CSV',saveCsv),
-      createButton('EXPORT SELECTED SIDECARS',downloadSelected),createButton('VIDEO PROJECT',createProject));
+      createButton('EXPORT SELECTED SIDECARS',downloadSelected),createButton('VIDEO PROJECT',createProject),createButton('TRANSCRIBE SELECTED',transcribeSelected));
     searchEl=document.createElement('input');searchEl.placeholder='Search title / creator / description…';
     searchEl.addEventListener('input',()=>{search=searchEl.value.toLowerCase();render();});
     controls.append(buttons,manual,actions,exports,searchEl);
