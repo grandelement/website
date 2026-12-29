@@ -11,6 +11,9 @@ if ($LASTEXITCODE) { throw 'Model installation failed' }
 if (!(Test-Path 'GE-Video-Catalog.json')) { throw 'Place GE-Video-Catalog.json in C:\yt-dip' }
 if (!(Test-Path 'GE-Video-Catalog.original.json')) { Copy-Item 'GE-Video-Catalog.json' 'GE-Video-Catalog.original.json' }
 if (!(Test-Path 'Videos')) { New-Item -ItemType Directory Videos | Out-Null }
-& $python ge_sample_prepare.py --catalog GE-Video-Catalog.json --media-dir Videos --speech-model models/tiny
+Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge_batch_media.py' -OutFile 'ge_batch_media.py'
+$confirm = Read-Host 'Confirm you have permission to download the catalog videos (YES)'
+if ($confirm -ne 'YES') { throw 'Download not authorized' }
+& $python ge_batch_media.py --catalog GE-Video-Catalog.json --model models/tiny --authorized
 if ($LASTEXITCODE) { throw 'Transcription failed' }
 Read-Host 'Press Enter to close'
