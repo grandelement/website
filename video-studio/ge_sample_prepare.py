@@ -58,11 +58,12 @@ def speech_bounds(segments,duration):
     end=min(duration,max(x["end"] for x in segments)+.12)
     if end-start<.15:raise RuntimeError("Detected speech is too short; review manually")
     return start,end
-def prepare(path,out,vocals=False,model="htdemucs",speech_model=None):
+def prepare(path,out,vocals=False,model="htdemucs",speech_model=None,format="wav"):
+    if format not in {"wav","mp3"}:raise ValueError("Unsupported audio output format")
     digest=hashfile(path);stem=re.sub(r"[^\w .-]","_",path.stem)[:80] or "sample"
-    variant=("vocals" if vocals else "audio")+("-speech" if speech_model is not None else "")
+    variant=("vocals" if vocals else "audio")+("-speech" if speech_model is not None else "")+("-mp3" if format=="mp3" else "")
     stem+=f"-{digest[:12]}-{variant}"
-    target=out/(stem+".wav")
+    target=out/(stem+"."+format)
     raw=json.loads(run(["ffprobe","-v","error","-show_format","-show_streams","-of","json",str(path)]).stdout)
     fmt=raw.get("format",{});tags={k.casefold():v for k,v in fmt.get("tags",{}).items()}
     seconds=float(fmt.get("duration") or 0)
@@ -93,9 +94,9 @@ def prepare(path,out,vocals=False,model="htdemucs",speech_model=None):
             start,end=speech_bounds(segments,actual_duration)
             state+=" · speech candidate boundaries (automatic transcription requires review)"
         else:start,end=silence(source,actual_duration)
-        partial=target.with_suffix(".partial.wav")
+        partial=target.with_suffix(".partial."+format)
         try:
-            run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{start:.6f}","-i",str(source),"-t",f"{end-start:.6f}","-ac","2","-ar","48000","-c:a","pcm_s16le",str(partial)])
+            run(["ffmpeg","-nostdin","-v","error","-y","-ss",f"{start:.6f}","-i",str(source),"-t",f"{end-start:.6f}","-ac","2","-ar","48000",*(["-c:a","libmp3lame","-b:a","96k"] if format=="mp3" else ["-c:a","pcm_s16le"]),str(partial)])
             duration=audio_duration(partial)
             if duration<=0 or abs(duration-(end-start))>.15:raise RuntimeError("Extracted audio duration mismatch")
             partial.replace(target)

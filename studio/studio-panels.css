@@ -13,7 +13,9 @@
 #view-dj a,#studioSamplesHost a{color:#81d7ff}
 #studioSamplesHost{font-size:calc(12px * var(--studio-ui-scale))}
 #studioSamplesHost .sampleToolbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin:5px 0}
-#studioSamplesHost .sampleToolbar input[type=search]{flex:1 1 160px}
+#studioSamplesHost .sampleToolbar input[type=search],#studioSamplesHost .sampleToolbar input[type=url]{flex:1 1 160px}
+#studioSamplesHost #sampleAdvanced summary{cursor:pointer;color:var(--muted);font-size:11px}
+#studioSamplesHost .sampleToolbar label{max-width:100%;white-space:normal}
 #studioSamplesHost .sampleRow{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px;border-bottom:1px solid #31495c;padding:4px;min-height:42px}
 #studioSamplesHost .sampleRow progress{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.23;z-index:-1;appearance:none;accent-color:#70b7d8}
 #studioSamplesHost .sampleRow.sampleRecord{grid-template-columns:22px minmax(0,1fr) auto auto}
