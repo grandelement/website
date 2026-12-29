@@ -44,7 +44,7 @@ const djPost=async(path,body)=>{const r=await api(path,{method:'POST',headers:{'
 async function djEdit(action){
  if(djBusy||!radioReady||!queueSnapshot)return;djBusy=true;
  const before=queueSnapshot;
- try{const r=await api('/control/status');if(!r.ok)throw Error('BLITZ status unavailable');const fresh=await r.json();await action(fresh,before);const read=await api('/control/status');if(!read.ok)throw Error('Command sent but readback unavailable');status=await read.json();$('studioDJStatus').textContent='BLITZ command read back · audio transition not measured';}
+ try{const r=await api('/control/status');if(!r.ok)throw Error('BLITZ status unavailable');const fresh=await r.json();await action(fresh,before);const read=await api('/control/status');if(!read.ok)throw Error('Command sent but readback unavailable');status=await read.json();displayRadioTracks(status);$('studioDJStatus').textContent='BLITZ command read back · audio transition not measured';}
  catch(e){$('studioDJStatus').textContent='NOT VERIFIED · '+e.message}
  finally{djBusy=false;djSignature='';if(status)renderStudioDJ(status,false)}
 }
@@ -56,14 +56,16 @@ function renderStudioDJ(s,updateStatus=true){
  $('studioRadioSkip').disabled=!s.now?.slot;$('studioSaveFade').disabled=false;
  if(document.activeElement!==$('studioFade')&&$('studioFade').dataset.dirty!=='1'&&Number.isFinite(Number(s.crossfade_seconds)))$('studioFade').value=s.crossfade_seconds;
  if(document.activeElement!==$('studioIDFade')&&$('studioIDFade').dataset.dirty!=='1'&&Number.isFinite(Number(s.station_id_crossfade_seconds)))$('studioIDFade').value=s.station_id_crossfade_seconds;
- const signature=queueSignature(s);if(signature===djSignature)return;djSignature=signature;
- const rows=studioQueue(s),host=$('studioQueue');host.replaceChildren();
+ const signature=JSON.stringify([queueSignature(s),trackKey(s.now),radioHistory.map(trackKey)]);if(signature===djSignature)return;djSignature=signature;
+ const rows=studioQueue(s),host=$('studioQueue'),scroll=host.scrollTop,first=!host.children.length;host.replaceChildren();
+ const info=(track,kind)=>{if(!track?.title)return;const row=document.createElement('li'),label=document.createElement('span');row.className=kind;label.textContent=(kind==='current'?'▶ ':'✓ ')+[track.title,track.album].filter(Boolean).join(' · ');if(kind==='current')row.setAttribute('aria-current','true');row.append(label);host.append(row)};
+ radioHistory.forEach(t=>info(t,'played'));info(s.now,'current');
  rows.forEach((track,i)=>{
    const row=document.createElement('li'),label=document.createElement('span');label.textContent=[track.title,track.album].filter(Boolean).join(' · ')||track.slot;
    const move=delta=>djEdit(async(fresh,before)=>{if(queueSignature(fresh)!==queueSignature(before))throw Error('Queue changed. Refresh and retry.');const slots=studioQueue(fresh).map(x=>x.slot);[slots[i],slots[i+delta]]=[slots[i+delta],slots[i]];await djPost('/control/reorder',{slots})});
    const button=(label,fn,off=false)=>{const b=document.createElement('button');b.textContent=label;b.disabled=off;b.onclick=fn;return b};
    row.append(label,button('↑',()=>move(-1),i===0),button('↓',()=>move(1),i===rows.length-1),button('REPLACE',()=>replaceStudioTrack(track)));host.append(row);
- });
+ });if(first)host.querySelector('.current')?.scrollIntoView({block:'nearest'});else host.scrollTop=scroll;
 }
 async function replaceStudioTrack(track){
  try{
@@ -80,5 +82,5 @@ $('studioRadioRefresh').onclick=()=>poll();
 $('studioRadioSkip').onclick=()=>djEdit(async(fresh,before)=>{if(fresh.now?.slot!==before.now?.slot)throw Error('Track changed. Retry.');await djPost('/control/skip',{})});
 for(const id of ['studioFade','studioIDFade'])$(id).oninput=()=>$(id).dataset.dirty='1';
 $('studioSaveFade').onclick=()=>djEdit(async()=>{const seconds=Number($('studioFade').value),station_id_seconds=Number($('studioIDFade').value);if(!Number.isFinite(seconds)||seconds<0||seconds>30||!Number.isFinite(station_id_seconds)||station_id_seconds<0||station_id_seconds>5)throw Error('Invalid fade value');await djPost('/control/crossfade',{seconds,station_id_seconds});delete $('studioFade').dataset.dirty;delete $('studioIDFade').dataset.dirty});
-$('studioDJDrop').onclick=()=>{showView('drop');requestDrop()};
 const playlistBar=document.createElement('div');playlistBar.className='studioToolbar';const playlists=document.createElement('select');playlists.setAttribute('aria-label','BLITZ saved playlist');playlists.append(new Option('Load saved playlists…',''));const refresh=document.createElement('button');refresh.textContent='PLAYLISTS';refresh.onclick=async()=>{try{const r=await api('/control/playlists');if(!r.ok)throw Error('BLITZ saved playlists unavailable');const data=await r.json();playlists.replaceChildren(new Option('Select playlist…',''),...(data.items||[]).map(p=>new Option(p.name,p.id)));$('studioDJStatus').textContent='Read existing BLITZ playlists'}catch(e){$('studioDJStatus').textContent=e.message}};const activate=document.createElement('button');activate.textContent='USE ON AIR';activate.onclick=()=>{if(!playlists.value||!confirm('Switch the actual BLITZ station playlist?'))return;djEdit(()=>djPost('/control/custom-mix',{enabled:true,playlist_id:playlists.value}))};playlistBar.append(refresh,playlists,activate);$('studioQueue').before(playlistBar);
+

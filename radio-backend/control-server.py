@@ -597,8 +597,6 @@ def icecast_current_track():
             if listen.endswith("/stream.mp3") or mount == "/stream.mp3":
                 source = item
                 break
-        if source is None and sources:
-            source = sources[0] if isinstance(sources[0], dict) else None
         if source:
             title = str(source.get("title") or source.get("yp_currently_playing") or "").strip()
             artist = str(source.get("artist") or "").strip()
@@ -3071,15 +3069,22 @@ class Handler(BaseHTTPRequestHandler):
             now = public_track(read_json(NOW, {}))
             rot = read_json(ROTATION, {"entries": []})
             entries = rot.get("entries", []) if isinstance(rot, dict) else []
+            live_meta = icecast_current_track()
+            if live_meta.get("title") and _track_key_text(now.get("title")) != _track_key_text(live_meta.get("title")):
+                match = match_rotation_track(entries, live_meta)
+                now.update(live_meta)
+                now["slot"] = match.get("slot", "") if match else ""
+                now["path"] = match.get("path", "") if match else ""
+                if match:
+                    now["album"] = match.get("album", "")
+                    now["kind"] = match.get("kind", "")
             slot = str(now.get("slot", "") or "")
             upcoming = []
             if slot:
                 for i, entry in enumerate(entries):
                     if str(entry.get("slot", "") or "") == slot:
-                        upcoming = entries[i+1:i+6]
+                        upcoming = (entries[i+1:] + entries[:i])[:50]
                         break
-            if not upcoming:
-                upcoming = entries[:5]
             def public_queue_track(entry):
                 return {
                     "title": str(entry.get("title", "") or ""),
@@ -3087,8 +3092,8 @@ class Handler(BaseHTTPRequestHandler):
                     "artist": "Grand Element",
                     "kind": str(entry.get("kind", "") or ""),
                 }
-            nxt = public_queue_track(upcoming[0]) if upcoming else public_track(read_json(NEXT, {}))
-            coming = [public_queue_track(entry) for entry in upcoming[1:5]]
+            nxt = public_queue_track(upcoming[0]) if upcoming else {}
+            coming = [public_queue_track(entry) for entry in upcoming[1:50]]
             live_state = broadcast_engine().status()
             self.json_response({
                 "ok": True,
@@ -3233,8 +3238,11 @@ class Handler(BaseHTTPRequestHandler):
             matched_now = None
             if file_slot:
                 matched_now = next((e for e in entries if str(e.get("slot", "")) == file_slot), None)
-            if matched_now is None and not file_slot:
+            if stream_now.get("title") and (matched_now is None or _track_key_text(matched_now.get("title")) != _track_key_text(stream_now.get("title"))):
                 matched_now = match_rotation_track(entries, stream_now)
+            if matched_now is None and stream_now.get("title"):
+                now["slot"] = ""
+                now["path"] = ""
             if matched_now:
                 now["title"] = matched_now.get("title", now.get("title", ""))
                 now["album"] = matched_now.get("album", now.get("album", ""))
@@ -3275,10 +3283,8 @@ class Handler(BaseHTTPRequestHandler):
             if slot:
                 for i, e in enumerate(entries):
                     if e.get("slot") == slot:
-                        upcoming = entries[i+1:i+6]
+                        upcoming = (entries[i+1:] + entries[:i])[:50]
                         break
-            if not upcoming:
-                upcoming = entries[:5]
 
             def queue_track(e):
                 return {
@@ -3288,8 +3294,8 @@ class Handler(BaseHTTPRequestHandler):
                     "album": e.get("album",""),
                 }
 
-            nxt = queue_track(upcoming[0]) if upcoming else public_track(read_json(NEXT, {}))
-            coming = [queue_track(e) for e in upcoming[1:5]]
+            nxt = queue_track(upcoming[0]) if upcoming else {}
+            coming = [queue_track(e) for e in upcoming[1:50]]
 
             self.json_response({
                 "version": "7.0",

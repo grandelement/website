@@ -6,10 +6,10 @@ const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
 const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
 let sampleOn=true,sampleCue=false,sampleProgram=null;
-let media,source,gain,compressor,analyser,filter,localMonitor,fxDry,fxWet,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
+let media,source,gain,analyser,localMonitor,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
 const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
-let mix={level:100,voiceEQ:false,ratio:3,lastId:null,fx:true};
-try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;mix.voiceEQ=saved.voiceEQ===true;mix.fx=saved.fx!==false;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
+let mix={level:100,lastId:null};
+try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;}catch(_){}
 level=mix.level;
 function persistMix(){try{localStorage.setItem(MIX_KEY,JSON.stringify(mix))}catch(_){}}
 function startJob(items){busy=true;cancelRequested=false;pending=items.map(name=>({name,progress:0,status:'Queued',state:'queued'}));render()}
@@ -77,7 +77,8 @@ function showSelection(r){
  for(const id of ['sampleName','mixSampleName'])if(byId(id)){byId(id).textContent=r?.title||'No sample';byId(id).title=r?.title||''}
  syncSampleAir(r);
 }
-function syncSampleAir(r=selectedSample()){if(sampleProgram)sampleProgram.gain.setTargetAtTime(sampleOn?1:0,A.context().currentTime,.015);if(localMonitor)localMonitor.gain.setTargetAtTime(sampleCue?1:0,A.context().currentTime,.015);const drop=byId('sampleDrop');if(drop){drop.disabled=!A.onAir()&&!r;drop.textContent=A.onAir()?'STOP DROP':'DROP TO RADIO';}}
+function syncSampleAir(){if(sampleProgram)A.routeChannel(sampleProgram,localMonitor,sampleOn,sampleCue)}
+
 async function armSample(r){await loadSample(r.id);message('Saved locally · '+r.title);}
 
 async function deleteSamples(ids){
@@ -113,7 +114,7 @@ function render(){
    meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
    const detail=document.createElement("small");detail.textContent=[r.description,r.tags,r.sourceFile].filter(Boolean).join(" · ");info.append(title,meta,detail);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
    const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
-   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';const fx=btn("FX",()=>void loadSample(r.id).then(()=>{byId("sampleVoiceEQ").focus();byId("sampleVoiceEQ").scrollIntoView({block:"nearest"});}).catch(e=>message(e.message)));fx.disabled=!playable(r);actions.append(load,fx,edit,del);row.append(check,info,actions);
+   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';const fx=btn("FX",()=>void loadSample(r.id).then(()=>{A.openFX("sample");}).catch(e=>message(e.message)));fx.disabled=!playable(r);actions.append(load,fx,edit,del);row.append(check,info,actions);
    host.append(row);
  }
  byId('sampleCount').textContent=rows.length+' / '+records.length+' samples · Page '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/PAGE));
@@ -232,19 +233,15 @@ function ensureMedia(){if(media)return;media=document.createElement('audio');med
 }
 async function ensureGraph(){
  ensureMedia();const ready=A.ensure();if(source){await ready;return}const ctx=A.context();if(!ctx||!A.bus())throw Error('Studio audio graph is not ready');
- source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.fx&&mix.voiceEQ?120:10;
- compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.fx?mix.ratio:1;
- gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
- fxDry=ctx.createGain();fxWet=ctx.createGain();source.connect(fxDry).connect(gain);source.connect(filter).connect(compressor).connect(fxWet).connect(gain);sampleProgram=ctx.createGain();sampleProgram.gain.value=sampleOn?1:0;gain.connect(analyser).connect(sampleProgram).connect(A.bus());fxDry.gain.value=mix.fx?0:1;fxWet.gain.value=mix.fx?1:0;
- localMonitor=ctx.createGain();localMonitor.gain.value=sampleCue?1:0;analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
+ source=ctx.createMediaElementSource(media);const g=A.createChannelFX('sample');gain=g.gain;analyser=g.analyser;sampleProgram=g.program;localMonitor=g.monitor;source.connect(g.input);A.channelSettings('sample').level=level;A.applyFX('sample');syncSampleAir();
  const bins=new Uint8Array(analyser.fftSize);
  const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);await ready;
 }
-function syncFX(){const b=byId("mixSampleFx");if(b){b.textContent=mix.fx?"FX ON":"FX OFF";b.setAttribute("aria-pressed",String(mix.fx));b.classList.toggle("on",mix.fx);}if(fxDry&&fxWet){const t=A.context().currentTime;fxDry.gain.setTargetAtTime(mix.fx?0:1,t,.015);fxWet.gain.setTargetAtTime(mix.fx?1:0,t,.015);}if(filter)filter.frequency.setTargetAtTime(mix.voiceEQ?120:10,A.context().currentTime,.05);if(compressor)compressor.ratio.value=mix.ratio;}
+function syncFX(){const c=A.channelSettings('sample'),on=c.enabled!==false,b=byId('mixSampleFx');b.textContent=on?'FX ON':'FX OFF';b.setAttribute('aria-pressed',String(on));b.classList.toggle('on',on);if(byId('sampleVoiceEQ'))byId('sampleVoiceEQ').checked=c.filterOn&&c.frequency>0;if(byId('sampleComp'))byId('sampleComp').value=1+c.compStrength*.11}
 function syncTransport(){
  const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
 }
-function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));mix.level=level;persistMix();if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
+function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));mix.level=level;A.channelSettings("sample").level=level;persistMix();A.applyFX("sample");if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
 function loadSample(id){
  if(loaded?.id===id&&!loadingPromise)return Promise.resolve(loaded);
  if(loadingId===id&&loadingPromise)return loadingPromise;
@@ -453,8 +450,8 @@ function setup(){
  byId('studioSamplesHost').innerHTML=`
   <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
   <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
-  <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleDrop" disabled>DROP TO RADIO</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
-  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Imported files are stored on this device. Use DROP TO RADIO to broadcast.</p>
+  <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleRack">FX EDIT</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
+  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Imported files are stored on this device. Use ON AIR to broadcast enabled mixer channels.</p>
   <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
   <div class="sampleToolbar"><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><details class="sampleImportTools"><summary>Library tools</summary><div class="sampleToolbar"><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div></details><div id="sampleDetails" class="sampleDetails" hidden></div>
  `;
@@ -464,9 +461,9 @@ function setup(){
  byId('sampleJSON').onchange=action(async()=>{const f=[...byId('sampleJSON').files];byId('sampleJSON').value='';await importJSON(f)});
  byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
  byId('sampleAddURL').onclick=action(addLink);
- byId('sampleDrop').onclick=action(async()=>{A.requestDrop();});byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
- byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').checked=mix.voiceEQ;byId('sampleVoiceEQ').onchange=action(async()=>{mix.voiceEQ=byId('sampleVoiceEQ').checked;persistMix();syncFX()});
- byId('sampleComp').value=mix.ratio;byId('sampleComp').oninput=()=>{mix.ratio=Number(byId('sampleComp').value);persistMix();syncFX()};
+ byId('sampleRack').onclick=()=>A.openFX('sample');byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
+ byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').onchange=()=>{const c=A.channelSettings('sample');c.filterOn=byId('sampleVoiceEQ').checked;c.frequency=c.filterOn?31:0;A.applyFX('sample');syncFX()};
+ byId('sampleComp').oninput=()=>{A.channelSettings('sample').compStrength=(Number(byId('sampleComp').value)-1)/.11;A.applyFX('sample');syncFX()};syncFX();
  for(const id of ['sampleQuery','sampleTypeFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
  byId('sampleUnselect').onclick=()=>{if(!busy){marked.clear();render()}};
  byId('sampleDeleteSelected').onclick=action(()=>deleteSamples([...marked]));byId('samplePrepareSelected').onclick=action(prepareSelected);byId('sampleCancel').onclick=()=>{if(busy){cancelRequested=true;if(linkAbort)linkAbort.abort();message('Stopping after the current file or catalog batch…');render()}};
@@ -480,9 +477,10 @@ function setup(){
 window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().then(()=>{const r=selectedSample();if(r&&!loaded&&!loadingPromise)return loadSample(r.id)}).catch(e=>message(e.message));},
  beforeBroadcast:()=>{},
  getApprovedVideo:async id=>{const r=await get(id);if(!r?.blob)throw Error('Local media required');return r.blob;},
- list:()=>records.map(r=>({...r})),syncAir:syncSampleAir};
-byId("mixSampleOn").onclick=()=>{sampleOn=!sampleOn;const b=byId("mixSampleOn");b.textContent=sampleOn?"ON":"OFF";b.classList.toggle("on",sampleOn);syncSampleAir()};byId("mixSampleCue").onclick=()=>{sampleCue=!sampleCue;byId("mixSampleCue").classList.toggle("on",sampleCue);syncSampleAir()};
-byId("mixSampleFx").onclick=()=>{mix.fx=!mix.fx;persistMix();syncFX();};syncFX();
+ list:()=>records.map(r=>({...r})),syncAir:syncSampleAir,syncFX};
+byId("mixSampleOn").onclick=()=>{sampleOn=!sampleOn;const b=byId("mixSampleOn");b.textContent=sampleOn?"ON":"OFF";b.classList.toggle("on",sampleOn);b.setAttribute("aria-pressed",String(sampleOn));syncSampleAir()};byId("mixSampleCue").onclick=()=>{sampleCue=!sampleCue;byId("mixSampleCue").classList.toggle("on",sampleCue);byId("mixSampleCue").setAttribute("aria-pressed",String(sampleCue));syncSampleAir()};
+byId("mixSampleFx").onclick=()=>{const c=A.channelSettings("sample");c.enabled=c.enabled===false;A.applyFX("sample");syncFX();};syncFX();
 byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
 })();
+
 

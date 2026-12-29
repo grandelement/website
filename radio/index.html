@@ -2692,7 +2692,7 @@ function clearLiveReconnect(){
 
 // Public station: the existing same-origin Bangers clock, with the GE Backup schedule.
 // Legacy provider recovery is only applicable when static primary is disabled.
-const GE_RADIO2_DISABLED=false;
+const GE_RADIO2_DISABLED=true;
 const GE_STATIC_RADIO_PRIMARY=false;
 let geRadio1RetryTimer=0,geRadio1RetryAttempts=0;
 // The live BLITZ /wake-radio route still returns 404. Never redirect a
@@ -2737,7 +2737,7 @@ function retryRadio1Only(reason){
  // Network retry remains automatic, but only a real browser visit can wake
  // BLITZ when the provider reports that the app is sleeping.
  showRadioWakeLink(true);
- setLiveStatus('RADIO 1 · RETRYING…');
+ setLiveStatus('RADIO 1 · CONNECTING…');
  geRadio1RetryTimer=setTimeout(function(){
   geRadio1RetryTimer=0;
   if(!state.live||window.GEIAmStudio?.isRadioSuspended?.()||recentUserPause()||!liveState.wantedPlayback)return;
