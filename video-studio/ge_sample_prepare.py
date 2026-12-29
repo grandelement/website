@@ -44,7 +44,7 @@ def audio_duration(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(path)]).stdout)
 def speech_segments(path,model,duration):
     # Local-only path and local_files_only prevent automatic model downloads.
-    segments,info=model.transcribe(str(path),vad_filter=True,beam_size=3)
+    segments,info=model.transcribe(str(path),vad_filter=True,beam_size=1)
     result=[]
     for seg in segments:
         start,end=float(seg.start),float(seg.end)
@@ -102,12 +102,53 @@ def prepare(path,out,vocals=False,model="htdemucs",speech_model=None,format="wav
             partial.replace(target)
         finally:partial.unlink(missing_ok=True)
     return {"id":f"GE-prepared-{digest}-{variant}","title":(tags.get("title") or path.stem)+" · "+variant,"media_file":target.name,"sha256":hashfile(target),"sourceHash":digest,"voice":True,"kind":"audio","duration_seconds":duration,"createdAt":tags.get("creation_time"),"creator":tags.get("artist") or tags.get("author"),"description":tags.get("comment") or tags.get("description"),"voiceState":state,"trimStart":0,"trimEnd":None,"analysis":{"original_file":path.name,"sha256":digest,"original_duration":seconds,"decoded_audio_duration":actual_duration,"speech_segments":segments,"speech_language":language,"source_trim_start":start,"source_trim_end":end,"audio_codec":audio.get("codec_name"),"video_dimensions":[video.get("width"),video.get("height")] if video else None,"container_tags":tags,"prepared_at":iso()},"rights_status":"unreviewed"}
+def transcribe_catalog(catalog, media_dir, model, limit=0):
+    """Update existing catalog records atomically; never infer identity from titles."""
+    data=json.loads(catalog.read_text(encoding="utf-8-sig"))
+    clips=data["clips"]
+    root=media_dir.resolve()
+    def save():
+        temp=catalog.with_suffix(catalog.suffix+".partial")
+        temp.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        temp.replace(catalog)
+    processed=0
+    for clip in clips:
+        name=clip.get("local_media_filename") or clip.get("media_file")
+        if not name:continue
+        source=(root/name).resolve()
+        if not source.is_relative_to(root) or not source.is_file():continue
+        digest=hashfile(source)
+        if clip.get("transcript_status") in {"complete","no_speech"} and clip.get("transcript_source_sha256")==digest:continue
+        if limit and processed>=limit:break
+        processed+=1
+        import time
+        started=time.monotonic()
+        try:
+            duration=audio_duration(source)
+            segments,language=speech_segments(source,model,duration)
+            clip.update(transcript=" ".join(x["text"] for x in segments),transcript_segments=segments,
+                transcript_language=language,transcript_status="complete" if segments else "no_speech",
+                transcript_engine="faster-whisper-cpu-int8",transcript_source_sha256=digest,
+                transcript_updated_at=iso(),transcript_seconds=round(time.monotonic()-started,2))
+            clip.pop("transcript_error",None)
+        except Exception as exc:
+            clip.update(transcript_status="failed",transcript_error=str(exc))
+        save()
+        print(f'{processed}: {clip.get("id",name)} {clip["transcript_status"]} ({time.monotonic()-started:.1f}s)',flush=True)
+    print(f"Catalog updated: {processed} attempted. Unlinked media skipped.",flush=True)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("input",type=Path,nargs="+");p.add_argument("--output-dir",type=Path,required=True)
+    p.add_argument("input",type=Path,nargs="*");p.add_argument("--output-dir",type=Path)
+    p.add_argument("--catalog",type=Path,help="Update existing GE JSON catalog in place")
+    p.add_argument("--media-dir",type=Path,help="Root of linked local media")
+    p.add_argument("--limit",type=int,default=0,help="Maximum catalog transcription attempts; 0 means all")
     p.add_argument("--vocals",action="store_true");p.add_argument("--model",default="htdemucs",help="Local Demucs model repository directory")
     p.add_argument("--speech-model",type=Path,help="Local faster-whisper model directory; optional speech timecodes and transcript")
-    a=p.parse_args();out=a.output_dir.resolve();out.mkdir(parents=True,exist_ok=True)
+    a=p.parse_args()
+    if a.catalog:
+        if not a.media_dir or not a.speech_model:p.error("--catalog requires --media-dir and --speech-model")
+    elif not a.input or not a.output_dir:p.error("input and --output-dir are required for sample preparation")
     speech_model=None
     if a.speech_model:
         import os
@@ -119,6 +160,10 @@ def main():
             speech_model=WhisperModel(str(path),device="cpu",compute_type="int8",local_files_only=True)
         except Exception as exc:p.error("Cannot load local speech model: "+str(exc))
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):p.error("Local FFmpeg and FFprobe are required")
+    if a.catalog:
+        transcribe_catalog(a.catalog.resolve(),a.media_dir,speech_model,a.limit)
+        return
+    out=a.output_dir.resolve();out.mkdir(parents=True,exist_ok=True)
     files=sorted({f.resolve() for item in a.input for f in ([item] if item.is_file() else item.rglob("*")) if f.is_file() and f.suffix.lower() in MEDIA and not f.resolve().is_relative_to(out)})
     clips=[];failures=[]
     for i,f in enumerate(files,1):
