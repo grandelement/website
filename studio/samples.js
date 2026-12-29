@@ -5,7 +5,7 @@
 const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
 const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
-let media,source,gain,compressor,analyser,filter,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
+let media,source,gain,compressor,analyser,filter,localMonitor,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
 const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
 let mix={level:100,voiceEQ:false,ratio:3,lastId:null};
 try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;mix.voiceEQ=saved.voiceEQ===true;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
@@ -60,8 +60,6 @@ function normalize(x={}){
    analysis:null,hash:/^[a-f0-9]{64}$/.test(x.sha256||'')?x.sha256:null,blob:null,sourceRecordId:str(x.sourceRecordId,200),sourceHash:str(x.sourceHash,80)
  };
 }
-const canRadio=r=>!!r&&['radio','both','owned'].includes(r.rights)&&!!str(r.proof,4000)&&!!str(r.credit||r.creator,500);
-const canVideo=r=>!!r&&['video','both','owned'].includes(r.rights)&&!!str(r.proof,4000)&&!!str(r.credit||r.creator,500);
 async function reload(){
  // Use key cursors rather than copying every media blob into memory for the list.
  const d=await openDB();records=await new Promise((resolve,reject)=>{
@@ -71,35 +69,28 @@ async function reload(){
  page=0;render();showSelection(selectedSample());
 }
 const get=id=>tx('readonly',s=>s.get(id));
-function selectedSample(){return loaded||records.find(r=>r.id===mix.lastId&&playable(r))||null}
+function selectedSample(){return records.find(r=>r.id===(loadingId||mix.lastId)&&playable(r))||loaded||null}
 function showSelection(r){
  if(r){mix.lastId=r.id;persistMix();}
  else {mix.lastId=null;persistMix();}
  for(const id of ['sampleName','mixSampleName'])if(byId(id)){byId(id).textContent=r?.title||'No sample';byId(id).title=r?.title||''}
- if(byId('sampleRadioRights'))byId('sampleRadioRights').textContent=canRadio(r)?'RADIO CLEARED':'RADIO RIGHTS';
  syncSampleAir(r);
 }
-function syncSampleAir(r=selectedSample()){const drop=byId('sampleDrop');if(drop){drop.disabled=!A.onAir()&&!r;drop.textContent=A.onAir()?'STOP DROP':'DROP TO RADIO';}}
-function armSample(r){if(loaded?.id!==r.id){stop();loaded=null;generation++;}showSelection(r);message('Saved locally · 1 new/updated or retained · '+r.title);}
+function syncSampleAir(r=selectedSample()){if(localMonitor)localMonitor.gain.value=A.cueOn()||(A.onAir()&&A.radioListening())?0:1;const drop=byId('sampleDrop');if(drop){drop.disabled=!A.onAir()&&!r;drop.textContent=A.onAir()?'STOP DROP':'DROP TO RADIO';}}
+async function armSample(r){await loadSample(r.id);message('Saved locally · '+r.title);}
 
 async function deleteSamples(ids){
  if(busy)throw Error('Wait for current job');
  ids=[...new Set(ids)];if(!ids.length||!confirm('Delete '+ids.length+' sample(s) and their stored media?'))return;
- if(ids.includes(loaded?.id)||ids.includes(mix.lastId)){stop();generation++;loaded=null;mix.lastId=null;persistMix();if(media){media.removeAttribute('src');media.load()}if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';showSelection(null)}
- for(const id of ids){await remove(id);marked.delete(id)}
+ if(ids.includes(loaded?.id)||ids.includes(mix.lastId)||ids.includes(loadingId)){stop();generation++;loaded=null;mix.lastId=null;persistMix();if(media){media.removeAttribute('src');media.load()}if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';showSelection(null)}
+ await tx('readwrite',store=>{for(const id of ids)store.delete(id)});for(const id of ids)marked.delete(id);
  if(ids.includes(selected)){selected=null;byId('sampleDetails').hidden=true}
  await reload();message('Deleted '+ids.length+' sample(s)');
 }
 function matches(){
  const q=(byId('sampleQuery')?.value||'').toLowerCase().trim();
- const sort=byId('sampleSort')?.value||'importedAt';
- const rights=byId('sampleRightsFilter')?.value||'',type=byId('sampleTypeFilter')?.value||'';
- return records.filter(r=>(!rights||r.rights===rights)&&(!type||(type==='voice'?r.voice:type==='pattern'?r.analysis?.pattern?.startsWith('Symmetry'):type==='link'?!playable(r):type==='media'?r.hasMedia:type==='video'?r.kind==='video'||!!r.width:type==='audio'?r.kind==='audio'||(r.hasMedia&&!r.width&&/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(r.sourceFile||'')):r.kind===type))&&(!q||[r.title,r.sender,r.creator,r.credit,r.tags,r.colors,r.sourceURL,r.description,r.createdAt,r.sharedAt,r.savedAt,r.notes,r.analysis?.pattern,r.sourcePath,(Array.isArray(r.analysis?.speech_segments)?r.analysis.speech_segments.map(x=>x?.text).join(' '):''),r.occurrences?.map(x=>[x.shared_by,x.sender,x.conversation,x.shared_at].join(' ')).join(' ')].join(' ').toLowerCase().includes(q))).sort((a,b)=>{
-   if(sort==='duration')return (a.duration??Infinity)-(b.duration??Infinity);
-   if(sort==='manualOrder')return (a.manualOrder??Number.MAX_SAFE_INTEGER)-(b.manualOrder??Number.MAX_SAFE_INTEGER)||String(a.id).localeCompare(String(b.id));
-   if(['createdAt','sharedAt','importedAt','savedAt'].includes(sort))return String(b[sort]||'').localeCompare(String(a[sort]||''));
-   return String(a[sort]||'').localeCompare(String(b[sort]||''),undefined,{numeric:true,sensitivity:'base'});
- });
+ const type=byId('sampleTypeFilter')?.value||'';
+ return records.filter(r=>(!type||(type==='voice'?r.voice:type==='pattern'?r.analysis?.pattern?.startsWith('Symmetry'):type==='link'?!playable(r):type==='media'?r.hasMedia:type==='video'?r.kind==='video'||!!r.width:type==='audio'?r.kind==='audio'||(r.hasMedia&&!r.width&&/\.(wav|mp3|m4a|aac|ogg|flac)$/i.test(r.sourceFile||'')):r.kind===type))&&(!q||[r.title,r.sender,r.creator,r.credit,r.tags,r.colors,r.sourceURL,r.description,r.createdAt,r.sharedAt,r.savedAt,r.notes,r.analysis?.pattern,r.sourcePath,(Array.isArray(r.analysis?.speech_segments)?r.analysis.speech_segments.map(x=>x?.text).join(' '):''),r.occurrences?.map(x=>[x.shared_by,x.sender,x.conversation,x.shared_at].join(' ')).join(' ')].join(' ').toLowerCase().includes(q))).sort((a,b)=>String(b.importedAt||'').localeCompare(String(a.importedAt||'')));
 }
 function btn(text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;return b}
 function render(){
@@ -109,7 +100,7 @@ function render(){
  const completed=pending.length-active.length-failures.length-pending.filter(x=>x.state==='cancelled').length;
  const queue=byId('sampleQueueSummary');queue.hidden=!pending.length;
  queue.textContent=pending.length?completed+' completed · '+failures.length+' failed · '+active.length+' remaining'+(cancelRequested?' · Cancel requested':''):'';
- byId('sampleAddURL').disabled=busy;byId('sampleCancel').disabled=!busy||!active.length;byId('sampleClearQueue').disabled=busy||!pending.length;byId('sampleSelectPage').disabled=busy;byId('sampleUnselect').disabled=busy;
+ byId('sampleAddURL').disabled=busy;byId('sampleCancel').disabled=!busy||!active.length;byId('sampleClearQueue').disabled=busy||!pending.length;byId('sampleUnselect').disabled=busy;
  byId('samplePrepareSelected').disabled=busy||!records.some(r=>marked.has(r.id)&&r.hasMedia);
  byId('sampleSelectedCount').textContent=marked.size+' selected';byId('sampleDeleteSelected').disabled=busy||!marked.size;
  for(const item of [...active,...failures].slice(0,PAGE)){
@@ -121,8 +112,7 @@ function render(){
    meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
    info.append(title,meta);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
    const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
-   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;row.append(check,info,load,edit,del);
-   if(byId('sampleSort').value==='manualOrder'){const up=btn('↑',()=>void moveSample(r.id,-1).catch(e=>message(e.message))),down=btn('↓',()=>void moveSample(r.id,1).catch(e=>message(e.message)));up.disabled=busy;down.disabled=busy;row.append(up,down);row.classList.add('sampleOrder')}
+   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';actions.append(load,edit,del);row.append(check,info,actions);
    host.append(row);
  }
  byId('sampleCount').textContent=rows.length+' / '+records.length+' samples · Page '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/PAGE));
@@ -198,7 +188,7 @@ async function importFiles(files,attachId=null){
      saved++;importedSample=compact(item);progress(1,hash?'Saved':'Saved · no hash for large file','done');
    }catch(e){failed++;progress(0,'Failed · '+e.message,'failed')}
  }
- if(files.length===1&&importedSample&&playable(importedSample)&&!A.onAir())armSample(importedSample);else message(saved+' new/updated · '+duplicates+' duplicates · '+failed+' failed'+(cancelRequested?' · Cancelled after current file':'')+'. Keep original files and a metadata backup.');
+ if(files.length===1&&importedSample&&playable(importedSample)&&!A.onAir())await armSample(importedSample);else message(saved+' new/updated · '+duplicates+' duplicates · '+failed+' failed'+(cancelRequested?' · Cancelled after current file':'')+'. Keep original files and a metadata backup.');
  }finally{endJob()}
 }
 async function importJSON(files){
@@ -232,56 +222,64 @@ async function importJSON(files){
      updateJob(job,cancelRequested?job.progress:1,cancelRequested?'Cancelled · committed batches retained':'Catalog saved',cancelRequested?'cancelled':'done');
    }catch(e){fail++;updateJob(job,job.progress,'Failed · '+e.message,'failed');message(file.name+' · '+e.message)}
  }
- message('Imported '+count+' metadata records · '+fail+' file errors'+(cancelRequested?' · Cancelled':'')+'. Rights remain unreviewed for new records.');
+ message('Imported '+count+' metadata records · '+fail+' file errors'+(cancelRequested?' · Cancelled':'')+'. ');
  }finally{endJob()}
 }
-async function moveSample(id,delta){
- if(busy)throw Error('Wait for current job');
- const all=records.slice().sort((a,b)=>(a.manualOrder??Number.MAX_SAFE_INTEGER)-(b.manualOrder??Number.MAX_SAFE_INTEGER)||String(a.id).localeCompare(String(b.id))),i=all.findIndex(r=>r.id===id);
- if(i<0||i+delta<0||i+delta>=all.length)return;
- [all[i],all[i+delta]]=[all[i+delta],all[i]];busy=true;
- try{for(let j=0;j<all.length;j+=64){const batch=[];for(let k=j;k<Math.min(j+64,all.length);k++){if(all[k].manualOrder===k)continue;const r=await get(all[k].id);if(r){r.manualOrder=k;batch.push(r)}}if(batch.length)await saveBatch(batch)}await reload();message('Manual order saved locally')}finally{busy=false;render()}
+function ensureMedia(){if(media)return;media=document.createElement('audio');media.preload='auto';media.playsInline=true;media.crossOrigin='anonymous';
+ media.addEventListener('ended',()=>{try{media.currentTime=loaded?.trimStart||0}catch(_){}syncTransport()});media.addEventListener('pause',syncTransport);media.addEventListener('play',syncTransport);
+ media.addEventListener('timeupdate',()=>{if(loaded&&Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd){media.pause();media.currentTime=loaded.trimStart||0;}if(byId('samplePosition'))byId('samplePosition').textContent=media.currentTime.toFixed(1)+' s'});
 }
 async function ensureGraph(){
- await A.ensure();if(media)return;
- const ctx=A.context();if(!ctx||!A.bus())throw Error('Studio audio graph is not ready');media=document.createElement('video');media.preload='metadata';media.playsInline=true;
+ ensureMedia();const ready=A.ensure();if(source){await ready;return}const ctx=A.context();if(!ctx||!A.bus())throw Error('Studio audio graph is not ready');
  source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.voiceEQ?120:10;
  compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.ratio;
  gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
  source.connect(filter).connect(compressor).connect(gain).connect(analyser).connect(A.bus());
- media.addEventListener('ended',()=>syncTransport());media.addEventListener('pause',syncTransport);media.addEventListener('play',syncTransport);
- media.addEventListener('timeupdate',()=>{if(loaded&&Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd){media.pause();media.currentTime=loaded.trimStart||0;}if(byId('samplePosition'))byId('samplePosition').textContent=media.currentTime.toFixed(1)+' s'});
+ localMonitor=ctx.createGain();analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
  const bins=new Uint8Array(analyser.fftSize);
- const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);
+ const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);await ready;
 }
 function syncTransport(){
  const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
 }
 function setLevel(v){level=Math.min(150,Math.max(0,Number(v)||0));mix.level=level;persistMix();if(gain)gain.gain.setTargetAtTime(level/100,A.context().currentTime,.015);for(const id of ['sampleLevel','mixSampleLevel'])if(byId(id))byId(id).value=level;if(byId('mixSampleRead'))byId('mixSampleRead').textContent=level+'%'}
-async function loadSample(id){
- if(!A.authorized())throw Error('Owner sign-in required');
+function loadSample(id){
+ if(loaded?.id===id&&!loadingPromise)return Promise.resolve(loaded);
+ if(loadingId===id&&loadingPromise)return loadingPromise;
+ loadingId=id;
+ const task=loadSampleMedia(id);loadingPromise=task;
+ task.finally(()=>{if(loadingPromise===task){loadingId=null;loadingPromise=null}}).catch(()=>{});
+ return task;
+}
+async function loadSampleMedia(id){
  const token=++generation,r=await get(id);if(!r)throw Error('Sample not found');if(!r.blob&&!directMedia(r.sourceURL))throw Error('This is a webpage link, not a direct audio file. Attach media or use a direct MP3/M4A/WAV URL.');
  
- await ensureGraph();if(token!==generation)return;
+ ensureMedia();if(token!==generation)return;
  media.pause();if(objectURL)URL.revokeObjectURL(objectURL);objectURL=r.blob?URL.createObjectURL(r.blob):'';loaded=null;
  // Cross-origin media must permit CORS for Web Audio; never pretend silent audio is playing.
- media.crossOrigin='anonymous';const ready=waitMedia(media,'loadedmetadata');media.src=objectURL||r.sourceURL;
- try{await ready}catch(e){media.removeAttribute('src');media.load();throw Error('Media could not load. Use a direct file URL allowing cross-origin audio or attach a local file. '+(e.message||''))}
+ const ready=waitMedia(media,'loadedmetadata');media.src=objectURL||r.sourceURL;
+ try{await ready}catch(e){if(token!==generation)return;media.removeAttribute('src');media.load();throw Error('Media could not load. Use a direct file URL allowing cross-origin audio or attach a local file. '+(e.message||''))}
  if(token!==generation)return;loaded=r;
  if(Number.isFinite(media.duration))media.currentTime=Math.min(r.trimStart||0,Math.max(0,media.duration-.02));
  if(!r.blob&&Number.isFinite(media.duration)&&r.duration!==media.duration){r.duration=media.duration;await save(r);await reload();}
- showSelection(r);syncTransport();message('Loaded · '+r.title+' · '+(canRadio(r)?'Radio use recorded':'Private audition only'));
+ showSelection(r);syncTransport();message('Loaded · '+r.title);return r;
 }
 async function play(){
- const chosen=selectedSample();if(!chosen)throw Error('Load a sample from Samples first');
- if(A.onAir()&&!canRadio(chosen))throw Error('This sample is not cleared for Radio');
- await ensureGraph();if(!loaded||loaded.id!==chosen.id)await loadSample(chosen.id);if(!media.paused){media.pause();return}
- if(!A.onAir()&&!(await A.monitor()))throw Error('Enable CUE with headphones to audition privately.');
- 
- if(Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd)media.currentTime=loaded.trimStart||0;
- await media.play();message(A.onAir()?'Sample playing through Studio live master · check Radio reception':'Sample playing through Studio CUE');
+ if(playPending)return;
+ const chosen=selectedSample();if(!chosen)throw Error('Choose a sample first');
+ if(media&&!media.paused){media.pause();return}
+ playPending=true;
+ try{
+   const graphReady=ensureGraph();graphReady.catch(()=>{});
+   if(!loaded||loaded.id!==chosen.id)await loadSample(chosen.id);
+   if(!loaded||loaded.id!==chosen.id)return;
+   if(media.ended||media.currentTime>=media.duration-.02||(Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd))media.currentTime=loaded.trimStart||0;
+   syncSampleAir();
+   const playback=media.play();await Promise.all([graphReady,playback]);
+   message(A.onAir()?'Playing · Studio / Radio':'Playing · '+loaded.title);
+ }finally{playPending=false;syncTransport()}
 }
-function stop(){if(media){media.pause();media.currentTime=loaded?.trimStart||0;}syncTransport()}
+function stop(){if(media){media.pause();try{media.currentTime=loaded?.trimStart||0}catch(_){} }syncTransport()}
 async function adjacent(dir){const options=matches().filter(r=>playable(r));if(!options.length)throw Error('No matching playable samples');let i=options.findIndex(r=>r.id===loaded?.id);i=i<0?(dir>0?0:options.length-1):(i+dir+options.length)%options.length;await loadSample(options[i].id)}
 async function editSample(id){
  if(busy)throw Error('Wait for current job');
@@ -310,11 +308,7 @@ async function editSample(id){
     await reload();message('Metadata saved locally');
    }catch(e){message(e.message)}
  });
- fields.append(saveBtn,btn('PREPARE AUDIO',()=>void prepareAudio(id).catch(e=>message(e.message))),btn('USE VIDEO BACKGROUND',async()=>{try{const fresh=await get(id);if(!fresh?.blob)throw Error('Local media required');if(!/^(video|image)\//.test(fresh.blob.type))throw Error('Select a video/image media file');A.view('video');await loadVideoStudio();if(!window.GE_VIDEO_CREATOR)throw Error('Video Creator unavailable');window.GE_VIDEO_CREATOR.useBackground(fresh.blob,fresh.title)}catch(e){message(e.message)}}),btn('ATTACH MEDIA',()=>{byId('sampleAttach').click()}),btn('PERMISSION REQUEST',()=>{
-   const name=editors.creator.value||'there',title=editors.title.value,link=editors.sourceURL.value;
-   const body='Hi '+name+',\n\nMay Grand Element use “'+title+'”'+(link?' ('+link+')':'')+' in our online Radio and/or music videos? We would credit you as you request. Please let us know which uses you allow, whether editing/voice extraction and monetization are permitted, any limitations, and the exact credit you prefer. We will not broadcast or publish until permission is confirmed.\n\nScott · Grand Element';
-   const area=byId('samplePermissionDraft');area.hidden=false;area.value=body;area.focus();area.select();const mail=byId('sampleMail');const email=editors.creatorEmail.value.trim();mail.hidden=!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);if(!mail.hidden)mail.href='mailto:'+encodeURIComponent(email)+'?subject='+encodeURIComponent('Permission request · Grand Element')+'&body='+encodeURIComponent(body);
- }),btn('DELETE',()=>void deleteSamples([id]).catch(e=>message(e.message))));
+ fields.append(saveBtn,btn('PREPARE AUDIO',()=>void prepareAudio(id).catch(e=>message(e.message))),btn('USE VIDEO BACKGROUND',async()=>{try{const fresh=await get(id);if(!fresh?.blob)throw Error('Local media required');if(!/^(video|image)\//.test(fresh.blob.type))throw Error('Select a video/image media file');A.view('video');await loadVideoStudio();if(!window.GE_VIDEO_CREATOR)throw Error('Video Creator unavailable');window.GE_VIDEO_CREATOR.useBackground(fresh.blob,fresh.title)}catch(e){message(e.message)}}),btn('ATTACH MEDIA',()=>{byId('sampleAttach').click()}),btn('DELETE',()=>void deleteSamples([id]).catch(e=>message(e.message))));
  fields.scrollIntoView({block:'nearest'});
 }
 // Save locally to the user's chosen folder. No HTTP upload and no shared storage.
@@ -392,16 +386,16 @@ async function addLink(){
  const existing=records.find(r=>r.sourceURL===u);
  if(existing?.hasMedia){await loadSample(existing.id);input.value='';return}
  if(facebookLink(u)){
-  if(!byId('sampleLinkPermission').checked)throw Error('Confirm that this is your own or authorized non-music video before importing.');
+  if(!confirm('Import this video only if you own it or have authorization to download its non-music audio. Continue?'))return;
   startJob(['Facebook video']);const job=pending[0];linkAbort=new AbortController();
   const timer=setTimeout(()=>linkAbort?.abort(),300000);
   let engine=null;
   try{
    updateJob(job,.08,'Retrieving authorized Facebook video');message('Retrieving video through the secure GE owner service…');
    let response;
-   try{response=await A.ownerAPI('/manage/sample-link',{method:'POST',body:JSON.stringify({url:u,authorized:true,metaToken:byId('sampleMetaToken').value.trim()||undefined}),signal:linkAbort.signal});}
+   try{response=await A.ownerAPI('/manage/sample-link',{method:'POST',body:JSON.stringify({url:u,authorized:true}),signal:linkAbort.signal});}
    catch(e){if(cancelRequested)throw Error('Import cancelled');if(e.name==='AbortError')throw Error('Import timed out');throw Error('GE media service unavailable. Check connection and retry.')}
-   if(!response.ok){const error=await response.json().catch(()=>({}));if(response.status===428)byId('sampleAdvanced').open=true;throw Error(error.error||'Facebook import failed (HTTP '+response.status+').')}
+   if(!response.ok){const error=await response.json().catch(()=>({}));if(response.status===428)throw Error('Facebook requires access from the GE server. Import the MP3 using Choose Files instead.');throw Error(error.error||'Facebook import failed (HTTP '+response.status+').')}
    const encoded=response.headers.get('X-GE-Sample-Metadata');
    if(!encoded)throw Error('GE media service has not returned video metadata.');
    const m=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
@@ -439,7 +433,7 @@ async function addLink(){
    updateJob(job,.92,'Saving MP3 to sample library');await save(item);await reload();input.value='';
    updateJob(job,1,'MP3 saved','done');
    
-   await loadSample(item.id);message('MP3 saved and loaded. Press PLAY to audition privately.');
+   await loadSample(item.id);message('MP3 saved and loaded. Press PLAY.');
   }catch(e){updateJob(job,0,e.message,cancelRequested?'cancelled':'failed');throw e}
   finally{engine?.terminate();clearTimeout(timer);linkAbort=null;endJob()}
   return;
@@ -449,30 +443,29 @@ async function addLink(){
  const title=decodeURIComponent(new URL(u).pathname.split('/').pop()||'Sample').replace(/\.[a-z0-9]+$/i,'').replace(/[-_]+/g,' ').trim()||'Sample';
  const item=existing?await get(existing.id):normalize({source_url:u,title});
  if(!existing)await save(item);
- try{await loadSample(item.id);input.value='';await reload();message('Direct media loaded. Press PLAY to audition privately.');}
+ try{await loadSample(item.id);input.value='';await reload();message('Direct media loaded. Press PLAY.');}
  catch(e){if(!existing)await remove(item.id);await reload();throw e}
 }
 function setup(){
  if(opened)return;opened=true;
  byId('studioSamplesHost').innerHTML=`
-  <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div>
-  <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button><label><input id="sampleLinkPermission" type="checkbox"> Own / authorized non-music video</label></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><label>Meta access token (optional, this page only) <input type="password" id="sampleMetaToken" autocomplete="off" placeholder="Token if required"></label><a href="/video-studio/SAMPLE-LINK-SETUP.md" target="_blank" rel="noopener">Facebook access setup</a><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
+  <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
+  <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleDrop" disabled>DROP TO RADIO</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
   <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Imported files are stored on this device. Use DROP TO RADIO to broadcast.</p>
-  <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleSort" aria-label="Sort samples"><option value="importedAt">Imported newest</option><option value="title">Title A–Z</option><option value="creator">Creator</option><option value="sender">Sender</option><option value="tags">Tags / types</option><option value="colors">Colors</option><option value="duration">Length</option><option value="manualOrder">Manual order</option><option value="sharedAt">Shared date</option><option value="createdAt">Original date</option><option value="savedAt">Saved date</option></select><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
-  <div class="sampleToolbar"><button id="sampleSelectPage">SELECT PAGE</button><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><div id="sampleDetails" class="sampleDetails" hidden></div><textarea id="samplePermissionDraft" rows="7" hidden></textarea><a id="sampleMail" hidden>OPEN EMAIL DRAFT</a>
+  <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
+  <div class="sampleToolbar"><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><details class="sampleImportTools"><summary>Library tools</summary><div class="sampleToolbar"><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div></details><div id="sampleDetails" class="sampleDetails" hidden></div>
  `;
- const action=fn=>()=>Promise.resolve().then(fn).catch(e=>message(e.message));
+ const action=fn=>()=>{try{return Promise.resolve(fn()).catch(e=>message(e.message))}catch(e){message(e.message)}};
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
  byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length){await importJSON(manifest);if(cancelRequested)return}const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
  byId('sampleJSON').onchange=action(async()=>{const f=[...byId('sampleJSON').files];byId('sampleJSON').value='';await importJSON(f)});
  byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
  byId('sampleAddURL').onclick=action(addLink);
- byId('sampleDrop').onclick=action(async()=>{const r=selectedSample();if(!A.onAir()&&(!r||!confirm('I have the necessary rights to broadcast this audio.')))return;A.requestDrop();});byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
+ byId('sampleDrop').onclick=action(async()=>{A.requestDrop();});byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
  byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').checked=mix.voiceEQ;byId('sampleVoiceEQ').onchange=action(async()=>{mix.voiceEQ=byId('sampleVoiceEQ').checked;persistMix();if(filter)filter.frequency.setTargetAtTime(mix.voiceEQ?120:10,A.context().currentTime,.05)});
  byId('sampleComp').value=mix.ratio;byId('sampleComp').oninput=()=>{mix.ratio=Number(byId('sampleComp').value);persistMix();if(compressor)compressor.ratio.value=mix.ratio};
- for(const id of ['sampleQuery','sampleSort','sampleTypeFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
- byId('sampleSelectPage').onclick=()=>{if(!busy){matches().slice(page*PAGE,(page+1)*PAGE).forEach(r=>marked.add(r.id));render()}};
+ for(const id of ['sampleQuery','sampleTypeFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
  byId('sampleUnselect').onclick=()=>{if(!busy){marked.clear();render()}};
  byId('sampleDeleteSelected').onclick=action(()=>deleteSamples([...marked]));byId('samplePrepareSelected').onclick=action(prepareSelected);byId('sampleCancel').onclick=()=>{if(busy){cancelRequested=true;if(linkAbort)linkAbort.abort();message('Stopping after the current file or catalog batch…');render()}};
  byId('sampleClearQueue').onclick=()=>{if(!busy){pending=[];render()}};
@@ -482,9 +475,10 @@ function setup(){
  byId('mixSamplePlay').onclick=action(play);byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSampleLevel').oninput=()=>setLevel(byId('mixSampleLevel').value);
  setLevel(level);
 }
-window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().catch(e=>message(e.message));},
+window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().then(()=>{const r=selectedSample();if(r&&!loaded&&!loadingPromise)return loadSample(r.id)}).catch(e=>message(e.message));},
  beforeBroadcast:()=>{},
  getApprovedVideo:async id=>{const r=await get(id);if(!r?.blob)throw Error('Local media required');return r.blob;},
- list:()=>records.map(r=>({...r})),syncAir:syncSampleAir,canRadio,canVideo};
+ list:()=>records.map(r=>({...r})),syncAir:syncSampleAir};
 byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
 })();
+

@@ -52,7 +52,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('dropState').textContent.includes('already owned'));
  assert.equal(writes.length,0,'Studio must not write when original DJ owns the live input');
  active=false;owner='none';
- // Import and explicitly approve a synthetic sample. Never approve real content automatically.
+ // Import a synthetic sample; explicit DROP controls transmission.
  await page.click('[data-view="samples"]');await page.waitForSelector('#sampleFiles');
  await page.evaluate(()=>{
    const n=48000*5,b=new ArrayBuffer(44+n*2),v=new DataView(b),put=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
@@ -60,20 +60,9 @@ try{
    for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.round(9000*Math.sin(2*Math.PI*997*i/48000)),true);
    const data=new DataTransfer();data.items.add(new File([b],'sample-fixture.wav',{type:'audio/wav'}));const el=document.getElementById('sampleFiles');el.files=data.files;el.dispatchEvent(new Event('change',{bubbles:true}));
  });
- await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('new/updated'));
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Saved locally'));
  assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'sample-fixture');
- assert(await page.$eval('#sampleDrop',e=>e.disabled));
- await page.click('#sampleRadioRights');
- await page.waitForSelector('#sampleDetails textarea');
- await page.evaluate(()=>{
-  const d=document.getElementById('sampleDetails');for(const label of d.querySelectorAll('label')){
-    if(label.textContent.startsWith('Original creator / speaker'))label.querySelector('input').value='Fixture';
-    if(label.textContent.startsWith('Rights evidence'))label.querySelector('textarea').value='Synthetic test tone generated for this test';
-    if(label.textContent.startsWith('Permission status'))label.querySelector('select').value='owned';
-  }[...d.querySelectorAll('button')].find(b=>b.textContent==='SAVE METADATA').click();
- });
- await page.waitForFunction(()=>GESamples.list().some(r=>r.rights==='owned'));
- await page.waitForFunction(()=>!document.getElementById('sampleDrop').disabled);
+ assert(await page.$eval('#sampleDrop',e=>!e.disabled));
  await page.click('#sampleDrop');await page.waitForFunction(()=>document.querySelector('#dropModal').classList.contains('show'));await page.click('[data-drop="cancel"]');
  assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'sample-fixture');
  await page.click('#bottomAir');await page.waitForFunction(()=>document.getElementById('bottomMic').textContent==='MIC READY');
@@ -91,3 +80,4 @@ try{
  assert(!errorList.length,errorList.join('\n'));
  console.log('PASS: original DJ ownership protection, Studio-owned WebSocket token, correct top mode, actual mixed microphone + sample PCM through worklet, no force/global stop after takeover (mock BLITZ, no live writes).');
 }finally{await browser.close()}
+

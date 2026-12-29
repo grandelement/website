@@ -18,8 +18,9 @@
 #studioSamplesHost .sampleToolbar label{max-width:100%;white-space:normal}
 #studioSamplesHost .sampleRow{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:5px;border-bottom:1px solid #31495c;padding:4px;min-height:42px}
 #studioSamplesHost .sampleRow progress{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:.23;z-index:-1;appearance:none;accent-color:#70b7d8}
-#studioSamplesHost .sampleRow.sampleRecord{grid-template-columns:22px minmax(0,1fr) auto auto}
-#studioSamplesHost .sampleRow.sampleOrder{grid-template-columns:22px minmax(0,1fr) auto auto auto auto}
+#studioSamplesHost .sampleRow.sampleRecord{grid-template-columns:22px minmax(0,1fr) auto}
+#studioSamplesHost .sampleRowActions{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+#studioSamplesHost .sampleImportTools summary{cursor:pointer;color:var(--muted);font-size:11px}
 #studioSamplesHost .sampleRecord>div{min-width:0;overflow-x:auto}
 #studioSamplesHost .sampleRecord>input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
 #studioSamplesHost .sampleRow strong,#studioSamplesHost .sampleRow small{display:block;overflow-wrap:normal;word-break:normal}
@@ -36,3 +37,35 @@
 #studioSamplesHost .sampleTransport input[type=range]{min-width:85px;width:110px}
 
 @media(orientation:landscape) and (max-height:450px){.studioToolbar button,.studioToolbar select,.studioToolbar input,#studioQueue button{min-height:24px;font-size:10px;padding:2px 3px}.studioToolbar strong{font-size:10px;flex:1 1 100px}#studioDJStatus{font-size:10px;margin:0}}
+
+
+/* Studio's DJ effects rack: original controls and color groups, sized to the
+   Studio workspace instead of the DJ page's floating sheet. */
+#view-effects.on{grid-template-rows:auto auto auto auto auto minmax(0,1fr);gap:4px;position:relative}
+.fxPresetSelectWrap{position:relative;min-width:0}.fxPresetSelectWrap>button{width:100%;font-size:clamp(13px,3.3vw,18px);background:#0e161e;border-color:#42586b}
+.geFxPresetChoices{position:absolute;inset:100% 0 auto;z-index:10;background:#0e161e;border:1px solid #42586b;border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;gap:4px;max-height:35dvh;overflow:auto}.geFxPresetChoices[hidden]{display:none}
+.fxCustomSlots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.fxCustomSlots button{background:#17283e;border-color:#4c8fca;font-size:clamp(15px,3.8vw,22px)}.fxCustomSlots button.saved{border-color:#55d8c1;background:#15382f}
+.fxDelayDetail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.fxDelayDetailCell{display:grid;grid-template-rows:auto minmax(26px,1fr) auto;text-align:center;align-items:center;font-size:10px;font-weight:750;background:#191307;border:1px solid #806025;border-radius:6px;padding:2px 5px}.fxDelayDetailCell input{width:100%;margin:0}
+.fxEffectButtons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.fxEffectButtons button{min-height:30px;background:#201a32;border-color:#9c78d9}.fxEffectButtons button[data-fxtoggle=eq]{--fx-color:#70b6ff;background:#1c3657}.fxEffectButtons button[data-fxtoggle=filter]{--fx-color:#62ded5;background:#1e4140}.fxEffectButtons button[data-fxtoggle=phaser]{--fx-color:#b97cf5;background:#392653}.fxEffectButtons button[data-fxtoggle=delay]{--fx-color:#ffc350;background:#573b17}.fxEffectButtons button[data-fxtoggle=reverb]{--fx-color:#ff8ac3;background:#50223c}.fxEffectButtons button[data-fxtoggle]{border-color:var(--fx-color);opacity:.62}.fxEffectButtons button.on{opacity:1;box-shadow:inset 0 0 0 2px #fff}
+.fxOutputControl{display:flex;align-items:center;gap:5px;padding:3px 5px;border:1px solid #33414d;border-radius:6px;background:#0e161e;min-width:0}.fxOutputControl label{display:flex;align-items:center;gap:5px;white-space:nowrap;font-weight:850}.fxOutputControl b{color:#76d9c8}.fxOutputControl input{flex:1;min-width:0;margin:0}.fxOutputControl button{border-color:#76d9c8;font-size:9px}
+.fxControlGrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;min-height:0;min-width:0}
+.fxControlGrid .bigSlider{--fx-color:#a3efa2;position:relative;display:block;border:1px solid var(--fx-color);background:#0e161e;border-radius:8px;padding:3px;min-width:0;min-height:0;overflow:hidden;color:var(--fx-color)}
+.fxControlGrid [data-fx-control=eq]{--fx-color:#71b5ff}.fxControlGrid [data-fx-control=filter]{--fx-color:#69dcd1}.fxControlGrid [data-fx-control=phaser]{--fx-color:#b97cf5}.fxControlGrid [data-fx-control=delay]{--fx-color:#ffc350}.fxControlGrid [data-fx-control=reverb]{--fx-color:#ff8ac3}
+.fxControlGrid .bigSlider label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.geFxBackdropText{position:absolute;inset:7px 0;writing-mode:vertical-rl;display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;font-size:clamp(10px,2.9vw,21px);font-weight:850;pointer-events:none;z-index:1}
+.fxControlGrid input.fxvf{position:relative;z-index:2;appearance:none;-webkit-appearance:none;writing-mode:vertical-lr;direction:rtl;width:100%;height:100%;min-height:0;margin:0;touch-action:none;background:transparent;cursor:pointer}
+.fxControlGrid input.fxvf::-webkit-slider-runnable-track{background:#10182088;border:1px solid #3c4d59;border-radius:999px;width:100%;height:100%}
+.fxControlGrid input.fxvf::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;border-radius:50%;width:min(100%,31px);height:27px;background:#eaf0f3;border:3px solid #283640;margin:0}
+.fxControlGrid input.fxvf::-moz-range-track{background:#10182088;border:1px solid #3c4d59;border-radius:999px;width:100%;height:100%}
+.fxControlGrid input.fxvf::-moz-range-thumb{border-radius:50%;width:25px;height:25px;background:#eaf0f3;border:3px solid #283640}
+@media(orientation:landscape) and (max-height:550px){
+ #view-effects.on{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);grid-template-rows:auto auto auto auto minmax(0,1fr);gap:3px}
+ #view-effects .fxControlGrid{grid-column:2;grid-row:1 / -1}
+ #view-effects .fxEffectButtons button{min-height:23px;font-size:9px}
+ #view-effects .fxDelayDetailCell{grid-template-rows:auto minmax(20px,1fr) auto;font-size:8px;padding:1px 3px}
+ #view-effects .fxDelayDetailCell input{min-height:20px;height:20px}
+ #view-effects .fxOutputControl{align-self:start;flex-wrap:wrap}
+ #view-effects .fxCustomSlots button,#view-effects .fxPresetSelectWrap>button{min-height:25px}
+ .geFxBackdropText{font-size:clamp(10px,2.7vh,17px)}
+}
+@media(max-width:360px){.fxControlGrid .bigSlider{padding:1px}.geFxBackdropText{font-size:10px}}

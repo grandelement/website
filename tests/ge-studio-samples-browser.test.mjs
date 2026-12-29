@@ -44,7 +44,7 @@ try{
  assert.equal(await page.$('#brVideoControls'),null);assert.equal(streamRequests.length,0);assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);
  await page.type('#password','fixture');await page.click('#enter');
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('radioNow').textContent.includes('Fixture song'));
- assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.28-r9');
+ assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.29-r10');
  assert.equal(await page.$eval('#radioStatus',e=>e.dataset.station),'online');
  assert.equal(await page.$eval('#radioDb',e=>e.textContent),'-18');
  await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioCue').currentTime>0&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
@@ -64,18 +64,17 @@ try{
    await page.click('[data-view="mixer"]');
    const mixer=await page.evaluate(()=>{const r=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('.touchFader,#view-mixer button')].every(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.left>=r.left-1&&b.right<=r.right+1&&(!e.classList.contains('touchFader')||b.height>=40)})});assert(mixer,width+'×'+height+' inaccessible mixer');
    await page.click('[data-view="effects"]');
-   assert(await page.evaluate(()=>{const w=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('#view-effects input')].every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=w.top&&r.bottom<=w.bottom+1&&r.left>=w.left&&r.right<=w.right+1})}),width+'×'+height+' effects out of bounds');
+   assert(await page.evaluate(()=>{const w=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('#view-effects input')].filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=w.top&&r.bottom<=w.bottom+1&&r.left>=w.left&&r.right<=w.right+1})}),width+'×'+height+' effects out of bounds');
    await page.click('[data-view="dj"]');
  }
  await page.setViewport({width:1440,height:900});
  await page.click('[data-view="samples"]');
  await page.waitForSelector('#sampleURL');
  await page.type('#sampleURL',link);await page.click('#sampleAddURL');
- await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Confirm'));
- assert.equal(helperCalls,0);
- assert.equal(await page.$eval('#sampleAdvanced',e=>e.open),false);
- await page.click('#sampleLinkPermission');await page.click('#sampleAddURL');
- await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Meta token missing'));
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('Facebook requires access'));
+ assert.equal(helperCalls,1);
+ assert.equal(await page.$('#sampleLinkPermission'),null);
+ assert.equal(await page.$('#sampleMetaToken'),null);
  assert.equal(await page.$eval('#sampleURL',e=>e.value),link);
  assert.equal(await page.evaluate(()=>GESamples.list().length),0);
  helperReady=true;await page.click('#sampleAddURL');
@@ -85,6 +84,10 @@ try{
  assert.equal(imported.creator,'Fixture creator');assert.equal(imported.sourceURL,link);assert.equal(imported.rights,'unreviewed');assert.equal(imported.hasMedia,true);assert(imported.duration>1.8);
  assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'Authorized synthetic Facebook audio');
  await page.click('#samplePlay');await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10,{timeout:5000});
+ await page.click('#sampleStop');
+ await page.click('#samplePlay');await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10);
+ await page.waitForFunction(()=>document.getElementById('samplePlay').textContent==='PLAY');
+ await page.click('#samplePlay');await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10);
  await page.click('#sampleStop');
  for(const [width,height] of [[1440,900],[768,1024],[390,844],[320,568],[844,390],[568,320]]){
    await page.setViewport({width,height});await new Promise(r=>setTimeout(r,100));
@@ -101,7 +104,7 @@ try{
  });
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('sampleStatus').textContent.includes('Saved locally'),{timeout:40000});
  assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'private-fixture','Single upload must select mixer automatically');
- assert(await page.$eval('#sampleDrop',e=>e.disabled),'Unreviewed sample must not expose broadcast action');
+ assert(await page.$eval('#sampleDrop',e=>!e.disabled),'Loaded sample can be routed using explicit DROP');
  assert.equal(writes.length,0,'Local sample loading must not touch radio writes');
  // The same archive attachment can be imported repeatedly without multiplying rows.
  const before=await page.evaluate(()=>GESamples.list().length);
@@ -154,9 +157,6 @@ try{
  await page.evaluate(()=>{const s=document.getElementById('sampleTypeFilter');s.value='';s.dispatchEvent(new Event('input',{bubbles:true}))});
  
 
- assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'unreviewed',proof:'',creator:''})));
- assert(await page.evaluate(()=>!window.GESamples.canRadio({rights:'radio',proof:'',creator:'Known'})));
- assert(await page.evaluate(()=>window.GESamples.canRadio({rights:'radio',proof:'Fixture permission',creator:'Fixture creator'})));
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide'));
  await page.click('[data-view="samples"]');
@@ -167,5 +167,6 @@ try{
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture'));
  assert(!errors.length,errors.join('\n'));
  assert.equal(writes.length,0);
- console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, permission gate, duplicate archive imports, local PCM preparation, actual private playback/meter, persistent sample mixer, batch preparation, 2,000-record import and repeat import, type/event search and no on-air writes.');
+ console.log('PASS: owner gate, actual BLITZ control readback fixture, desktop/tablet/phone/landscape bounds, local link and audio import, persistent sample catalog, replay, duplicate archive imports, local PCM preparation, actual private playback/meter, persistent sample mixer, batch preparation, 2,000-record import and repeat import, type/event search and no on-air writes.');
 }finally{await browser.close()}
+
