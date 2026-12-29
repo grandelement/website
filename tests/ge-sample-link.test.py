@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
             calls.append(self.path)
             if self.path=="/graph":
                 assert self.headers["Authorization"]=="Bearer fixture"
-                data=json.dumps({"id":"123","title":"Synthetic clip","source":"https://video.fbcdn.net/fixture.mp4","created_time":"2026-01-01"}).encode()
+                data=json.dumps({"id":"123","name":"Synthetic clip","from":{"name":"Fixture creator"},"source":"https://video.fbcdn.net/fixture.mp4","created_time":"2026-01-01"}).encode()
                 typ="application/json"
             else:data=src.read_bytes();typ="video/mp4"
             self.send_response(200);self.send_header("Content-Type",typ);self.end_headers();self.wfile.write(data)
@@ -57,6 +57,7 @@ with tempfile.TemporaryDirectory() as tmp:
     status,result=post({"url":url,"authorized":True})
     assert status==200,result
     m=result["metadata"];audio=base64.b64decode(result["audio"])
+    assert m["creator"]=="Fixture creator"
     assert m["title"]=="Synthetic clip" and m["source_url"]==url and m["rights_status"]=="unreviewed"
     assert hashlib.sha256(audio).hexdigest()==m["sha256"]
     assert calls==["/graph","/media"]

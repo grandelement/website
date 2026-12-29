@@ -66,7 +66,7 @@ def resolve(url, token, opener=open_meta):
     version = os.environ.get("GE_META_GRAPH_VERSION","v23.0")
     if not re.fullmatch(r"v\d+\.\d+",version):
         raise ValueError("Invalid Meta Graph API version")
-    endpoint = "https://graph.facebook.com/"+version+"/"+vid+"?"+urlencode({"fields":"id,title,description,created_time,source"})
+    endpoint = "https://graph.facebook.com/"+version+"/"+vid+"?"+urlencode({"fields":"id,name,description,created_time,source,from"})
     try:
         with opener(endpoint,"graph",{"Authorization":"Bearer "+token}) as response:
             data = json.loads(response.read(1024*1024))
@@ -93,14 +93,17 @@ def import_link(url, token, opener=open_meta):
                 if total>MAX_BYTES:raise ValueError("Video exceeds the 128 MB import limit")
                 dest.write(chunk)
         if not total:raise ValueError("Facebook returned an empty video")
+        with source.open("rb") as check:
+            if check.read(8)[4:8] != b"ftyp":raise ValueError("Facebook did not return an MP4 video container")
         # Bound decoding duration before invoking the shared FFmpeg engine.
         from ge_sample_prepare import audio_duration
         duration=audio_duration(source)
         if not 0<duration<=600:raise ValueError("Video must be no longer than ten minutes")
         info=prepare(source,root,format="mp3")
         path=root/info["media_file"]
-        info.update(title=str(meta.get("title") or "Facebook video "+str(meta.get("id","")))[:220],
+        info.update(title=str(meta.get("name") or "Facebook video "+str(meta.get("id","")))[:220],
                     description=str(meta.get("description") or "")[:3000],
+                    creator=str((meta.get("from") or {}).get("name") or "")[:180],
                     createdAt=meta.get("created_time"),source_url=url)
         info["analysis"]["facebook_video_id"]=str(meta.get("id",""))
         return {"metadata":info,"audio":base64.b64encode(path.read_bytes()).decode("ascii")}

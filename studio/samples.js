@@ -395,7 +395,7 @@ async function addLink(){
    if(!info.duration||Math.abs(info.duration-m.duration_seconds)>.3)throw Error('Prepared MP3 could not be decoded');
    if(cancelRequested)throw Error('Import cancelled');
    const item=existing?await get(existing.id):normalize({...m,source_url:u});
-   Object.assign(item,{title:str(m.title,220)||'Facebook video',sourceURL:u,sourceFile:file.name,blob:file,hash,duration:info.duration,kind:'audio',createdAt:str(m.createdAt,80),description:str(m.description,3000),width:null,height:null,voice:false,voiceState:str(m.voiceState,500),analysis:m.analysis||{},rights:'unreviewed',proof:''});
+   Object.assign(item,{title:str(m.title,220)||'Facebook video',sourceURL:u,sourceFile:file.name,blob:file,hash,duration:info.duration,kind:'audio',createdAt:str(m.createdAt,80),description:str(m.description,3000),creator:str(m.creator,180)||item.creator,width:null,height:null,voice:false,voiceState:str(m.voiceState,500),analysis:m.analysis||{},rights:'unreviewed',proof:''});
    updateJob(job,.92,'Saving MP3 to sample library');await save(item);await reload();input.value='';
    updateJob(job,1,'MP3 saved','done');
    if(A.onAir()){message('MP3 saved. Stop broadcasting to audition this unreviewed sample.');return}
