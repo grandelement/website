@@ -5,6 +5,7 @@
 const A=window.GEStudioAudio, byId=id=>document.getElementById(id);
 const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
+let sampleOn=true,sampleCue=false,sampleProgram=null;
 let media,source,gain,compressor,analyser,filter,localMonitor,fxDry,fxWet,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
 const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
 let mix={level:100,voiceEQ:false,ratio:3,lastId:null,fx:true};
@@ -76,7 +77,7 @@ function showSelection(r){
  for(const id of ['sampleName','mixSampleName'])if(byId(id)){byId(id).textContent=r?.title||'No sample';byId(id).title=r?.title||''}
  syncSampleAir(r);
 }
-function syncSampleAir(r=selectedSample()){if(localMonitor)localMonitor.gain.value=A.cueOn()||(A.onAir()&&A.radioListening())?0:1;const drop=byId('sampleDrop');if(drop){drop.disabled=!A.onAir()&&!r;drop.textContent=A.onAir()?'STOP DROP':'DROP TO RADIO';}}
+function syncSampleAir(r=selectedSample()){if(sampleProgram)sampleProgram.gain.setTargetAtTime(sampleOn?1:0,A.context().currentTime,.015);if(localMonitor)localMonitor.gain.setTargetAtTime(sampleCue?1:0,A.context().currentTime,.015);const drop=byId('sampleDrop');if(drop){drop.disabled=!A.onAir()&&!r;drop.textContent=A.onAir()?'STOP DROP':'DROP TO RADIO';}}
 async function armSample(r){await loadSample(r.id);message('Saved locally · '+r.title);}
 
 async function deleteSamples(ids){
@@ -234,8 +235,8 @@ async function ensureGraph(){
  source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.fx&&mix.voiceEQ?120:10;
  compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.fx?mix.ratio:1;
  gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
- fxDry=ctx.createGain();fxWet=ctx.createGain();source.connect(fxDry).connect(gain);source.connect(filter).connect(compressor).connect(fxWet).connect(gain);gain.connect(analyser).connect(A.bus());fxDry.gain.value=mix.fx?0:1;fxWet.gain.value=mix.fx?1:0;
- localMonitor=ctx.createGain();analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
+ fxDry=ctx.createGain();fxWet=ctx.createGain();source.connect(fxDry).connect(gain);source.connect(filter).connect(compressor).connect(fxWet).connect(gain);sampleProgram=ctx.createGain();sampleProgram.gain.value=sampleOn?1:0;gain.connect(analyser).connect(sampleProgram).connect(A.bus());fxDry.gain.value=mix.fx?0:1;fxWet.gain.value=mix.fx?1:0;
+ localMonitor=ctx.createGain();localMonitor.gain.value=sampleCue?1:0;analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
  const bins=new Uint8Array(analyser.fftSize);
  const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);await ready;
 }
@@ -480,6 +481,7 @@ window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().
  beforeBroadcast:()=>{},
  getApprovedVideo:async id=>{const r=await get(id);if(!r?.blob)throw Error('Local media required');return r.blob;},
  list:()=>records.map(r=>({...r})),syncAir:syncSampleAir};
+byId("mixSampleOn").onclick=()=>{sampleOn=!sampleOn;const b=byId("mixSampleOn");b.textContent=sampleOn?"ON":"OFF";b.classList.toggle("on",sampleOn);syncSampleAir()};byId("mixSampleCue").onclick=()=>{sampleCue=!sampleCue;byId("mixSampleCue").classList.toggle("on",sampleCue);syncSampleAir()};
 byId("mixSampleFx").onclick=()=>{mix.fx=!mix.fx;persistMix();syncFX();};syncFX();
 byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
 })();
