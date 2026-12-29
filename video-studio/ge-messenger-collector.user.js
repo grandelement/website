@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.3.1
+// @version      0.3.2
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -83,8 +83,9 @@
     return null; // Never use today's date as an invented post/publication date.
   }
   const ROW='[role="row"],[role="listitem"],[data-message-id],[data-testid="message-container"],[data-scope="message"]';
+  const MESSAGE='[aria-roledescription="message"][data-message-id]';
   function findMessage(el) {
-    return el.closest(ROW) || el.closest('[role="group"]') || el.parentElement || el;
+    return el.closest(MESSAGE) || el.closest(ROW) || el.closest('[role="group"]') || el.parentElement || el;
   }
   function rawText(el) { return String(el?.innerText || '').trim(); }
   function getMeta(el) {
@@ -94,32 +95,34 @@
     const img=card.querySelector('img[src]')||box.querySelector('img[src]');
     const v=card.querySelector('video')||box.querySelector('video');
     const sender=box.querySelector('[data-testid="message-sender"],[data-sender-name],[data-testid="message_sender"]');
-    const senderName=clean(sender?.getAttribute('data-sender-name')||sender?.textContent||'',180)||null;
+    const messageLabel=box.getAttribute('aria-label')||'';
+    const labelParts=messageLabel.match(/^At (.+?), ([^:]+):\s*([\s\S]*)$/i);
+    const senderName=clean(sender?.getAttribute('data-sender-name')||sender?.textContent||labelParts?.[2]||'',180)||null;
     const senderProfile=sender?.closest('a[href]')?.href||sender?.querySelector('a[href]')?.href||null;
     const label=clean(card.getAttribute('aria-label')||card.getAttribute('title')||'',180);
     const title=/^(go to link|open attachment)$/i.test(label)?null:label||null;
     const nearby=[];
-    // Walk outward through message wrappers, stopping at the conversation boundary.
-    const boundary=box.closest('[role="log"],[role="grid"],main,[role="main"]');
-    const seen=new Set();
-    for(const direction of ['previous','next']){
-      let cursor=box;
-      for(let depth=0;cursor&&cursor!==boundary&&depth<6;depth++,cursor=cursor.parentElement){
-        const sibling=direction==='previous'?cursor.previousElementSibling:cursor.nextElementSibling;
-        if(!sibling)continue;
-        if(sibling.closest('#ge-video-panel')||sibling.querySelector('video,a[href*="/reel/"],a[href*="/share/r/"],a[href*="/videos/"],a[href*="fb.watch"]'))break;
-        const t=rawText(sibling);
+    const messages=[...document.querySelectorAll(MESSAGE)].filter(n=>!n.closest('#ge-video-panel'));
+    const index=messages.indexOf(box);
+    const hasMedia=n=>!!n.querySelector('video')||[...n.querySelectorAll('a[href]')].some(a=>isVideo(norm(a.href)))||/open attachment|video attachment/i.test(n.getAttribute('aria-label')||'');
+    for(const [direction,step] of [['previous',-1],['next',1]]){
+      if(index<0)break;
+      for(let offset=1;offset<=3;offset++){
+        const node=messages[index+step*offset];
+        if(!node||hasMedia(node))break;
+        const label=node.getAttribute('aria-label')||'';
+        const match=label.match(/^At (.+?), ([^:]+):\s*([\s\S]*)$/i);
+        const t=rawText(node)||match?.[3]||'';
         if(!t)continue;
-        if(t.length>2000||sibling.querySelectorAll(ROW).length>2)break;
-        if(!seen.has(t)){seen.add(t);nearby.push({direction,text:t,shared_at:timestamp(sibling),association:'unconfirmed_adjacent_message'});}
-        break;
+        nearby.push({direction,distance:offset,text:t,message_id:node.getAttribute('data-message-id'),
+          sender:match?.[2]||null,displayed_time:match?.[1]||null,shared_at:timestamp(node),association:'unconfirmed_adjacent_message'});
       }
     }
     const previewLines=preview.split(/\n/).map(t=>t.trim()).filter(t=>t&&!/^(go to link|play|open attachment)$/i.test(t));
     const posterCandidate=previewLines[0]||null;
     const messageId=box.getAttribute('data-message-id')||null;
     return {title,source_text:text||null,preview_text:preview||null,
-      message_id:messageId,nearby_messages:nearby,poster_candidate:posterCandidate,
+      message_id:messageId,nearby_messages:nearby,poster_candidate:posterCandidate,displayed_time:labelParts?.[1]||null,
       thumbnail:v?.getAttribute('poster')||img?.currentSrc||img?.src||null,
       senderName,senderProfile,shared_at:timestamp(box),
       duration_seconds:v&&Number.isFinite(v.duration)?Math.round(v.duration*100)/100:null,
@@ -175,7 +178,7 @@
     x.messenger_messages ||= [];
     if (!meta.source_text) return;
     const entry={message_id:meta.message_id||null,conversation:meta.message_href||location.href,
-      sender:meta.senderName||null,shared_at:meta.shared_at||null,text:meta.source_text,
+      sender:meta.senderName||null,shared_at:meta.shared_at||null,displayed_time:meta.displayed_time||null,text:meta.source_text,
       preview_text:meta.preview_text||null,nearby_messages:meta.nearby_messages||[],
       association:'rendered_message_context'};
     const key=e=>JSON.stringify([e.message_id,e.conversation,e.sender,e.shared_at,e.text]);
@@ -382,7 +385,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.1';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.2';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
