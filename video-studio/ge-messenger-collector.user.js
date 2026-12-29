@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.3.2
+// @version      0.3.3
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -24,6 +24,7 @@
 
   const STORE = 'ge_studios_video_collector_v1';
   let clips = readStore();
+  for(const c of clips){for(const e of c.messenger_messages||[])e.nearby_messages=(e.nearby_messages||[]).filter(n=>n.direction==='next');c.comment_candidates=[...new Set((c.messenger_messages||[]).flatMap(e=>(e.nearby_messages||[]).map(n=>n.text)).filter(Boolean))];}
   const byURL = new Map(clips.map(c => [c.source_url,c]));
   let loading = false, stopRequested=false;
   let statusEl, countEl, resultsEl, searchEl, maxEl;
@@ -105,9 +106,9 @@
     const messages=[...document.querySelectorAll(MESSAGE)].filter(n=>!n.closest('#ge-video-panel'));
     const index=messages.indexOf(box);
     const hasMedia=n=>!!n.querySelector('video')||[...n.querySelectorAll('a[href]')].some(a=>isVideo(norm(a.href)))||/open attachment|video attachment/i.test(n.getAttribute('aria-label')||'');
-    for(const [direction,step] of [['previous',-1],['next',1]]){
+    for(const [direction,step] of [['next',1]]){
       if(index<0)break;
-      for(let offset=1;offset<=3;offset++){
+      for(let offset=1;offset<messages.length;offset++){
         const node=messages[index+step*offset];
         if(!node||hasMedia(node))break;
         const label=node.getAttribute('aria-label')||'';
@@ -115,7 +116,7 @@
         const t=rawText(node)||match?.[3]||'';
         if(!t)continue;
         nearby.push({direction,distance:offset,text:t,message_id:node.getAttribute('data-message-id'),
-          sender:match?.[2]||null,displayed_time:match?.[1]||null,shared_at:timestamp(node),association:'unconfirmed_adjacent_message'});
+          sender:match?.[2]||null,displayed_time:match?.[1]||null,shared_at:timestamp(node),association:'following_video_comment_candidate'});
       }
     }
     const previewLines=preview.split(/\n/).map(t=>t.trim()).filter(t=>t&&!/^(go to link|play|open attachment)$/i.test(t));
@@ -184,13 +185,13 @@
     const key=e=>JSON.stringify([e.message_id,e.conversation,e.sender,e.shared_at,e.text]);
     const old=x.messenger_messages.find(e=>key(e)===key(entry));
     if(!old)x.messenger_messages.push(entry);
-    else for(const n of entry.nearby_messages)if(!old.nearby_messages.some(v=>JSON.stringify(v)===JSON.stringify(n)))old.nearby_messages.push(n);
+    else {old.nearby_messages ||= [];for(const n of entry.nearby_messages)if(!old.nearby_messages.some(v=>v.message_id&&v.message_id===n.message_id||JSON.stringify(v)===JSON.stringify(n)))old.nearby_messages.push(n);}
     const blocks=[...new Set(x.messenger_messages.map(e=>e.text).filter(Boolean))];
     x.messenger_text=blocks.join('\n\n');
     x.preview_text=meta.preview_text||x.preview_text||null;
     if(!x.description)x.description=meta.source_text;
     x.poster_candidate=meta.poster_candidate||x.poster_candidate||null;
-    x.comment_candidates=[...new Set(x.messenger_messages.flatMap(e=>(e.nearby_messages||[]).map(n=>n.text)).filter(Boolean))];
+    x.comment_candidates=[...new Set(x.messenger_messages.flatMap(e=>(e.nearby_messages||[]).filter(n=>n.direction==='next').map(n=>n.text)).filter(Boolean))];
   }
   function scanOpen(area=null,quiet=false) {
     let added=0;
@@ -341,7 +342,7 @@
         ['Creator-provided email','creator_email'],['Messenger sender','messenger_sender'],
         ['Original post date YYYY-MM-DD','post_date'],['Credit text','creator_credit'],
         ['Duration (seconds)','duration_seconds'],['Comments/description','description'],
-        ['Messenger message text','messenger_text'],['Adjacent comment candidates (review)','comment_candidates'],['Poster name (verify)','poster_name'],['Poster profile URL','poster_profile'],['Preview text (unverified)','preview_text'],['Notes','notes'],['Direct video URL (optional)','direct_media_url']
+        ['Messenger message text','messenger_text'],['Following video comments (review)','comment_candidates'],['Poster name (verify)','poster_name'],['Poster profile URL','poster_profile'],['Preview text (unverified)','preview_text'],['Notes','notes'],['Direct video URL (optional)','direct_media_url']
       ];
       meta.appendChild(summary);
       for (const [label,key] of fields) {
@@ -356,7 +357,24 @@
         }
         wrap.appendChild(el);meta.appendChild(wrap);
       }
-      info.append(head,sub,meta);
+      info.append(head,sub);
+      if(c.poster_name||c.poster_candidate){
+        const poster=document.createElement('div');poster.className='ge-small';
+        poster.textContent='Poster: '+(c.poster_name||c.poster_candidate)+' (review)';info.append(poster);
+      }
+      const comments=(c.comment_candidates||[]);
+      if(comments.length){
+        const block=document.createElement('div');block.className='ge-comments';
+        for(const comment of comments){
+          const line=document.createElement('div');line.append('Comment: ');
+          const value=String(comment),pos=search?value.toLowerCase().indexOf(search):-1;
+          if(pos>=0){line.append(value.slice(0,pos));const mark=document.createElement('mark');mark.textContent=value.slice(pos,pos+search.length);line.append(mark,value.slice(pos+search.length));}
+          else line.append(value);
+          block.append(line);
+        }
+        info.append(block);
+      }
+      info.append(meta);
       const thumbnail=document.createElement('div');thumbnail.className='ge-thumb';
       if (c.thumbnail_url && /^https?:/.test(c.thumbnail_url)) {
         const im=document.createElement('img');im.src=c.thumbnail_url;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='Source preview';thumbnail.appendChild(im);
@@ -380,12 +398,13 @@
       '#ge-video-panel .ge-clip a{color:#8bdfff;text-decoration:underline}#ge-video-panel .ge-thumb{height:58px;background:#1c3446;color:#7994a3;display:grid;place-items:center;font-size:9px;text-align:center}',
       '#ge-video-panel .ge-thumb img{width:100%;height:100%;object-fit:cover}#ge-video-panel .ge-head{font-weight:bold}#ge-video-panel .ge-small{font-size:10px;color:#aac9d5;margin:4px 0}',
       '#ge-video-panel label{display:block;color:#c6dfe8;margin-top:5px}#ge-video-panel label input,#ge-video-panel label textarea{display:block;margin-top:2px}',
+      '#ge-video-panel .ge-comments{white-space:pre-wrap;overflow-wrap:anywhere;color:#eaf7ff;font-size:12px;margin:4px 0}#ge-video-panel .ge-comments mark{background:#ffe27a;color:#14202b;border-radius:2px}',
       '#ge-video-panel .ge-status{padding:8px;color:#a7c9da;background:#0b2434;font-size:11px}#ge-video-panel summary{cursor:pointer;color:#87d1fa}',
       '#ge-video-panel.ge-collapsed .ge-controls,#ge-video-panel.ge-collapsed .ge-results,#ge-video-panel.ge-collapsed .ge-status{display:none}'
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.2';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.3.3';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
@@ -416,7 +435,7 @@
     statusEl=document.createElement('div');statusEl.className='ge-status';
     statusEl.textContent='Open a Grand Element Messenger conversation, then scan the visible links. Nothing is uploaded.';
     panel.append(top,controls,resultsEl,statusEl);document.body.appendChild(panel);
-    render();
+    persist();render();
   }
   function syncPanel(){if(!document.body)return;if(inMessenger()){initUI();}else{stopRequested=true;document.getElementById('ge-video-panel')?.remove();}}
   syncPanel();
