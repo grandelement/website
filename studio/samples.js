@@ -7,8 +7,8 @@ const DB='GEStudioSamplesV1', STORE='samples', PAGE=60;
 let dbPromise, records=[], selected=null, loaded=null, pending=[], page=0, opened=false, busy=false, objectURL='', generation=0;
 let media,source,gain,compressor,analyser,filter,localMonitor,loadingId=null,loadingPromise=null,playPending=false,level=100,renderPending=false,cancelRequested=false,linkAbort=null;
 const marked=new Set(),MIX_KEY='GEStudioSampleMixV1';
-let mix={level:100,voiceEQ:false,ratio:3,lastId:null};
-try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;mix.voiceEQ=saved.voiceEQ===true;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
+let mix={level:100,voiceEQ:false,ratio:3,lastId:null,fx:true};
+try{const saved=JSON.parse(localStorage.getItem(MIX_KEY)||'{}');mix.level=Math.max(0,Math.min(150,Number(saved.level??100)||0));mix.lastId=typeof saved.lastId==='string'?saved.lastId:null;mix.voiceEQ=saved.voiceEQ===true;mix.fx=saved.fx!==false;mix.ratio=Math.max(1,Math.min(12,Number(saved.ratio)||3));}catch(_){}
 level=mix.level;
 function persistMix(){try{localStorage.setItem(MIX_KEY,JSON.stringify(mix))}catch(_){}}
 function startJob(items){busy=true;cancelRequested=false;pending=items.map(name=>({name,progress:0,status:'Queued',state:'queued'}));render()}
@@ -110,9 +110,9 @@ function render(){
    const row=document.createElement('div');row.className='sampleRow';
    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');title.textContent=r.title;
    meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
-   info.append(title,meta);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
+   const detail=document.createElement("small");detail.textContent=[r.description,r.tags,r.sourceFile].filter(Boolean).join(" · ");info.append(title,meta,detail);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
    const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
-   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';actions.append(load,edit,del);row.append(check,info,actions);
+   const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';const fx=btn("FX",()=>void loadSample(r.id).then(()=>{byId("sampleVoiceEQ").focus();byId("sampleVoiceEQ").scrollIntoView({block:"nearest"});}).catch(e=>message(e.message)));fx.disabled=!playable(r);actions.append(load,fx,edit,del);row.append(check,info,actions);
    host.append(row);
  }
  byId('sampleCount').textContent=rows.length+' / '+records.length+' samples · Page '+(page+1)+' / '+Math.max(1,Math.ceil(rows.length/PAGE));
@@ -231,14 +231,15 @@ function ensureMedia(){if(media)return;media=document.createElement('audio');med
 }
 async function ensureGraph(){
  ensureMedia();const ready=A.ensure();if(source){await ready;return}const ctx=A.context();if(!ctx||!A.bus())throw Error('Studio audio graph is not ready');
- source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.voiceEQ?120:10;
- compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.ratio;
+ source=ctx.createMediaElementSource(media);filter=ctx.createBiquadFilter();filter.type='highpass';filter.frequency.value=mix.fx&&mix.voiceEQ?120:10;
+ compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-18;compressor.ratio.value=mix.fx?mix.ratio:1;
  gain=ctx.createGain();gain.gain.value=level/100;analyser=ctx.createAnalyser();analyser.fftSize=256;
  source.connect(filter).connect(compressor).connect(gain).connect(analyser).connect(A.bus());
  localMonitor=ctx.createGain();analyser.connect(localMonitor).connect(ctx.destination);syncSampleAir();
  const bins=new Uint8Array(analyser.fftSize);
  const tick=()=>{analyser.getByteTimeDomainData(bins);let sum=0;for(const v of bins)sum+=((v-128)/128)**2;const db=Math.max(-60,20*Math.log10(Math.sqrt(sum/bins.length)||1e-6));const w=Math.max(0,Math.min(100,(db+60)/60*100))+'%';for(const id of ['sampleMeter','mixSampleMeter'])if(byId(id))byId(id).style.width=w;requestAnimationFrame(tick)};requestAnimationFrame(tick);await ready;
 }
+function syncFX(){const b=byId("mixSampleFx");if(b){b.textContent=mix.fx?"FX ON":"FX OFF";b.setAttribute("aria-pressed",String(mix.fx));}if(filter)filter.frequency.setTargetAtTime(mix.fx&&mix.voiceEQ?120:10,A.context().currentTime,.05);if(compressor)compressor.ratio.value=mix.fx?mix.ratio:1;}
 function syncTransport(){
  const play=media&&!media.paused;for(const id of ['samplePlay','mixSamplePlay'])if(byId(id))byId(id).textContent=play?'PAUSE':'PLAY';
 }
@@ -275,7 +276,7 @@ async function play(){
    if(!loaded||loaded.id!==chosen.id)return;
    if(media.ended||media.currentTime>=media.duration-.02||(Number.isFinite(loaded.trimEnd)&&media.currentTime>=loaded.trimEnd))media.currentTime=loaded.trimStart||0;
    syncSampleAir();
-   const playback=media.play();await Promise.all([graphReady,playback]);
+   await graphReady;const playback=media.play();await playback;
    message(A.onAir()?'Playing · Studio / Radio':'Playing · '+loaded.title);
  }finally{playPending=false;syncTransport()}
 }
@@ -463,8 +464,8 @@ function setup(){
  byId('sampleAttach').onchange=action(async()=>{const f=[...byId('sampleAttach').files];byId('sampleAttach').value='';if(selected&&f.length)await importFiles(f.slice(0,1),selected)});
  byId('sampleAddURL').onclick=action(addLink);
  byId('sampleDrop').onclick=action(async()=>{A.requestDrop();});byId('samplePlay').onclick=action(play);byId('sampleStop').onclick=stop;byId('samplePrev').onclick=action(()=>adjacent(-1));byId('sampleNext').onclick=action(()=>adjacent(1));
- byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').checked=mix.voiceEQ;byId('sampleVoiceEQ').onchange=action(async()=>{mix.voiceEQ=byId('sampleVoiceEQ').checked;persistMix();if(filter)filter.frequency.setTargetAtTime(mix.voiceEQ?120:10,A.context().currentTime,.05)});
- byId('sampleComp').value=mix.ratio;byId('sampleComp').oninput=()=>{mix.ratio=Number(byId('sampleComp').value);persistMix();if(compressor)compressor.ratio.value=mix.ratio};
+ byId('sampleLevel').oninput=()=>setLevel(byId('sampleLevel').value);byId('sampleVoiceEQ').checked=mix.voiceEQ;byId('sampleVoiceEQ').onchange=action(async()=>{mix.voiceEQ=byId('sampleVoiceEQ').checked;persistMix();syncFX()});
+ byId('sampleComp').value=mix.ratio;byId('sampleComp').oninput=()=>{mix.ratio=Number(byId('sampleComp').value);persistMix();syncFX()};
  for(const id of ['sampleQuery','sampleTypeFilter'])byId(id).oninput=()=>{page=0;render()};byId('samplePagePrev').onclick=()=>{page--;render()};byId('samplePageNext').onclick=()=>{page++;render()};
  byId('sampleUnselect').onclick=()=>{if(!busy){marked.clear();render()}};
  byId('sampleDeleteSelected').onclick=action(()=>deleteSamples([...marked]));byId('samplePrepareSelected').onclick=action(prepareSelected);byId('sampleCancel').onclick=()=>{if(busy){cancelRequested=true;if(linkAbort)linkAbort.abort();message('Stopping after the current file or catalog batch…');render()}};
@@ -479,6 +480,7 @@ window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().
  beforeBroadcast:()=>{},
  getApprovedVideo:async id=>{const r=await get(id);if(!r?.blob)throw Error('Local media required');return r.blob;},
  list:()=>records.map(r=>({...r})),syncAir:syncSampleAir};
+byId("mixSampleFx").onclick=()=>{mix.fx=!mix.fx;persistMix();syncFX();};syncFX();
 byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
 })();
 

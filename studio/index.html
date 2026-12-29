@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio · 2026.12.29-r10</title>
-<meta name="ge-studio-version" content="2026.12.29-r10">
+<title>Grand Element Studio · 2026.12.29-r11</title>
+<meta name="ge-studio-version" content="2026.12.29-r11">
 <style>
 :root{
  --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
@@ -69,13 +69,13 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 @media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261229-r10">
+<link rel="stylesheet" href="./studio-panels.css?v=20261229-r11">
 </head>
 <body>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r10</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r11</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r10</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r11</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
  <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="mixer" aria-pressed="false">MIXER</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="background" aria-pressed="false">BACKING</button><button data-view="input" aria-pressed="false">INPUT</button><button data-view="effects" aria-pressed="false">EFFECTS</button></nav>
 </div>
 
@@ -94,7 +94,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
    <div class="mixer">
     <div class="strip"><h3>BACKGROUND</h3><small>local file</small><div class="hmeter"><div class="fill" id="mixBgMeter"></div></div><input class="vf" id="mixBgLevel" type="range" min="0" max="150" value="100"><div class="read" id="mixBgRead">100%</div><div class="stripBtns"><button id="mixBgPlay">PLAY</button><button id="mixBgMute">MUTE</button></div></div>
     <div class="strip"><h3>INPUT</h3><small>keyboard / line / mic</small><div class="hmeter" id="mixInputThresholdMeter"><div class="fill" id="mixInputMeter"></div><div class="threshold" id="mixInputThreshold"></div></div><input class="vf" id="mixInputLevel" type="range" min="0" max="150" value="100"><div class="read" id="mixInputRead">100%</div><div class="stripBtns"><button id="mixInputOpen">OPEN</button><button id="mixInputFx">FX</button></div></div>
-    <div class="strip"><h3>SAMPLE</h3><small id="mixSampleName">No sample</small><div class="hmeter"><div class="fill" id="mixSampleMeter"></div></div><input class="vf" id="mixSampleLevel" type="range" min="0" max="150" value="100"><div class="read" id="mixSampleRead">100%</div><div class="stripBtns"><button id="mixSamplePlay">PLAY</button><button id="mixSampleOpen">CLIPS</button></div></div>
+    <div class="strip"><h3>SAMPLE</h3><small id="mixSampleName">No sample</small><div class="hmeter"><div class="fill" id="mixSampleMeter"></div></div><input class="vf" id="mixSampleLevel" type="range" min="0" max="150" value="100"><div class="read" id="mixSampleRead">100%</div><div class="stripBtns"><button id="mixSamplePlay">PLAY</button><button id="mixSampleOpen">CLIPS</button><button id="mixSampleFx" type="button" aria-pressed="true">FX ON</button></div></div>
     <div class="strip master"><h3>MASTER</h3><small>INPUT FX</small><div class="hmeter"><div class="fill" id="mixMasterMeter"></div></div><input class="vf" id="mixMasterLevel" type="range" min="0" max="125" value="100"><div class="read" id="mixMasterRead">100%</div><div class="stripBtns masterSendBtns"><button id="studioDelayFx">A · DELAY</button><button id="studioReverbFx">B · REVERB</button></div><div class="stripBtns"><button id="mixDrop">DROP TO RADIO</button></div></div>
    </div>
  </section>
@@ -578,6 +578,6 @@ window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));i
 window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView};
 window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261229-r10"></script>
-<script src="./samples.js?v=20261229-r10"></script>
+<script src="./studio-controller.js?v=20261229-r11"></script>
+<script src="./samples.js?v=20261229-r11"></script>
 </body></html>
