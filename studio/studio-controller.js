@@ -8,7 +8,7 @@ const videoScripts=[
  '/config/universe-souls.js?v=20261225-shared','/backroom/vendor/qrcode/qrcode.js?v=20261226',
  '/backroom/video-end-screen.js?v=20261226-ship-universe','/config/eq-presets.js?v=20261226-icon-baseline',
  '/backroom/video-eq-analysis.js?v=20261226-fixed60','/backroom/video-fixed-encoder.js?v=20261226-stall-guard',
- '/backroom/video-renderer.js?v=20261226-frameclock','/backroom/video-creator.js?v=20261226-frameclock'
+ '/backroom/video-renderer.js?v=20261226-frameclock','/backroom/video-creator.js?v=20261228-r9'
 ];
 const loadedStudioScripts=new Set();
 async function loadVideoStudio(){
@@ -18,12 +18,12 @@ async function loadVideoStudio(){
  const host=$('studioVideoHost');
  host.textContent='Loading Video Creator…';
  videoLoading=(async()=>{
-   const response=await fetch('/studio/video-panel.html?v=20261226-media-prep',{cache:'no-cache'});
+   const response=await fetch('/studio/video-panel.html?v=20261228-r9',{cache:'no-cache'});
    if(!response.ok)throw Error('Video Creator panel unavailable');
    const html=await response.text();
    // Static same-origin authored fragment, never a remote user clip.
    host.innerHTML=html;
-   if(!document.querySelector('link[data-ge-video-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/studio/video-studio.css?v=20261226-integrated';l.dataset.geVideoStyle='1';document.head.append(l)}
+   if(!document.querySelector('link[data-ge-video-style]')){const l=document.createElement('link');l.rel='stylesheet';l.href='/studio/video-studio.css?v=20261228-r9';l.dataset.geVideoStyle='1';document.head.append(l)}
    for(const src of videoScripts){
      if(loadedStudioScripts.has(src))continue;
      await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('Could not load '+src.split('?')[0]))};document.head.append(script)});

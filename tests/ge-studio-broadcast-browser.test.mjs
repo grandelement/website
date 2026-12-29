@@ -61,7 +61,9 @@ try{
    const data=new DataTransfer();data.items.add(new File([b],'sample-fixture.wav',{type:'audio/wav'}));const el=document.getElementById('sampleFiles');el.files=data.files;el.dispatchEvent(new Event('change',{bubbles:true}));
  });
  await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('new/updated'));
- await page.evaluate(()=>[...document.querySelector('.sampleRecord').querySelectorAll('button')].find(b=>b.textContent==='EDIT').click());
+ assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'sample-fixture');
+ assert(await page.$eval('#sampleDrop',e=>e.disabled));
+ await page.click('#sampleRadioRights');
  await page.waitForSelector('#sampleDetails textarea');
  await page.evaluate(()=>{
   const d=document.getElementById('sampleDetails');for(const label of d.querySelectorAll('label')){
@@ -71,8 +73,9 @@ try{
   }[...d.querySelectorAll('button')].find(b=>b.textContent==='SAVE METADATA').click();
  });
  await page.waitForFunction(()=>GESamples.list().some(r=>r.rights==='owned'));
- await page.evaluate(()=>[...document.querySelector('.sampleRecord').querySelectorAll('button')].find(b=>b.textContent==='LOAD').click());
- await page.waitForFunction(()=>document.getElementById('mixSampleName').textContent==='sample-fixture');
+ await page.waitForFunction(()=>!document.getElementById('sampleDrop').disabled);
+ await page.click('#sampleDrop');await page.waitForFunction(()=>document.querySelector('#dropModal').classList.contains('show'));await page.click('[data-drop="cancel"]');
+ assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'sample-fixture');
  await page.click('#bottomAir');await page.waitForFunction(()=>document.getElementById('bottomMic').textContent==='MIC READY');
  await page.waitForFunction(()=>document.getElementById('bottomDrop').textContent==='STOP DROP');
  assert(handoff);assert.deepEqual(writes.slice(0,3).map(x=>x.route),['/control/broadcast/session','/control/broadcast/start','/control/drop/start']);

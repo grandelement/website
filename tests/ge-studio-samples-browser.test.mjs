@@ -44,7 +44,7 @@ try{
  assert.equal(await page.$('#brVideoControls'),null);assert.equal(streamRequests.length,0);assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);
  await page.type('#password','fixture');await page.click('#enter');
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('radioNow').textContent.includes('Fixture song'));
- assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.29-r8');
+ assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.28-r9');
  assert.equal(await page.$eval('#radioStatus',e=>e.dataset.station),'online');
  assert.equal(await page.$eval('#radioDb',e=>e.textContent),'-18');
  await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioCue').currentTime>0&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
@@ -63,6 +63,8 @@ try{
    const visible=await page.evaluate(()=>Array.from(document.querySelectorAll('.nav button,.bottomBtns button')).map(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight+1&&r.left>=0&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+2}));assert(visible.every(Boolean),width+'×'+height+' header or footer inaccessible');
    await page.click('[data-view="mixer"]');
    const mixer=await page.evaluate(()=>{const r=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('.touchFader,#view-mixer button')].every(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.top>=r.top-1&&b.bottom<=r.bottom+1&&b.left>=r.left-1&&b.right<=r.right+1&&(!e.classList.contains('touchFader')||b.height>=40)})});assert(mixer,width+'×'+height+' inaccessible mixer');
+   await page.click('[data-view="effects"]');
+   assert(await page.evaluate(()=>{const w=document.querySelector('.workspace').getBoundingClientRect();return [...document.querySelectorAll('#view-effects input')].every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=w.top&&r.bottom<=w.bottom+1&&r.left>=w.left&&r.right<=w.right+1})}),width+'×'+height+' effects out of bounds');
    await page.click('[data-view="dj"]');
  }
  await page.setViewport({width:1440,height:900});
@@ -97,9 +99,9 @@ try{
    for(let i=2400;i<5600;i++)v.setInt16(44+i*2,Math.round(12000*Math.sin(2*Math.PI*997*i/8000)),true);
    const file=new File([data],'private-fixture.wav',{type:'audio/wav'}),dt=new DataTransfer();dt.items.add(file);const input=document.getElementById('sampleFiles');input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
  });
- await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('sampleStatus').textContent.includes('new/updated'),{timeout:40000});
- await page.evaluate(()=>{const row=[...document.querySelectorAll('.sampleRow')].find(e=>e.textContent.includes('private-fixture'));[...row.querySelectorAll('button')].find(b=>b.textContent==='LOAD').click()});
- await page.waitForFunction(()=>document.getElementById('mixSampleName').textContent==='private-fixture');
+ await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture')&&document.getElementById('sampleStatus').textContent.includes('Saved locally'),{timeout:40000});
+ assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'private-fixture','Single upload must select mixer automatically');
+ assert(await page.$eval('#sampleDrop',e=>e.disabled),'Unreviewed sample must not expose broadcast action');
  assert.equal(writes.length,0,'Local sample loading must not touch radio writes');
  // The same archive attachment can be imported repeatedly without multiplying rows.
  const before=await page.evaluate(()=>GESamples.list().length);
@@ -159,6 +161,7 @@ try{
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide'));
  await page.click('[data-view="samples"]');
  await page.waitForFunction(n=>GESamples.list().length===n+2000,{},baseline);
+ assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'private-fixture · prepared audio');
  assert.equal(await page.$eval('#sampleLevel',e=>e.value),'87');assert.equal(await page.$eval('#sampleComp',e=>e.value),'7');assert.equal(await page.$eval('#sampleVoiceEQ',e=>e.checked),true);
  await page.type('#sampleQuery','private-fixture');
  await page.waitForFunction(()=>document.getElementById('samplesList').textContent.includes('private-fixture'));

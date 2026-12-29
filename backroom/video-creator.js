@@ -452,7 +452,7 @@
      const a=document.createElement('a');a.href=urls[key];a.textContent=label;a.target='_blank';a.rel='noopener';host.append(a);
    }
  }
- function queuePreview(){if(liveSession)return;stopPreview();previewTimer=setTimeout(()=>preview(),400);}
+ function queuePreview(){if(liveSession||busy)return;stopPreview();if(document.getElementById('studioVideoHost')){$('Preview').hidden=true;const p=paths.find(p=>selection.has(p));updateUniverseLinks(p?trackArtwork(p):undefined);$('PreviewStatus').textContent='Ready to render · no automatic preview';return;}previewTimer=setTimeout(()=>preview(),400);}
 
  const status=t=>$('Status').textContent=t;
  const call=async(options={})=>{const r=await window.GE_BACKROOM_VIDEO_SETTINGS(options);const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||'Owner sign-in required');return j;};
@@ -511,7 +511,7 @@
      const saveToFolder=jobs.length>1||$('Folder').checked;
      if(saveToFolder&&typeof window.showDirectoryPicker!=='function')throw Error('For this browser, create one video at a time. Batch saving requires desktop Chrome or Edge.');
      const backgroundFile=chosenFile('BackgroundFile',$('Background').value),logoFile=chosenFile('LogoFile',$('Icon').value);
-     stopPreview();busy=true;controller=new AbortController();
+     stopPreview();$('Preview').hidden=true;busy=true;controller=new AbortController();
      // Select the batch folder directly from the owner's click.
      if(saveToFolder)folder=await window.showDirectoryPicker({mode:'readwrite'});
      $('Controls').disabled=true;$('RenderProgress').hidden=false;$('Cancel').hidden=false;$('Download').hidden=true;
@@ -520,7 +520,7 @@
      const fresh=await call(),options=renderSettings(fresh.settings?.visual?.sunEQ,fresh.settings);
      for(let i=0;i<jobs.length;i++){
        const [track,audioFile]=jobs[i],prefix=jobs.length>1?'('+(i+1)+'/'+jobs.length+') ':'';
-       let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format,mux:muxFixed,prepareMux:installMp4,canvas:$('Preview'),signal:controller.signal,directory:folder,
+       let result=await engine.create({audioFile,track,settings:options,backgroundFile,logoFile,format,mux:muxFixed,prepareMux:installMp4,signal:controller.signal,directory:folder,
          status:t=>{status(prefix+t);stage(prefix+t);},progress:(elapsed,total)=>{
            setProgress(Math.min(.95,.95*elapsed/Math.max(total,elapsed,.1)));
           

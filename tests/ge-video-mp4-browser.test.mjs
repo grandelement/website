@@ -54,11 +54,13 @@ try{
    const u=document.getElementById('brVideoUniverse');u.checked=false;u.dispatchEvent(new Event('change',{bubbles:true}));
  },fps,songSeconds,width,height);
  // CREATE VIDEO is intentionally not a real-time screen recording.
+ assert(await page.$eval('#brVideoPreview',e=>e.hidden&&getComputedStyle(e).display==='none'),'Studio automatic preview must remain disabled');
  await page.click('#brVideoCreate');
  try{await page.waitForFunction(()=>document.getElementById('brVideoStatus').textContent.includes('COMPLETE ·'),{timeout:songSeconds>1?480000:180000});}catch(e){throw Error('MP4 creation did not finish: '+await page.$eval('#brVideoStatus',x=>x.textContent)+' / '+await page.$eval('#brVideoPreviewStatus',x=>x.textContent)+' / '+errors.join('; '));}
  let file;
  for(let i=0;i<100;i++){file=fs.readdirSync(fixture).find(x=>x.endsWith('.mp4'));if(file)break;await new Promise(r=>setTimeout(r,100));}
  assert(file,'No playable MP4 downloaded');
+ assert(await page.$eval('#brVideoPreview',e=>e.hidden&&getComputedStyle(e).display==='none'),'Render must not display preview');
  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',path.join(fixture,file)],{encoding:'utf8'}));
  const v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
  assert(v&&a,JSON.stringify(info));assert.equal(v.width,width);assert.equal(v.height,height);assert.equal(v.codec_name,'h264');assert.equal(a.codec_name,'aac');assert.equal(v.avg_frame_rate,fps+'/1',JSON.stringify(v));assert.equal(v.r_frame_rate,fps+'/1');

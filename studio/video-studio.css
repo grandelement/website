@@ -8,7 +8,8 @@
 #brVideoPreviewStatus[data-state="error"]{color:#ffd0d0}
 #brVideoProgressLabel{font-weight:750;color:#b6eaff;font-variant-numeric:tabular-nums;white-space:nowrap}
 #brVideoPreviewFrame{display:flex;flex-direction:column;position:relative;width:100%;height:clamp(88px,29dvh,280px);min-height:0;background:#000;border:1px solid #395572;border-radius:7px;overflow:hidden}
-#brVideoPreview{display:block;width:100%;height:0;min-height:0;flex:1 1 0;object-fit:contain;background:#000}
+#brVideoPreview:not([hidden]){display:block;width:100%;height:0;min-height:0;flex:1 1 0;object-fit:contain;background:#000}
+#brVideoPreview[hidden]{display:none}#brVideoPreviewFrame:has(#brVideoPreview[hidden]){height:auto;flex:none}#brVideoPreviewFrame:has(#brVideoPreview[hidden]) #brVideoFullscreen{display:none}
 #brVideoPreviewFrame #brVideoPreviewStatus{padding:6px 112px 6px 7px;min-height:34px;box-sizing:border-box}
 #brVideoPreviewFrame:fullscreen #brVideoPreviewStatus{position:absolute;bottom:12px;left:12px;right:12px;z-index:1;min-height:0;padding:8px 12px;background:rgba(0,0,0,.65);border-radius:6px}
 #brVideoPreviewFrame:fullscreen #brVideoPreviewStatus[data-state="complete"]{background:#103725;font-size:24px}
