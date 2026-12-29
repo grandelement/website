@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio · 2026.12.29-r17</title>
-<meta name="ge-studio-version" content="2026.12.29-r17">
+<title>Grand Element Studio · 2026.12.29-r18</title>
+<meta name="ge-studio-version" content="2026.12.29-r18">
 <style>
 :root{
  --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
@@ -27,7 +27,7 @@ button:disabled{opacity:.55;cursor:wait}button.on,.sourceBtn.primary{border-colo
 .brand{font-weight:850;letter-spacing:.04em;white-space:nowrap}.status{font-size:var(--ui);color:var(--muted);text-align:right;white-space:nowrap}.status[data-station="online"]{color:var(--green)}.status[data-station="error"]{color:var(--red)}
 .geDisplayZoomBar{display:flex;align-items:center;justify-content:center;gap:3px;min-width:0;margin-top:auto}
 .geDisplayZoomBar button{min-height:27px;width:28px;padding:0;font-size:15px}.geDisplayZoomBar output{font-variant-numeric:tabular-nums;color:var(--accent);min-width:34px;text-align:center}
-.nav,.bottomBtns{display:grid;gap:3px}.nav{grid-template-columns:repeat(7,minmax(0,1fr))}.nav button{font-size:clamp(9px,2.4vw,12px);padding:3px 1px}.bottomBtns{grid-template-columns:repeat(2,minmax(0,1fr))}.micAir.live{background:#7b2936;border-color:var(--red)}
+.nav,.bottomBtns{display:grid;gap:3px}.nav{grid-template-columns:repeat(6,minmax(0,1fr))}.nav button{font-size:clamp(9px,2.4vw,12px);padding:3px 1px}.bottomBtns{grid-template-columns:repeat(3,minmax(0,1fr))}.micAir.live{background:#7b2936;border-color:var(--red)}
 .workspace{min-height:0;min-width:0;overflow:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:6px}
 .view{display:none;width:100%;height:100%;min-height:0;min-width:0;padding:6px;overflow:hidden;gap:5px;grid-template-rows:auto minmax(0,1fr)}
 .view.on{display:grid}.viewHead{display:flex;align-items:center;justify-content:space-between;gap:5px}
@@ -60,25 +60,25 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 @media(max-width:360px){:root{--ui:clamp(10px,calc(10px * var(--scale)),12px)}.strip{padding:3px 2px}.strip small{font-size:9px}.stripBtns button{padding:2px 1px;font-size:10px}.view{padding:4px}.geDisplayZoomBar button{width:25px}.topMeta{flex-wrap:wrap}}
 @media(orientation:landscape) and (max-height:550px){
  :root{--gap:3px;--button:clamp(27px,calc(29px * var(--scale)),35px)}
- body{grid-template-rows:auto minmax(0,1fr) auto}.topShell,.bottom{padding:2px 0;gap:2px}.topShell{grid-template-columns:1fr;align-items:center}.nav button{min-height:25px;font-size:10px}.topMeta{flex-wrap:wrap}.status{text-align:left}.bottom{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);align-items:center}.meters{grid-template-columns:1fr;gap:2px}.meterRow{font-size:10px}
+ body{grid-template-rows:auto minmax(0,1fr) auto}.topShell,.bottom{padding:2px 0;gap:2px}.topShell{grid-template-columns:1fr;align-items:center}.nav button{min-height:25px;font-size:10px}.topMeta{flex-wrap:wrap}.status{text-align:left}.bottom{grid-template-columns:minmax(0,1fr);align-items:center}.meters{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}.meterRow{font-size:10px}
  #view-radio .card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:5px}.radioDetails,.radioActions{gap:3px}.view{padding:3px;gap:3px}.viewTitle{font-size:12px}.viewNote:not(#mixSampleStatus){display:none}.card{padding:4px;gap:3px}.strip{gap:2px;padding:3px}.strip small:not(#mixSampleName){display:none}.stripBtns button{min-height:24px;font-size:9px}.hmeter{height:7px;margin:2px 0}.touchFader{--fader-thumb:clamp(28px,10dvh,44px)}.bigSlider input{height:30px}
 }
-@media(max-width:460px) and (orientation:portrait){.nav{grid-template-columns:repeat(4,minmax(0,1fr))}.nav button{font-size:10px;min-height:28px}.bottomBtns button{font-size:10px;min-height:33px}.strip{padding:3px 2px}.strip h3{font-size:9px}.stripBtns{grid-template-columns:1fr}.stripBtns button{font-size:9px;min-height:28px}.touchFader{--fader-thumb:clamp(24px,8dvh,48px)}}
+@media(max-width:460px) and (orientation:portrait){.nav{grid-template-columns:repeat(3,minmax(0,1fr))}.nav button{font-size:10px;min-height:28px}.bottomBtns button{font-size:10px;min-height:33px}.strip{padding:3px 2px}.strip h3{font-size:9px}.stripBtns{grid-template-columns:1fr}.stripBtns button{font-size:9px;min-height:28px}.touchFader{--fader-thumb:clamp(24px,8dvh,48px)}}
 @media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261229-r17">
+<link rel="stylesheet" href="./studio-panels.css?v=20261229-r18">
 </head>
 <body>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r17</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r18</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r17</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
- <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="mixer" aria-pressed="false">MIXER</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="input" aria-pressed="false">INPUT</button><button data-view="effects" aria-pressed="false">EFFECTS</button></nav>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r18</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="input" aria-pressed="false">INPUT</button><button data-view="effects" aria-pressed="false">EFFECTS</button></nav>
 </div>
 
 <div class="workspace" inert>
- <section class="view on" id="view-radio"><div class="viewHead"><div class="viewTitle">BLITZ RADIO</div></div><div class="card"><div class="radioDetails"><div class="trackName" id="radioNow">Radio connection not verified</div><div class="sub" id="radioNext"></div><ol class="radioQueue" id="radioComing" aria-label="BLITZ playlist"></ol><div class="connectionStatus" id="radioConnection" role="status">Sign in to connect to the original BLITZ control bridge.</div></div><div class="radioActions"><div class="buttons"><button class="sourceBtn primary" id="radioListen">LISTEN</button><button class="sourceBtn" id="radioReconnect">RECONNECT</button><button class="sourceBtn" id="radioDj">DJ CONTROLS</button></div><div class="sub" id="radioPlayback" role="status">Monitor off.</div><div id="micStatus" class="micStatus" role="status">Studio off air.</div><div id="dropState" class="sub" role="status"></div></div></div></section>
+ <section class="view on" id="view-radio"><div class="viewHead"><div class="viewTitle">BLITZ RADIO</div></div><div class="card"><div class="radioDetails"><div class="trackName" id="radioNow">Radio connection not verified</div><div class="sub" id="radioNext"></div><ol class="radioQueue" id="radioComing" aria-label="BLITZ playlist"></ol><div class="connectionStatus" id="radioConnection" role="status">Sign in to connect to the original BLITZ control bridge.</div></div><div class="radioActions"><div class="buttons"><button class="sourceBtn primary" id="radioListen">LISTEN</button><button class="sourceBtn" id="radioReconnect">RECONNECT</button><button class="sourceBtn" id="radioDj">DJ CONTROLS</button></div><div class="sub" id="radioPlayback" role="status">Monitor off.</div><div class="sampleTrackPolicy"><label for="sampleTrackPolicy">AUTO SAMPLING</label><select id="sampleTrackPolicy" disabled><option value="">Unreviewed · blocked</option><option value="instrumental">Instrumental · allow</option><option value="vocal">Vocal / spoken · block</option></select></div><div id="micStatus" class="micStatus" role="status">Studio off air.</div><div id="dropState" class="sub" role="status"></div></div></div></section>
 
  <section class="view" id="view-background"><div class="viewHead"><div><div class="viewTitle">BACKGROUND</div><div class="viewNote">Local backing track for the Studio master.</div></div></div>
    <div class="card"><label class="sourceBtn primary">LOAD BACKGROUND FILE<input id="bgFile" type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.flac"></label><div class="trackName" id="bgName">No background loaded</div><div class="hmeter"><div class="fill" id="bgMeter"></div></div><div class="buttons"><button class="sourceBtn" id="bgPlay">PLAY</button><button class="sourceBtn" id="bgStop">STOP</button></div><div class="bigSlider"><label><span>BACKGROUND LEVEL</span><span id="bgLevelRead">100%</span></label><input id="bgLevel" type="range" min="0" max="150" value="100"></div></div>
@@ -100,7 +100,7 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
  <section class="view" id="view-dj"><div class="studioToolbar"><strong>RADIO 1 · BLITZ</strong><button id="studioRadioReconnect">CONNECT</button><button id="studioRadioRefresh">REFRESH</button><button id="studioRadioSkip" disabled>SKIP</button><button id="studioOriginalDJ">ORIGINAL DJ</button></div><p id="studioDJStatus" role="status">Radio not yet connected.</p><div class="studioToolbar"><strong id="studioNow">Now playing —</strong><label>Song fade <input id="studioFade" type="number" min="0" max="30" step=".5" value="8"></label><label>ID fade <input id="studioIDFade" type="number" min="0" max="5" step=".5" value="2"></label><button id="studioSaveFade" disabled>SAVE FADES</button></div><ol id="studioQueue"></ol></section>
  <section class="view" id="view-video"><div id="studioVideoHost"><p>Open Video to load the creator.</p></div></section>
  <section class="view" id="view-samples"><div id="studioSamplesHost"></div></section>
- <section class="view" id="view-effects"><div class="fxChannelSelect"><label for="fxChannel">CHANNEL</label><select id="fxChannel"><option value="mic">MIC</option><option value="sample">SAMPLE</option><option value="background">BACKGROUND</option></select><button id="fxRackToggle">FX ON</button></div><div class="fxPresetSelectWrap"><button id="geFxPresetButton" type="button" aria-expanded="false">PRESETS</button><div id="geFxPresetChoices" class="geFxPresetChoices" hidden></div></div><div class="fxCustomSlots"><button data-fxslot="1">1</button><button data-fxslot="2">2</button><button data-fxslot="3">3</button><button data-fxslot="4">4</button></div>
+ <section class="view" id="view-effects"><div class="fxChannelSelect"><label for="fxChannel">CHANNEL</label><select id="fxChannel"><option value="mic">MIC</option><option value="sample">SAMPLE</option><option value="background">BACKGROUND</option></select><button id="fxRackToggle">FX ON</button><div class="fxPresetSelectWrap"><button id="geFxPresetButton" type="button" aria-label="Built-in effects presets" title="Built-in presets" aria-expanded="false">☰</button><div id="geFxPresetChoices" class="geFxPresetChoices" hidden></div></div></div><div class="fxCustomSlots"><button data-fxslot="1">1</button><button data-fxslot="2">2</button><button data-fxslot="3">3</button><button data-fxslot="4">4</button><button data-fxslot="5">5</button><button data-fxslot="6">6</button><button data-fxslot="7">7</button><button data-fxslot="8">8</button></div>
 <div class="fxDelayDetail" id="fxDelayDetail">
   
   <label class="fxDelayDetailCell"><span>TIME</span><input id="fxDelayTime" type="range" min="40" max="1200" value="320"><b id="fxDelayTimeVal">320ms</b></label>
@@ -133,8 +133,8 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 </div>
 
 <div class="bottom" inert>
- <div class="meters"><div class="meterRow"><b>RADIO</b><div class="hmeter"><div class="fill" id="radioMeter"></div></div><span id="radioDb">OFF</span></div><div class="meterRow"><b>STUDIO</b><div class="hmeter"><div class="fill" id="studioMeter"></div></div><span id="studioDb">-60</span></div></div>
- <div class="bottomBtns"><button id="bottomRadio">RADIO</button><button class="micAir" id="bottomAir">ON AIR</button></div>
+ <div id="quickSampler" class="quickSampler" hidden><input id="quickSampleNumber" type="number" min="1" step="1" inputmode="numeric" placeholder="#" aria-label="Sample number"><button id="quickSampleGo" aria-label="Find sample number">GO</button><strong id="quickSampleName" title="No sample">No sample</strong><button id="quickSamplePrev" aria-label="Previous sample">◀</button><button id="quickSamplePlay">PLAY</button><button id="quickSampleNext" aria-label="Next sample">▶</button><button id="quickSampleShuffle" aria-pressed="false">SHUF</button><button id="quickSampleAuto" aria-pressed="false">AUTO</button></div><div class="meters"><div class="meterRow"><b>RADIO</b><div class="hmeter"><div class="fill" id="radioMeter"></div></div><span id="radioDb">OFF</span></div><div class="meterRow"><b>STUDIO</b><div class="hmeter"><div class="fill" id="studioMeter"></div></div><span id="studioDb">-60</span></div></div>
+ <div class="bottomBtns"><button id="bottomRadio">RADIO</button><button data-view="mixer" aria-pressed="false">MIXER</button><button class="micAir" id="bottomAir">ON AIR</button></div>
 </div>
 <audio id="radioCue" preload="none" playsinline></audio>
 
@@ -244,7 +244,7 @@ async function verify(k,restore=false){
   const d=await r.json().catch(()=>({}));if(!r.ok||(restore?d.ok!==true:typeof d.token!=='string'||!d.token))throw Error('Owner passcode not accepted or publisher unavailable.');
   if(!restore)sessionStorage.setItem(OWNER_TOKEN,d.token);
   ownerReady=true;document.querySelectorAll('.topShell,.workspace,.bottom').forEach(el=>el.inert=false);$('lock').classList.add('hide');$('password').value='';$('loginStatus').textContent='';
-  const initial=location.hash.slice(1);showView(document.getElementById('view-'+initial)?initial:'radio');await connectRadio();
+  window.GESamples?.open();const initial=location.hash.slice(1);showView(document.getElementById('view-'+initial)?initial:'radio');await connectRadio();
  }finally{authPending=false}
 }
 $('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await verify($('password').value)}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
@@ -258,7 +258,7 @@ async function poll(){
  if(polling||!ownerReady)return;polling=true;
  try{
   const rr=await api('/control/status');const d=await rr.json().catch(()=>({}));if(!rr.ok||!d.now)throw Error(d.error||'BLITZ HTTP '+rr.status);
-  status=d;setRadioConnection(true,'BLITZ control connected.');displayRadioTracks(d);updateRadioMeter(d.radio_meter);renderStudioDJ(d);
+  status=d;window.GESamples?.radioStatus(d);setRadioConnection(true,'BLITZ control connected.');displayRadioTracks(d);updateRadioMeter(d.radio_meter);renderStudioDJ(d);
   if(dropActive&&!dropStarting&&!dropStopping){
    if(studioSource(d)){const src=d.broadcast.sources?.find(x=>x.owner==='studio')||d.broadcast;const receiving=Number(src.frames_received)>0&&src.last_chunk_age!=null&&Number(src.last_chunk_age)<3;
      $('dropState').textContent=receiving?'Studio audio received by BLITZ':'Studio connected · waiting for audio';
@@ -266,7 +266,7 @@ async function poll(){
    }else{if(studioLiveGain&&ctx)studioLiveGain.gain.setValueAtTime(0,ctx.currentTime);void stopDrop(true)}
   }
  }catch(e){
-  status=null;updateRadioMeter(null);
+  status=null;window.GESamples?.radioStatus(null);updateRadioMeter(null);
   try{const d=await publicRadioStatus();displayRadioTracks(d);setRadioConnection(false,'Station online; controls unavailable.',true)}
   catch(_){setRadioConnection(false,'Radio control unavailable. '+(e.message||''));displayRadioTracks(null)}
   if(dropActive)setAirState('Live status unverified · stop or reconnect.',false);
@@ -364,9 +364,9 @@ function createChannelFX(name,mono=false){
  // One independent insert rack per source; bypass and wet branches never feed another channel.
  input.connect(dry).connect(output);input.connect(pre).connect(eqLow).connect(eqMid).connect(eqHigh).connect(filter);
  filter.connect(phaseDry).connect(phaseSum);filter.connect(phaser).connect(phaseWet).connect(phaseSum);const isoHP=ctx.createBiquadFilter(),isoLP=ctx.createBiquadFilter();isoHP.type='highpass';isoLP.type='lowpass';if(name==='mic')phaseSum.connect(isoHP).connect(isoLP).connect(comp);else phaseSum.connect(comp);comp.connect(sum);comp.connect(delay);delay.connect(delayWet).connect(sum);delay.connect(fb).connect(delay);comp.connect(reverb).connect(reverbWet).connect(sum);
- sum.connect(wet).connect(output);output.connect(panner).connect(gain).connect(analyser);analyser.connect(program).connect(masterBus);analyser.connect(monitor).connect(ctx.destination);
+ sum.connect(wet).connect(output);let safety=null;output.connect(panner).connect(gain);if(name==='sample'){const limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-10;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=.003;limiter.release.value=.18;gain.connect(limiter);safety=ctx.createGain();limiter.connect(safety).connect(analyser)}else gain.connect(analyser);analyser.connect(program).connect(masterBus);analyser.connect(monitor).connect(ctx.destination);
  program.gain.value=0;monitor.gain.value=0;
- const g={input,pre,eqLow,eqMid,eqHigh,filter,phaser,phaseDry,phaseWet,lfo,depth,isoHP,isoLP,comp,delay,delayWet,fb,reverbWet,wet,dry,panner,gain,analyser,program,monitor};
+ const g={safety,input,pre,eqLow,eqMid,eqHigh,filter,phaser,phaseDry,phaseWet,lfo,depth,isoHP,isoLP,comp,delay,delayWet,fb,reverbWet,wet,dry,panner,gain,analyser,program,monitor};
  channelGraphs[name]=g;applyChannelFX(name);return g;
 }
 function applyChannelFX(name){
@@ -574,10 +574,11 @@ function applyGeDisplayZoom(v,persist=true){geDisplayZoomPct=clamp(Number(v)||10
 try{applyGeDisplayZoom(localStorage.getItem(GE_DISPLAY_ZOOM_KEY)||100,false)}catch(e){applyGeDisplayZoom(100,false)}
 $('geZoomDown').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct-5);$('geZoomUp').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct+5);
 window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));if(window.ResizeObserver){const ro=new ResizeObserver(syncWorkspaceSize);ro.observe(document.querySelector('.workspace'))}
-window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView,openFX:openChannelFX,channelSettings:name=>channelSettings[name],createChannelFX,applyFX:name=>{applyChannelFX(name);saveInput();syncInputFx()},routeChannel};
+window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,sampleAutoGain:db=>{const safety=channelGraphs.sample?.safety;if(safety)safety.gain.setTargetAtTime(10**(db/20),ctx.currentTime,.015)},autoAirReady:()=>dropActive&&!dropStarting&&!dropStopping&&studioSource(status)&&!micOn&&(!bgAudio||bgAudio.paused||bgMuted),autoPreset:()=>{const choices=[5,6,7,8].map(i=>fxSlots[i]).filter(Boolean);const c=channelSettings.sample;if(c.enabled===false||!choices.length)return;const level=c.level;Object.assign(c,choices[Math.floor(Math.random()*choices.length)]);c.level=level;c.enabled=true;applyChannelFX('sample');syncInputFx();window.GESamples?.syncFX()},authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView,openFX:openChannelFX,channelSettings:name=>channelSettings[name],createChannelFX,applyFX:name=>{applyChannelFX(name);saveInput();syncInputFx()},routeChannel};
 window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261229-r17"></script>
-<script src="./samples.js?v=20261229-r17"></script>
+<script src="./studio-controller.js?v=20261229-r18"></script>
+<script src="./samples.js?v=20261229-r18"></script>
 </body></html>
+
 
