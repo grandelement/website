@@ -10,6 +10,9 @@ on:
       - 'tests/ge-video-studio-browser.test.mjs'
       - 'tests/ge-video-mp4-browser.test.mjs'
       - 'studio/**'
+      - 'backroom/ffmpeg-engine.mjs'
+      - 'backroom/publisher-worker.js'
+      - 'tests/ge-studio-remote-link.test.mjs'
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
@@ -36,6 +39,9 @@ on:
       - 'tests/ge-video-studio-browser.test.mjs'
       - 'tests/ge-video-mp4-browser.test.mjs'
       - 'studio/**'
+      - 'backroom/ffmpeg-engine.mjs'
+      - 'backroom/publisher-worker.js'
+      - 'tests/ge-studio-remote-link.test.mjs'
       - 'backroom/video-catalog-admin.js'
       - 'backroom/video-creator.js'
       - 'tests/ge-studio-samples-browser.test.mjs'
@@ -82,6 +88,7 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python3 tests/ge-sample-link.test.py
+          node tests/ge-studio-remote-link.test.mjs
           node tests/ge-studio-samples-browser.test.mjs
       - name: Verify Studio owner-scoped audio handoff with actual mixed PCM
         if: ${{ !cancelled() }}

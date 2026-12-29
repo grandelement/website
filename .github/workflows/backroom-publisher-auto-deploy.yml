@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'backroom/publisher-worker.js'
+      - 'tests/ge-studio-remote-link.test.mjs'
       - 'tests/ge-backroom-github-write-verify.test.mjs'
       - 'tests/ge-finance-debug.test.mjs'
       - 'support/payments/worker.js'
@@ -36,6 +37,7 @@ jobs:
       - name: Block broken GitHub App publisher deployments
         run: |
           node --check backroom/publisher-worker.js
+          node tests/ge-studio-remote-link.test.mjs
           node tests/ge-github-app-pem.test.mjs
           node tests/ge-backroom-github-write-verify.test.mjs
           node tests/ge-finance-debug.test.mjs
@@ -73,12 +75,12 @@ jobs:
             const result=await page.evaluate(async()=>{
               const base='https://ge-backroom-publisher.grandelement.workers.dev';
               const output={};
-              for(const [label,path] of [['health','/health'],['owner_save','/manage/public-settings']]){
+              for(const [label,path] of [['health','/health'],['owner_save','/manage/public-settings'],['sample_link','/manage/sample-link']]){
                 try{
-                  const response=await fetch(base+path,{method:'GET',credentials:'omit',cache:'no-store'});
+                  const response=await fetch(base+path,{method:label==='sample_link'?'POST':'GET',credentials:'omit',cache:'no-store'});
                   const data=await response.json().catch(()=>({}));
                   output[label]={http:response.status,ok:data.ok,configured:data.configured,
-                    catalog_routing_api:data.catalog_routing_api,
+                    catalog_routing_api:data.catalog_routing_api,sample_link_api:data.sample_link_api,
                     error:String(data.error||'').slice(0,90)};
                 }catch(error){output[label]={error:String(error?.message||error)}}
               }
@@ -86,7 +88,7 @@ jobs:
             });
             console.log('LIVE PUBLISHER BROWSER CHECK',JSON.stringify(result));
             if(result.health?.http!==200||result.health?.configured!==true||
-               result.health?.catalog_routing_api!==2||
+               result.health?.catalog_routing_api!==2||result.health?.sample_link_api!==1||result.sample_link?.http!==401||
                result.owner_save?.http!==401||
                !/owner|sign.in/i.test(result.owner_save?.error||'')){
               throw Error('Publisher health or protected owner SAVE route was not verified from the real website origin.');
@@ -94,3 +96,4 @@ jobs:
             console.log('PASS: deployed Publisher and authenticated SAVE API reachable from public website browser; anonymous write access denied.');
           }finally{await browser.close()}
           JS
+

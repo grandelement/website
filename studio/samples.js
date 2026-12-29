@@ -376,32 +376,54 @@ async function addLink(){
  if(facebookLink(u)){
   if(!byId('sampleLinkPermission').checked)throw Error('Confirm that this is your own or authorized non-music video before importing.');
   startJob(['Facebook video']);const job=pending[0];linkAbort=new AbortController();
-  const timer=setTimeout(()=>linkAbort?.abort(),180000);
+  const timer=setTimeout(()=>linkAbort?.abort(),300000);
+  let engine=null;
   try{
-   updateJob(job,.08,'Downloading and preparing MP3');message('Downloading and extracting audio with the local FFmpeg helper…');
+   updateJob(job,.08,'Retrieving authorized Facebook video');message('Retrieving video through the secure GE owner service…');
    let response;
-   try{response=await fetch('http://127.0.0.1:8766/sample-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u,authorized:true}),signal:linkAbort.signal,cache:'no-store'});}
-   catch(e){if(cancelRequested)throw Error('Import cancelled');if(e.name==='AbortError')throw Error('Import timed out');throw Error('Local FFmpeg helper unavailable. Open Advanced for setup; on a phone, import an audio file prepared on your computer.')}
-   const result=await response.json();if(!response.ok)throw Error(result.error||'Facebook import failed');
+   try{response=await A.ownerAPI('/manage/sample-link',{method:'POST',body:JSON.stringify({url:u,authorized:true,metaToken:byId('sampleMetaToken').value.trim()||undefined}),signal:linkAbort.signal});}
+   catch(e){if(cancelRequested)throw Error('Import cancelled');if(e.name==='AbortError')throw Error('Import timed out');throw Error('GE media service unavailable. Check connection and retry.')}
+   if(!response.ok){const error=await response.json().catch(()=>({}));if(response.status===428)byId('sampleAdvanced').open=true;throw Error(error.error||'Facebook import failed (HTTP '+response.status+').')}
+   const encoded=response.headers.get('X-GE-Sample-Metadata');
+   if(!encoded)throw Error('GE media service has not returned video metadata.');
+   const m=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))));
+   const data=new Uint8Array(await response.arrayBuffer());
    if(cancelRequested)throw Error('Import cancelled');
-   if(!result.audio||!result.metadata||!Number.isFinite(result.metadata.duration_seconds))throw Error('Helper did not return prepared audio');
+   if(!data.length||data.length>24*1024*1024||String.fromCharCode(...data.subarray(4,8))!=='ftyp')throw Error('Facebook did not return a supported MP4 under 24 MB.');
+   const video=document.createElement('video'),videoURL=URL.createObjectURL(new Blob([data],{type:'video/mp4'}));
+   let duration;
+   try{video.preload='metadata';const ready=waitMedia(video,'loadedmetadata');video.src=videoURL;await ready;duration=video.duration;}
+   finally{video.removeAttribute('src');video.load();URL.revokeObjectURL(videoURL);}
+   if(!Number.isFinite(duration)||duration<=0||duration>180)throw Error('Mobile import supports clips up to three minutes. Use an authorized shorter video.');
+   if(cancelRequested)throw Error('Import cancelled');
+   updateJob(job,.4,'Preparing browser audio encoder');message('Loading the audio encoder. Keep Studio open…');
+   const {createFFmpeg}=await import('/backroom/ffmpeg-engine.mjs?v=20261228-r8');
+   engine=await createFFmpeg(linkAbort.signal);
+   const stop=()=>engine?.terminate();linkAbort.signal.addEventListener('abort',stop,{once:true});
+   let output;
+   try{
+    if(linkAbort.signal.aborted)throw Error('Import cancelled');
+    updateJob(job,.6,'Extracting MP3');message('Extracting the audio to MP3…');
+    await engine.writeFile('source.mp4',data);
+    const code=await engine.exec(['-i','source.mp4','-map','0:a:0','-vn','-ac','2','-ar','44100','-c:a','libmp3lame','-b:a','96k','-t','180','sample.mp3']);
+    if(code!==0)throw Error('The video has no supported audio track or MP3 extraction failed.');
+    output=await engine.readFile('sample.mp3');
+   }finally{linkAbort.signal.removeEventListener('abort',stop);engine.terminate();engine=null}
+   if(cancelRequested)throw Error('Import cancelled');
+   if(!output?.length)throw Error('MP3 extraction returned no audio.');
    updateJob(job,.75,'Validating audio');
-   const data=Uint8Array.from(atob(result.audio),c=>c.charCodeAt(0)),m=result.metadata;
-   if(!data.length||data.length>12*1024*1024)throw Error('Invalid prepared audio size');
-   const file=new File([data],str(m.media_file,220)||'facebook-audio.mp3',{type:'audio/mpeg'});
-   const hash=await fileHash(file);
-   if(hash&&m.sha256!==hash)throw Error('Prepared audio checksum mismatch');
-   const info=await analyzeFile(file,()=>{});
-   if(!info.duration||Math.abs(info.duration-m.duration_seconds)>.3)throw Error('Prepared MP3 could not be decoded');
+   const file=new File([output],'facebook-'+String(m.videoId||'sample').replace(/[^0-9]/g,'')+'.mp3',{type:'audio/mpeg'});
+   const hash=await fileHash(file),info=await analyzeFile(file,()=>{});
+   if(!info.duration||Math.abs(info.duration-duration)>.5)throw Error('Prepared MP3 could not be decoded or duration differs from the video.');
    if(cancelRequested)throw Error('Import cancelled');
    const item=existing?await get(existing.id):normalize({...m,source_url:u});
-   Object.assign(item,{title:str(m.title,220)||'Facebook video',sourceURL:u,sourceFile:file.name,blob:file,hash,duration:info.duration,kind:'audio',createdAt:str(m.createdAt,80),description:str(m.description,3000),creator:str(m.creator,180)||item.creator,width:null,height:null,voice:false,voiceState:str(m.voiceState,500),analysis:m.analysis||{},rights:'unreviewed',proof:''});
+   Object.assign(item,{title:str(m.title,220)||'Facebook video',sourceURL:u,sourceFile:file.name,blob:file,hash,duration:info.duration,kind:'audio',createdAt:str(m.createdAt,80),description:str(m.description,3000),creator:str(m.creator,180)||item.creator,width:null,height:null,voice:false,voiceState:'Audio extracted; speech is not isolated.',analysis:{facebook_video_id:str(m.videoId,80),source_duration:duration,method:'FFmpeg browser MP3 extraction'},rights:'unreviewed',proof:''});
    updateJob(job,.92,'Saving MP3 to sample library');await save(item);await reload();input.value='';
    updateJob(job,1,'MP3 saved','done');
    if(A.onAir()){message('MP3 saved. Stop broadcasting to audition this unreviewed sample.');return}
    await loadSample(item.id);message('MP3 saved and loaded. Press PLAY to audition privately.');
   }catch(e){updateJob(job,0,e.message,cancelRequested?'cancelled':'failed');throw e}
-  finally{clearTimeout(timer);linkAbort=null;endJob()}
+  finally{engine?.terminate();clearTimeout(timer);linkAbort=null;endJob()}
   return;
  }
  if(!directMedia(u))throw Error('This webpage is not a downloadable media link. Use a direct audio/video URL or import an authorized file.');
@@ -416,9 +438,9 @@ function setup(){
  if(opened)return;opened=true;
  byId('studioSamplesHost').innerHTML=`
   <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div>
-  <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button><label><input id="sampleLinkPermission" type="checkbox"> Own / authorized non-music video</label></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/SAMPLE-LINK-SETUP.md" target="_blank" rel="noopener">Facebook helper setup</a><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
+  <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button><label><input id="sampleLinkPermission" type="checkbox"> Own / authorized non-music video</label></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><label>Meta access token (optional, this page only) <input type="password" id="sampleMetaToken" autocomplete="off" placeholder="Token if required"></label><a href="/video-studio/SAMPLE-LINK-SETUP.md" target="_blank" rel="noopener">Facebook access setup</a><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
-  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Facebook import needs the local FFmpeg helper. Direct media and local files can play in the mixer.</p>
+  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Facebook links are retrieved by GE and converted on this device. Meta authorization may be required.</p>
   <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleSort" aria-label="Sort samples"><option value="importedAt">Imported newest</option><option value="title">Title A–Z</option><option value="creator">Creator</option><option value="sender">Sender</option><option value="tags">Tags / types</option><option value="colors">Colors</option><option value="duration">Length</option><option value="manualOrder">Manual order</option><option value="sharedAt">Shared date</option><option value="createdAt">Original date</option><option value="savedAt">Saved date</option></select><select id="sampleRightsFilter"><option value="">All permission statuses</option><option value="unreviewed">Unreviewed</option><option value="radio">Radio</option><option value="video">Video</option><option value="both">Radio and video</option><option value="owned">Owned</option></select><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
   <div class="sampleToolbar"><button id="sampleSelectPage">SELECT PAGE</button><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><div id="sampleDetails" class="sampleDetails" hidden></div><textarea id="samplePermissionDraft" rows="7" hidden></textarea><a id="sampleMail" hidden>OPEN EMAIL DRAFT</a>
  `;

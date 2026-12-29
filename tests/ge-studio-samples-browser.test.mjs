@@ -1,12 +1,12 @@
 import puppeteer from 'puppeteer-core';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 const base='http://127.0.0.1:8765/studio/';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-setuid-sandbox']});
 try{
  const page=await browser.newPage();const errors=[],writes=[],streamRequests=[];
- const mp3=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=997:duration=2','-c:a','libmp3lame','-b:a','96k','-f','mp3','pipe:1']);
+ const mp4=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=black:s=64x64:r=10:d=2','-f','lavfi','-i','sine=frequency=997:duration=2','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-shortest','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1']);
  const link='https://www.facebook.com/reel/12345';let helperCalls=0,helperReady=false;
  // A local silent fixture validates actual browser media playback without tuning into the real station.
  const n=8000*45,wav=Buffer.alloc(44+n*2);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(n*2,40);
@@ -14,12 +14,16 @@ try{
  await page.setRequestInterception(true);
  page.on('request',q=>{
    const u=q.url(),method=q.method();
-   if(u==='http://127.0.0.1:8766/sample-link'){
-     const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:8765','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Private-Network':'true'};
+   const core=u.match(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@ffmpeg\/core@0\.12\.10\/dist\/umd\/(ffmpeg-core\.(?:js|wasm))$/);
+   if(core)return void q.respond({status:200,headers:{'Access-Control-Allow-Origin':'*'},contentType:core[1].endsWith('.wasm')?'application/wasm':'text/javascript',body:readFileSync('node_modules/@ffmpeg/core/dist/umd/'+core[1])});
+   if(u==='https://ge-backroom-publisher.grandelement.workers.dev/manage/sample-link'){
+     const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Expose-Headers':'X-GE-Sample-Metadata'};
      if(method==='OPTIONS')return void q.respond({status:200,headers});
      helperCalls++;assert.deepEqual(JSON.parse(q.postData()),{url:link,authorized:true});
-     const payload=helperReady?{metadata:{title:'Authorized synthetic Facebook audio',media_file:'fixture.mp3',duration_seconds:2,sha256:createHash('sha256').update(mp3).digest('hex'),analysis:{facebook_video_id:'12345'}},audio:mp3.toString('base64')}:{error:'Meta token missing'};
-     return void q.respond({status:helperReady?200:422,headers,contentType:'application/json',body:JSON.stringify(payload)});
+     assert.equal(q.headers().authorization,'Bearer fixture-owner-session-token');
+     if(!helperReady)return void q.respond({status:428,headers,contentType:'application/json',body:JSON.stringify({error:'Meta token missing'})});
+     headers['X-GE-Sample-Metadata']=Buffer.from(JSON.stringify({title:'Authorized synthetic Facebook audio',videoId:'12345',creator:'Fixture creator'})).toString('base64');
+     return void q.respond({status:200,headers,contentType:'video/mp4',body:mp4});
    }
    if(u.startsWith('https://radio.grandelement.prod.page/stream.mp3?')){streamRequests.push(u);return void q.respond({status:200,contentType:'audio/wav',headers:{'Access-Control-Allow-Origin':'*','Accept-Ranges':'none'},body:wav})}
    if(u.startsWith('https://ge-backroom-publisher.grandelement.workers.dev/')){
@@ -40,7 +44,7 @@ try{
  assert.equal(await page.$('#brVideoControls'),null);assert.equal(streamRequests.length,0);assert.equal(await page.$eval('#radioCue',e=>e.getAttribute('src')),null);
  await page.type('#password','fixture');await page.click('#enter');
  await page.waitForFunction(()=>document.getElementById('lock').classList.contains('hide')&&document.getElementById('radioNow').textContent.includes('Fixture song'));
- assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.28-r7');
+ assert.equal(await page.$eval('meta[name="ge-studio-version"]',e=>e.content),'2026.12.29-r8');
  assert.equal(await page.$eval('#radioStatus',e=>e.dataset.station),'online');
  assert.equal(await page.$eval('#radioDb',e=>e.textContent),'-18');
  await page.click('#radioListen');await page.waitForFunction(()=>!document.querySelector('#radioCue').paused&&document.querySelector('#radioCue').currentTime>0&&document.querySelector('#radioListen').textContent==='STOP LISTENING');
@@ -73,10 +77,10 @@ try{
  assert.equal(await page.$eval('#sampleURL',e=>e.value),link);
  assert.equal(await page.evaluate(()=>GESamples.list().length),0);
  helperReady=true;await page.click('#sampleAddURL');
- await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('MP3 saved and loaded'));
+ await page.waitForFunction(()=>document.getElementById('sampleStatus').textContent.includes('MP3 saved and loaded'),{timeout:180000});
  assert.equal(helperCalls,2);
  const imported=await page.evaluate(()=>GESamples.list()[0]);
- assert.equal(imported.sourceURL,link);assert.equal(imported.rights,'unreviewed');assert.equal(imported.hasMedia,true);assert(imported.duration>1.8);
+ assert.equal(imported.creator,'Fixture creator');assert.equal(imported.sourceURL,link);assert.equal(imported.rights,'unreviewed');assert.equal(imported.hasMedia,true);assert(imported.duration>1.8);
  assert.equal(await page.$eval('#mixSampleName',e=>e.textContent),'Authorized synthetic Facebook audio');
  await page.click('#samplePlay');await page.waitForFunction(()=>parseFloat(document.getElementById('sampleMeter').style.width)>10,{timeout:5000});
  await page.click('#sampleStop');

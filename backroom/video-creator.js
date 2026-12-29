@@ -266,26 +266,15 @@
    else if(message.includes('Finalizing')){const match=message.match(/(\d+)%/);setProgress(.95+.04*(Number(match?.[1]||0)/100),'FINALIZING · '+(match?.[0]||'…'));}
    else if(/Encoding final|Combining original|Verifying completed/.test(message))setProgress(null,'FINALIZING…');
  }
- const MP4_LIB='/backroom/vendor/ffmpeg/ffmpeg.js?v=0.12.15';
- const MP4_CORE='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/';
  let mp4Engine=null,mp4Loading=null;
  function mp4Message(message){const el=$('Mp4Status');if(el)el.textContent=message;}
- async function mp4BlobURL(url,type){const response=await fetch(url,{mode:'cors',signal:AbortSignal.timeout(180000)});if(!response.ok)throw Error('MP4 engine download failed ('+response.status+').');return URL.createObjectURL(new Blob([await response.arrayBuffer()],{type}));}
  async function installMp4(){
    if(mp4Engine)return mp4Engine;
    if(mp4Loading)return mp4Loading;
    mp4Loading=(async()=>{
      mp4Message('Downloading MP4 engine… keep this page open.');
-     if(!window.FFmpegWASM?.FFmpeg){
-       await new Promise((resolve,reject)=>{
-         const script=document.createElement('script');script.src=MP4_LIB;script.onload=resolve;script.onerror=()=>reject(Error('MP4 engine script could not be downloaded.'));document.head.append(script);
-       });
-     }
-     const ffmpeg=new window.FFmpegWASM.FFmpeg();
-     const coreURL=await mp4BlobURL(MP4_CORE+'ffmpeg-core.js','text/javascript');
-     const wasmURL=await mp4BlobURL(MP4_CORE+'ffmpeg-core.wasm','application/wasm');
-     try{await ffmpeg.load({coreURL,wasmURL});}finally{URL.revokeObjectURL(coreURL);URL.revokeObjectURL(wasmURL);}
-     mp4Engine=ffmpeg;mp4Message('MP4 engine ready for this session.');return ffmpeg;
+     const {createFFmpeg}=await import('/backroom/ffmpeg-engine.mjs?v=20261228-r8');
+     mp4Engine=await createFFmpeg();mp4Message('MP4 engine ready for this session.');return mp4Engine;
    })().catch(error=>{mp4Message('MP4 engine unavailable: '+error.message);throw error;}).finally(()=>{mp4Loading=null;});
    return mp4Loading;
  }
@@ -644,3 +633,4 @@
    selectedSampleBackground=file;$('BackgroundFile').value='';$('Background').value='local';$('SourceNote').textContent='Sample background · '+name+' · source audio is not used';artworkFields();queuePreview();
  }};
 })();
+

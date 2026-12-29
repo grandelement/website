@@ -1040,6 +1040,84 @@ async function financeBridgeDiagnostic(env){
  return {ok:true,diagnosticVersion:1,upstreamHttp,checks};
 }
 
+const sampleLink=(()=>{
+// Owner-only, fixed Meta hosts. The caller must authenticate before invoking this route.
+// No downloading of other sites or authenticated music. Do not log credentials or source URLs.
+const MAX_BYTES=24*1024*1024;
+const pageHosts=new Set(['facebook.com','www.facebook.com','m.facebook.com','fb.watch']);
+function allowed(raw,kind){
+  try{const u=new URL(raw),h=u.hostname;
+    if(u.protocol!=='https:'||u.username||u.password||u.port)return false;
+    return kind==='page'?pageHosts.has(h):kind==='graph'?h==='graph.facebook.com':h==='fbcdn.net'||h.endsWith('.fbcdn.net')||h.endsWith('.fbsbx.com');
+  }catch{return false}
+}
+function videoId(raw){
+  const u=new URL(raw),m=u.pathname.match(/\/(?:videos|reel|reels)\/(\d{1,30})(?:\/|$)/),q=u.searchParams.get('v')||'';
+  return m?.[1]||(/^\d{1,30}$/.test(q)?q:null);
+}
+class LinkError extends Error{constructor(message,status=422){super(message);this.status=status}}
+async function safeFetch(url,kind,fetcher,headers={}){
+  for(let i=0;i<5;i++){
+    if(!allowed(url,kind))throw new LinkError('Facebook redirected outside its authorized service.');
+    const response=await fetcher(url,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(25000)});
+    if(![301,302,303,307,308].includes(response.status))return {response,url};
+    const location=response.headers.get('Location');await response.body?.cancel();
+    if(!location)throw new LinkError('Facebook returned an incomplete redirect.');
+    url=new URL(location,url).href;
+  }
+  throw new LinkError('Facebook redirected too many times.');
+}
+const clean=(v,n)=>String(v??'').slice(0,n);
+function bounded(body,cap){
+  let total=0;
+  return body.pipeThrough(new TransformStream({transform(chunk,controller){
+    total+=chunk.byteLength;if(total>cap)throw new Error('Video exceeds import limit');
+    controller.enqueue(chunk);
+  }}));
+}
+return async function sampleLink(request,env,cors,json,fetcher=fetch){
+ try{
+   const length=Number(request.headers.get('Content-Length')||0);
+   if(length>8192)throw new LinkError('Request too large.',413);
+   const reader=request.body?.getReader();if(!reader)throw new LinkError('Missing request body.',400);
+   const chunks=[];let size=0;
+   try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();throw new LinkError('Request too large.',413)}chunks.push(value)}}finally{reader.releaseLock()}
+   let data;try{data=JSON.parse(await new Blob(chunks).text())}catch{throw new LinkError('Invalid request.',400)}
+   if(data?.authorized!==true||typeof data.url!=='string'||data.url.length>2048||!allowed(data.url,'page'))throw new LinkError('Confirm authorized non-music video and enter an HTTPS Facebook link.',400);
+   // A session-only token is optional; prefer the configured server-side secret.
+   const token=env.GE_META_ACCESS_TOKEN||data.metaToken;
+   if(typeof token!=='string'||!token||token.length>4096)throw new LinkError('Meta access not configured. Open Advanced to connect an authorized Meta token.',428);
+   if(!/^[A-Za-z0-9._|\-]+$/.test(token))throw new LinkError('Invalid Meta access token.',400);
+   let id=videoId(data.url);
+   if(!id){
+     const page=await safeFetch(data.url,'page',fetcher);await page.response.body?.cancel();
+     id=videoId(page.url);
+     if(!id)throw new LinkError('Facebook share link did not resolve to a video ID. Open the video and copy its canonical /reel/, /videos/ or /watch?v= link.');
+   }
+   const version=env.GE_META_GRAPH_VERSION||'v23.0';
+   if(!/^v\d+\.\d+$/.test(version))throw new LinkError('Meta API configuration unavailable.',503);
+   const endpoint='https://graph.facebook.com/'+version+'/'+id+'?fields=id,name,description,created_time,source,from';
+   const {response:graph}=await safeFetch(endpoint,'graph',fetcher,{Authorization:'Bearer '+token});
+   if(!graph.ok){await graph.body?.cancel();throw new LinkError('Meta denied access to the video (HTTP '+graph.status+'). Confirm the token can access this specific video.',422)}
+   const meta=await new Response(bounded(graph.body,1024*1024)).json();
+   if(!allowed(meta?.source,'media'))throw new LinkError('Meta did not provide a downloadable video for this link.');
+   const {response:media}=await safeFetch(meta.source,'media',fetcher);
+   if(!media.ok||!media.body){await media.body?.cancel();throw new LinkError('Facebook media download failed (HTTP '+media.status+').',502)}
+   const type=(media.headers.get('Content-Type')||'').split(';')[0].toLowerCase();
+   const bytes=Number(media.headers.get('Content-Length')||0);
+   if(!['video/mp4','application/octet-stream'].includes(type)){await media.body.cancel();throw new LinkError('Facebook returned a webpage or unsupported video, not MP4.')}
+   if(bytes>MAX_BYTES){await media.body.cancel();throw new LinkError('Video exceeds the 24 MB mobile import limit.',413)}
+   const metadata={title:clean(meta.name||'Facebook video '+id,220),creator:clean(meta.from?.name,180),description:clean(meta.description,1000),createdAt:clean(meta.created_time,80),videoId:id};
+   const encoded=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(metadata))));
+   const headers={'Content-Type':'video/mp4','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-GE-Sample-Metadata':encoded,'Access-Control-Expose-Headers':'X-GE-Sample-Metadata','Vary':'Origin'};
+   if(cors)headers['Access-Control-Allow-Origin']=cors;
+   if(bytes>0)headers['Content-Length']=String(bytes);
+   return new Response(bounded(media.body,MAX_BYTES),{status:200,headers});
+ }catch(e){return json({ok:false,error:e instanceof LinkError?e.message:'Facebook media retrieval failed or timed out.'},e instanceof LinkError?e.status:502,cors)}
+}
+
+})();
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -1083,13 +1161,18 @@ export default {
         }catch(error){console.error('GE Vault health probe failed',String(error?.name||'Error'))}
       }
       return json({ok:true,configured,playlist_storage:'GITHUB',github_playlists_endpoint:true,
-        catalog_routing_api:2,manifest_rebuild_available:true,
+        catalog_routing_api:2,sample_link_api:1,manifest_rebuild_available:true,
         access_codes_bridge_configured:!!(env.VAULT_ACCESS_CODES_TOKEN||env.VAULT_ADMIN_TOKEN),
         vault_service_bound:vaultProbe.bound,
         vault_reachable:vaultProbe.reachable,
         vault_access_codes_ready:vaultProbe.access_codes_ready},200,cors);
     }
     if(!configured)return json({ok:false,error:'Publisher secrets are not configured.'},503,cors);
+    if(url.pathname==='/manage/sample-link'&&request.method==='POST'){
+      if(!(await verifySession(env,bearer(request))))return json({ok:false,error:'Back Room owner sign-in required.'},401,cors);
+      return sampleLink(request,env,cors,json);
+    }
+
 
     if(url.pathname==='/manage/music/uploads'&&['GET','POST'].includes(request.method)){
       try{return await handleMusicUpload(request,env,url,cors)}

@@ -1,15 +1,18 @@
-# GE Studio: Facebook sample import
+# GE Studio: Facebook links on iPhone and desktop
 
-The public website is a static site. Its existing private Cloudflare Workers cannot execute native Python or FFmpeg. The importer runs locally on the computer hosting Studio, independently of BLITZ and the iMac Drive upload helper.
+Studio r8 uses the existing authenticated GE Back Room Publisher to retrieve an authorized Facebook MP4, then the shared FFmpeg browser engine to extract a 96 kbps stereo MP3 on your device. No local helper, app installation or computer is required. Keep Studio in the foreground through extraction. The first browser encoder download may take some time.
 
-1. Install Python 3.9+ and FFmpeg/FFprobe (including the libmp3lame encoder) on your computer. Download `ge_sample_link.py` and `ge_sample_prepare.py` from this directory into the same folder.
-2. Set the environment variable `GE_META_ACCESS_TOKEN` to your own Meta Graph API token authorized to read the video. Never paste it into Studio or commit it to GitHub. The Graph API version defaults to v23.0; set `GE_META_GRAPH_VERSION` if your Meta application uses another supported version.
-3. Run `python3 ge_sample_link.py` (Windows: `py -3 ge_sample_link.py`) and keep the terminal open.
-4. On the same computer, open Studio → Samples. Confirm the video is yours or authorized non-music content, paste the Facebook video URL, and press ADD LINK. Grant browser local-network access if requested. If Meta returns an authorized downloadable video, the helper retrieves it, extracts a 96 kbps MP3 with the existing FFmpeg engine, and returns it to Studio. Studio verifies decoding and saves it to the existing private browser library.
-5. Press PLAY to audition. Broadcast permission and credit still must be reviewed separately.
+## Meta access (one-time server configuration or session token)
 
-Canonical numeric /videos/ or /reel/ links and /watch?v= links are supported. Share links work only when Facebook redirects to a supported numeric video URL. Meta must return the source field for that video; a login-only page, opaque share address, third-party protected music, removed video, or inaccessible private video will not be downloaded. There is no authentication bypass. If the helper cannot reach Meta, a clear error appears and the link stays in the input for retry.
+Meta must authorize access to the video through its official Graph API. A share link by itself does not grant video download permission. Use only your own or authorized non-music material. See the [Meta Video API](https://developers.facebook.com/docs/graph-api/reference/video/) for authorized video permissions. For user-owned videos, the appropriate user access token may require the user_videos permission; use a valid Page token where applicable.
 
-The helper listens only on the loopback address and does not upload media, tokens or metadata to GitHub. It supports one import at a time, with a 128 MB source size and ten-minute duration limit. Cancellation stops the browser request; a running local FFmpeg job may finish before the helper accepts another import.
+The site administrator may set the Worker secret GE_META_ACCESS_TOKEN (never a GitHub file). Alternatively, use the Samples Advanced password field to temporarily enter a token you obtained from Meta; it is sent only to the authenticated GE Publisher, not stored in the browser catalog or GitHub. The password field is cleared when you reload. Do not send the token in chat. An invalid/expired token, video outside its permissions, or an opaque share link which does not redirect to a numeric video ID will produce a specific error. No scraping or login bypass.
 
-Phone/tablet browsers cannot access a helper running on a different computer through loopback. Use the local desktop importer and export a folder backup, or import your authorized media file on the phone/tablet. No shared remote Python host is configured. Browser storage is device-local; retain separate backups.
+## Use
+
+1. Sign into Studio on your iPhone, open Samples and paste the authorized Facebook /reel/, /videos/ or /watch?v= link (or a share link that redirects to a supported video).
+2. Confirm the authorization checkbox and press ADD LINK. If Meta access is not configured, Advanced opens. Enter an authorized token there, or configure the server secret.
+3. Wait for retrieval, extraction, decoding and local storage. The clip is loaded into the existing sample mixer; press PLAY to audition privately. Permission for public Radio use still must be reviewed separately.
+4. Mobile limit: 24 MB MP4, three minutes maximum, foreground Safari/Chrome with WebAssembly worker support. For larger authorized material, use a local file upload or standalone desktop preparation tool.
+
+The sample database remains device-local. Original media is not uploaded to GitHub and no link is falsely saved as an audio record. Use existing folder/metadata backup controls to retain your catalog. The standalone r7 Python tool remains usable independently for preparing local media on a computer; it is not part of ADD LINK in r8.
