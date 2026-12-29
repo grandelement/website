@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio · 2026.12.29-r15</title>
-<meta name="ge-studio-version" content="2026.12.29-r15">
+<title>Grand Element Studio · 2026.12.29-r16</title>
+<meta name="ge-studio-version" content="2026.12.29-r16">
 <style>
 :root{
  --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
@@ -67,13 +67,13 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 @media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
-<link rel="stylesheet" href="./studio-panels.css?v=20261229-r15">
+<link rel="stylesheet" href="./studio-panels.css?v=20261229-r16">
 </head>
 <body>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r15</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2026.12.29-r16</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r15</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2026.12.29-r16</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
  <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="mixer" aria-pressed="false">MIXER</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="input" aria-pressed="false">INPUT</button><button data-view="effects" aria-pressed="false">EFFECTS</button></nav>
 </div>
 
@@ -577,7 +577,7 @@ window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));i
 window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView,openFX:openChannelFX,channelSettings:name=>channelSettings[name],createChannelFX,applyFX:name=>{applyChannelFX(name);saveInput();syncInputFx()},routeChannel};
 window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
-<script src="./studio-controller.js?v=20261229-r15"></script>
-<script src="./samples.js?v=20261229-r15"></script>
+<script src="./studio-controller.js?v=20261229-r16"></script>
+<script src="./samples.js?v=20261229-r16"></script>
 </body></html>
 

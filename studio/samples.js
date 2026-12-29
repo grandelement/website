@@ -164,7 +164,7 @@ async function fileHash(file){
 }
 async function importFiles(files,attachId=null){
  if(busy)throw Error('Wait for current import');
- startJob(files.map(f=>f.name));let saved=0,failed=0,duplicates=0,importedSample=null;
+ const draft=snapshotMetadata();startJob(files.map(f=>f.name));let saved=0,failed=0,duplicates=0,importedSample=null;
  try{
  for(let i=0;i<files.length&&!cancelRequested;i++){
    const file=files[i],job=pending[i],progress=(p,t,state='running')=>updateJob(job,p,t,state);
@@ -186,7 +186,7 @@ async function importFiles(files,attachId=null){
      }
      delete item.restoredWithoutMedia;item.sourceFile=file.name;if(rel&&!item.sourcePath)item.sourcePath=rel;item.blob=file;item.hash=hash;
      const info=await analyzeFile(file,progress);info.kind=info.width&&info.height?'video':file.type.startsWith('audio/')||/\.(wav|mp3|flac|m4a|aac|ogg)$/i.test(file.name)?'audio':'review';const oldAnalysis=item.analysis,oldDuration=item.duration;Object.assign(item,info);if(item.duration==null)item.duration=oldDuration;item.analysis={...(oldAnalysis||{}),...info.analysis};if(!item.tags&&info.analysis?.pattern?.startsWith('Symmetry'))item.tags='kaleidoscope candidate';
-     progress(.92,'Saving locally');await save(item);const ix=records.findIndex(r=>r.id===item.id);if(ix>=0)records[ix]=compact(item);else records.push(compact(item));
+     if(!target)applyMetadata(item,draft);progress(.92,'Saving locally');await save(item);const ix=records.findIndex(r=>r.id===item.id);if(ix>=0)records[ix]=compact(item);else records.push(compact(item));
      saved++;importedSample=compact(item);progress(1,hash?'Saved':'Saved · no hash for large file','done');
    }catch(e){failed++;progress(0,'Failed · '+e.message,'failed')}
  }
@@ -303,7 +303,7 @@ async function editSample(id){
     next.trimStart=next.trimStart||0;
     if(!Number.isFinite(next.trimStart)||next.trimStart<0||next.trimEnd!=null&&(!Number.isFinite(next.trimEnd)||next.trimEnd<=next.trimStart)||next.duration!=null&&(next.trimStart>=next.duration||next.trimEnd!=null&&next.trimEnd>next.duration+.01))throw Error('Invalid trim boundaries');
 
-    await save(next);if(loaded?.id===id)loaded=next;
+    await save(next);for(const [,key] of metadataFields)rememberMetadata(key,next[key]);if(loaded?.id===id)loaded=next;
     await reload();message('Metadata saved locally');
    }catch(e){message(e.message)}
  });
@@ -379,7 +379,7 @@ async function prepareSelected(){
  }finally{endJob()}
 }
 async function addLink(){
- const input=byId('sampleURL'),u=http(input.value);
+ const input=byId('sampleURL'),u=http(input.value),draft=snapshotMetadata();
  if(!u)throw Error('Enter a valid source link');
  if(busy)throw Error('Wait for current job');
  const existing=records.find(r=>r.sourceURL===u);
@@ -429,7 +429,7 @@ async function addLink(){
    if(cancelRequested)throw Error('Import cancelled');
    const item=existing?await get(existing.id):normalize({...m,source_url:u});
    Object.assign(item,{title:str(m.title,220)||'Facebook video',sourceURL:u,sourceFile:file.name,blob:file,hash,duration:info.duration,kind:'audio',createdAt:str(m.createdAt,80),description:str(m.description,3000),creator:str(m.creator,180)||item.creator,width:null,height:null,voice:false,voiceState:'Audio extracted; speech is not isolated.',analysis:{facebook_video_id:str(m.videoId,80),source_duration:duration,method:'FFmpeg browser MP3 extraction'},rights:'unreviewed',proof:''});
-   updateJob(job,.92,'Saving MP3 to sample library');await save(item);await reload();input.value='';
+   if(!existing)applyMetadata(item,draft);updateJob(job,.92,'Saving MP3 to sample library');await save(item);await reload();input.value='';
    updateJob(job,1,'MP3 saved','done');
    
    await loadSample(item.id);message('MP3 saved and loaded. Press PLAY.');
@@ -441,20 +441,31 @@ async function addLink(){
  // Preserve the existing direct-media playback path; do not create empty webpage records.
  const title=decodeURIComponent(new URL(u).pathname.split('/').pop()||'Sample').replace(/\.[a-z0-9]+$/i,'').replace(/[-_]+/g,' ').trim()||'Sample';
  const item=existing?await get(existing.id):normalize({source_url:u,title});
- if(!existing)await save(item);
+ if(!existing){applyMetadata(item,draft);await save(item);}
  try{await loadSample(item.id);input.value='';await reload();message('Direct media loaded. Press PLAY.');}
  catch(e){if(!existing)await remove(item.id);await reload();throw e}
 }
+const metadataFields=[['Title','title'],['Creator / speaker','creator'],['Creator profile URL','creatorProfile'],['Creator email','creatorEmail'],['Credit','credit'],['Sender','sender'],['Tags / subjects','tags'],['Colors','colors'],['Description','description'],['Notes','notes']];
+const metadataKey='GEStudioSampleMetadataV1';
+let metadataDraft={},metadataHistory={};
+try{const saved=JSON.parse(localStorage.getItem(metadataKey)||'{}');metadataDraft=saved.draft||{};metadataHistory=saved.history||{}}catch(_){}
+function persistMetadata(){try{localStorage.setItem(metadataKey,JSON.stringify({draft:metadataDraft,history:metadataHistory}))}catch(_){}}
+function rememberMetadata(key,value){value=str(value,3000);if(!value)return;metadataHistory[key]=[value,...(metadataHistory[key]||[]).filter(v=>v!==value)].slice(0,100);persistMetadata()}
+function metadataChoices(key,select){select.replaceChildren(new Option('Previous entries…',''));const values=[...new Set([...(metadataHistory[key]||[]),...records.map(r=>r[key]).filter(v=>typeof v==='string'&&v.trim())])].slice(0,200);for(const v of values)select.add(new Option(v.length>100?v.slice(0,100)+'…':v,v))}
+function setupMetadata(){const host=byId('sampleMetadata');for(const [label,key] of metadataFields){const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement(['description','notes'].includes(key)?'textarea':'input');input.value=metadataDraft[key]||'';input.maxLength=3000;const history=document.createElement('select');history.setAttribute('aria-label','Previous '+label);const refresh=()=>metadataChoices(key,history);input.onfocus=refresh;history.onfocus=refresh;input.oninput=()=>{metadataDraft[key]=input.value;persistMetadata()};input.onchange=()=>rememberMetadata(key,input.value);history.onchange=()=>{if(history.value){input.value=history.value;metadataDraft[key]=input.value;rememberMetadata(key,input.value)}history.selectedIndex=0};refresh();wrap.append(input,history);host.append(wrap)}byId('sampleClearMetadata').onclick=()=>{metadataDraft={};for(const input of host.querySelectorAll('input,textarea'))input.value='';persistMetadata()}}
+function snapshotMetadata(){const draft={};for(const [,key] of metadataFields){const value=str(metadataDraft[key],3000);if(value){draft[key]=value;rememberMetadata(key,value)}}return draft}
+function applyMetadata(item,draft){for(const [key,value] of Object.entries(draft))item[key]=['creatorProfile'].includes(key)?http(value):value;return item}
 function setup(){
  if(opened)return;opened=true;
  byId('studioSamplesHost').innerHTML=`
-  <div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
+  <details open><summary>Reusable upload metadata</summary><div class="sampleDetails" id="sampleMetadata"></div><button type="button" id="sampleClearMetadata">CLEAR METADATA</button></details><div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
   <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleRack">FX EDIT</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
   <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Imported files are stored on this device. Use ON AIR to broadcast enabled mixer channels.</p>
   <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
   <div class="sampleToolbar"><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><details class="sampleImportTools"><summary>Library tools</summary><div class="sampleToolbar"><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div></details><div id="sampleDetails" class="sampleDetails" hidden></div>
  `;
+ setupMetadata();
  const action=fn=>()=>{try{return Promise.resolve(fn()).catch(e=>message(e.message))}catch(e){message(e.message)}};
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
  byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length){await importJSON(manifest);if(cancelRequested)return}const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
