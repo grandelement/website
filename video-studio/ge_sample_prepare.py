@@ -44,13 +44,20 @@ def audio_duration(path):
     return float(run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(path)]).stdout)
 def speech_segments(path,model,duration):
     # Local-only path and local_files_only prevent automatic model downloads.
-    segments,info=model.transcribe(str(path),vad_filter=True,beam_size=1)
+    segments,info=model.transcribe(str(path),vad_filter=True,beam_size=1,word_timestamps=True)
     result=[]
     for seg in segments:
         start,end=float(seg.start),float(seg.end)
         if not math.isfinite(start) or not math.isfinite(end):continue
         start=max(0,start);end=min(duration,end)
-        if end>start:result.append({"start":round(start,3),"end":round(end,3),"text":seg.text.strip()})
+        if end>start:
+            words=[]
+            for w in getattr(seg,"words",None) or []:
+                if w.start is None or w.end is None:continue
+                a,b=max(start,float(w.start)),min(end,float(w.end))
+                if math.isfinite(a) and math.isfinite(b) and b>a:
+                    words.append({"start":round(a,3),"end":round(b,3),"text":w.word.strip()})
+            result.append({"start":round(start,3),"end":round(end,3),"text":seg.text.strip(),"words":words})
     return result,getattr(info,"language",None)
 def speech_bounds(segments,duration):
     if not segments:raise RuntimeError("No speech candidates detected; review the original clip")
@@ -118,7 +125,7 @@ def transcribe_catalog(catalog, media_dir, model, limit=0):
         source=(root/name).resolve()
         if not source.is_relative_to(root) or not source.is_file():continue
         digest=hashfile(source)
-        if clip.get("transcript_status") in {"complete","no_speech"} and clip.get("transcript_source_sha256")==digest:continue
+        if clip.get("transcript_status") in {"complete","no_speech"} and clip.get("transcript_source_sha256")==digest and clip.get("transcript_timing_version")==2:continue
         if limit and processed>=limit:break
         processed+=1
         import time
@@ -127,6 +134,7 @@ def transcribe_catalog(catalog, media_dir, model, limit=0):
             duration=audio_duration(source)
             segments,language=speech_segments(source,model,duration)
             clip.update(transcript=" ".join(x["text"] for x in segments),transcript_segments=segments,
+                transcript_words=[w for segment in segments for w in segment["words"]],transcript_timing_version=2,
                 transcript_language=language,transcript_status="complete" if segments else "no_speech",
                 transcript_engine="faster-whisper-cpu-int8",transcript_source_sha256=digest,
                 transcript_updated_at=iso(),transcript_seconds=round(time.monotonic()-started,2))
