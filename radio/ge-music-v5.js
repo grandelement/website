@@ -2083,7 +2083,7 @@ async function fetchCatalog(options={}){
  }
  if(offlineMode())return fetchCatalog(options);
  const sources=[
-  'https://raw.githubusercontent.com/grandelement/website/main/radio/manifest.json',
+  'https://grandelement.com/radio/manifest.json',
   './manifest.json'
  ];
  const results=await Promise.allSettled(sources.map(async url=>{
@@ -2369,7 +2369,7 @@ async function loadPublished(){
  }
  const [github,vaultMusic,vaultDJ]=await Promise.allSettled([
   (async()=>{
-   const response=await fetch('https://raw.githubusercontent.com/grandelement/website/main/playlists/registry.json?refresh='+Date.now(),{cache:'no-store'});
+   const response=await fetch('https://grandelement.com/playlists/registry.json?refresh='+Date.now(),{cache:'no-store'});
    if(!response.ok)throw Error('GitHub HTTP '+response.status);
    const data=await response.json();
    if(data?.format!=='ge-playlist-registry-v1'||!Array.isArray(data.playlists))throw Error('Invalid GitHub playlist format');
@@ -3257,7 +3257,7 @@ function render(){
           if(!offlineMode()&&attempt<2){
             attempt++;
             if(attempt===1){const retry=new URL(primary);retry.searchParams.set('v','artwork-20261126');art.src=retry.href;}
-            else art.src='https://raw.githubusercontent.com/grandelement/website/main/ge-images/images/'+encodeURIComponent(filename);
+            else art.src='https://grandelement.com/ge-images/images/'+encodeURIComponent(filename);
           }else{section.classList.add('geAlbumArtUnavailable');console.warn('Album artwork unavailable:',filename);}
         });
         art.addEventListener('load',()=>section.classList.remove('geAlbumArtUnavailable'));
