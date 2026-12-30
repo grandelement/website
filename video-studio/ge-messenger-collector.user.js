@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.1
+// @version      0.4.2
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -290,16 +290,19 @@
     GM_setValue('ge_service_key',token);
     const request=(method,path,data)=>new Promise((resolve,reject)=>GM_xmlhttpRequest({method,url:'http://127.0.0.1:8765'+path,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:data?JSON.stringify(data):undefined,timeout:30000,onload:r=>{try{if(r.status!==200)throw Error(r.responseText);resolve(JSON.parse(r.responseText));}catch(e){reject(e);}},onerror:()=>reject(Error('Start GE local transcription service first')),ontimeout:()=>reject(Error('Local service timed out'))}));
     transcribing=true;
+    setStatus('Connecting to local transcription service…');
     try{
       const job=await request('POST','/jobs',{clips:chosen.map(c=>({id:c.id,source_url:c.source_url,local_media_filename:c.local_media_filename}))});
       while(true){
         const result=await request('GET','/jobs/'+job.id);
         for(const record of result.clips||[]){
           const c=clips.find(x=>x.id===record.id&&x.source_url===record.source_url);
-          if(c)for(const k of ['transcript','transcript_segments','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_error','local_media_filename','download_source_metadata'])if(k in record)c[k]=record[k];
+          if(c)for(const k of ['download_status','download_error','transcript','transcript_segments','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_error','local_media_filename','download_source_metadata'])if(k in record)c[k]=record[k];
         }
+        for(const record of result.clips||[]){const c=clips.find(x=>x.id===record.id&&x.source_url===record.source_url);const m=record.download_source_metadata;if(!c||!m)continue;if(m.title&&(!c.original_title||/^(go to link|open attachment)$/i.test(c.original_title)))c.original_title=m.title;if(m.uploader||m.channel)c.poster_name=m.uploader||m.channel;if(m.uploader_url||m.channel_url)c.poster_profile=m.uploader_url||m.channel_url;if(m.duration!=null)c.duration_seconds=m.duration;if(!c.post_date&&/^\d{8}$/.test(m.upload_date||''))c.post_date=m.upload_date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');}
         persist();if(resultsEl?.isConnected)render();
         setStatus(result.status+' · '+(result.clips||[]).filter(c=>c.transcript_status==='complete'||c.transcript_status==='no_speech').length+'/'+chosen.length+' transcribed');
+        const errors=(result.clips||[]).filter(c=>c.download_error||c.transcript_error);if(errors.length)setStatus(result.status+' · '+errors.length+' errors: '+String(errors[0].download_error||errors[0].transcript_error).slice(0,500));
         if(result.done)break;
         await new Promise(r=>setTimeout(r,3000));
       }
@@ -408,6 +411,7 @@
         }
         info.append(block);
       }
+      if(c.download_status||c.transcript_status){const st=document.createElement('div');st.className='ge-small';st.textContent=[c.download_status,c.transcript_status,c.download_error,c.transcript_error].filter(Boolean).join(' · ');info.append(st);}
       if(c.transcript){const t=document.createElement('details');const h=document.createElement('summary');h.textContent='Transcript';const p=document.createElement('div');p.textContent=c.transcript;t.append(h,p);if(search&&c.transcript.toLowerCase().includes(search))t.open=true;info.append(t);}
       info.append(meta);
       const thumbnail=document.createElement('div');thumbnail.className='ge-thumb';
@@ -439,7 +443,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.1';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.2';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
