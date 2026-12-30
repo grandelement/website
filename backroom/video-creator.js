@@ -384,10 +384,10 @@
      try{
        let images;
        if(refresh){
-         const r=await fetch('https://api.github.com/repos/grandelement/website/git/trees/main?recursive=1',{credentials:'omit',signal:AbortSignal.timeout(10000)});
+         const r=await fetch('/ge-images/artwork-manifest.json',{cache:'no-store',signal:AbortSignal.timeout(10000)});
          if(!r.ok)throw Error('Image folder refresh unavailable.');
-         const tree=await r.json();if(tree.truncated||!Array.isArray(tree.tree))throw Error('Image folder list incomplete.');
-         images=tree.tree.filter(x=>x.type==='blob').map(x=>x.path);
+         const manifest=await r.json();if(!Array.isArray(manifest.images))throw Error('Image folder list incomplete.');
+         images=manifest.images;
        }else{
          const r=await fetch('/ge-images/artwork-manifest.json',{cache:'no-cache'});if(!r.ok)throw Error('Image folder list unavailable.');
          images=(await r.json()).images;
