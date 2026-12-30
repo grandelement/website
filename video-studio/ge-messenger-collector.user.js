@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.5
+// @version      0.4.6
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -11,6 +11,7 @@
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
 // @downloadURL  https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
+// @grant        GM_setClipboard
 // @grant        GM_info
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -282,6 +283,30 @@
     a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(u),60000);
   }
+  const diagnosticEvents=[];
+  function diagnosticEvent(event){diagnosticEvents.push({at:new Date().toISOString(),...event});if(diagnosticEvents.length>60)diagnosticEvents.shift();}
+  function localRequest(method,path,data,token,probe=false){
+    return new Promise((resolve,reject)=>{
+      const started=Date.now(),route=path.startsWith('/jobs/')?'/jobs/:id':path;
+      const finish=(kind,status=0)=>diagnosticEvent({method,route,kind,status,elapsed_ms:Date.now()-started});
+      GM_xmlhttpRequest({method,url:'http://127.0.0.1:8765'+path,headers:{'Content-Type':'application/json',...(token?{'Authorization':'Bearer '+token}:{})},data:data?JSON.stringify(data):undefined,timeout:probe?5000:30000,
+        onload:r=>{finish('http',r.status);if(probe){resolve(r.status);return;}try{if(r.status!==200)throw Error('Local service HTTP '+r.status);resolve(JSON.parse(r.responseText));}catch(e){reject(e);}},
+        onerror:()=>{finish('network_error');reject(Error('Local service connection failed'));},
+        ontimeout:()=>{finish('timeout');reject(Error('Local service timed out'));},
+        onabort:()=>{finish('aborted');reject(Error('Local service request aborted'));}
+      });
+    });
+  }
+  async function copyDiagnostics(){
+    setStatus('Checking local service…');
+    const key=GM_getValue('ge_service_key','');
+    const probe=async(token)=>{try{return await localRequest('GET','/',undefined,token,true);}catch(e){return String(e.message);}};
+    const unauthenticated=await probe('');
+    const authenticated=key?await probe(key):'No saved key';
+    const counts=(field)=>Object.fromEntries(['complete','no_speech','failed','downloading','processing'].map(v=>[v,clips.filter(c=>c[field]===v).length]));
+    const report={collector_version:GM_info.script.version,panel_version:document.querySelector('#ge-video-panel .ge-top strong')?.textContent||null,browser:navigator.userAgent,host:location.hostname,online:navigator.onLine,records:clips.length,selected:clips.filter(c=>c.selected).length,loading,transcribing,key_present:!!key,local_service:{unauthenticated,authenticated},downloads:counts('download_status'),transcripts:counts('transcript_status'),recent_requests:diagnosticEvents.slice(),timestamp:new Date().toISOString()};
+    GM_setClipboard(JSON.stringify(report,null,2),'text');setStatus('Diagnostics copied. Paste into ChatGPT.');
+  }
   let transcribing=false;
   async function transcribeSelected(){
     if(transcribing)return;
@@ -291,7 +316,7 @@
     const token=prompt('Enter the GE local transcription service key',GM_getValue('ge_service_key',''));
     if(!token)return;
     GM_setValue('ge_service_key',token);
-    const request=(method,path,data)=>new Promise((resolve,reject)=>GM_xmlhttpRequest({method,url:'http://127.0.0.1:8765'+path,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},data:data?JSON.stringify(data):undefined,timeout:30000,onload:r=>{try{if(r.status!==200)throw Error(r.responseText);resolve(JSON.parse(r.responseText));}catch(e){reject(e);}},onerror:()=>reject(Error('Start GE local transcription service first')),ontimeout:()=>reject(Error('Local service timed out'))}));
+    const request=(method,path,data)=>localRequest(method,path,data,token);
     transcribing=true;
     setStatus('Connecting to local transcription service…');
     try{
@@ -446,7 +471,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.5');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.6');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
@@ -469,7 +494,7 @@
     }),createButton('CLEAR SELECTION',()=>{clips.forEach(c=>c.selected=false);persist();render()}));
     const exports=document.createElement('div');exports.className='ge-buttons';
     exports.append(createButton('EXPORT JSON',exportJson),createButton('CSV',saveCsv),
-      createButton('EXPORT SELECTED SIDECARS',downloadSelected),createButton('VIDEO PROJECT',createProject),createButton('TRANSCRIBE SELECTED',transcribeSelected));
+      createButton('EXPORT SELECTED SIDECARS',downloadSelected),createButton('VIDEO PROJECT',createProject),createButton('TRANSCRIBE SELECTED',transcribeSelected),createButton('COPY DIAGNOSTICS',copyDiagnostics));
     searchEl=document.createElement('input');searchEl.placeholder='Search title / creator / description…';
     searchEl.addEventListener('input',()=>{search=searchEl.value.toLowerCase();render();});
     controls.append(buttons,manual,actions,exports,searchEl);
