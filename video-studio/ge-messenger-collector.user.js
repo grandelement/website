@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.2
+// @version      0.4.3
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -372,7 +372,7 @@
       const sub=document.createElement('div');sub.className='ge-small';
       sub.textContent=[c.post_date||c.messenger_shared_at||'undated',c.creator_handle||'creator unknown',
         c.duration_seconds!=null?c.duration_seconds+'s':'length unknown'].join(' · ');
-      const meta=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Edit title, creator, date, description and credit';
+      const meta=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Edit';summary.title='Correct metadata if needed';
       const fields=[
         ['Creator title','original_title'],['Creator @tag','creator_handle'],
         ['Creator name','creator_display_name'],['Creator profile URL','creator_profile'],
