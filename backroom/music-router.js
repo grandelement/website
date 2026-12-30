@@ -29,11 +29,13 @@ const songOrder=(a,b)=>order(a.album,b.album)||
  (trackNumber(a.path)-trackNumber(b.path))||
  a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:'base'});
 const status=message=>{if(window.GE_BACKROOM_MUSIC_STATUS)window.GE_BACKROOM_MUSIC_STATUS('brRouteStatus',message);else $('brRouteStatus').textContent=String(message)};
-const RAW_GITHUB='https://raw.githubusercontent.com/grandelement/website/';
+const PUBLISHED_MANIFEST='../radio/manifest.json';
 function readCues(manifest,path){return shared.readCues(manifest,path);}
 async function readManifest(ref='main',allowPublished=false,expectedCount=null){
- const urls=[RAW_GITHUB+encodeURIComponent(ref)+'/radio/manifest.json?fresh='+Date.now()];
- if(allowPublished)urls.push('../radio/manifest.json?router='+Date.now());
+ const urls=[PUBLISHED_MANIFEST+'?router='+Date.now()];
+ // The public manifest is deployed from main; a requested unpublished revision
+ // cannot be read from a private repository without authenticated server access.
+ if(ref!=='main'&&!allowPublished)throw Error('Requested revision is not yet published. Publish the manifest first.');
  const errors=[];
  for(const url of urls){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
