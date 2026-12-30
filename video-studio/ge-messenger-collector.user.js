@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.6
+// @version      0.4.7
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -309,13 +309,15 @@
   }
   let transcribing=false;
   async function transcribeSelected(){
-    if(transcribing)return;
+    diagnosticEvent({kind:'transcribe_clicked'});
+    if(transcribing){setStatus('A transcription job is already running.');return;}
     const chosen=clips.filter(c=>c.selected);
+    diagnosticEvent({kind:'selection',count:chosen.length});
     if(!chosen.length){setStatus('Select videos first.');return;}
-    if(!confirm('Confirm permission to download and transcribe selected videos locally.'))return;
-    const token=prompt('Enter the GE local transcription service key',GM_getValue('ge_service_key',''));
-    if(!token)return;
-    GM_setValue('ge_service_key',token);
+    let token=String(GM_getValue('ge_service_key','')).trim();
+    if(!token){token=String(prompt('Enter the GE local transcription service key','')||'').trim();if(!token){diagnosticEvent({kind:'key_entry_cancelled'});setStatus('Service key required.');return;}GM_setValue('ge_service_key',token);}
+    if(!confirm('Download and transcribe '+chosen.length+' selected videos locally? Confirm you have permission.')){diagnosticEvent({kind:'authorization_cancelled'});setStatus('Transcription cancelled.');return;}
+    diagnosticEvent({kind:'authorization_confirmed'});
     const request=(method,path,data)=>localRequest(method,path,data,token);
     transcribing=true;
     setStatus('Connecting to local transcription service…');
@@ -471,7 +473,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.6');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.7');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
