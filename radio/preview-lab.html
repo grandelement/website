@@ -1506,7 +1506,7 @@ async function loadPublicPlaylists(){
  // originals. The original private BLITZ DJ remains independent until the
  // owner syncs real saved paths into GitHub. Never guess a Bangers tracklist.
  const readGithub=async()=>{
-  const r=await fetch('https://raw.githubusercontent.com/grandelement/website/main/playlists/registry.json?refresh='+Date.now(),{cache:'no-store'});
+  const r=await fetch('https://grandelement.com/playlists/registry.json?refresh='+Date.now(),{cache:'no-store'});
   if(!r.ok)throw Error('GitHub playlist registry HTTP '+r.status);
   const d=await r.json();
   if(d?.format!=='ge-playlist-registry-v1'||!Array.isArray(d.playlists))throw Error('Invalid GitHub registry.');
