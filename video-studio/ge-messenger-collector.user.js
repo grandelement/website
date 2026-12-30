@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.9
+// @version      0.4.10
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -9,8 +9,8 @@
 // @match        https://www.messenger.com/*
 // @match        https://messenger.com/*
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
-// @downloadURL  https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
+// @updateURL    https://grandelement.com/video-studio/ge-messenger-collector.user.js
+// @downloadURL  https://grandelement.com/video-studio/ge-messenger-collector.user.js
 // @grant        GM_setClipboard
 // @grant        GM_info
 // @grant        GM_getValue
