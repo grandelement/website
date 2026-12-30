@@ -27,10 +27,10 @@ async function tx(mode,action){
  const d=await openDB();return new Promise((resolve,reject)=>{const t=d.transaction(STORE,mode);let result;try{const r=action(t.objectStore(STORE));if(r)r.onsuccess=()=>result=r.result}catch(e){t.abort();reject(e)}t.oncomplete=()=>resolve(result);t.onerror=t.onabort=()=>reject(t.error||Error('Sample storage failed'))});
 }
 const save=r=>saveBatch([r]),remove=id=>tx('readwrite',s=>s.delete(id));
-async function saveBatch(batch){
- const rows=Array.from(batch),d=await openDB();return new Promise((resolve,reject)=>{
+async function saveBatch(batch,fromDrive=false){
+ const rows=Array.from(batch),d=await openDB();if(!fromDrive)for(const row of rows)row.driveDirty=true;return new Promise((resolve,reject)=>{
    const t=d.transaction([STORE,'settings'],'readwrite'),store=t.objectStore(STORE),meta=t.objectStore('settings');
-   t.oncomplete=()=>resolve();t.onerror=t.onabort=()=>reject(t.error||Error('Sample batch storage failed'));
+   t.oncomplete=()=>{resolve();if(!fromDrive)scheduleDrive()};t.onerror=t.onabort=()=>reject(t.error||Error('Sample batch storage failed'));
    const counter=meta.get('lastSampleNumber');counter.onsuccess=()=>{let n=Number(counter.result)||0,i=0;const next=()=>{if(i===rows.length){meta.put(n,'lastSampleNumber');return}const row=rows[i++],q=store.get(row.id);q.onsuccess=()=>{if(q.result?.sampleNumber){row.sampleNumber=q.result.sampleNumber;store.put(row);next();return}const requested=Number(row.restoreSampleNumber);delete row.restoreSampleNumber;if(Number.isSafeInteger(requested)&&requested>0){const check=store.index('sampleNumber').getKey(requested);check.onsuccess=()=>{row.sampleNumber=check.result===undefined?requested:++n;n=Math.max(n,row.sampleNumber);store.put(row);next()}}else{row.sampleNumber=++n;store.put(row);next()}}};next()};
  });
 }
@@ -83,11 +83,11 @@ async function armSample(r){await loadSample(r.id);message('Saved locally · '+r
 
 async function deleteSamples(ids){
  if(busy)throw Error('Wait for current job');
- ids=[...new Set(ids)];if(!ids.length||!confirm('Delete '+ids.length+' sample(s) and their stored media?'))return;
+ ids=[...new Set(ids)];if(!ids.length||!confirm('Delete '+ids.length+' local sample(s)? Shared Drive copies are retained and can return on the next sync.'))return;
  if(ids.includes(loaded?.id)||ids.includes(mix.lastId)||ids.includes(loadingId)){stop();generation++;loaded=null;mix.lastId=null;persistMix();if(media){media.removeAttribute('src');media.load()}if(objectURL)URL.revokeObjectURL(objectURL);objectURL='';showSelection(null)}
  await tx('readwrite',store=>{for(const id of ids)store.delete(id)});for(const id of ids)marked.delete(id);
  if(ids.includes(selected)){selected=null;byId('sampleDetails').hidden=true}
- await reload();message('Deleted '+ids.length+' sample(s)');
+ await reload();message('Deleted '+ids.length+' local sample(s) · shared copies retained');
 }
 function matches(){
  const q=(byId('sampleQuery')?.value||'').toLowerCase().trim();
@@ -111,7 +111,7 @@ function render(){
  for(const r of rows.slice(page*PAGE,(page+1)*PAGE)){
    const row=document.createElement('div');row.className='sampleRow';
    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');title.textContent='#'+r.sampleNumber+' · '+r.title;
-   meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?'Local media':directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
+   meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?(r.driveRev&&!r.driveDirty?'Drive + local':'Local media'):directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
    const subject=document.createElement("small");subject.className="sampleSubject";subject.textContent=r.subject?"SUBJECT: "+r.subject:"";const description=document.createElement("small");description.className="sampleDescription";description.textContent=r.description?"DESCRIPTION: "+r.description:"";const detail=document.createElement("small");detail.textContent=[r.tags,r.sourceFile].filter(Boolean).join(" · ");info.append(subject,description,title,meta,detail);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
    const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
    const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';const fx=btn("FX",()=>void loadSample(r.id).then(()=>{A.openFX("sample");}).catch(e=>message(e.message)));fx.disabled=!playable(r);const analyze=btn('ANALYZE',()=>void analyzeSample(r.id).catch(e=>message(e.message)));analyze.disabled=busy||!playable(r);actions.append(load,fx,edit,analyze,del);row.append(check,info,actions);
@@ -419,7 +419,7 @@ async function addLink(){
     if(linkAbort.signal.aborted)throw Error('Import cancelled');
     updateJob(job,.6,'Extracting MP3');message('Extracting the audio to MP3…');
     await engine.writeFile('source.mp4',data);
-    const code=await engine.exec(['-i','source.mp4','-map','0:a:0','-vn','-ac','2','-ar','44100','-c:a','libmp3lame','-b:a','96k','-t','180','sample.mp3']);
+    const code=await engine.exec(['-i','source.mp4','-map','0:a:0','-vn','-ac','2','-ar','44100','-c:a','libmp3lame','-b:a','128k','-t','180','sample.mp3']);
     if(code!==0)throw Error('The video has no supported audio track or MP3 extraction failed.');
     output=await engine.readFile('sample.mp3');
    }finally{linkAbort.signal.removeEventListener('abort',stop);engine.terminate();engine=null}
@@ -512,17 +512,193 @@ async function analyzeSample(id){
  await save(record);if(loaded?.id===id){loaded=record;applyNormalization()}await reload();updateJob(job,1,'Normalized and speech analyzed · review metadata','done');message('Analyzed #'+record.sampleNumber+' · '+normalization.gainDb.toFixed(1)+' dB playback adjustment');
  }catch(e){updateJob(job,0,'Analysis incomplete · '+e.message,'failed');throw e}finally{worker?.terminate();endJob()}
 }
+
+ // Shared private library. OAuth tokens are memory-only; no Drive media or credentials in GitHub.
+ const DRIVE_CLIENT='1009073403254-cv3bva9cc2oao3k23u6fil055sp1t3ou.apps.googleusercontent.com';
+ const DRIVE_FOLDER='1nU1vwVHXrRNVRJwVVqBUIp0QyCmyLVmI';
+ const DRIVE_SCOPE='https://www.googleapis.com/auth/drive';
+ const DRIVE_API='https://www.googleapis.com/drive/v3';
+ let driveToken='',driveExpiry=0,driveClient=null,driveSyncing=false,driveTimer,driveSerial=0,driveVerified=false;
+ const driveReady=()=>A.authorized()&&driveVerified&&!!driveToken&&Date.now()<driveExpiry;
+ function driveStatus(text){
+  const el=byId('sampleDriveStatus');if(el)el.textContent=text;
+  if(byId('sampleDriveConnect'))byId('sampleDriveConnect').textContent=driveReady()?'DISCONNECT':'CONNECT DRIVE';
+  if(byId('sampleDriveSync'))byId('sampleDriveSync').disabled=!driveReady()||driveSyncing;
+ }
+ function driveDisconnect(text='Drive disconnected · local copies retained'){
+  driveSerial++;driveToken='';driveExpiry=0;driveVerified=false;clearTimeout(driveTimer);driveStatus(text);
+ }
+ async function driveFetch(url,opts={}){
+  if(!A.authorized()||!driveToken||Date.now()>=driveExpiry)throw Error('Connect Drive again');
+  const serial=driveSerial,headers=new Headers(opts.headers||{});headers.set('Authorization','Bearer '+driveToken);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),120000);
+  try{
+   const res=await fetch(url,{...opts,headers,signal:controller.signal,credentials:'omit',cache:'no-store'});
+   if(serial!==driveSerial)throw Error('Drive disconnected');
+   if(res.status===401){driveDisconnect('Drive session expired · reconnect');throw Error('Drive session expired · reconnect')}
+   if(!res.ok){const detail=await res.json().catch(()=>({}));throw Error('Drive HTTP '+res.status+' · '+(detail.error?.message||res.statusText))}
+   return res;
+  }finally{clearTimeout(timer)}
+ }
+ const driveJSON=async(u,opts)=> (await driveFetch(u,opts)).json();
+ function driveURL(path,params={}){return DRIVE_API+path+'?'+new URLSearchParams(params)}
+ async function verifyDrive(){
+  const f=await driveJSON(driveURL('/files/'+DRIVE_FOLDER,{fields:'id,mimeType,ownedByMe,trashed,capabilities(canAddChildren),permissions(type,role)'}));
+  if(f.id!==DRIVE_FOLDER||f.mimeType!=='application/vnd.google-apps.folder'||!f.ownedByMe||f.trashed||!f.capabilities?.canAddChildren||!Array.isArray(f.permissions)||f.permissions.length!==1||f.permissions[0].type!=='user'||f.permissions[0].role!=='owner')throw Error('The GE library must be an owner-only Drive folder. No files were uploaded.');
+  driveVerified=true;
+ }
+ function initDrive(){
+  if(driveClient||!window.google?.accounts?.oauth2)return;
+  driveClient=google.accounts.oauth2.initTokenClient({client_id:DRIVE_CLIENT,scope:DRIVE_SCOPE,include_granted_scopes:false,
+   callback:async response=>{
+    if(response.error||!response.access_token){driveDisconnect('Drive sign-in not completed · '+(response.error||'no access token'));return}
+    if(!A.authorized()||!google.accounts.oauth2.hasGrantedAllScopes(response,DRIVE_SCOPE)){driveDisconnect('Required Drive permission not granted');return}
+    driveToken=response.access_token;driveExpiry=Date.now()+Math.max(0,Number(response.expires_in||3600)-60)*1000;driveSerial++;
+    driveStatus('Checking private folder…');
+    try{await verifyDrive();driveStatus('Drive connected');await syncDrive()}catch(e){if(!driveVerified)driveDisconnect(e.message);else driveStatus(e.message)}
+   },error_callback:e=>driveDisconnect('Google sign-in '+(e.type||'failed')+' · try again')});
+  if(byId('sampleDriveConnect'))byId('sampleDriveConnect').disabled=false;
+  driveStatus('Drive not connected');
+ }
+ function loadDriveAuth(){
+  if(window.google?.accounts?.oauth2){initDrive();return}
+  const script=document.createElement('script');script.src='https://accounts.google.com/gsi/client';script.async=true;script.onload=initDrive;script.onerror=()=>{driveStatus('Google sign-in could not load · tap CONNECT DRIVE to retry');byId('sampleDriveConnect').disabled=false};document.head.append(script);
+ }
+ function connectDrive(){
+  if(!A.authorized())return;
+  if(driveReady()){driveDisconnect();return}
+  if(!driveClient){driveStatus('Loading Google sign-in · tap again when ready');loadDriveAuth();return}
+  if(!confirm('Connect your existing private GE Studio Drive folder? Google requests Drive access to reach that folder. Studio will upload authorized local media and metadata only into that folder. Originals remain on this device.'))return;
+  driveStatus('Waiting for Google sign-in…');
+  try{driveClient.requestAccessToken({prompt:'select_account'})}catch(e){driveStatus(e.message)}
+ }
+ async function driveList(){
+  const files=[];let pageToken='';
+  do{
+   const params={q:"'"+DRIVE_FOLDER+"' in parents and trashed = false",fields:'nextPageToken,files(id,name,mimeType,appProperties,modifiedTime,ownedByMe,shared)',pageSize:'1000'};
+   if(pageToken)params.pageToken=pageToken;
+   const result=await driveJSON(driveURL('/files',params));
+   files.push(...(result.files||[]).filter(f=>f.ownedByMe&&!f.shared&&f.appProperties?.geStudio==='1'));pageToken=result.nextPageToken||'';
+  }while(pageToken);
+  return files;
+ }
+ async function uploadDrive(name,type,blob,props,id=null){
+  const boundary='ge_'+uniqueID(),meta={name,mimeType:type,appProperties:{geStudio:'1',...props}};
+  if(!id)meta.parents=[DRIVE_FOLDER];
+  const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(meta),'\r\n--'+boundary+'\r\nContent-Type: '+type+'\r\n\r\n',blob,'\r\n--'+boundary+'--\r\n']);
+  return driveJSON('https://www.googleapis.com/upload/drive/v3/files'+(id?'/'+encodeURIComponent(id):'')+'?uploadType=multipart&fields=id,modifiedTime,appProperties,ownedByMe,shared',{method:id?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+ }
+ async function driveDownload(id){return driveFetch(driveURL('/files/'+encodeURIComponent(id),{alt:'media'}))}
+ async function shareMP3(blob){
+  if(blob.size>128*1024*1024)throw Error('Use the local 128 kbps MP3 preparation tool for files over 128 MB');
+  const {createFFmpeg}=await import('/backroom/ffmpeg-engine.mjs?v=20261228-r8');
+  const engine=await createFFmpeg();
+  try{
+   await engine.writeFile('sample.in',new Uint8Array(await blob.arrayBuffer()));
+   const status=await engine.exec(['-i','sample.in','-map','0:a:0','-vn','-ac','2','-ar','44100','-c:a','libmp3lame','-b:a','128k','-f','mp3','sample.mp3']);
+   if(status!==0)throw Error('128 kbps MP3 conversion failed');
+   const output=await engine.readFile('sample.mp3');
+   if(!output?.length)throw Error('MP3 conversion produced no audio');
+   return new Blob([output],{type:'audio/mpeg'});
+  }finally{engine.terminate()}
+ }
+ const driveKey=r=>r.driveKey||r.id;
+ const driveFields=r=>{const {blob,driveKey,driveRev,driveDirty,driveMediaId,driveSourceHash,driveMP3Hash,hasMedia,restoreSampleNumber,...metadata}=r;return metadata};
+ async function syncDrive(){
+  if(!driveReady()){driveStatus('Connect Drive first');return}
+  if(driveSyncing||busy){scheduleDrive();return}
+  driveSyncing=true;startJob(['Shared library']);const job=pending[0];let pushed=0,pulled=0,failed=0,conflicts=0;const errors=[];
+  const report=(i,total,description)=>{updateJob(job,total?i/total:0,description);driveStatus(description)};
+  try{
+   await verifyDrive();await reload();
+   const cloud=await driveList(),assets=new Map(cloud.map(f=>[f.id,f])),remote=new Map();
+   for(const f of cloud)if(f.appProperties.kind==='catalog'&&f.appProperties.key){const old=remote.get(f.appProperties.key);if(!old||f.modifiedTime>old.modifiedTime)remote.set(f.appProperties.key,f)}
+   const local=new Map(records.map(r=>[driveKey(r),r]));
+   let done=0,total=remote.size+records.filter(r=>r.hasMedia).length;
+   for(const [key,f] of remote){
+    if(cancelRequested||!driveReady())break;
+    report(done++,total,'Checking shared samples · '+(done-1)+' / '+total);
+    const existing=local.get(key);
+    if(existing?.driveRev===f.modifiedTime)continue;
+    if(existing&&(existing.driveDirty||!existing.driveRev)){conflicts++;continue}
+    try{
+     const data=await (await driveDownload(f.id)).json();
+     if(data.schema!=='ge-studio-drive-v1'||data.key!==key||!data.record||typeof data.record!=='object'||!/^[-\w]{1,100}$/.test(key)||!(/^[a-f0-9]{64}$/).test(data.mp3Hash||'')||!(/^[a-f0-9]{64}$/).test(data.sourceHash||''))throw Error('Invalid cloud sample metadata');
+     const asset=assets.get(data.mediaId);if(!asset||asset.appProperties.kind!=='audio'||asset.appProperties.key!==key||asset.mimeType!=='audio/mpeg')throw Error('Shared MP3 missing or not private');
+     // Keep a device's original video/audio when a counterpart is already stored.
+     const original=existing?await get(existing.id):null;
+     let blob=original?.blob,hash=original?.hash;
+     if(!blob||original.driveSourceHash!==data.sourceHash){
+      blob=await (await driveDownload(asset.id)).blob();hash=await fileHash(blob);
+      if(hash!==data.mp3Hash)throw Error('Shared MP3 checksum mismatch');
+     }
+     const row={...normalize(data.record),...data.record,id:original?.id||key,blob,hash,driveKey:key,driveRev:f.modifiedTime,driveDirty:false,driveMediaId:asset.id,driveSourceHash:data.sourceHash,driveMP3Hash:data.mp3Hash};
+     if(original?.blob&&blob===original.blob){row.kind=original.kind;row.width=original.width;row.height=original.height;row.sourceFile=original.sourceFile;row.sourcePath=original.sourcePath}
+     else{row.kind='audio';row.width=null;row.height=null;row.sourceFile='GE-'+key+'.mp3';row.sourcePath='';row.originalSourceFile=data.record.sourceFile||'';row.restoreSampleNumber=data.record.sampleNumber}
+     delete row.sampleNumber;await saveBatch([row],true);local.set(key,compact(row));pulled++;
+    }catch(e){failed++;errors.push(e.message)}
+   }
+   await reload();
+   const candidates=records.filter(r=>r.hasMedia);
+   total=remote.size+candidates.length;
+   for(const r of candidates){
+    if(cancelRequested||!driveReady())break;
+    report(done++,total,'Syncing · '+r.title);
+    const key=driveKey(r),f=remote.get(key);
+    if(f&&f.modifiedTime!==r.driveRev){continue}
+    if(f&&!r.driveDirty)continue;
+    try{
+     const item=await get(r.id);if(!item?.blob)continue;
+     const sourceHash=item.driveSourceHash&&item.hash===item.driveMP3Hash?item.driveSourceHash:(item.hash||await fileHash(item.blob));
+     if(!sourceHash)throw Error('Cannot verify source hash');
+     let mediaId=item.driveMediaId,mp3Hash=item.driveMP3Hash;
+     if(!mediaId||!mp3Hash||item.driveSourceHash!==sourceHash||!assets.has(mediaId)){
+      // Reuse verified immutable audio uploaded on an earlier interrupted run.
+      const prior=cloud.find(a=>a.appProperties.kind==='audio'&&a.appProperties.key===key&&a.appProperties.source===sourceHash&&a.mimeType==='audio/mpeg'&&/^[a-f0-9]{64}$/.test(a.appProperties.hash||''));
+      if(prior&&await fileHash(await (await driveDownload(prior.id)).blob())===prior.appProperties.hash){mediaId=prior.id;mp3Hash=prior.appProperties.hash}
+      else{
+       report(done-1,total,'Converting to 128 kbps MP3 · '+item.title);
+       const mp3=await shareMP3(item.blob);if(cancelRequested)break;
+       mp3Hash=await fileHash(mp3);if(!mp3Hash)throw Error('Cannot verify converted MP3');
+       report(done-1,total,'Uploading MP3 · '+item.title);
+       const asset=await uploadDrive('GE-'+key+'-'+sourceHash.slice(0,12)+'.mp3','audio/mpeg',mp3,{kind:'audio',key,source:sourceHash,hash:mp3Hash});
+       if(!asset.ownedByMe||asset.shared)throw Error('Uploaded media is not private');
+       if(await fileHash(await (await driveDownload(asset.id)).blob())!==mp3Hash)throw Error('Uploaded MP3 checksum mismatch');
+       mediaId=asset.id;assets.set(mediaId,asset);
+      }
+     }
+     const payload={schema:'ge-studio-drive-v1',key,record:driveFields(item),mediaId,sourceHash,mp3Hash};
+     if(f){const latest=await driveJSON(driveURL('/files/'+f.id,{fields:'modifiedTime,ownedByMe,shared,parents'}));if(latest.modifiedTime!==item.driveRev||!latest.ownedByMe||latest.shared||!latest.parents?.includes(DRIVE_FOLDER)){conflicts++;continue}}
+     const saved=await uploadDrive('GE-'+key+'.json','application/json',JSON.stringify(payload),{kind:'catalog',key},f?.id);
+     if(!saved.ownedByMe||saved.shared)throw Error('Uploaded catalog is not private');
+     const check=await (await driveDownload(saved.id)).json();
+     if(check.key!==key||check.mediaId!==mediaId||check.mp3Hash!==mp3Hash)throw Error('Drive catalog verification failed');
+     Object.assign(item,{driveKey:key,driveRev:saved.modifiedTime,driveDirty:false,driveMediaId:mediaId,driveSourceHash:sourceHash,driveMP3Hash:mp3Hash});
+     await saveBatch([item],true);pushed++;
+    }catch(e){failed++;errors.push(e.message)}
+   }
+   await reload();
+   const summary=(cancelRequested?'Stopped · ':'')+pushed+' uploaded · '+pulled+' downloaded · '+conflicts+' conflicts · '+failed+' failed'+(errors.length?' · '+errors[0]:'');
+   updateJob(job,1,summary,failed||conflicts?'failed':'done');driveStatus(summary);
+  }catch(e){updateJob(job,0,e.message,'failed');driveStatus(e.message)}
+  finally{driveSyncing=false;endJob();if(byId('sampleDriveSync'))byId('sampleDriveSync').disabled=!driveReady()}
+ }
+ function scheduleDrive(){
+  if(!driveReady()||driveSyncing)return;clearTimeout(driveTimer);driveTimer=setTimeout(()=>{if(busy)scheduleDrive();else void syncDrive()},1800);
+ }
+
 function setup(){
  if(opened)return;opened=true;
  byId('studioSamplesHost').innerHTML=`
-  <div class="sampleToolbar"><button id="sampleQuickToggle" aria-pressed="true">QUICK PLAYER ON</button><span id="sampleAutoStatus" role="status">AUTO off</span></div><details open><summary>Reusable upload metadata</summary><div class="sampleDetails" id="sampleMetadata"></div><button type="button" id="sampleClearMetadata">CLEAR METADATA</button></details><div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
+  <div class="sampleToolbar"><button id="sampleDriveConnect" disabled>CONNECT DRIVE</button><button id="sampleDriveSync" disabled>SYNC NOW</button><span id="sampleDriveStatus" role="status">Loading Drive sign-in…</span></div><div class="sampleToolbar"><button id="sampleQuickToggle" aria-pressed="true">QUICK PLAYER ON</button><span id="sampleAutoStatus" role="status">AUTO off</span></div><details open><summary>Reusable upload metadata</summary><div class="sampleDetails" id="sampleMetadata"></div><button type="button" id="sampleClearMetadata">CLEAR METADATA</button></details><div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
   <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleRack">FX EDIT</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
-  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Imported files are stored on this device. Use ON AIR to broadcast enabled mixer channels.</p>
+  <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Local files are retained. Connect Drive to share MP3 copies across devices.</p>
   <div class="sampleToolbar"><input id="sampleQuery" type="search" placeholder="Search creator, sender, tags, color, dates…"><select id="sampleTypeFilter" aria-label="Filter media type"><option value="">All types</option><option value="voice">Spoken / vocal candidates</option><option value="pattern">Kaleidoscope candidates</option><option value="video">Video</option><option value="audio">Audio</option><option value="link">Missing media</option></select><button id="samplePagePrev">◀</button><span id="sampleCount"></span><button id="samplePageNext">▶</button></div>
   <div class="sampleToolbar"><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><details class="sampleImportTools"><summary>Library tools</summary><div class="sampleToolbar"><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div></details><div id="sampleDetails" class="sampleDetails" hidden></div>
  `;
  setupMetadata();
+ byId('sampleDriveConnect').onclick=connectDrive;byId('sampleDriveSync').onclick=()=>void syncDrive();loadDriveAuth();
  const action=fn=>()=>{try{return Promise.resolve(fn()).catch(e=>message(e.message))}catch(e){message(e.message)}};
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
  byId('sampleFolder').onchange=action(async()=>{const all=[...byId('sampleFolder').files];byId('sampleFolder').value='';const manifest=all.filter(f=>/^(GE-private-sample-metadata|ge-messenger-links|GE-prepared-samples)\.json$/i.test(f.name));if(manifest.length>1)throw Error('Select one backup folder, not several');if(manifest.length){await importJSON(manifest);if(cancelRequested)return}const files=all.filter(f=>/\.(wav|mp3|m4a|aac|mp4|mov|webm|m4v|flac|ogg|mkv)$/i.test(f.name));if(files.length)await importFiles(files)});
@@ -547,6 +723,7 @@ function setup(){
  byId('sampleExport').onclick=()=>{const b=new Blob([JSON.stringify({schema:'ge-private-samples-v1',schema_version:1,samples:records},null,2)],{type:'application/json'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='GE-private-sample-metadata.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);message('Metadata backup downloaded. Original media files are NOT included.')};
  byId('mixSamplePlay').onclick=action(play);byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSampleLevel').oninput=()=>setLevel(byId('mixSampleLevel').value);
  setLevel(level);
+ setInterval(()=>{if(driveReady()&&!busy&&!driveSyncing)void syncDrive();else if(driveToken&&!driveReady())driveDisconnect('Drive session expired · reconnect')},120000);
 }
 window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().then(()=>{const r=selectedSample();if(r&&!loaded&&!loadingPromise)return loadSample(r.id)}).catch(e=>message(e.message));},
  beforeBroadcast:()=>{},radioStatus:readRadioStatus,
