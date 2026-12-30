@@ -19,6 +19,8 @@ def main():
         tmp=catalog.with_suffix(".json.partial")
         tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding="utf-8")
         tmp.replace(catalog)
+    from faster_whisper import WhisperModel
+    model=WhisperModel(str(a.model.resolve()),device="cpu",compute_type="int8",local_files_only=True)
     count=0
     for c in clips:
         url=c.get("source_url")
@@ -28,9 +30,11 @@ def main():
         if name and (root/name).is_file():continue
         if a.limit and count>=a.limit:break
         count+=1
-        cmd=["yt-dlp","--no-playlist","--cookies-from-browser","firefox","--continue","--no-overwrites","--write-info-json","--write-subs","--write-auto-subs","--sub-langs","en.*,en","--sub-format","vtt","--merge-output-format","mp4","-f","bv*+ba/b","-o",str(root/(ident+".%(ext)s")),"--print","after_move:filepath","--no-simulate","--",url]
+        c["download_status"]="downloading";save()
+        print(ident,"downloading",flush=True)
+        cmd=["yt-dlp","--socket-timeout","15","--retries","1","--fragment-retries","1","--no-playlist","--cookies-from-browser","firefox","--continue","--no-overwrites","--write-info-json","--write-subs","--write-auto-subs","--sub-langs","en.*,en","--sub-format","vtt","--merge-output-format","mp4","-f","bv*+ba/b","-o",str(root/(ident+".%(ext)s")),"--print","after_move:filepath","--no-simulate","--",url]
         try:
-            result=subprocess.run(cmd,capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=1800)
+            result=subprocess.run(cmd,capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=120)
             if result.returncode:raise RuntimeError(result.stderr[-1000:])
             files=[x for x in root.glob(ident+".*") if x.suffix.lower() in {".mp4",".webm",".mkv",".mov",".m4v"}]
             if len(files)!=1:raise RuntimeError("No unique downloaded video")
@@ -45,8 +49,11 @@ def main():
             c["download_status"]="failed";c["download_error"]=str(e)
         save()
         print(ident,c["download_status"],flush=True)
-    from faster_whisper import WhisperModel
-    model=WhisperModel(str(a.model.resolve()),device="cpu",compute_type="int8",local_files_only=True)
+        if c["download_status"]=="complete":
+            transcribe_catalog(catalog,root,model,0)
+            data=json.loads(catalog.read_text(encoding="utf-8"))
+            for old,new in zip(clips,data["clips"]):old.update(new)
+            data["clips"]=clips
     transcribe_catalog(catalog,root,model,a.limit)
     data=json.loads(catalog.read_text(encoding="utf-8"))
     fields=sorted({k for c in data["clips"] for k in c})
