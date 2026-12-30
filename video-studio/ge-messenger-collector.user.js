@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.3
+// @version      0.4.4
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -9,6 +9,7 @@
 // @match        https://www.messenger.com/*
 // @match        https://messenger.com/*
 // @run-at       document-idle
+// @grant        GM_info
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addStyle
@@ -443,7 +444,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.2';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+GM_info.script.version;
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
