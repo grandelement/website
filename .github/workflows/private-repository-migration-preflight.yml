@@ -38,6 +38,8 @@ jobs:
               f.write(f'### Public source dependencies: {len(hits)} references\n')
               f.write('Review the uploaded dependency report before making the repository private.\n')
           print(f'Found {len(hits)} references. This is a report only; no files or hosting were changed.')
+          for path,lineno,excerpt in hits:
+              print(f'DEPENDENCY {path}:{lineno}: {excerpt}')
           PY
       - uses: actions/upload-artifact@v4
         with:
