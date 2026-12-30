@@ -788,14 +788,31 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 </section>
 
 <section data-br-tab="welcome">
-  <h2>WELCOME SCREEN</h2>
+  <h2>WEBSITE OPENING SCREEN</h2>
   <p>Edit the wording here or place the actual welcome box directly on the website.</p>
   <div class="check"><input id="welcomeEnabled" type="checkbox"><span>Show welcome screen</span></div>
   <div class="grid" style="margin-top:10px"><label><span>Title</span><input id="welcomeTitle" type="text"></label><label><span>Contact text</span><input id="welcomeContact" type="text"></label></div>
   <label style="margin-top:10px"><span>Message</span><textarea id="welcomeBody"></textarea></label>
   <label style="margin-top:10px"><span>Contact email</span><input id="welcomeEmail" type="email"></label>
   <input id="welcomeOpacity" type="hidden" value="78"><span id="welcomeOpacityValue" hidden>78%</span>
-  <p class="screenEditTip">To edit visually, use VIEW WEBSITE at the top of the Back Room.</p>
+  <div class="grid"><label class="check"><input type="checkbox" id="brHomeOpeningheader"><span>Show header</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningmessage"><span>Show text / announcement</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningcontact"><span>Contact link</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningchoice"><span>FULL / LITE selection</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeninglanguage"><span>Language selection</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningdata"><span>Data / offline information</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeninginstall"><span>Home Screen installation information</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeninghelp"><span>Basic player instructions</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningcomment"><span>Visitor comment box</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningremember"><span>Don't show again option</span></label>
+<label class="check"><input type="checkbox" id="brHomeOpeningbox"><span>Show background box</span></label></div><div class="grid">
+ <label><span>Frequency</span><select id="brHomeOpeningfrequency"><option value="every">Every visit</option><option value="session">Once per browser session</option><option value="once">Once per device</option></select></label>
+ <label><span>Delay (seconds)</span><input id="brHomeOpeningdelay" type="number" min="0" max="60" step="1"></label>
+ <label><span>Font</span><select id="brHomeOpeningfont"><option value="system-ui">System default</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Garamond">Garamond</option><option value="Verdana">Verdana</option><option value="monospace">monospace</option></select></label>
+ <label><span>Header size</span><input id="brHomeOpeningtitleSize" type="number" min="14" max="72"></label>
+ <label><span>Text size</span><input id="brHomeOpeningbodySize" type="number" min="11" max="40"></label>
+ <label><span>Alignment</span><select id="brHomeOpeningalign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+ </div><p class="screenEditTip">To position the text visually, use VIEW WEBSITE at the top of the Back Room.</p>
 </section>
 
 <section data-br-tab="about">
@@ -1004,6 +1021,29 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <section data-br-tab="radio">
   <h2>RADIO CONTROL</h2>
+<details id="brRadioOpening"><summary>OPENING SCREEN / FULL &amp; LITE</summary><div class="grid"><label><span>Phone / low-data device</span><select id="brRadioOpeningmobile"><option value="full">FULL</option><option value="lite">LITE</option></select></label><label><span>Tablet</span><select id="brRadioOpeningtablet"><option value="full">FULL</option><option value="lite">LITE</option></select></label><label><span>Desktop</span><select id="brRadioOpeningdesktop"><option value="full">FULL</option><option value="lite">LITE</option></select></label></div><p>Used when no personal FULL/LITE preference is saved. Album and offline links retain their own playback route.</p>
+ <label class="check"><input id="brRadioOpeningenabled" type="checkbox"><span>Show opening popup</span></label>
+ <div class="grid"><label><span>Header</span><input id="brRadioOpeningtitle" type="text"></label><label><span>Contact text</span><input id="brRadioOpeningcontactText" type="text"></label></div>
+ <label><span>Message</span><textarea id="brRadioOpeningbody"></textarea></label>
+ <label><span>Contact email</span><input id="brRadioOpeningcontactEmail" type="email"></label>
+ <div class="grid"><label class="check"><input type="checkbox" id="brRadioOpeningheader"><span>Show header</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningmessage"><span>Show text / announcement</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningcontact"><span>Contact link</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningchoice"><span>FULL / LITE selection</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeninglanguage"><span>Language selection</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningdata"><span>Data / offline information</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeninginstall"><span>Home Screen installation information</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeninghelp"><span>Basic player instructions</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningcomment"><span>Visitor comment box</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningremember"><span>Don't show again option</span></label>
+<label class="check"><input type="checkbox" id="brRadioOpeningbox"><span>Show background box</span></label></div><div class="grid">
+ <label><span>Frequency</span><select id="brRadioOpeningfrequency"><option value="every">Every visit</option><option value="session">Once per browser session</option><option value="once">Once per device</option></select></label>
+ <label><span>Delay (seconds)</span><input id="brRadioOpeningdelay" type="number" min="0" max="60" step="1"></label>
+ <label><span>Font</span><select id="brRadioOpeningfont"><option value="system-ui">System default</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Garamond">Garamond</option><option value="Verdana">Verdana</option><option value="monospace">monospace</option></select></label>
+ <label><span>Header size</span><input id="brRadioOpeningtitleSize" type="number" min="14" max="72"></label>
+ <label><span>Text size</span><input id="brRadioOpeningbodySize" type="number" min="11" max="40"></label>
+ <label><span>Alignment</span><select id="brRadioOpeningalign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+ </div><button type="button" id="brOpeningSave">SAVE OPENING SETTINGS</button><p id="brOpeningStatus" role="status"></p></details>
   <section id="brCatalogRouting" aria-label="Radio Music master catalog and routing">
     <p id="brRouteStatus" role="status" aria-live="polite">Sign in, then load the master catalog.</p>
     <nav id="brMusicSections" class="brMusicSectionTabs" role="tablist" aria-label="Choose Music section">
@@ -2506,7 +2546,44 @@ function geCollectAbout(){
   if(Object.keys(copy).length||old.copy)next.copy=copy;
   return next;
 }
+
+const brOpeningBooleans=["header","message","contact","choice","language","data","install","help","comment","remember","box"];
+const brOpeningDefaults={header:true,message:true,contact:false,choice:false,language:false,data:false,install:false,help:false,comment:false,remember:true,box:true,delay:0,frequency:'session',font:'system-ui',titleSize:28,bodySize:16,align:'center',mobile:'lite',tablet:'full',desktop:'full',enabled:false,title:'',body:'',contactText:'',contactEmail:'info@grandelement.com'};
+const brOpeningFields=['delay','frequency','font','titleSize','bodySize','align'];
+const brRadioOpeningFields=['mobile','tablet','desktop','title','body','contactText','contactEmail'];
+function brOpeningPopulate(){
+ const existing=cfg.welcome||{};
+ for(const [prefix,values,radio] of [['brHomeOpening',{...brOpeningDefaults,contact:true,delay:5,...existing.opening},false],['brRadioOpening',{...brOpeningDefaults,...existing.radio},true]]){
+   for(const key of brOpeningBooleans)checked(prefix+key,values[key]===true);
+   for(const key of brOpeningFields)field(prefix+key,values[key]);
+   if(radio){checked(prefix+'enabled',values.enabled===true);for(const key of brRadioOpeningFields)field(prefix+key,values[key]);}
+ }
+}
+function brOpeningCollect(prefix,previous,radio){
+ const next={...previous};
+ for(const key of brOpeningBooleans)next[key]=$(prefix+key).checked;
+ for(const key of brOpeningFields)next[key]=['delay','titleSize','bodySize'].includes(key)?Number($(prefix+key).value):$(prefix+key).value;
+ if(radio){next.enabled=$(prefix+'enabled').checked;for(const key of brRadioOpeningFields)next[key]=$(prefix+key).value;}
+ return next;
+}
+function brOpeningCollectAll(){
+ cfg.welcome=cfg.welcome||{};
+ const home=brOpeningCollect('brHomeOpening',cfg.welcome.opening||{},false);
+ const radio=brOpeningCollect('brRadioOpening',cfg.welcome.radio||{},true);
+ const initialHome={...brOpeningDefaults,contact:true,delay:5,...cfg.welcome.opening};
+ const initialRadio={...brOpeningDefaults,...cfg.welcome.radio};
+ if(cfg.welcome.opening||Object.keys(home).some(k=>home[k]!==initialHome[k]))cfg.welcome.opening=home;
+ if(cfg.welcome.radio||Object.keys(radio).some(k=>radio[k]!==initialRadio[k]))cfg.welcome.radio=radio;
+}
+window.GE_BACKROOM_RADIO_OPENING_DIRTY=()=>!!publisherBase&&!geGithubSame(brOpeningCollect('brRadioOpening',publisherBase.welcome?.radio||{},true),publisherBase.welcome?.radio);
+$('brOpeningSave').addEventListener('click',async()=>{
+ const b=$('brOpeningSave'),status=$('brOpeningStatus');b.disabled=true;status.textContent='Saving opening settings…';
+ try{const result=await window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS('radioOpening');status.textContent=result?.cancelled?'Save cancelled.':result?.unchanged?'No changes.':result?.ok?'Verified GitHub commit '+result.commit.slice(0,12):'Save not verified.'}
+ catch(e){status.textContent=String(e.message||e)}finally{b.disabled=false}
+});
+
 function populate(){
+  brOpeningPopulate();
   geHiddenPopulate();geGearDirty=false;geAboutPopulate();
   $('brRadioPlaybackMode').value=cfg.music?.radioPlaybackMode==='album'?'album':'shuffle';
   $('brAlbumUniverseLayout').value=['squares','planets-touch','planets-gap'].includes((cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode))?(cfg.albums?.albumUniverseMode??cfg.music?.albumUniverseMode):'planets-touch';
@@ -2566,6 +2643,7 @@ function collect(){
     if(!prev.titleHtml||textOf(prev.titleHtml)!==title)cfg.welcome.titleHtml=escapeHtml(title);
     if(!prev.bodyHtml||textOf(prev.bodyHtml)!==body)cfg.welcome.bodyHtml=escapeHtml(body);
     if(!prev.contactHtml||textOf(prev.contactHtml)!==contactText)cfg.welcome.contactHtml=escapeHtml(contactText);
+    brOpeningCollectAll();
   }
   cfg.about=geCollectAbout();
   cfg.visual=cfg.visual||{};
@@ -3091,7 +3169,9 @@ window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY=()=>!!publisherBase&&($('brRadioPlaybackMo
 window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
  if(!serverAuthenticated||!token())throw Error('Back Room owner login required. Sign in again.');
  if(!publisherBase)throw Error('The published website baseline did not load. Reopen Back Room before saving.');
- if(onlyPath==='hiddenText'){
+ if(onlyPath==='radioOpening'){
+   cfg.welcome={...(publisherBase.welcome||{}),radio:brOpeningCollect('brRadioOpening',publisherBase.welcome?.radio||{},true)};
+ }else if(onlyPath==='hiddenText'){
    if(!geHiddenReady)throw Error('Existing hidden messages did not load. Nothing saved.');
    if(!geHiddenDirty)return {ok:true,unchanged:true};
    cfg.hiddenText=geHiddenCollect();
@@ -3101,7 +3181,7 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
    cfg.albums={...(cfg.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value};
  }else collect();
  const albumOnly=onlyPath==='albumLayout'?{...(publisherBase.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value}:null;
- const paths=onlyPath==='hiddenText'?(!geGithubSame(cfg.hiddenText,publisherBase.hiddenText)?['hiddenText']:[]):onlyPath==='about'?(!geGithubSame(cfg.about,publisherBase.about)?['about']:[]):albumOnly?(!geGithubSame(albumOnly,publisherBase.albums)?['albums']:[]):GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
+ const paths=onlyPath==='radioOpening'?(!geGithubSame(cfg.welcome,publisherBase.welcome)?['welcome']:[]):onlyPath==='hiddenText'?(!geGithubSame(cfg.hiddenText,publisherBase.hiddenText)?['hiddenText']:[]):onlyPath==='about'?(!geGithubSame(cfg.about,publisherBase.about)?['about']:[]):albumOnly?(!geGithubSame(albumOnly,publisherBase.albums)?['albums']:[]):GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
  for(const name of onlyPath?[]:['startupEnabled','firstTrack','radioPlaybackMode']){
    if(!geGithubSame(cfg.music?.[name]??null,publisherBase.music?.[name]??null))
      paths.push('music.'+name);
@@ -6519,7 +6599,7 @@ $('gatePassword').focus();
 <script src="../video/catalog-shared.js?v=20261226-order"></script>
 <script src="./video-catalog-admin.js?v=20261226-studio"></script>
 <script src="./music-section-nav.js?v=20261226-studio"></script>
-<script src="./save-center.js?v=20261226-studio"></script>
+<script src="./save-center.js?v=20261229-opening"></script>
 <script src="./radio-live-verify.js?v=20261127-radio-verify-2"></script>
 </body>
 </html>

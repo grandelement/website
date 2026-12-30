@@ -187,9 +187,9 @@ if(label)label.addEventListener('click',function(event){
 // Connect to the original BLITZ station on arrival, without a second source.
 display();
 if(allowed()&&navigator.onLine!==false){
- // The first visit must let the listener choose FULL or LITE before starting.
- var chosen=false;try{chosen=!!localStorage.getItem('GE_RADIO_ENTRY_MODE_V1')}catch(e){}
- if(lite||chosen||window.parent!==window||new URLSearchParams(location.search).get('qr')==='1')start();
+ // Normal arrivals start the station subject to the existing gesture/data policy.
+ // An optional opening screen must never be required to initiate playback.
+ start();
 }
 // If Safari blocks unmuted autoplay, the next real interaction can unlock
 // the prepared native audio element. STOP or PAUSE still disable this intent.

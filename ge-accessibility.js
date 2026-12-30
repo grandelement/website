@@ -307,26 +307,6 @@ function createUI(){
  window.GE_LANGUAGE={get:()=>lang,set:value=>applyLanguage(value,true),open:()=>open()};
  return open;
 }
-// Entry mode is distinct from the offline download preference. Keep language
-// settings manually available in ABOUT, but never interrupt first use with a language question.
-function choosePlayerOnArrival(){
- if(preview||cinematicArrival||window.parent!==window||navigator.onLine===false||A.documentElement.dataset.geOfflineBoot==='1')return;
- let current;try{current=new URL(location.href);if(current.searchParams.get('ge_player')==='full'||current.searchParams.has('ge_offline')||current.searchParams.has('ge_offline_load')||localStorage.getItem('GE_RADIO_ENTRY_MODE_V1'))return;}catch(_e){return;}
- const chooser=A.createElement('dialog');chooser.className='ge-player-choice ge-language-panel';chooser.setAttribute('aria-labelledby','gePlayerChoiceTitle');
- chooser.innerHTML='<h2 id="gePlayerChoiceTitle">Choose your player</h2><p>Listen to Grand Element Radio.</p><div class="ge-player-choice-actions"><button type="button" data-mode="full"><strong>FULL</strong><small>All effects and features</small></button><button type="button" data-mode="lite"><strong>LITE</strong><small>Music with less data</small></button></div>';
- A.body.append(chooser);
- function choose(mode){
-  try{localStorage.setItem('GE_RADIO_ENTRY_MODE_V1',mode);}catch(_e){}
-  chooser.close();chooser.remove();
-  const target=new URL(radio?'./':'./radio/',location.href);
-  if(mode==='lite'){target.pathname=target.pathname.replace(/\/?$/,'/')+'offline-lite.html';location.assign(target.href);return;}
-  target.searchParams.set('ge_player','full');
-  if(radio){const live=find('#liveBtn');if(live?.getAttribute('aria-pressed')!=='true')live?.click();}else location.assign(target.href);
- }
- chooser.querySelectorAll('button[data-mode]').forEach(button=>button.addEventListener('click',()=>choose(button.dataset.mode)));
- chooser.addEventListener('cancel',e=>{e.preventDefault();choose('full')});
- chooser.showModal();
-}
 let lastFitViewportKey='',lastFittedSun=0,lastFittedIam=0;
 function fitViewport(){
   if(!radio)return;
@@ -457,7 +437,7 @@ function start(){
   }
   fit();setTimeout(fit,300);setTimeout(fit,1600);
  }
- choosePlayerOnArrival();
+
 }
 if(A.readyState==='loading')A.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

@@ -3,7 +3,7 @@
  * MUSIC is the only download interface; the worker only serves startup and files.
  */
 'use strict';
-const VERSION='2026.12.26-radio-shared-eq';
+const VERSION='2026.12.29-opening';
 const UI_MARKER='GE_RADIO53_CONSOLIDATED_V1';
 const SHELL_CACHE='ge-radio-shell-'+VERSION;
 const MEDIA_CACHE='ge-radio-media-v4'; // Preserve all existing saved music.
@@ -23,7 +23,7 @@ const REQUIRED=[
  './sun-lab-compact.css','./sun-lab-compact.js','./sun-pulse-engine.js','./sun-eq-profile-share.js',
  './ge-purchase-demo.js','./iam-private-studio.js',
  './ge-gate-audio.js','./ge-gate-settings.js',
- '../ge-vault-client.js','../ge-device-view.js','../ge-accessibility.js','../ge-accessibility.css',
+ '../ge-vault-client.js','../ge-device-view.js','../ge-accessibility.js','../ge-accessibility.css','../modules/opening-screen.js','../modules/opening-screen.css',
  './manifest.json','./track-durations.json','./loudness.json','./offline-assets.json',
  '../playlists/registry.json','../config/site-live.json','../config/album-colors.js','../config/music-routing.js','../config/eq-presets.js',
  './manifest.webmanifest',

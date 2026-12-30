@@ -2194,36 +2194,7 @@ body.game-mode-active #gameMusicDock.open{display:flex!important}
 }
 
 
-  /* v10.15 development welcome — intentionally translucent so the universe remains visible. */
-  #geWelcome{
-    position:fixed; inset:0; z-index:10080; display:none; align-items:center; justify-content:center;
-    padding:max(16px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
-    background:rgba(0,5,14,.16); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
-    opacity:0; transition:opacity .85s ease;
-  }
-  #geWelcome.show{display:flex;opacity:1}
-  #geWelcomeCard{
-    position:relative; width:min(88vw,520px); max-height:min(78vh,680px); overflow:auto;
-    box-sizing:border-box; padding:26px 24px 22px; border-radius:28px;
-    color:#eef9ff; text-align:center;
-    background:linear-gradient(145deg,rgba(3,12,26,.76),rgba(8,28,48,.68));
-    border:1px solid rgba(142,224,255,.78);
-    box-shadow:0 0 22px rgba(70,190,255,.32), inset 0 0 30px rgba(82,185,255,.08);
-    backdrop-filter:blur(12px) saturate(135%); -webkit-backdrop-filter:blur(12px) saturate(135%);
-  }
-  #geWelcomeCard:before{
-    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-    box-shadow:inset 0 0 0 1px rgba(197,243,255,.16),inset 0 0 28px rgba(105,213,255,.08);
-  }
-  #geWelcomeTitle{margin:0 32px 14px;font-size:clamp(30px,8vw,44px);line-height:1;font-weight:1000;letter-spacing:.04em;text-shadow:0 0 15px rgba(107,217,255,.65)}
-  #geWelcomeCard p{margin:0 auto 13px;max-width:40ch;font-size:clamp(18px,4.8vw,21px);line-height:1.42;font-weight:650}
-  #geWelcomeCard .welcomeUpdate{color:#bfeeff}
-  #geWelcomeCard .welcomeContact{display:inline-block;margin:3px 0 13px;color:#e7fbff;font-size:clamp(18px,4.8vw,21px);font-weight:950;text-decoration:none;border-bottom:1px solid rgba(141,225,255,.62)}
-  #geWelcomeCard .welcomeSignoff{margin-top:17px;font-weight:1000;font-size:clamp(21px,5.5vw,26px);line-height:1.42}
-  #geWelcomeClose{position:absolute;right:12px;top:10px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(117,215,255,.10);color:#eafaff;font-size:29px;line-height:1;cursor:pointer}
-  #geWelcomeRemember{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px auto 2px;font-size:clamp(17px,4.4vw,19px);font-weight:850;cursor:pointer}
-  #geWelcomeRemember input{width:24px;height:24px;accent-color:#7adfff;flex:0 0 auto}
-  @media(max-width:430px){#geWelcomeCard{width:91vw;max-height:80vh;padding:24px 18px 20px;border-radius:24px}}
+
 </style>
 
 
@@ -2915,17 +2886,6 @@ body.game-mode-active #gameScoreCluster[data-players="6"] .playerDot{font-size:1
 body.nine-planet-active #gameHUD .poolTargetMini{display:none!important}
 </style>
 
-<style id="ge-v23-welcome-compact">
-#geWelcome{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important;background:rgba(0,5,14,.10)!important;backdrop-filter:blur(2px)!important;-webkit-backdrop-filter:blur(2px)!important}
-#geWelcomeCard{width:min(86vw,360px)!important;max-height:none!important;overflow:visible!important;padding:18px 18px 15px!important;border-radius:20px!important}
-#geWelcomeTitle{margin:0 30px 7px!important;font-size:clamp(22px,6vw,28px)!important}
-#geWelcomeCard p{margin:0 auto 8px!important;max-width:31ch!important;font-size:clamp(14px,3.8vw,16px)!important;line-height:1.35!important}
-#geWelcomeCard .welcomeContact{margin:1px 0 5px!important;font-size:13px!important}
-#geWelcomeClose{right:7px!important;top:6px!important;width:34px!important;height:34px!important;font-size:23px!important}
-#geWelcomeRemember{gap:7px!important;margin:8px auto 0!important;font-size:12px!important;opacity:.82!important}
-#geWelcomeRemember input{width:17px!important;height:17px!important}
-@media(max-width:430px){#geWelcomeCard{width:min(90vw,340px)!important;padding:17px 16px 14px!important}}
-</style>
 
 <style id="ge-golf-body-meditation-v1">
 .geCourseMode{position:fixed;inset:0;z-index:22000;display:none;background:rgba(0,5,14,.94);color:#eef9ff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none}
@@ -5479,8 +5439,8 @@ addEventListener('orientationchange',()=>{
   if(welcomePositionCard){
     const wx=Math.max(0,Math.min(100,Number(welcomeVisual.x)||50)),wy=Math.max(0,Math.min(100,Number(welcomeVisual.y)||50)),wo=Math.max(.2,Math.min(1,(Number(welcomeVisual.panelOpacity)||78)/100));
     welcomePositionCard.style.position='fixed';welcomePositionCard.style.left=wx+'vw';welcomePositionCard.style.top=wy+'vh';welcomePositionCard.style.margin='0';welcomePositionCard.style.transform='translate(-50%,-50%)';welcomePositionCard.style.backgroundColor='rgba(4,18,32,'+wo+')';
-    if(Number.isFinite(Number(welcomeVisual.width))){welcomePositionCard.style.width=Math.max(25,Math.min(96,Number(welcomeVisual.width)))+'vw';welcomePositionCard.style.maxWidth='none'}
-    if(Number.isFinite(Number(welcomeVisual.height))){welcomePositionCard.style.height=Math.max(20,Math.min(92,Number(welcomeVisual.height)))+'vh';welcomePositionCard.style.maxHeight='none';welcomePositionCard.style.overflow='auto'}
+    if(Number.isFinite(Number(welcomeVisual.width))){welcomePositionCard.style.width=Math.max(25,Math.min(96,Number(welcomeVisual.width)))+'vw';welcomePositionCard.style.maxWidth='calc(100vw - 20px)'}
+    if(Number.isFinite(Number(welcomeVisual.height))){welcomePositionCard.style.height=Math.max(20,Math.min(92,Number(welcomeVisual.height)))+'vh';welcomePositionCard.style.maxHeight='calc(100dvh - 24px)';welcomePositionCard.style.overflow='auto'}
     welcomePositionCard.style.textAlign=['left','right','center'].includes(welcomeVisual.textAlign)?welcomeVisual.textAlign:'center';
     const scale=Math.max(.55,Math.min(1.8,(Number(welcomeVisual.fontScale)||100)/100));
     [document.getElementById('geWelcomeTitle'),welcomePositionCard.querySelector('p'),welcomePositionCard.querySelector('.welcomeContact')].filter(Boolean).forEach(node=>{const base=parseFloat(getComputedStyle(node).fontSize)||18;node.style.fontSize=(base*scale)+'px'});
@@ -5706,7 +5666,7 @@ function openGrandElementRadio(){
   }catch(_e){}
   try{window.GE_MUSIC_CONTROLLER?.saveSharedState?.();}catch(_e){}
   const radioPath = location.pathname.startsWith('/website') ? '/website/radio/' : '/radio/';
-  let mode='full';try{mode=localStorage.getItem('GE_RADIO_ENTRY_MODE_V1')||'full'}catch(_e){}
+  const mode=window.GEOpening?.mode()||'full';
   location.href = mode==='lite'?radioPath+'offline-lite.html':radioPath;
   setTimeout(()=>{geRadioNavLock=false;},1400);
 }
@@ -11988,39 +11948,7 @@ addEventListener('orientationchange',()=>setTimeout(keepBlueSunReachable,240),{p
 
 
 
-/* v10.15 development welcome. Appears after the visitor has had five seconds with the universe. */
-(function installDevelopmentWelcome(){
-  const overlay=document.getElementById('geWelcome');
-  const card=document.getElementById('geWelcomeCard');
-  const closeBtn=document.getElementById('geWelcomeClose');
-  const dontShow=document.getElementById('geWelcomeDontShow');
-  if(!overlay||!card||!closeBtn||!dontShow)return;
-  const KEY='GE_WELCOME_HIDE_V10_14';
-  const hidden=()=>{try{return localStorage.getItem(KEY)==='1';}catch(_e){return false;}};
-  const remember=()=>{if(dontShow.checked){try{localStorage.setItem(KEY,'1');}catch(_e){}}};
-  const close=()=>{
-    remember();
-    overlay.classList.remove('show');overlay.setAttribute('aria-hidden','true');
-    setTimeout(()=>{if(!overlay.classList.contains('show'))overlay.style.display='none';},900);
-  };
-  const open=()=>{
-    if(window.GE_SITE_CONFIG?.welcome?.enabled===false||hidden()||document.body.classList.contains('game-mode-active'))return;
-    overlay.style.display='flex';overlay.setAttribute('aria-hidden','false');
-    requestAnimationFrame(()=>requestAnimationFrame(()=>overlay.classList.add('show')));
-  };
-  dontShow.addEventListener('change',()=>{
-    try{
-      if(dontShow.checked)localStorage.setItem(KEY,'1');
-      else localStorage.removeItem(KEY);
-    }catch(_e){}
-  });
-  closeBtn.addEventListener('click',e=>{e.stopPropagation();close();});
-  overlay.addEventListener('pointerdown',e=>{if(e.target===overlay)close();});
-  card.addEventListener('pointerdown',e=>e.stopPropagation());
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))close();});
-  setTimeout(open,5000);
-  window.GE_SHOW_WELCOME=()=>{try{localStorage.removeItem(KEY);}catch(_e){};dontShow.checked=false;open();};
-})();
+
 
 /* v10.9 lightweight runtime diagnostics. Never loops; used only for recovery/testing. */
 window.GE_RUNTIME_ERRORS=[];
@@ -15241,7 +15169,9 @@ body.ge-body-race-active #geBodyCourseBackdrop.geShown{display:block}
   document.getElementById('geGameDetailScreen')?.addEventListener('click',()=>setTimeout(()=>sync(currentDetail),0),{passive:true});
 })();
 </script>
-<script defer src="./ge-accessibility.js?v=20261209-player-entry"></script>
+<link rel="stylesheet" href="./modules/opening-screen.css?v=20261229-opening">
+<script src="./modules/opening-screen.js?v=20261229-opening" data-page="website"></script>
+<script defer src="./ge-accessibility.js?v=20261229-opening"></script>
 <script id="ge-home-inline-album-player-controller-v1">
 (() => {
  const shell=document.getElementById('geSiteAlbumPlayer');

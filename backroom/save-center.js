@@ -124,6 +124,7 @@
    }
    if(current==='finance'){show('FINANCE records are recorded by the private payment service, not GitHub.');return;}
    const albumLayout=window.GE_BACKROOM_MORE_TOOLS_DIRTY?.()===true;
+   if(current==='radio'&&$('brRadioOpening')?.open&&window.GE_BACKROOM_RADIO_OPENING_DIRTY?.()&&!window.GE_BACKROOM_ROUTER_DIRTY?.())return trigger('brOpeningSave','RADIO OPENING','GITHUB','brOpeningStatus');
    if(current==='website'&&!albumLayout)
      return trigger('brPublicPlayerSave','PUBLIC PLAYER PROFILE','GITHUB','brPublicPlayerStatus');
    if(albumLayout||['welcome','about','universe','hiddentext','games','moon','gate'].includes(current)||(current==='radio'&&window.GE_BACKROOM_RADIO_SECTION?.()!=='playlists'&&!window.GE_BACKROOM_ROUTER_DIRTY?.()&&window.GE_BACKROOM_ALBUM_LAYOUT_DIRTY?.())){
