@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.0
+// @version      0.4.1
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -25,8 +25,14 @@
   const inMessenger = () => /business\.facebook\.com|\/messages(?:\/|$)|messenger\.com/.test(location.host + location.pathname);
 
   const STORE = 'ge_studios_video_collector_v1';
+  function commentText(value){
+    const t=String(value||'').trim();
+    if(/^(?:Enter,\s*)?Message sent\b/i.test(t)||/^(?:One|\d+) rich content attachments? attached\.?$/i.test(t)||/^(?:Go to link|Open attachment|Play)$/i.test(t))return '';
+    return t;
+  }
   let clips = readStore();
-  for(const c of clips){for(const e of c.messenger_messages||[])e.nearby_messages=(e.nearby_messages||[]).filter(n=>n.direction==='next');c.comment_candidates=[...new Set((c.messenger_messages||[]).flatMap(e=>(e.nearby_messages||[]).map(n=>n.text)).filter(Boolean))];}
+  if(!GM_getValue('ge_comment_cleanup_backup_041',null))GM_setValue('ge_comment_cleanup_backup_041',JSON.stringify(clips));
+  for(const c of clips){for(const e of c.messenger_messages||[])e.nearby_messages=(e.nearby_messages||[]).filter(n=>n.direction==='next'&&commentText(n.text));c.comment_candidates=[...new Set((c.messenger_messages||[]).flatMap(e=>(e.nearby_messages||[]).map(n=>n.text)).filter(Boolean))];}
   const byURL = new Map(clips.map(c => [c.source_url,c]));
   let loading = false, stopRequested=false;
   let statusEl, countEl, resultsEl, searchEl, maxEl;
@@ -107,7 +113,7 @@
     const nearby=[];
     const messages=[...document.querySelectorAll(MESSAGE)].filter(n=>!n.closest('#ge-video-panel'));
     const index=messages.indexOf(box);
-    const hasMedia=n=>!!n.querySelector('video')||[...n.querySelectorAll('a[href]')].some(a=>isVideo(norm(a.href)))||/open attachment|video attachment/i.test(n.getAttribute('aria-label')||'');
+    const hasMedia=n=>!!n.querySelector('video')||[...n.querySelectorAll('a[href]')].some(a=>isVideo(norm(a.href)))||/open attachment|video attachment|rich content attachments? attached/i.test((n.getAttribute('aria-label')||'')+' '+rawText(n));
     for(const [direction,step] of [['next',1]]){
       if(index<0)break;
       for(let offset=1;offset<messages.length;offset++){
@@ -115,7 +121,7 @@
         if(!node||hasMedia(node))break;
         const label=node.getAttribute('aria-label')||'';
         const match=label.match(/^At (.+?), ([^:]+):\s*([\s\S]*)$/i);
-        const t=rawText(node)||match?.[3]||'';
+        const t=commentText(rawText(node))||commentText(match?.[3]);
         if(!t)continue;
         nearby.push({direction,distance:offset,text:t,message_id:node.getAttribute('data-message-id'),
           sender:match?.[2]||null,displayed_time:match?.[1]||null,shared_at:timestamp(node),association:'following_video_comment_candidate'});
@@ -179,7 +185,7 @@
     x.poster_profile ??= null;
     x.poster_status ??= 'unverified';
     x.messenger_messages ||= [];
-    if (!meta.source_text) return;
+    if (!meta.source_text && !meta.message_id) return;
     const entry={message_id:meta.message_id||null,conversation:meta.message_href||location.href,
       sender:meta.senderName||null,shared_at:meta.shared_at||null,displayed_time:meta.displayed_time||null,text:meta.source_text,
       preview_text:meta.preview_text||null,nearby_messages:meta.nearby_messages||[],
@@ -193,7 +199,7 @@
     x.preview_text=meta.preview_text||x.preview_text||null;
     if(!x.description)x.description=meta.source_text;
     x.poster_candidate=meta.poster_candidate||x.poster_candidate||null;
-    x.comment_candidates=[...new Set(x.messenger_messages.flatMap(e=>(e.nearby_messages||[]).filter(n=>n.direction==='next').map(n=>n.text)).filter(Boolean))];
+    x.comment_candidates=[...new Set(x.messenger_messages.flatMap(e=>(e.nearby_messages||[]).filter(n=>n.direction==='next'&&commentText(n.text)).map(n=>n.text)).filter(Boolean))];
   }
   function scanOpen(area=null,quiet=false) {
     let added=0;
@@ -358,7 +364,7 @@
       const info=document.createElement('div');info.className='ge-info';
       const head=document.createElement('div');head.className='ge-head';
       const open=document.createElement('a');open.href=c.source_url;open.target='_blank';open.rel='noopener noreferrer';
-      open.textContent=c.original_title||'Untitled video / review original';
+      open.textContent=c.original_title&&!/^(go to link|open attachment)$/i.test(c.original_title)?c.original_title:'Untitled video / review original';
       head.append(open);
       const sub=document.createElement('div');sub.className='ge-small';
       sub.textContent=[c.post_date||c.messenger_shared_at||'undated',c.creator_handle||'creator unknown',
@@ -433,7 +439,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.0';
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v0.4.1';
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
