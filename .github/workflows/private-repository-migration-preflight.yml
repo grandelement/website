@@ -2,6 +2,10 @@ name: GE private-repository migration preflight
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/private-repository-migration-preflight.yml'
 
 permissions:
   contents: read
@@ -40,6 +44,21 @@ jobs:
           name: ge-private-migration-dependencies
           path: private-migration-dependencies.txt
           retention-days: 7
+      - name: Inspect GitHub Pages hosting configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error
+          repo=os.environ['GITHUB_REPOSITORY']
+          req=urllib.request.Request('https://api.github.com/repos/'+repo+'/pages',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','User-Agent':'GE-migration-audit'})
+          try:
+              with urllib.request.urlopen(req,timeout=20) as r: data=json.load(r)
+              print('GitHub Pages status:',data.get('status'),'URL:',data.get('html_url'),'custom domain:',data.get('cname'),'build type:',data.get('build_type'))
+              with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:f.write('\\n### Pages: '+str(data.get('status'))+'; domain: '+str(data.get('cname'))+'\\n')
+          except urllib.error.HTTPError as e:
+              print('Pages API check inconclusive: HTTP',e.code,'(not proof Pages is disabled)')
+          PY
       - name: Check production website response
         run: |
           python3 - <<'PY'
