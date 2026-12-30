@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.8
+// @version      0.4.9
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -327,7 +327,7 @@
         const result=await request('GET','/jobs/'+job.id);
         for(const record of result.clips||[]){
           const c=clips.find(x=>x.id===record.id&&x.source_url===record.source_url);
-          if(c)for(const k of ['download_status','download_error','transcript','transcript_segments','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_error','local_media_filename','download_source_metadata'])if(k in record)c[k]=record[k];
+          if(c)for(const k of ['download_status','download_error','transcript','transcript_segments','transcript_words','transcript_timing_version','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_error','local_media_filename','download_source_metadata'])if(k in record)c[k]=record[k];
         }
         for(const record of result.clips||[]){const c=clips.find(x=>x.id===record.id&&x.source_url===record.source_url);const m=record.download_source_metadata;if(!c||!m)continue;if(m.title&&(!c.original_title||/^(go to link|open attachment)$/i.test(c.original_title)))c.original_title=m.title;if(m.uploader||m.channel)c.poster_name=m.uploader||m.channel;if(m.uploader_url||m.channel_url)c.poster_profile=m.uploader_url||m.channel_url;if(m.duration!=null)c.duration_seconds=m.duration;if(!c.post_date&&/^\d{8}$/.test(m.upload_date||''))c.post_date=m.upload_date.replace(/^(\d{4})(\d{2})(\d{2})$/,'$1-$2-$3');}
         persist();if(resultsEl?.isConnected)render();
@@ -473,7 +473,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.8');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.9');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
