@@ -149,7 +149,7 @@
     }
   }
   async function github(){
-    var base='https://raw.githubusercontent.com/grandelement/website/main/playlists/registry.json';
+    var base='https://grandelement.com/playlists/registry.json';
     try{
       var data=await json(base+'?verify='+Date.now());
       if(data.format!=='ge-playlist-registry-v1'||!Array.isArray(data.playlists))
@@ -185,7 +185,7 @@
     publishing=true;publishButton.disabled=true;
     txt('brPublishRadio2Status','READING GITHUB BANGERS AND VERIFIED SONG DURATIONS…');
     try{
-      var raw='https://raw.githubusercontent.com/grandelement/website/main/';
+      var raw='https://grandelement.com/';
       var results=await Promise.all([
         json(raw+'playlists/registry.json?publish='+Date.now()),
         json(raw+'radio/track-durations.json?publish='+Date.now()),
