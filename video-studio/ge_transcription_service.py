@@ -44,6 +44,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200,{"id":job})
         except Exception as e:self.reply(400,{"error":str(e)})
     def do_GET(self):
+        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.1','ready':True})
         if not self.authorized():return
         job=self.path.removeprefix("/jobs/")
         if job not in jobs:return self.reply(404,{})
@@ -52,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError,ValueError):result["clips"]=[]
         self.reply(200,result)
 if __name__=="__main__":
+    server=ThreadingHTTPServer(("127.0.0.1",8765),Handler)
+    print("GE service listening on http://127.0.0.1:8765/health",flush=True)
     print("GE service key:",KEY,flush=True)
     print("Keep this window open while transcribing.",flush=True)
-    ThreadingHTTPServer(("127.0.0.1",8765),Handler).serve_forever()
+    server.serve_forever()
