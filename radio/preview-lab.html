@@ -1559,12 +1559,11 @@ async function loadCompleteMusicCatalog(){
  if(initialPaths.length)displayCatalog(initialPaths.map(p=>known.get(p)||trackFromMusicPath(p)),true);
  else{$('albumWall').textContent='Unable to load music.';say('Music catalog unavailable.');}
  try{
-   const url='https://api.github.com/repos/grandelement/website/git/trees/main?recursive=1';
-   const response=await fetch(url,{cache:'no-store'});
-   if(!response.ok)throw Error('GitHub music listing '+response.status);
+   const response=await fetch('./manifest.json',{cache:'no-store'});
+   if(!response.ok)throw Error('Published music listing '+response.status);
    const data=await response.json();
-   if(!Array.isArray(data.tree)||data.truncated)throw Error('Incomplete GitHub music listing');
-   const paths=[...new Set(data.tree.filter(t=>t.type==='blob').map(t=>cleanMusicPath(t.path)).filter(Boolean))];
+   if(!Array.isArray(data.files))throw Error('Incomplete published music listing');
+   const paths=[...new Set(data.files.map(cleanMusicPath).filter(Boolean))];
    if(paths.length){
      const current=initialPaths.slice().sort().join('\n');
      const newest=paths.slice().sort().join('\n');
