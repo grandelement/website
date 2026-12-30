@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.4.4
+// @version      0.4.5
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -9,6 +9,8 @@
 // @match        https://www.messenger.com/*
 // @match        https://messenger.com/*
 // @run-at       document-idle
+// @updateURL    https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
+// @downloadURL  https://raw.githubusercontent.com/grandelement/website/main/video-studio/ge-messenger-collector.user.js
 // @grant        GM_info
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -270,7 +272,7 @@
     return clean(s,140).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').replace(/^\.+|\.+$/g,'').slice(0,85) || 'Untitled';
   }
   function basename(c) {
-    const date=c.post_date || c.messenger_shared_at || 'undated';
+    const date=c.post_date || c.messenger_shared_at || 'Date not retrieved';
     return slug(date + ' ' + (c.original_title || 'Untitled video') + ' ' +
                 (c.creator_handle || c.creator_display_name || 'creator unknown')) + ' ['+c.id+']';
   }
@@ -371,8 +373,8 @@
       open.textContent=c.original_title&&!/^(go to link|open attachment)$/i.test(c.original_title)?c.original_title:'Untitled video / review original';
       head.append(open);
       const sub=document.createElement('div');sub.className='ge-small';
-      sub.textContent=[c.post_date||c.messenger_shared_at||'undated',c.creator_handle||'creator unknown',
-        c.duration_seconds!=null?c.duration_seconds+'s':'length unknown'].join(' · ');
+      sub.textContent=[c.post_date||c.messenger_shared_at||'undated',c.creator_handle||c.creator_display_name||c.poster_name||'Creator not retrieved',
+        c.duration_seconds!=null?c.duration_seconds+'s':'Duration not retrieved'].join(' · ');
       const meta=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Edit';summary.title='Correct metadata if needed';
       const fields=[
         ['Creator title','original_title'],['Creator @tag','creator_handle'],
@@ -444,7 +446,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+GM_info.script.version;
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.4.5');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     top.append(label,countEl,toggle);
