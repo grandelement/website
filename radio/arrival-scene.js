@@ -3,7 +3,7 @@
 'use strict';
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,p)=>a+(b-a)*p;
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
-const STARS=1200,SUN_END=16400,PLANET_START=0,APPROACH_END=20800,ENTER_MS=2500;
+const STARS=1800,SUN_FADE=1800,SUN_MOVE=STARS+SUN_FADE,SUN_END=18000,PLANET_START=0,APPROACH_END=20400,ENTER_MS=2500;
 function geometry(w,h){
  const v=Math.min(w,h);
  const sunBase=Math.min(.5*v,430),planetBase=Math.min(.29*v,255);
@@ -12,13 +12,13 @@ function geometry(w,h){
 }
 const transform=(x,y,s)=>'translate3d(-50%,-50%,0) translate3d('+x.toFixed(3)+'px,'+y.toFixed(3)+'px,0) scale3d('+s.toFixed(7)+','+s.toFixed(7)+',1)';
 function sunAt(g,t){
- const p=clamp((t-STARS)/(SUN_END-STARS)),scale=.76*Math.pow(g.sunGoal/.76,p);
+ const p=clamp((t-SUN_MOVE)/(SUN_END-SUN_MOVE)),scale=.76*Math.pow(g.sunGoal/.76,p);
  const radius=g.sunBase*scale/2;
  // Bank around the solid Sun: translate its entire visible limb past the
  // left edge BEFORE fading. The distant album must never show through it.
  const x=-(g.w*.64+radius)*smooth(p/.72);
  const clear=x+radius<=-g.w/2;
- const alpha=smooth((t-STARS)/1100)*(clear?1-smooth((p-.72)/.28):1);
+ const alpha=smooth((t-STARS)/SUN_FADE)*(clear?1-smooth((p-.72)/.28):1);
  return {transform:transform(x,0,scale),opacity:alpha,scale,x};
 }
 function planetAt(g,t,album){
@@ -27,7 +27,7 @@ function planetAt(g,t,album){
  const initial=album?.85:.27;
  const scale=initial*Math.pow(goal/initial,p);
  // The planet is centered before the Sun's limb reveals it and never drifts sideways.
- return {transform:transform(0,0,scale),opacity:smooth((t-STARS-1100)/700),scale,x:0};
+ return {transform:transform(0,0,scale),opacity:smooth((t-SUN_MOVE)/700),scale,x:0};
 }
 function frames(duration,at,marks=[]){
  const times=new Set([0,duration,...marks]);
@@ -125,7 +125,7 @@ function startFlight(){
  if(reduce||!sun.animate){showIntroduction();return;}
  const g=getGeometry(),opts={duration:APPROACH_END,fill:'forwards',easing:'linear'};
  // Sun scale grows strictly while visible; planet scale grows independently.
- const sunFrames=frames(APPROACH_END,t=>sunAt(g,t),[STARS,SUN_END]);
+ const sunFrames=frames(APPROACH_END,t=>sunAt(g,t),[STARS,SUN_MOVE,SUN_END]);
  const planetFrames=frames(APPROACH_END,t=>planetAt(g,t,!!album),[PLANET_START]);
  const a=recordAnimation(sun,sunFrames,opts),b=recordAnimation(planet,planetFrames,opts);
  b.onfinish=showIntroduction;
