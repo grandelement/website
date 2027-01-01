@@ -27,7 +27,7 @@ function planetAt(g,t,album){
  const initial=album?.85:.27;
  const scale=initial*Math.pow(goal/initial,p);
  // The planet is centered before the Sun's limb reveals it and never drifts sideways.
- return {transform:transform(0,0,scale),opacity:smooth(t/700),scale,x:0};
+ return {transform:transform(0,0,scale),opacity:smooth((t-STARS-1100)/700),scale,x:0};
 }
 function frames(duration,at,marks=[]){
  const times=new Set([0,duration,...marks]);
@@ -43,7 +43,7 @@ if(params.get('intro')!=='1'||params.get('qr')!=='1')return;
 const routing=root.GEMusicRouting,album=routing?.albumLink(routing.albumSlug(params.get('album')));
 const doc=root.document;
 const scene=doc.createElement('dialog');scene.id='geArrivalScene';scene.setAttribute('aria-label',album?album.name+' album introduction':'Entering Grand Element Radio');
-scene.innerHTML='<div class="geArrivalSpace"></div><div class="geArrivalBody" id="geArrivalSun" aria-hidden="true"><img src="../ge-images/images/favicon-square.jpg" alt=""></div><div class="geArrivalBody" id="geArrivalPlanet"><img alt=""><div class="geArrivalShade"></div></div><div class="geArrivalPanel" hidden><div class="geArrivalHeading"><h1></h1><p></p></div><button class="geArrivalPlay" type="button" disabled>PREPARING MUSIC…</button><div class="geArrivalText"><p class="geArrivalStatus" role="status"></p><div class="geArrivalBio"></div></div></div><button class="geArrivalExit" type="button" hidden>OPEN RADIO</button>';
+scene.innerHTML='<div class="geArrivalSpace"></div><div class="geArrivalBody" id="geArrivalSun" aria-hidden="true"><img src="../ge-images/images/favicon-square.jpg" alt=""></div><div class="geArrivalBody" id="geArrivalPlanet"><img alt=""></div><div class="geArrivalPanel" hidden><div class="geArrivalHeading"><h1></h1></div><button class="geArrivalPlay" type="button" disabled>PREPARING MUSIC…</button><div class="geArrivalText"><p class="geArrivalStatus" role="status"></p><div class="geArrivalBio"></div></div></div><button class="geArrivalExit" type="button" hidden>OPEN RADIO</button>';
 const q=s=>scene.querySelector(s),sun=q('#geArrivalSun'),planet=q('#geArrivalPlanet'),picture=q('#geArrivalPlanet img'),panel=q('.geArrivalPanel'),play=q('.geArrivalPlay'),exit=q('.geArrivalExit'),status=q('.geArrivalStatus');
 picture.src=album?album.cover:'../ge-images/images/ge-radio-logo.png';
 picture.alt=album?album.name+' album artwork':'Grand Element Radio';
@@ -61,8 +61,6 @@ function setInfo(bios,path){
  if(!album)return;
  const key=album.name.toLowerCase().replace(/[^a-z0-9]/g,'');
  const entry=bios?.[key]||{};
- const year=String(entry.year||String(path||'').match(/Grand Element - (\d{4}) - /)?.[1]||'');
- q('.geArrivalHeading p').textContent=[year,entry.tagline||entry.energy].filter(Boolean).join(' · ');
  q('.geArrivalBio').textContent=typeof entry.bio==='string'?entry.bio:'';
 }
 function syncReady(){
@@ -91,7 +89,7 @@ function finish(){
  }catch(_e){}
  stopAnimations();
  try{scene.close();}catch(_e){}
- scene.remove();
+ scene.remove();doc.documentElement.classList.remove('geArrivalBoot');
  if(!albumHandoff)root.GEHUD?.show();
  root.dispatchEvent(new Event('ge-album-arrival-complete'));
  if(!album&&radioStart){const start=radioStart;radioStart=null;start();}
@@ -117,6 +115,7 @@ function showIntroduction(){
  stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=f.transform;
  if(!album){enter();return;}
  setPhase('intro');panel.hidden=false;syncReady();
+ if(!reduce&&panel.animate)recordAnimation(panel,[{opacity:0},{opacity:1}],{duration:1200,fill:'both',easing:'ease-in-out'});
  if(ready)play.focus({preventScroll:true});
  // Only this deliberate reading screen may remain stationary.
  timer=setTimeout(()=>{if(!ready&&phase==='intro'){queueError='The album is taking longer to prepare.';syncReady();}},20000);

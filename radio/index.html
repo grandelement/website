@@ -28,7 +28,7 @@ LIVE no longer rebuilds the station from 85 local files. The LIVE button now tun
 <!-- GE RADIO CONCENTRIC RING EQ TEST — 2026-09-17 -->
 <!-- GRAND ELEMENT RADIO — PRE-SUN-EQ BUILD 2026-09-17 -->
 <html lang="en">
-<head>
+<head><script>if(new URLSearchParams(location.search).get('intro')==='1'&&new URLSearchParams(location.search).get('qr')==='1')document.documentElement.classList.add('geArrivalBoot');</script><style>html.geArrivalBoot{background:#000}html.geArrivalBoot body{visibility:hidden}html.geArrivalBoot #geArrivalScene{visibility:visible}</style>
 <meta charset="utf-8">
 <meta name="ge-release-revision" content="{{ site.github.build_revision }}">
 <script id="ge-isolated-video-environment">
@@ -369,9 +369,9 @@ document.addEventListener('DOMContentLoaded',function(){
 
 
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
-<link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20270101-reveal"></head>
+<link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20270101-clean-arrival"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20270101-reveal"></script>
+<script src="./arrival-scene.js?v=20270101-clean-arrival"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -12018,5 +12018,5 @@ if(window.__GE_VIDEO_RENDER_SANDBOX__===true){
 
 
 
-</body>
+<script>if(!window.GEArrivalScene)document.documentElement.classList.remove('geArrivalBoot');</script></body>
 </html>
