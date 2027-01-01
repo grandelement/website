@@ -3589,16 +3589,14 @@ function geRadioUtilityAllowed(feature){
 // The original LOVE grant comes from an authenticated Vault redemption,
 // never from typing the word LOVE or a locally guessed listener identity.
 let geSunOwnerVerified=false;
-function geRadioSunLabPrivateAllowed(){
-  // Only the verified code scope or authenticated owner can edit presets.
-  if(geSunOwnerVerified)return true;
-  try{
-    const receipt=JSON.parse(sessionStorage.getItem('GE_VAULT_SCOPED_ACCESS_V1')||'null');
-    return !!receipt&&receipt.verifiedFor==='radio'&&Number(receipt.until)>Date.now()&&receipt.sunLab===true;
-  }catch(_){return false}
+function geRadioVerifiedScope(feature){
+  try{const r=JSON.parse(sessionStorage.getItem('GE_VAULT_SCOPED_ACCESS_V1')||'null');
+    return !!r&&r.verifiedFor==='radio'&&Number(r.until)>Date.now()&&Array.isArray(r.scopes)&&r.scopes.includes(feature)&&(r.scopes.includes('radio')||r.scopes.includes('website'));
+  }catch(_){return false;}
 }
-function geRadioSunLabAllowed(){return geRadioSunLabPrivateAllowed();}
-function geRadioDebugAllowed(){try{const r=JSON.parse(sessionStorage.getItem('GE_VAULT_SCOPED_ACCESS_V1')||'null');return !!r&&r.verifiedFor==='radio'&&Number(r.until)>Date.now()&&Array.isArray(r.scopes)&&r.scopes.includes('debug')&&(r.scopes.includes('radio')||r.scopes.includes('website'));}catch(_){return false;}}
+function geRadioSunLabPrivateAllowed(){return geSunOwnerVerified||geRadioVerifiedScope('sunlab');}
+function geRadioSunLabAllowed(){return geRadioVerifiedScope('sunlab');}
+function geRadioDebugAllowed(){return geRadioVerifiedScope('debug');}
 // I AM is opt-in even for local demos and historic LOVE. A saved code with
 // the 'iam' permission is required before the button can become available.
 function geRadioIAMAllowed(){
@@ -3626,6 +3624,7 @@ function syncRadioOfflineAccessUI(){
   const setUtility=(element,allowed)=>{
     if(!element)return;
     element.hidden=!allowed;
+    if(element.id==='geRadioDebugBtn'||element.id==='sunLabBtn'){if(allowed)element.style.removeProperty('display');else element.style.setProperty('display','none','important');}
     element.setAttribute('aria-hidden',allowed?'false':'true');
     element.tabIndex=allowed?0:-1;
   };
@@ -10846,7 +10845,8 @@ Vector ${vector}. ${pair[1]}.`;
         const result=await response.json().catch(()=>({}));
         if(!response.ok||result.ok!==true){
           if(response.status===403||response.status===401){
-            try{localStorage.removeItem(GE_RADIO_DEVICE_SESSION_KEY);localStorage.removeItem(GE_OFFLINE_DEVICE_GRANT_KEY)}catch(_e){}
+            try{localStorage.removeItem(GE_RADIO_DEVICE_SESSION_KEY);localStorage.removeItem(GE_OFFLINE_DEVICE_GRANT_KEY);sessionStorage.removeItem('GE_VAULT_SCOPED_ACCESS_V1')}catch(_e){}
+            window.GERadioSyncOfflineAccess?.();
           }
           return false;
         }
