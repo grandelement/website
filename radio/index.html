@@ -3821,7 +3821,7 @@ function gePlaylistQuickSet(playlist,paths,details){
  gePlaylistQuickShareKind=['song','album','playlist','user','selection'].includes(details?.shareKind)?details.shareKind:(custom?'selection':'song');
  if(!paths.length){gePlaylistQuickClear();return;}
  gePlaylistQuickQueue=paths.slice();
- gePlaylistQuickLabels=paths.map((path,i)=>String(details?.labels?.[i]||path.split('/').pop()).slice(0,180));
+ gePlaylistQuickLabels=paths.map((path,i)=>String(parseTrack(path).song||details?.labels?.[i]||path.split('/').pop()).slice(0,180));
  gePlaylistQuickName=String(playlist||'CURRENT PLAYLIST').trim().slice(0,100)||'CURRENT PLAYLIST';
  gePlaylistQuickIdentity=details?.playlistIdentity||null;
  gePlaylistQuickShowSaveMessage('');
@@ -3841,29 +3841,13 @@ function gePlaylistQuickSet(playlist,paths,details){
   b.setAttribute('aria-current',path===gePlaylistQuickPath?'true':'false');
   b.addEventListener('click',()=>{
    const frame=geInlineMusicFrame?.contentWindow;
-   if(typeof frame?.GEJumpLibraryQueue==='function'&&frame.GEJumpLibraryQueue(i)){
-    gePlaylistQuickPath=path;gePlaylistQuickUpdate();gePlaylistQuickDismiss();
-   }
+   const queue=gePlaylistQuickQueue.slice();
+   const result=window.GEMusicV5Bridge?.play?.(path,queue,gePlaylistQuickName,{custom:true,labels:gePlaylistQuickLabels.slice(),shareKind:gePlaylistQuickShareKind,playlistIdentity:gePlaylistQuickIdentity});
+   if(result?.ok){gePlaylistQuickPath=path;gePlaylistQuickUpdate();gePlaylistQuickDismiss();}
   });
   row.append(b);
-  const moves=document.createElement('div');moves.className='ge-playlist-reorder-buttons';
-  for(const [step,arrow,label] of [[-1,'▲','up'],[1,'▼','down']]){
-   const move=document.createElement('button');
-   move.type='button';move.textContent=arrow;
-   move.dataset.moveIndex=String(i);move.dataset.moveStep=String(step);
-   move.setAttribute('aria-label','Move '+gePlaylistQuickLabels[i]+' '+label);
-   move.disabled=(i+step<0||i+step>=gePlaylistQuickQueue.length);
-   // Reordering is an in-panel action: never let it trigger an outside-click
-   // dismissal, and preserve the dropdown's scroll position across rebuilds.
-   move.addEventListener('pointerdown',event=>event.stopPropagation());
-   move.addEventListener('click',event=>{
-    event.preventDefault();
-    event.stopPropagation();
-    gePlaylistQuickMove(i,step);
-   });
-   moves.append(move);
-  }
-  row.append(moves);list.append(row);
+  list.append(row);
+
   for(const cue of window.GEMusicRouting?.cuesFor(path)||[]){
    const jump=document.createElement('button');jump.type='button';jump.className='ge-playlist-cue';jump.textContent=cue.title;jump.dataset.cueStart=String(cue.start_ms);
    jump.addEventListener('click',()=>{
@@ -3922,7 +3906,7 @@ function gePlaylistQuickMeasureRoom(){
  const bounds=strip.getBoundingClientRect(),viewport=window.visualViewport;
  const viewportTop=viewport?.offsetTop||0,viewportBottom=viewportTop+(viewport?.height||innerHeight);
  const above=Math.max(0,bounds.top-viewportTop-4),below=Math.max(0,viewportBottom-bounds.bottom-4);
- const upward=above-52>=below-28;
+ const upward=true;
  list.dataset.direction=upward?'up':'down';
  strip.style.setProperty('--ge-playlist-room',Math.floor(upward?above:below)+'px');
 }
@@ -5355,7 +5339,8 @@ geQuickSongPanel.addEventListener('click',event=>{
   geQuickSongSuppressClick=false;
 },true);
 geQuickSongBackdrop.addEventListener('click',geCloseQuickSongPanel);
-titleBtn.addEventListener('click',()=>{
+titleBtn.addEventListener('click',event=>{
+  if(gePlaylistQuickIsCustom&&gePlaylistQuickQueue.length){event.stopPropagation();$('gePlaylistQuickToggle')?.click();return;}
   if(geQuickSongPanel.hidden)geOpenQuickSongPanel();else geCloseQuickSongPanel();
 });
 document.addEventListener('click',event=>{
@@ -11351,7 +11336,7 @@ gateTestBtn?.addEventListener('click',()=>{
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!(offlinePlaybackMode()&&state.userStarted)){
     if(geIncomingShare?.paths?.length>1||(geIncomingShare?.kind==='album'&&geIncomingShare.paths.length)){
       state.currentURL='';
-      titleBtn.textContent=geIncomingShare.name+' · '+geIncomingShare.paths.length+' SONGS';
+      titleBtn.textContent=parseTrack(geIncomingShare.startPath||geIncomingShare.paths[0]).song;
       gePlaylistQuickSet(geIncomingShare.name,geIncomingShare.paths,{custom:true,currentPath:geIncomingShare.startPath,shareKind:geIncomingShare.kind});
       setStatus((geIncomingShare.kind==='album'?'SHARED ALBUM READY':'SHARED PLAYLIST READY')+' · Tap PLAYER to begin listening. The 33:33 timer starts with playback.');
     }else if(requestedSong){
