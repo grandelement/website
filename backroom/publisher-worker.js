@@ -1175,10 +1175,13 @@ function arrivalSettings(input={}){const out={};for(const [k,[d,min,max]] of Obj
       if(owner&&!(await verifySession(env,bearer(request))))return json({ok:false,error:'Owner sign-in required'},401,cors);
       const read=await geVaultBridge(env,'/v1/effect-presets?surface=album-arrival');
       if(read.status!==200)return json({ok:false,error:'Vault unavailable'},503,cors);
-      const item=read.data.items?.find(x=>x.name==='Published arrival');
+      const albumKey=(url.searchParams.get('album')||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+      if(!['fundamentalgroove','trio','live','sessionsi','sessionsii','intergy','love','soul','spirit','fire','aether','singles'].includes(albumKey))return json({ok:false,error:'Invalid album'},400,cors);
+      const presetName='Published arrival '+albumKey;
+      const item=read.data.items?.find(x=>x.name===presetName);
       let current;try{current=arrivalSettings(item?.settings?.current)}catch(_){current=arrivalSettings()}
       if(request.method==='GET')return json({ok:true,settings:current,...(owner?{previous:item?.settings?.previous||current}:{})},200,{...cors,'Cache-Control':'no-store'});
-      try{const body=await request.json();const settings=arrivalSettings(body.settings);const result=await geVaultBridge(env,'/v1/effect-presets','POST',{surface:'album-arrival',name:'Published arrival',settings:{current:settings,previous:current}});if(result.status!==200&&result.status!==201)return json({ok:false,error:'Vault save failed'},502,cors);return json({ok:true,settings,previous:current},200,cors)}catch(e){return json({ok:false,error:String(e.message)},400,cors)}
+      try{const body=await request.json();const settings=arrivalSettings(body.settings);const result=await geVaultBridge(env,'/v1/effect-presets','POST',{surface:'album-arrival',name:presetName,settings:{current:settings,previous:current}});if(result.status!==200&&result.status!==201)return json({ok:false,error:'Vault save failed'},502,cors);return json({ok:true,settings,previous:current},200,cors)}catch(e){return json({ok:false,error:String(e.message)},400,cors)}
     }
     if(!configured)return json({ok:false,error:'Publisher secrets are not configured.'},503,cors);
     if(url.pathname==='/manage/sample-link'&&request.method==='POST'){

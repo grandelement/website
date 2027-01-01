@@ -164,7 +164,7 @@ if(params.get('fps')==='1'){
 // Decode before starting visible movement. A slow image never freezes an
 // already-visible planet, and the player prepares concurrently behind it.
 let started=false;const begin=()=>{if(started)return;started=true;startFlight();};
-const settingsReady=album?fetch('https://ge-backroom-publisher.grandelement.workers.dev/public/arrival-settings',{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)throw Error('settings unavailable');return r.json()}).then(r=>applyArrival(r.settings)).catch(()=>{}):Promise.resolve();
+const settingsReady=album?fetch('https://ge-backroom-publisher.grandelement.workers.dev/public/arrival-settings?album='+encodeURIComponent(album.name),{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)throw Error('settings unavailable');return r.json()}).then(r=>applyArrival(r.settings)).catch(()=>{}):Promise.resolve();
 settingsReady.then(()=>{if(reduce)begin();else{
  const decode=img=>img.decode?img.decode().catch(()=>{}):Promise.resolve();
  Promise.all([decode(q('#geArrivalSun img')),decode(picture)]).then(begin);

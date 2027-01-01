@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id);
  const host=$('brCatalogRouting'),tabs=$('brMusicSections');
  if(!host||!tabs)return;
- const modes=['songs','playlists','video','appearance','advanced'];
+ const modes=['songs','playlists','album','video','appearance','advanced'];
  let active=null;
  const select=$('brRouteAlbum'),nav=$('brRouteAlbumTabs');
  function showSection(next){
