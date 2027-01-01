@@ -4,13 +4,13 @@
 #backroomMain .brHeaderRow{display:flex;gap:3px;align-items:stretch;min-height:33px}
 #backroomMain .brHeaderRow h1{flex:1;align-self:center;min-width:0;font:800 var(--br-control-font)/1.1 system-ui;letter-spacing:0;overflow-wrap:normal;word-break:normal;hyphens:none}
 #backroomMain #backroomTabs{display:grid;gap:3px;margin:0;padding:0;min-width:0;width:100%;background:transparent}
-#brCategoryRow,#brSubcategoryRow .brSubcategoryGroup,#brMusicSections{display:flex;align-items:stretch;gap:3px;min-width:0}
+#brCategoryRow,#brSubcategoryRow .brSubcategoryGroup,#brMusicSections{display:flex;align-items:stretch;gap:3px;min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
 #brSubcategoryRow .brSubcategoryGroup[hidden],#brLegacyTabMount[hidden],#brContextRow[hidden],#brContextRow>[hidden]{display:none!important}
 #brMusicSections{flex:1;margin:0;padding:0}
 #backroomMain :is(#brCategoryRow,#brSubcategoryRow) button,#backroomMain :is(#brTopSave,#brRouteRefresh),#backroomMain #brPlaylistPicker .brPlaylistPrimary button{
- display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;min-height:var(--br-button-height);
+ display:flex;align-items:center;justify-content:center;flex:1 0 auto;min-width:max-content;min-height:var(--br-button-height);
  height:auto;margin:0;padding:2px 3px;border:1px solid #528bb0;border-radius:4px;color:#fff;
- font:800 var(--br-control-font)/1.1 system-ui,sans-serif;text-align:center;white-space:normal;overflow-wrap:anywhere;word-break:normal;letter-spacing:0
+ font:800 var(--br-control-font)/1.1 system-ui,sans-serif;text-align:center;white-space:nowrap;overflow-wrap:normal;word-break:normal;letter-spacing:0
 }
 #backroomMain #brCategoryRow button{background:#193e5b}
 #backroomMain #brCategoryRow button[aria-pressed="true"]{background:#168bc5;border-color:#a5e8ff}
