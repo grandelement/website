@@ -3,7 +3,7 @@
 'use strict';
 const clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,p)=>a+(b-a)*p;
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
-const STARS=1200,SUN_END=16400,PLANET_START=7600,APPROACH_END=20800,ENTER_MS=2500;
+const STARS=1200,SUN_END=16400,PLANET_START=0,APPROACH_END=20800,ENTER_MS=2500;
 function geometry(w,h){
  const v=Math.min(w,h);
  const sunBase=Math.min(.5*v,430),planetBase=Math.min(.29*v,255);
@@ -24,9 +24,10 @@ function sunAt(g,t){
 function planetAt(g,t,album){
  const p=clamp((t-PLANET_START)/(APPROACH_END-PLANET_START));
  const goal=album?g.introGoal:Math.max(g.introGoal,Math.min(g.enterGoal,g.introGoal*1.6));
- const scale=.27*Math.pow(goal/.27,p);
+ const initial=album?.85:.27;
+ const scale=initial*Math.pow(goal/initial,p);
  // The planet is centered before the Sun's limb reveals it and never drifts sideways.
- return {transform:transform(0,0,scale),opacity:smooth(p/.2),scale,x:0};
+ return {transform:transform(0,0,scale),opacity:smooth(t/700),scale,x:0};
 }
 function frames(duration,at,marks=[]){
  const times=new Set([0,duration,...marks]);
@@ -67,7 +68,8 @@ function setInfo(bios,path){
 function syncReady(){
  if(!album)return;
  play.disabled=!ready||phase!=='intro';
- play.textContent=ready?'PLAY ALBUM':queueError?'ALBUM UNAVAILABLE':'PREPARING MUSIC…';
+ play.textContent=ready?'▶':queueError?'!':'…';
+ play.setAttribute('aria-label',ready?'Play album':queueError?'Album unavailable':'Preparing music');
  status.textContent=queueError||(!ready?'Preparing the Radio player.':'');
  exit.hidden=!queueError;
 }
@@ -135,8 +137,8 @@ play.addEventListener('click',event=>{
  if(!event.isTrusted||!ready||phase!=='intro')return;
  // This is the actual top-level Radio document's real PLAY tap.
  // No fetch, await, timer, navigation or second transport precedes play().
- play.disabled=true;play.textContent='STARTING MUSIC…';
- const retry=()=>{play.disabled=false;play.textContent='PLAY ALBUM';status.textContent='Music did not start. Tap PLAY ALBUM again.';};
+ play.disabled=true;play.textContent='…';
+ const retry=()=>{play.disabled=false;play.textContent='▶';status.textContent='Music did not start. Tap PLAY ALBUM again.';};
  try{
   // Invoke play synchronously in the user gesture. Keep the introduction
   // available for retry until the selected transport confirms playback.

@@ -16,6 +16,7 @@
 #geArrivalScene .geArrivalShade{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(0,8,18,.72) 0%,rgba(0,8,18,.54) 68%,transparent 100%);opacity:0;pointer-events:none}
 #geArrivalScene[data-phase="intro"] .geArrivalShade{opacity:1}
 #geArrivalScene .geArrivalPlay,#geArrivalScene .geArrivalExit{box-sizing:border-box;min-height:44px;max-width:100%;padding:8px 14px;border:1px solid #d5faff;border-radius:999px;background:rgba(3,22,36,.92);color:white;font:800 clamp(11px,3vmin,18px)/1.2 system-ui;text-align:center;cursor:pointer;white-space:normal}
+#geArrivalScene .geArrivalPlay{width:clamp(44px,12vmin,76px);height:clamp(44px,12vmin,76px);padding:0;display:grid;place-items:center;border-radius:50%;font-size:clamp(20px,5vmin,32px)}
 #geArrivalScene .geArrivalPlay:disabled{opacity:.55;cursor:default}
 #geArrivalScene .geArrivalExit{position:absolute;bottom:max(15px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:6}
 #geArrivalScene .geArrivalStatus{font-size:.85em;margin:3px 0;color:#e3f7ff}
