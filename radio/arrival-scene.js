@@ -96,17 +96,19 @@ function finish(){
 }
 function enter(albumPlaying=false){
  if(finished||phase==='entering')return;
- setPhase('entering');panel.hidden=true;exit.hidden=true;
+ setPhase('entering');exit.hidden=true;
  const g=getGeometry(),from=planetAt(g,APPROACH_END,!!album);
  stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=from.transform;
+ doc.documentElement.classList.remove('geArrivalBoot');
  const target=album&&albumPlaying?root.GEHUD?.enterAlbumScreensaver?.(picture.src,planet.getBoundingClientRect(),reduce?0:ENTER_MS):null;
  albumHandoff=!!target;
  if(reduce||!scene.animate){finish();return;}
  // The confirmed album remains a planet in space. Match its motion to the
  // underlying live screensaver rather than zoom through it to a Blue Sun.
- const endScale=target?target.width/g.planetBase:g.enterGoal;
- recordAnimation(planet,[{transform:from.transform,opacity:1},{transform:transform(0,0,endScale),opacity:1}],{duration:ENTER_MS,fill:'forwards',easing:target?'ease-in-out':'linear'});
- const fade=recordAnimation(scene,target?[{opacity:1,offset:0},{opacity:0,offset:1}]:[{opacity:1,offset:0},{opacity:1,offset:.46},{opacity:0,offset:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
+ const endScale=target?target.width/g.planetBase:album?Math.min(from.scale,.76*g.sunBase/g.planetBase):g.enterGoal;
+ if(!panel.hidden)recordAnimation(panel,[{opacity:1},{opacity:0}],{duration:500,fill:'forwards'});
+ recordAnimation(planet,[{transform:from.transform,opacity:1},{transform:transform(0,0,endScale),opacity:1}],{duration:ENTER_MS,fill:'forwards',easing:album?'ease-in-out':'linear'});
+ const fade=recordAnimation(scene,album?[{opacity:1,offset:0},{opacity:0,offset:1}]:[{opacity:1,offset:0},{opacity:1,offset:.46},{opacity:0,offset:1}],{duration:ENTER_MS,fill:'forwards',easing:'linear'});
  fade.onfinish=finish;
 }
 function showIntroduction(){
