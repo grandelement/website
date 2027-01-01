@@ -599,7 +599,9 @@ async function setForcedMode(on){
  if(!on)window.GERadioData?.clearChoice?.();
  try{sessionStorage.setItem('GE_MUSIC_OFFLINE_REOPEN_V1','1')}catch(_){}
  const target=new URL('./',location.href);if(on){target.searchParams.set('ge_offline','1');target.searchParams.set('ge_player','full');}
- location.replace(target.href);
+ // MUSIC can run in a same-origin iframe; navigate the actual Radio host.
+ const host=window.top;
+ host.location.replace(target.href);
 }
 window.GEOfflineDownloads={inspect,save,repair,stop,catalog,plan,playerMode,setPlayerMode,setForcedMode,active,installed,canDownload,listSaved,openSavedSong,inspectStorage,inspectDeviceStorage,removeSaved,reloadSaved,
  isBusy:()=>busy,resume,syncStatus,status:()=>({...lastStatus}),pending,
