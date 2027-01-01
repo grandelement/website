@@ -28,7 +28,7 @@ LIVE no longer rebuilds the station from 85 local files. The LIVE button now tun
 <!-- GE RADIO CONCENTRIC RING EQ TEST — 2026-09-17 -->
 <!-- GRAND ELEMENT RADIO — PRE-SUN-EQ BUILD 2026-09-17 -->
 <html lang="en">
-<head><script>if(new URLSearchParams(location.search).get('intro')==='1'&&new URLSearchParams(location.search).get('qr')==='1')document.documentElement.classList.add('geArrivalBoot');</script><style>html.geArrivalBoot{background:#000}html.geArrivalBoot body{visibility:hidden}html.geArrivalBoot #geArrivalScene{visibility:visible}</style>
+<head><script>const params=new URLSearchParams(location.search);if((params.has('mix')&&['playlist','user','selection'].includes(params.get('kind'))&&params.get('intro')!=='0')||(params.get('intro')==='1'&&params.get('qr')==='1'))document.documentElement.classList.add('geArrivalBoot');</script><style>html.geArrivalBoot{background:#000}html.geArrivalBoot body{visibility:hidden}html.geArrivalBoot #geArrivalScene{visibility:visible}</style>
 <meta charset="utf-8">
 <meta name="ge-release-revision" content="{{ site.github.build_revision }}">
 <script id="ge-isolated-video-environment">
@@ -371,7 +371,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20270101-continuous-handoff"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20270101-continuous-handoff"></script>
+<script src="./arrival-scene.js?v=20270101-playlist-arrival"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -4734,9 +4734,10 @@ function geLeavePublicAlbumPresentation(){
 }
 let geSharedAlbumBootReady=false,geSharedAlbumPrepared=false,geSharedAlbumStarting=null,geSharedAlbumAutoPaused=false;
 // The introduction is allowed to preload audio, not hide or replace the player.
-let geSharedAlbumArrivalPending=new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album');
+function gePlaylistArrivalRequested(){const params=new URLSearchParams(location.search);return (params.has('mix')&&['playlist','user','selection'].includes(params.get('kind'))&&params.get('intro')!=='0');}
+let geSharedAlbumArrivalPending=gePlaylistArrivalRequested()||(new URLSearchParams(location.search).get('qr')==='1'&&new URLSearchParams(location.search).has('album'));
 function gePrepareSharedAlbum(){
- if(!geSharedAlbumBootReady||geIncomingShare?.kind!=='album'||!geIncomingShare.paths?.length)return false;
+ if(!geSharedAlbumBootReady||(geIncomingShare?.kind!=='album'&&!gePlaylistArrivalRequested())||!geIncomingShare.paths?.length)return false;
  if(offlinePlaybackMode()){window.GEQRIntroAudioReady=true;window.GEArrivalScene?.ready({available:true,path:geIncomingShare.startPath});return true;}
  if(geSharedAlbumPrepared)return true;
  const engine=geInlineMusicFrame?.contentWindow;
@@ -4755,14 +4756,14 @@ window.GEStartSharedAlbum=function({userGesture=false}={}){
  // Reset the existing HUD idle clock once the album flight hands over.
  // Do not close MUSIC if the listener has deliberately opened it.
  if(geSharedAlbumArrivalPending){geSharedAlbumArrivalPending=false;window.GEHUD?.show();if(!window.GEArrivalScene?.active())setTimeout(()=>window.dispatchEvent(new Event('ge-album-arrival-complete')),1500);}
- if(!geSharedAlbumBootReady||shared?.kind!=='album'||!shared.paths?.length)return Promise.resolve(false);
+ if(!geSharedAlbumBootReady||(shared?.kind!=='album'&&!gePlaylistArrivalRequested())||!shared.paths?.length)return Promise.resolve(false);
  if(geSharedAlbumStarting)return geSharedAlbumStarting;
  if(offlinePlaybackMode()){
   const available=new Map([...offlineAvailability.songs].map(url=>[canonicalSongPath(url),url]));
   const paths=shared.paths.filter(path=>available.has(path));
   if(!paths.length||!window.GEOffline?.isActive?.())return Promise.resolve(false);
   const first=paths.includes(shared.startPath)?shared.startPath:paths[0];
-  const result=window.GEMusicV5Bridge.play(first,paths,shared.name,{custom:true,shareKind:'album'});
+  const result=window.GEMusicV5Bridge.play(first,paths,shared.name,{custom:true,shareKind:shared.kind});
   return Promise.resolve(!!result?.ok);
  }
  const engine=geInlineMusicFrame?.contentWindow;
@@ -4771,7 +4772,7 @@ window.GEStartSharedAlbum=function({userGesture=false}={}){
  state.userStarted=true;state.shuffle=false;syncModeButtons();
  geInlineMusicCurrentPath=start;
  engine.GESetMusicQueueShuffle?.(false);
- gePlaylistQuickSet(shared.name,shared.paths,{custom:true,currentPath:start,shareKind:'album'});
+ gePlaylistQuickSet(shared.name,shared.paths,{custom:true,currentPath:start,shareKind:shared.kind});
  try{
   // Invoke synchronously so a user retry retains Safari's actual gesture.
   const playing=engine.GEStartLibraryQueue(shared.paths,start,shared.name,shared.publicAlbumSlug||'');
@@ -4790,7 +4791,7 @@ function geFinishSharedAlbumPreparation(){
  if(!gePrepareSharedAlbum())return;
  // QR controls the moment playback starts. Direct album URLs attempt
  // playback upon arrival, using the same protected queue.
- if(new URLSearchParams(location.search).get('qr')!=='1'&&!state.userStarted&&!state.live&&!geInlineMusicActive)
+ if(!gePlaylistArrivalRequested()&&new URLSearchParams(location.search).get('qr')!=='1'&&!state.userStarted&&!state.live&&!geInlineMusicActive)
   void window.GEStartSharedAlbum().then(ok=>{if(!ok)setStatus('Tap PLAYER to listen to '+geIncomingShare.name+'.');});
 }
 function geShareSongHash(input){
@@ -11351,7 +11352,7 @@ gateTestBtn?.addEventListener('click',()=>{
     if(geIncomingShare?.paths?.length>1||(geIncomingShare?.kind==='album'&&geIncomingShare.paths.length)){
       state.currentURL='';
       titleBtn.textContent=geIncomingShare.name+' · '+geIncomingShare.paths.length+' SONGS';
-      if(geIncomingShare.kind==='album')gePlaylistQuickSet(geIncomingShare.name,geIncomingShare.paths,{custom:true,currentPath:geIncomingShare.startPath,shareKind:'album'});
+      gePlaylistQuickSet(geIncomingShare.name,geIncomingShare.paths,{custom:true,currentPath:geIncomingShare.startPath,shareKind:geIncomingShare.kind});
       setStatus((geIncomingShare.kind==='album'?'SHARED ALBUM READY':'SHARED PLAYLIST READY')+' · Tap PLAYER to begin listening. The 33:33 timer starts with playback.');
     }else if(requestedSong){
       state.currentURL=requestedSong;
@@ -11363,8 +11364,8 @@ gateTestBtn?.addEventListener('click',()=>{
     }
   }
   geSharedAlbumBootReady=true;
-  if(geIncomingShare?.kind==='album'&&geIncomingShare.paths?.length)geFinishSharedAlbumPreparation();
-  else if(qrArrival){geSharedAlbumArrivalPending=false;window.GEQRIntroAudioReady=true;if(arrivalParams.has('album'))window.GEArrivalScene?.ready({available:false,message:geIncomingShare?.error||'No approved songs are available for this album.'});}
+  if((geIncomingShare?.kind==='album'||gePlaylistArrivalRequested())&&geIncomingShare?.paths?.length)geFinishSharedAlbumPreparation();
+  else if(qrArrival||gePlaylistArrivalRequested()){geSharedAlbumArrivalPending=false;window.GEQRIntroAudioReady=true;if(arrivalParams.has('album')||gePlaylistArrivalRequested())window.GEArrivalScene?.ready({available:false,message:geIncomingShare?.error||'No approved songs are available for this album.'});}
   if(onlineAlbum){const scan=()=>void discoverOfflineMediaFromCaches();if(qrArrival)window.addEventListener('ge-album-arrival-complete',scan,{once:true});else setTimeout(scan,1500);}
   if(!state.live&&!state.livePreparing&&!geInlineMusicActive&&!geIncomingShare?.paths?.length&&!geIncomingShare?.error){
     setStatus(state.catalog.length
@@ -11382,7 +11383,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 </script>
 <script defer src="../config/album-colors.js?v=20261116-a"></script>
 <script defer src="./website-update.js?v=20261225-render-isolation"></script>
-<script defer src="./ge-music-v5.js?v=20261225-render-isolation"></script>
+<script defer src="./ge-music-v5.js?v=20270101-playlist-arrival"></script>
 <script defer src="./ge-purchase-demo.js?v=20261028-checkout-demo-v1"></script>
 <script id="ge-background-audio-hardening">
 (()=>{

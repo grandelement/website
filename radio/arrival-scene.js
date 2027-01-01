@@ -42,8 +42,9 @@ const motion=Object.freeze({geometry,sunAt,planetAt,frames,STARS,SUN_END,PLANET_
 root.GEArrivalMotion=motion;
 if(!root.document||!root.location)return;
 const params=new URLSearchParams(root.location.search);
-if(params.get('intro')!=='1'||params.get('qr')!=='1')return;
-const routing=root.GEMusicRouting,album=routing?.albumLink(routing.albumSlug(params.get('album')));
+const playlistArrival=(params.has('mix')&&['playlist','user','selection'].includes(params.get('kind'))&&params.get('intro')!=='0');
+if(!playlistArrival&&(params.get('intro')!=='1'||params.get('qr')!=='1'))return;
+const routing=root.GEMusicRouting,album=playlistArrival?{name:(params.get('name')||'Shared playlist').slice(0,80),slug:'singles',cover:routing?.albumLink('singles')?.cover||'../ge-images/images/Grand%20Element%20-%20Singles.jpg'}:routing?.albumLink(routing.albumSlug(params.get('album')));
 const doc=root.document;
 const scene=doc.createElement('dialog');scene.id='geArrivalScene';scene.setAttribute('aria-label',album?album.name+' album introduction':'Entering Grand Element Radio');
 scene.innerHTML='<div class="geArrivalSpace"></div><div class="geArrivalBody" id="geArrivalSun" aria-hidden="true"><img src="../ge-images/images/favicon-square.jpg" alt=""></div><div class="geArrivalBody" id="geArrivalPlanet"><img alt=""></div><div class="geArrivalPanel" hidden><div class="geArrivalHeading"><h1></h1></div><button class="geArrivalPlay" type="button" disabled>PREPARING MUSIC…</button><div class="geArrivalText"><p class="geArrivalStatus" role="status"></p><div class="geArrivalBio"></div></div></div><button class="geArrivalExit" type="button" hidden>OPEN RADIO</button>';
@@ -61,7 +62,7 @@ function recordAnimation(element,keyframes,options){
 function stopAnimations(){for(const a of animations){a.onfinish=null;a.cancel();}animations=[];}
 function setPhase(value){phase=value;scene.dataset.phase=value;}
 function setInfo(bios,path){
- if(!album)return;
+ if(!album||playlistArrival)return;
  const key=album.name.toLowerCase().replace(/[^a-z0-9]/g,'');
  const entry=bios?.[key]||{};
  q('.geArrivalBio').textContent=typeof entry.bio==='string'?entry.bio:'';
@@ -70,7 +71,7 @@ function syncReady(){
  if(!album)return;
  play.disabled=!ready||phase!=='intro';
  play.textContent=ready?'▶':queueError?'!':'…';
- play.setAttribute('aria-label',ready?'Play album':queueError?'Album unavailable':'Preparing music');
+ play.setAttribute('aria-label',ready?(playlistArrival?'Play playlist':'Play album'):queueError?'Album unavailable':'Preparing music');
  status.textContent=queueError||(!ready?'Preparing the Radio player.':'');
  exit.hidden=!queueError;
 }
@@ -87,7 +88,7 @@ function finish(){
  try{
   const target=new URL('./',root.location.href);
   // Remove entrance flags, retain album identity so reload cannot start live Radio.
-  if(album){target.searchParams.set('album_id',album.slug);target.searchParams.set('album',album.name);}
+  if(playlistArrival){for(const [k,v] of params)target.searchParams.set(k,v);target.searchParams.set('intro','0');target.searchParams.delete('qr');}else if(album){target.searchParams.set('album_id',album.slug);target.searchParams.set('album',album.name);}
   root.history.replaceState({geAlbumArrival:album?.slug||null},'',target.href);
  }catch(_e){}
  stopAnimations();
@@ -164,7 +165,7 @@ if(params.get('fps')==='1'){
 // Decode before starting visible movement. A slow image never freezes an
 // already-visible planet, and the player prepares concurrently behind it.
 let started=false;const begin=()=>{if(started)return;started=true;startFlight();};
-const settingsReady=album?fetch('https://ge-backroom-publisher.grandelement.workers.dev/public/arrival-settings?album='+encodeURIComponent(album.name),{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)throw Error('settings unavailable');return r.json()}).then(r=>applyArrival(r.settings)).catch(()=>{}):Promise.resolve();
+const settingsReady=album?fetch('https://ge-backroom-publisher.grandelement.workers.dev/public/arrival-settings?album='+encodeURIComponent(playlistArrival?'Singles':album.name),{cache:'no-store',signal:AbortSignal.timeout(2000)}).then(r=>{if(!r.ok)throw Error('settings unavailable');return r.json()}).then(r=>applyArrival(r.settings)).catch(()=>{}):Promise.resolve();
 settingsReady.then(()=>{if(reduce)begin();else{
  const decode=img=>img.decode?img.decode().catch(()=>{}):Promise.resolve();
  Promise.all([decode(q('#geArrivalSun img')),decode(picture)]).then(begin);
