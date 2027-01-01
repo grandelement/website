@@ -1167,6 +1167,19 @@ export default {
         vault_reachable:vaultProbe.reachable,
         vault_access_codes_ready:vaultProbe.access_codes_ready},200,cors);
     }
+    const arrivalFields={"stars":[1800,0,10000],"sunFade":[1800,100,10000],"sunEnd":[18000,1000,60000],"approach":[20400,1000,90000],"enter":[2500,100,15000],"sunScale":[0.76,0.1,3],"sunTravel":[0.64,0.1,2],"bank":[0.72,0.1,0.95],"planetScale":[0.85,0.1,3],"planetFade":[700,100,10000],"panelFade":[1200,100,10000],"panelOut":[500,100,10000]};
+function arrivalSettings(input={}){const out={};for(const [k,[d,min,max]] of Object.entries(arrivalFields)){const v=input[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)throw Error('Invalid '+k);out[k]=v;}if(out.sunEnd<=out.stars+out.sunFade||out.approach<out.sunEnd)throw Error('Sun movement must finish before approach ends');return out;}
+
+    if(url.pathname==='/public/arrival-settings'&&request.method==='GET'||url.pathname==='/manage/arrival-settings'&&['GET','POST'].includes(request.method)){
+      const owner=url.pathname.startsWith('/manage/');
+      if(owner&&!(await verifySession(env,bearer(request))))return json({ok:false,error:'Owner sign-in required'},401,cors);
+      const read=await geVaultBridge(env,'/v1/effect-presets?surface=album-arrival');
+      if(read.status!==200)return json({ok:false,error:'Vault unavailable'},503,cors);
+      const item=read.data.items?.find(x=>x.name==='Published arrival');
+      let current;try{current=arrivalSettings(item?.settings?.current)}catch(_){current=arrivalSettings()}
+      if(request.method==='GET')return json({ok:true,settings:current,...(owner?{previous:item?.settings?.previous||current}:{})},200,{...cors,'Cache-Control':'no-store'});
+      try{const body=await request.json();const settings=arrivalSettings(body.settings);const result=await geVaultBridge(env,'/v1/effect-presets','POST',{surface:'album-arrival',name:'Published arrival',settings:{current:settings,previous:current}});if(result.status!==200&&result.status!==201)return json({ok:false,error:'Vault save failed'},502,cors);return json({ok:true,settings,previous:current},200,cors)}catch(e){return json({ok:false,error:String(e.message)},400,cors)}
+    }
     if(!configured)return json({ok:false,error:'Publisher secrets are not configured.'},503,cors);
     if(url.pathname==='/manage/sample-link'&&request.method==='POST'){
       if(!(await verifySession(env,bearer(request))))return json({ok:false,error:'Back Room owner sign-in required.'},401,cors);
