@@ -2957,7 +2957,7 @@ function render(){
  universe.inert=!albumUniverseActive;universe.classList.toggle('isActive',albumUniverseActive);
  universe.setAttribute('aria-hidden',String(!albumUniverseActive));
  if(albumUniverseActive){renderStandaloneAlbums();return;}
- el('.arrangeEdit').textContent=gePlaylistEditMode?'DONE':'EDIT';
+ el('.arrangeEdit').textContent=gePlaylistEditMode?'DONE':'ADD TRACKS';
  el('.arrangeEdit').setAttribute('aria-pressed',String(gePlaylistEditMode));
  const cat=activeCategory();
  el('.window').classList.toggle('gePlaylistWorkspace',cat==='playlists');
@@ -3243,7 +3243,7 @@ function render(){
   }
 
   if(state.view==='playlist-order'&&!gePlaylistEditMode){
-   scroller.append(elem('strong','gePlaylistListTitle',state.activePlaylist?.name||'WORKING PLAYLIST'));
+   const heading=elem('div','playlistHeading');heading.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';heading.append(elem('strong','gePlaylistListTitle',state.activePlaylist?.name||'WORKING PLAYLIST'));const add=elem('button','reorder','ADD TRACKS');add.type='button';add.addEventListener('click',()=>{gePlaylistEditMode=true;render();scroller.scrollTop=0;});heading.append(add);scroller.append(heading);
   }
   if(state.view==='browse-songs'){
     let section=null,previousAlbum='';
