@@ -2696,7 +2696,7 @@ function appendSong(parent,track){
    down.setAttribute('aria-label','Move '+track.title+' down');down.addEventListener('click',()=>swap(index+1));
    const number=elem('span','playlistPosition',String(index+1).padStart(2,'0'));row.prepend(number);
    const play=elem('button','reorder','▶');play.type='button';play.setAttribute('aria-label','Play only '+track.title);play.addEventListener('click',()=>playTrack(track,[track.path],false));
-   const grip=elem('span','playlistGrip','⠿');grip.setAttribute('aria-label','Drag to reorder');row.append(play,up,down,grip);
+   const grip=elem('span','playlistGrip','⠿');grip.setAttribute('aria-label','Drag to reorder');const remove=elem('button','reorder','×');remove.type='button';remove.setAttribute('aria-label','Remove '+track.title+' from playlist');remove.title='Remove from playlist';remove.addEventListener('click',()=>{state.selected.delete(track.path);saveSelected();render();say('Removed '+track.title+' · SAVE to keep changes');});row.append(play,up,down,remove,grip);
  }
  parent.appendChild(row);
 }
