@@ -893,6 +893,7 @@ document.addEventListener('DOMContentLoaded',function(){
   <div><button id="geRadioNetworkSaved" type="button">SAVED MUSIC</button><button id="geRadioNetworkAllow" type="button">ALLOW DATA</button></div>
 </dialog>
   <section id="sunLabPanel" class="sunlab-panel" aria-label="EQ Effects and authorized advanced Sun Lab controls" hidden>
+    <button id="sunLabHide" type="button" aria-label="Close Sun Lab" title="Close Sun Lab" style="position:absolute;top:6px;right:6px;width:32px;height:32px;min-height:0;padding:0;z-index:10;font-size:22px;line-height:1">×</button>
     <p class="sunlab-sub">Choose an effect. Published GE presets are shared by every listener.</p>
     <div id="sunLabPersonalActions" hidden><span id="sunLabPersonalStatus" role="status">0 = original · SAVE to keep</span></div>
 
@@ -7867,6 +7868,8 @@ async function registerServiceWorker(){
         setStatus('All Sun Lab effect settings copied. Paste them into your chat.');
       });
       sunLabHide?.addEventListener('click',()=>{saveCurrentSunMode();setPanelVisible(false);});
+      document.addEventListener('click',event=>{if(!sunLabPanel.classList.contains('show')||sunLabPanel.contains(event.target)||sunLabBtn?.contains(event.target)||document.querySelector('dialog[open]'))return;saveCurrentSunMode();setPanelVisible(false);event.preventDefault();event.stopImmediatePropagation();},true);
+      document.addEventListener('keydown',event=>{if(event.key!=='Escape'||!sunLabPanel.classList.contains('show')||document.querySelector('dialog[open]'))return;saveCurrentSunMode();setPanelVisible(false);event.preventDefault();event.stopImmediatePropagation();},true);
       $('sunLabResetCodes')?.addEventListener('click',resetLocalAccessCodes);
       $('sunLabResetSite')?.addEventListener('click',()=>void resetLocalSite());
       sunLabReset?.addEventListener('click',()=>{if(!geRadioSunLabPrivateAllowed())return;if(!sunLabEditMode){setStatus('Choose an effect first.');return;}recordSunUndo();if(isSpectrumMode(sunLabEditMode)){sunSpectrumBlend=0;persistSunBlend();syncSunSpectrumBlend();}if(sunLabEditMode){delete sunPublicPrefs[sunLabEditMode];try{localStorage.setItem(SUN_PUBLIC_PREF_KEY,JSON.stringify(sunPublicPrefs));}catch(_){}}sunLab=normalizedSunProfile(sunLabEditMode,publicSunMode(sunLabEditMode)?null:publishedSunEQ?.profiles?.[sunLabEditMode]);sunEQDraft=true;sunModeProfiles[sunLabEditMode]={...sunLab};sunEQCascadeHistory=[];saveSunModeProfiles();saveSunLab();applySunLabUI();setSunModeVisibility(sunLabEditMode);setStatus(modeLabel(sunLabEditMode)+' reset.');});
