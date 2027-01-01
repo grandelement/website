@@ -200,6 +200,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .notice{color:#c5efff;font-size:11px;line-height:16px;margin-top:3px;min-height:0;max-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
 .song.sortable{cursor:grab;user-select:none;-webkit-user-select:none;border:1px solid rgba(122,204,252,.20);border-radius:7px;margin:0 0 5px;touch-action:pan-y}
 .song.sortable .songLabel{user-select:none;-webkit-user-select:none;pointer-events:none}
+.song.sortable,.song.sortable *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.song.sortable .playlistGrip{touch-action:none;cursor:grab;flex:0 0 24px;text-align:center;font-size:23px}
+.song.sortable .playlistPosition{flex:0 0 25px;font-variant-numeric:tabular-nums;color:#a8ddff;font-weight:800}
 .song.sortable .songInfo{display:flex;align-items:center;gap:10px;flex:1;min-width:0;overflow:hidden}
 .song.draggingSong{position:relative;z-index:15;cursor:grabbing;border:1px solid #b1e7ff;box-shadow:0 0 0 2px rgba(65,181,250,.55),0 7px 20px rgba(0,0,0,.65);filter:brightness(1.15);transform:scale(1.012)}
 @media(max-width:420px){.song.sortable{gap:4px}.song .reorder{min-width:30px;padding:4px 3px;font-size:18px}.song .songInfo{gap:6px}}
@@ -2637,7 +2640,7 @@ function finishCheckedPlayback(){
   if(state.open){updateMeta();render();}
  }
 }
-function isArrangeView(){return state.arranging&&(state.view==='checked'||state.view==='playlist-order')}
+function isArrangeView(){return !gePlaylistEditMode&&(state.view==='playlist-display'||(state.arranging&&(state.view==='checked'||state.view==='playlist-order')))}
 function appendSong(parent,track){
  const sorting=isArrangeView();
  const row=elem('div','song'),label=elem('div','songInfo'),checkbox=elem('input');
@@ -2692,7 +2695,9 @@ function appendSong(parent,track){
    up.setAttribute('aria-label','Move '+track.title+' up');up.addEventListener('click',()=>swap(index-1));
    const down=elem('button','reorder','↓');down.type='button';down.disabled=index===ordered.length-1;
    down.setAttribute('aria-label','Move '+track.title+' down');down.addEventListener('click',()=>swap(index+1));
-   row.append(up,down);
+   const number=elem('span','playlistPosition',String(index+1).padStart(2,'0'));row.prepend(number);
+   const play=elem('button','reorder','▶');play.type='button';play.setAttribute('aria-label','Play only '+track.title);play.addEventListener('click',()=>playTrack(track,[track.path],false));
+   const grip=elem('span','playlistGrip','⠿');grip.setAttribute('aria-label','Drag to reorder');row.append(play,up,down,grip);
  }
  parent.appendChild(row);
 }
@@ -2754,6 +2759,7 @@ scroller.addEventListener('touchstart',event=>{
  if(event.touches.length!==1){if(dragSession?.kind==='touch')finishDrag(false);return;}
  const row=sortableRow(event.target);if(!row)return;
  if(dragSession)finishDrag(false);
+ if(event.target.closest('.playlistGrip'))event.preventDefault();
  const t=event.touches[0];
  const session={kind:'touch',row,id:t.identifier,x:t.clientX,y:t.clientY,startY:t.clientY,active:false,timer:0,frame:0};
  dragSession=session;
@@ -2761,8 +2767,8 @@ scroller.addEventListener('touchstart',event=>{
   if(dragSession!==session)return;
   activateDrag(session);
   session.frame=requestAnimationFrame(autoScrollDrag);
- },280);
-},{passive:true});
+ },event.target.closest('.playlistGrip')?0:280);
+},{passive:false});
 scroller.addEventListener('touchmove',event=>{
  const session=dragSession;if(session?.kind!=='touch')return;
  const t=[...event.touches].find(t=>t.identifier===session.id);
@@ -2933,7 +2939,7 @@ function render(){
  const albumDetail=state.view.startsWith('album:');
  scroller.classList.remove('geFitAlbumSongs');
  scroller.style.removeProperty('--ge-album-song-count');
- const songBrowsing=albumDetail||state.view==='browse-songs'||state.view==='user-playlists'||state.view==='playlist-display';
+ const songBrowsing=albumDetail||state.view==='browse-songs'||state.view==='user-playlists';
  const musicWindow=el('.window');
  musicWindow.inert=albumUniverseActive;musicWindow.setAttribute('aria-hidden',String(albumUniverseActive));
  musicWindow.style.display=albumUniverseActive?'none':'';
