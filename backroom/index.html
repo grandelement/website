@@ -1420,10 +1420,11 @@ input[type=text],input[type=email],input[type=number],input[type=password],selec
 
 <section id="radioGateTimingSection" data-br-tab="gate">
   <h2>INNER FREQUENCY GATE · TIMING & REVERB</h2>
-  <label class="check" style="display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0 12px;padding:10px 14px;border:1px solid #4ba6c8;border-radius:12px;background:rgba(7,31,53,.7)">
+  <label class="check" style="display:flex;align-items:center;gap:12px;min-height:48px;margin:8px 0 12px;padding:10px 14px;border:2px solid #ff7780;border-radius:12px;background:#a51c28;color:white;font-size:20px">
     <input id="gateEnabled" type="checkbox" checked aria-describedby="gatePowerHelp" style="width:24px;height:24px;flex:0 0 24px">
-    <span><strong>33:33 GATE ON</strong> · Uncheck to turn the listening cutoff OFF</span>
+    <span><strong id="gateMasterLabel">GATE MASTER</strong> · Public listening cutoff</span>
   </label>
+  <button type="button" id="gateMasterPublish" class="primary">SAVE GATE MASTER TO LIVE SITE</button>
   <p id="gatePowerHelp">ON: the Gate starts its normal 33:33 countdown and fade. OFF: unrestricted public listening time, but private Vault song and playlist permissions still apply. Save a draft, then publish to change the live site.</p>
   <p>Controls both the Radio Gate and the 33:33 song-preview Gate. After the Sun reaches the center, wait the Hold time, then fade to complete silence. Reverb grows from the first water waves all the way to the final cutoff. SAVE keeps a draft; PUBLISH LIVE applies these settings to new listening sessions.</p>
   <div class="grid3">
@@ -1771,6 +1772,7 @@ function renderGateTimingSummary(){
  const visual=(t.blurLeadSeconds+t.waveLeadSeconds+t.entranceSeconds)/speed;
  const waterToSilence=(t.waveLeadSeconds+t.entranceSeconds)/speed+t.graceSeconds+t.fadeSeconds;
  const summary=$('gateTimingSummary');
+ if($('gateMasterLabel'))$('gateMasterLabel').textContent=$('gateEnabled').checked?'GATE ON':'GATE OFF';
  if(summary)summary.textContent=$('gateEnabled')?.checked===false? 'GATE OFF · The 33:33 listening cutoff is disabled after publishing. Private access codes and restricted music remain protected.' : 'GATE ON · Full Gate: '+visual.toFixed(1)+'s approach + '+t.graceSeconds+'s centered hold + '+t.fadeSeconds+'s fade. Reverb rises over '+waterToSilence.toFixed(1)+'s from water to silence. The 33:33 listening cutoff remains fixed.';
 }
 const numberIds=['SOUL_MAX_ACTIVE','SOUL_SPAWN_MIN_SEC','SOUL_SPAWN_MAX_SEC','SHIP_APPEAR_MIN_SEC','SHIP_APPEAR_MAX_SEC','MINI_SHIP_APPEAR_MIN_SEC','MINI_SHIP_APPEAR_MAX_SEC','METEOR_SHOWER_MIN_SEC','METEOR_SHOWER_MAX_SEC','AUTOPILOT_SPIRIT_RETURN_MIN_SEC','AUTOPILOT_SPIRIT_RETURN_MAX_SEC'];
@@ -2703,6 +2705,7 @@ for(const [,[id]] of Object.entries(gateFields)){
  $(id)?.addEventListener('input',renderGateTimingSummary);
 }
 $('gateEnabled').addEventListener('change',renderGateTimingSummary);
+$('gateMasterPublish').addEventListener('click',()=>window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS('gateMaster').catch(e=>setStatus('NOT SAVED · '+e.message)));
 $('radioMoonGlow').addEventListener('input',()=>{$('radioMoonGlowValue').textContent=$('radioMoonGlow').value+'%'});
 // Sections move from <main> into #backroomTabPanels during tab setup.
 // Listen on the actual mounted controls or edits never mark the draft as dirty.
@@ -3179,11 +3182,13 @@ window.GE_BACKROOM_SAVE_PUBLIC_SETTINGS=async function(onlyPath){
    cfg.hiddenText=geHiddenCollect();
  }else if(onlyPath==='about'){
    cfg.about=geCollectAbout();
+ }else if(onlyPath==='gateMaster'){
+   cfg.gateTiming={...(publisherBase.gateTiming||{}),enabled:$('gateEnabled').checked};
  }else if(onlyPath==='albumLayout'){
    cfg.albums={...(cfg.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value};
  }else collect();
  const albumOnly=onlyPath==='albumLayout'?{...(publisherBase.albums||{}),albumUniverseMode:$('brAlbumUniverseLayout').value}:null;
- const paths=onlyPath==='radioOpening'?(!geGithubSame(cfg.welcome,publisherBase.welcome)?['welcome']:[]):onlyPath==='hiddenText'?(!geGithubSame(cfg.hiddenText,publisherBase.hiddenText)?['hiddenText']:[]):onlyPath==='about'?(!geGithubSame(cfg.about,publisherBase.about)?['about']:[]):albumOnly?(!geGithubSame(albumOnly,publisherBase.albums)?['albums']:[]):GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
+ const paths=onlyPath==='gateMaster'?(!geGithubSame(cfg.gateTiming,publisherBase.gateTiming)?['gateTiming']:[]):onlyPath==='radioOpening'?(!geGithubSame(cfg.welcome,publisherBase.welcome)?['welcome']:[]):onlyPath==='hiddenText'?(!geGithubSame(cfg.hiddenText,publisherBase.hiddenText)?['hiddenText']:[]):onlyPath==='about'?(!geGithubSame(cfg.about,publisherBase.about)?['about']:[]):albumOnly?(!geGithubSame(albumOnly,publisherBase.albums)?['albums']:[]):GE_GITHUB_PUBLIC_FIELDS.filter(key=>!geGithubSame(cfg[key],publisherBase[key]));
  for(const name of onlyPath?[]:['startupEnabled','firstTrack','radioPlaybackMode']){
    if(!geGithubSame(cfg.music?.[name]??null,publisherBase.music?.[name]??null))
      paths.push('music.'+name);
