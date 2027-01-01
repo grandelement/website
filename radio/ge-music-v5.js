@@ -2639,7 +2639,7 @@ function finishCheckedPlayback(){
   if(state.open){updateMeta();render();}
  }
 }
-function isArrangeView(){return !gePlaylistEditMode&&(state.view==='playlist-display'||(state.arranging&&(state.view==='checked'||state.view==='playlist-order')))}
+function isArrangeView(){return !gePlaylistEditMode&&state.arranging&&(state.view==='checked'||state.view==='playlist-order')}
 function appendSong(parent,track){
  const sorting=isArrangeView();
  const row=elem('div','song'),label=elem('div','songInfo'),checkbox=elem('input');
@@ -2815,6 +2815,7 @@ function setView(view){
  const previousView=state.view;
  // Obsolete ALL SONGS page is not a public destination. Keep the underlying catalog intact.
  if(view==='all'||view==='checked')view='browse-songs';
+ if(view==='playlist-display')view='playlist-order';
  if(dragSession)finishDrag(false);
  // Entering an album explicitly starts a fresh, complete album selection.
  // Keep saved playlists and their working order separate from this queue.
@@ -3068,7 +3069,7 @@ function render(){
     state.selected=new Set(p.songs.map(canonical).filter(Boolean));
     state.activePlaylist={source:source==='fan'?'fan':source==='local'?'user':'ge',origin:source==='fan'?'vault':source==='local'?'local':p.source||'github',id:p.id,name:p.name};
     state.playlistDraftName=p.name;
-    saveSelected();setView('playlist-display');
+    saveSelected();gePlaylistEditMode=false;setView('playlist-order');
    });
    scroller.append(entry);
   }
@@ -3241,7 +3242,7 @@ function render(){
     if(!shown.length)scroller.append(elem('p','empty','No simulated purchases yet. Use SIMULATE PURCHASE in owner Sun Lab.'));
   }
 
-  if(state.view==='playlist-display'){
+  if(state.view==='playlist-order'&&!gePlaylistEditMode){
    scroller.append(elem('strong','gePlaylistListTitle',state.activePlaylist?.name||'WORKING PLAYLIST'));
   }
   if(state.view==='browse-songs'){
@@ -3768,7 +3769,7 @@ function loadSelectedPlaylistKey(key){
   visibility:p.visibility||'published',id:p.id,name:p.name};
  state.playlistDraftName=p.name;
  saveSelected();state.term='';el('.search').value='';
- state.view='playlist-order';state.arranging=true;
+ gePlaylistEditMode=false;setView('playlist-order');
  recordPlaylistInteraction('playlist_view',{playlist_id:p.id,playlist_source:source,song_count:p.songs.length});
  say('Loaded '+p.name+' · Arrange freely. SAVE keeps a private user version.');
  render();scroller.scrollTop=0;
