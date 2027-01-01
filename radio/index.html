@@ -3190,6 +3190,13 @@ function requestRadioStart({deferPlay=false,userGesture=false}={}){
   if(GE_STATIC_RADIO_PRIMARY)return startStaticRadio({deferPlay,userGesture});
   // On iPhone, a trusted tap MUST NOT enter the asynchronous reconnection
   // worker after native play(). That would cancel playback's user activation.
+  if(userGesture&&(state.live||state.livePreparing)&&(radio2.active||radio2.loading)&&!liveState.userActivated){
+    if(window.GEGate?.isExpiredLocked?.()||window.GEIAmStudio?.isRadioSuspended?.())return Promise.resolve();
+    clearRadio1Retry();resetRadio2();clearLiveReconnect();clearRadioWatch();
+    radioTimedOut=false;radioReconnectFailures=0;radioTapUnlockInFlight=null;
+    state.live=false;state.livePreparing=false;liveState.userActivated=true;liveState.wantedPlayback=true;
+    return enterLiveMode({deferPlay:false});
+  }
   if(userGesture&&(state.live||state.livePreparing)&&!radio2.active){
     if(window.GEGate?.isExpiredLocked?.()){
       window.GEGate?.restore?.();return Promise.resolve();
@@ -3219,6 +3226,7 @@ function requestRadioStart({deferPlay=false,userGesture=false}={}){
     return Promise.resolve();
   }
   if(window.GEIAmStudio?.isRadioSuspended?.())return Promise.resolve();
+  if(userGesture)liveState.userActivated=true;
   if(userGesture||(!state.live&&!deferPlay))liveState.wantedPlayback=true;
   if(userGesture)activateRadioOnUserGesture();
   if(radioStartInFlight){
@@ -5107,7 +5115,7 @@ $('liveBtn').addEventListener('click',()=>{
   // RADIO is a true start/stop control, including while connecting.
   document.body.classList.remove('ge-radio-standby-ready','ge-radio-standby-flash');
   clearTimeout(geRadioStandbyPulseTimer);clearTimeout(geRadioStandbyEndTimer);geRadioStandbyPulseTimer=geRadioStandbyEndTimer=0;
-  if((state.live||state.livePreparing)&&!audio.paused&&!audio.ended&&document.body.classList.contains('ge-radio-verified')){
+  if(liveState.userActivated&&(state.live||state.livePreparing)&&!audio.paused&&!audio.ended&&document.body.classList.contains('ge-radio-verified')){
     exitLiveMode('RADIO STOPPED');
     requestUserPause();
     updateRadioStartupCue();
@@ -5117,7 +5125,7 @@ $('liveBtn').addEventListener('click',()=>{
   geLeavePublicAlbumPresentation();
   state.userStarted=true;
   gePendingMainMusicDirection='';
-  liveState.userActivated=true;
+  // The start coordinator records activation after selecting the primary source.
   // Pressing RADIO stops the standby beacon; red awaits verified playback.
   audio.muted=false;audio.defaultMuted=false;
   updateRadioStartupCue();
