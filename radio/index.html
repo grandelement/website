@@ -9623,6 +9623,7 @@ Vector ${vector}. ${pair[1]}.`;
   eqRight?.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();setEQOverlay(!eqOverlayOpen);}});
 
   function animationFrame(t){
+    if(offlinePlaybackMode()&&(document.hidden||!document.body.classList.contains('view-ship'))){approach.lastT=t;requestAnimationFrame(animationFrame);return;}
     if(!approach.lastT)approach.lastT=t;const dt=Math.min(.06,(t-approach.lastT)/1000||.016);approach.lastT=t;
     const before=currentDistanceKm();
 
@@ -10105,7 +10106,7 @@ Vector ${vector}. ${pair[1]}.`;
   // UI callback fails, Sun EQ still samples the current audio and animates.
   let lastGEAudioFrame=0,lastGEAudioWarning=0,lastGEInlineRecovery=0;
   function animateGEAudio(ts){
-    if(!document.hidden&&ts-lastGEAudioFrame>=32){
+    if(!document.hidden&&ts-lastGEAudioFrame>=32&&(!offlinePlaybackMode()||!audio.paused||(geInlineMusicActive&&!geInlineMusicPaused))){
       lastGEAudioFrame=ts;
       try{
         if(window.GELiveAudioEQ?.isEnabled?.()!==false&&geInlineMusicActive&&!geInlineMusicPaused&&ts-lastGEInlineRecovery>=1500){

@@ -3316,18 +3316,20 @@ const offlineChoices=el('.geOfflineChoices');
 const modeSwitch=el('.geOfflineModeSwitch');
 let savedBytes=null,savedUnknown=0,storageBusy=false,lastStorageScan=0,storageRescan=false;
 const formatBytes=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?(n/1e3).toFixed(1)+' KB':Math.round(n)+' B';
-function syncMode(){const on=window.GEForcedOffline?.()===true;modeSwitch.setAttribute('aria-pressed',String(on));modeSwitch.textContent=on?'OFFLINE ON':'OFFLINE OFF';modeSwitch.title=on?'Verified Radio cache-only mode':navigator.onLine===false?'No network connection; manual lock is off':'Manual offline lock is off';offlineToggle.dataset.geMode=on?'on':'off';}
+function manualOffline(){try{if(window.parent!==window&&typeof window.parent.GEForcedOffline==='function')return window.parent.GEForcedOffline()===true;}catch(_){}return window.GEForcedOffline?.()===true;}
+function syncMode(){const on=manualOffline();modeSwitch.setAttribute('aria-pressed',String(on));modeSwitch.textContent=on?'OFFLINE ON':'OFFLINE OFF';modeSwitch.title=on?'Verified Radio cache-only mode':navigator.onLine===false?'No network connection; manual lock is off':'Manual offline lock is off';offlineToggle.dataset.geMode=on?'on':'off';}
 async function scanMeter(force=false){if(storageBusy){if(force)storageRescan=true;return;}if(!window.GEOfflineDownloads?.inspectStorage||(!force&&Date.now()-lastStorageScan<15000))return;storageBusy=true;try{const scan=await window.GEOfflineDownloads.inspectStorage();savedBytes=scan.bytes;savedUnknown=scan.unknown;lastStorageScan=Date.now();}catch(_){}finally{storageBusy=false;if(storageRescan){storageRescan=false;void scanMeter(true);}}}
 function renderTraffic(){
  syncMode();
+ if(document.hidden||(!state.open&&!offlineBusy&&!window.GEOfflineDownloads?.isBusy?.()))return;
  const downloading=offlineBusy||window.GEOfflineDownloads?.isBusy?.();
  offlineProgress.hidden=!downloading;el('.geOfflinePercent').hidden=!downloading;el('.geOfflineEta').hidden=!downloading;
  el('.geOfflineCache').textContent='SAVED '+(savedBytes===null?'—':formatBytes(savedBytes)+(savedUnknown?' + unknown':''));
  const meter=window.GERadioData?.snapshot();
  el('.geOfflineRate').textContent=(offlineMode()?'SAVED MODE · ':'')+'RX '+(meter?.rate==null?'—':'~'+Math.round(meter.rate)+' kbps')+' · SESSION '+(meter?.totalBytes==null?'—':formatBytes(meter.totalBytes));
- if(state.open&&(savedBytes===null||downloading))void scanMeter();
+ if(state.open&&(savedBytes===null||downloading)&&(!manualOffline()||savedBytes===null))void scanMeter();
 }
-modeSwitch.addEventListener('click',async()=>{const engine=window.GEOfflineDownloads;if(!engine?.setForcedMode)return setOfflineMessage('UPDATE RADIO ONLINE FIRST');const on=!(window.GEForcedOffline?.()===true);if(!confirm(on?'Reload Grand Element in OFFLINE mode? Only saved songs and cached artwork will be used.':navigator.onLine===false?'Turn off manual OFFLINE mode? This device will remain disconnected until Internet returns.':'Reload Grand Element in ONLINE mode? Network data will be used again.'))return;modeSwitch.disabled=true;try{await engine.setForcedMode(on);}catch(error){setOfflineMessage(String(error.message||error));modeSwitch.disabled=false;}});
+modeSwitch.addEventListener('click',async()=>{const engine=window.GEOfflineDownloads;if(!engine?.setForcedMode)return setOfflineMessage('UPDATE RADIO ONLINE FIRST');const on=!manualOffline();if(!confirm(on?'Reload Grand Element in OFFLINE mode? Only saved songs and cached artwork will be used.':navigator.onLine===false?'Turn off manual OFFLINE mode? This device will remain disconnected until Internet returns.':'Reload Grand Element in ONLINE mode? Network data will be used again.'))return;modeSwitch.disabled=true;try{await engine.setForcedMode(on);}catch(error){setOfflineMessage(String(error.message||error));modeSwitch.disabled=false;}});
 setInterval(renderTraffic,1000);syncMode();
 const offlineSetup=el('.geOfflineSetup');
 let safariChoiceAccepted=false,setupRequest=null;
