@@ -46,7 +46,7 @@ html.ge-radio-ui body.view-ship #shipBottomActions > [data-ge-symbol]::after{
 /* Ship View uses the same live effect nodes and profiles as Player View.
    Match the actual transformed Sun bounds, without scaling the canvas twice. */
 #shipPlanetLayer #shipSunEffectAnchor{
- position:absolute;z-index:0;overflow:visible;pointer-events:none;isolation:isolate;
+ position:absolute;z-index:3;overflow:visible;pointer-events:none;isolation:auto;
 }
 #shipPlanetLayer #shipLogo{z-index:4}
 /* Keep the title within its central header. On a phone landscape, CSS viewport

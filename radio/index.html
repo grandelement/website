@@ -883,7 +883,8 @@ document.addEventListener('DOMContentLoaded',function(){
   </div>
   </div><!-- geDesktopUtilityStrip; display:contents on mobile -->
   <div id="status" role="status" aria-live="polite"></div>
-  <footer style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center"><span></span><span>Much Love!!</span><button id="sunLabBtn" class="tgl" type="button" hidden style="justify-self:end" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">SUN LAB</span></button></footer>
+  <footer style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center"><button id="geRadioDebugBtn" type="button" hidden style="justify-self:start" aria-label="Radio diagnostics">DEBUG</button><span>Much Love!!</span><button id="sunLabBtn" class="tgl" type="button" hidden style="justify-self:end" aria-pressed="true" aria-label="EQ Effects" title="EQ Effects"><svg class="ge-radio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg><span class="ge-radio-icon-label">SUN LAB</span></button></footer>
+  <dialog id="geRadioDebugDialog"><h2>Radio diagnostics</h2><pre id="geRadioDebugReport" style="white-space:pre-wrap"></pre><form method="dialog"><button>CLOSE</button></form></dialog>
   <div id="radioCopyright">Copyright GE Studios and Grand Element. All rights reserved.</div>
 </main>
 <dialog id="geRadioNetworkDialog" aria-labelledby="geRadioNetworkTitle">
@@ -3588,6 +3589,7 @@ function geRadioSunLabPrivateAllowed(){
   }catch(_){return false}
 }
 function geRadioSunLabAllowed(){return geRadioSunLabPrivateAllowed();}
+function geRadioDebugAllowed(){try{const r=JSON.parse(sessionStorage.getItem('GE_VAULT_SCOPED_ACCESS_V1')||'null');return !!r&&r.verifiedFor==='radio'&&Number(r.until)>Date.now()&&Array.isArray(r.scopes)&&r.scopes.includes('debug')&&(r.scopes.includes('radio')||r.scopes.includes('website'));}catch(_){return false;}}
 // I AM is opt-in even for local demos and historic LOVE. A saved code with
 // the 'iam' permission is required before the button can become available.
 function geRadioIAMAllowed(){
@@ -3619,11 +3621,13 @@ function syncRadioOfflineAccessUI(){
     element.tabIndex=allowed?0:-1;
   };
   setUtility($('legacyBtn'),permissions.legacy);
+  setUtility($('geRadioDebugBtn'),geRadioDebugAllowed());
+  if(!geRadioDebugAllowed()&&$('geRadioDebugDialog')?.open)$('geRadioDebugDialog').close();
   const sunLabUtility=$('sunLabBtn');
   if(sunLabUtility){
     setUtility(sunLabUtility,permissions.sunLab);
     sunLabUtility.dataset.locked=String(!permissions.sunLab);
-    if(!permissions.sunLab&&$('sunLabPanel')?.classList.contains('show'))$('sunLabClose')?.click();
+    if(!permissions.sunLab&&$('sunLabPanel')?.classList.contains('show'))$('sunLabHide')?.click();
     const on=window.GELiveAudioEQ?.isEnabled?.()!==false;
     sunLabUtility.setAttribute('aria-pressed',String(on));
     sunLabUtility.setAttribute('aria-label','Open EQ Effects — '+(on?'effects on':'effects off'));
@@ -3697,6 +3701,7 @@ window.addEventListener('ge-access-experience-updated',syncRadioOfflineAccessUI)
 window.addEventListener('ge-vault-music-access-updated',syncRadioOfflineAccessUI);
 setInterval(syncRadioOfflineAccessUI,60000); // expire client controls when a code expires
 syncRadioOfflineAccessUI();
+$('geRadioDebugBtn')?.addEventListener('click',()=>{if(!geRadioDebugAllowed())return;const a=$('player'),eq=$('sunEQAura'),fog=$('sunEQFog');$('geRadioDebugReport').textContent=JSON.stringify({online:navigator.onLine,view:document.body.classList.contains('view-ship')?'ship':'player',audioPaused:a?.paused,audioReady:a?.readyState,eqParent:eq?.parentElement?.id,eqLayer:eq?getComputedStyle(eq).zIndex:null,fogLayer:fog?getComputedStyle(fog).zIndex:null},null,2);$('geRadioDebugDialog').showModal();});
 
 let geInlineMusicPanel=null,geInlineMusicBackdrop=null,geInlineMusicFrame=null,geInlineMusicFrameReady=false;
 let geInlineMusicActive=false,geInlineMusicPaused=true,geInlineMusicTitle='',geInlineMusicCurrentPath='',geNativeCueLabel='';
@@ -11937,7 +11942,7 @@ document.getElementById('sunLabAllMusicTest')?.addEventListener('click',()=>{
 
 
 <link rel="stylesheet" href="./radio-layout.css?v=20261229-tablet-landscape" data-ge-css="layout">
-<link rel="stylesheet" href="./ship-control-repair.css?v=20261223-ship-controls" data-ge-css="ship-repair">
+<link rel="stylesheet" href="./ship-control-repair.css?v=20261231-sun-layer" data-ge-css="ship-repair">
 <link rel="stylesheet" href="./player-button-effects.css?v=20261119-radio-clean-21fc780" data-ge-css="player-button-effects">
 <link rel="stylesheet" href="./sun-lab-transparency.css?v=20261224-smooth-fades" data-ge-css="sun-lab-transparency">
 
