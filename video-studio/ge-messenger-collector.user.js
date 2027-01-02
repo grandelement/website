@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.24
+// @version      0.5.25
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -1059,7 +1059,7 @@
       // Duration is displayed on the preview; date remains a distinct metadata field.
       const posterInfo=document.createElement('textarea');posterInfo.rows=1;posterInfo.placeholder='Source description';posterInfo.setAttribute('aria-label','Source description');posterInfo.value=c.description??c.download_source_metadata?.description??'';posterInfo.onchange=()=>{c.description=posterInfo.value;persist();};
       const transcriptEdit=document.createElement('textarea');transcriptEdit.rows=2;transcriptEdit.placeholder='Transcript pending';transcriptEdit.value=c.transcript_override??c.transcript??'';transcriptEdit.onchange=()=>{c.transcript_override=transcriptEdit.value;persist();};
-      const transcriptLine=document.createElement('div');transcriptLine.style.display='flex';transcriptLine.append(transcriptEdit,createButton('Copy',()=>GM_setClipboard(transcriptEdit.value,'text')));
+      const transcriptLine=document.createElement('div');transcriptLine.className='ge-transcript-edit';transcriptLine.append(transcriptEdit,createButton('Copy',()=>GM_setClipboard(transcriptEdit.value,'text')));
       head.append(date,creator,comment);
       const sub=document.createElement('div');sub.className='ge-small';
       sub.textContent=[c.id,c.media_state,c.media_width?c.media_width+' × '+c.media_height:null].filter(Boolean).join(' · ');
@@ -1068,7 +1068,7 @@
         if(!/^https?:\/\//i.test(url))continue;
         const a=open.cloneNode();a.href=url;a.textContent=name;links.append(a);
       }
-      const meta=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Edit';summary.title='Correct metadata if needed';
+      const meta=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Metadata';summary.title='View or correct metadata';
       const fields=[
         ['Original post date YYYY-MM-DD','post_date'],['Title','original_title'],
         ['Creator name','creator_display_name'],['Duration (seconds)','duration_seconds'],['Speaker','speaker'],['Creator @tag','creator_handle'],['Creator profile URL','creator_profile'],
@@ -1110,7 +1110,13 @@
       function labelSummary(){heading.textContent=c.tags||c.notes?'Labels & notes · '+(c.tags||'Notes saved'):'Labels & notes';}
       labelSummary();extras.addEventListener('change',labelSummary);extras.append(heading);extras.className='ge-extras';
       additional(extras,c);
-      meta.append(extras);info.append(head,meta);
+      meta.append(extras);
+      const fieldMode=document.createElement('select');fieldMode.setAttribute('aria-label','Metadata fields');for(const [v,label] of [['populated','Populated'],['all','All fields']])fieldMode.add(new Option(label,v));fieldMode.value=GM_getValue('ge_metadata_fields','populated');
+      fieldMode.className='ge-metadata-mode';summary.after(fieldMode);
+      const metadataFields=[...meta.querySelectorAll('label')].filter(el=>el.querySelector('input:not([type=button]):not([type=checkbox]),textarea,select'));
+      const applyMetadata=()=>{const all=fieldMode.value==='all';for(const el of metadataFields){const input=el.querySelector('input:not([type=button]):not([type=checkbox]),textarea,select');el.hidden=!all&&!String(input.value??'').trim();}posterInfo.hidden=!all&&!posterInfo.value.trim();transcriptLine.hidden=!all&&!transcriptEdit.value.trim();};
+      fieldMode.onchange=()=>{GM_setValue('ge_metadata_fields',fieldMode.value);applyMetadata();};
+      meta.addEventListener('change',applyMetadata);applyMetadata();info.append(head,meta);
       const side=document.createElement('div');side.className='ge-formats ge-preview-formats';
       const note=document.createElement('div');note.className='ge-small';
       function showChoice(){
@@ -1216,6 +1222,7 @@
       '#ge-video-panel.ge-full{inset:0;width:100vw;height:100dvh;border-radius:0}#ge-video-panel button[data-busy=yes]{outline:3px solid #e8c35a;filter:brightness(1.35)}#ge-video-panel .ge-clip[data-state=complete]{background:#153d2c;border-color:#35a66b}#ge-video-panel .ge-clip[data-state=downloaded]{background:#45391b;border-color:#d5a12b}#ge-video-panel .ge-clip[data-state=metadata]{background:#173651;border-color:#438bd5}#ge-video-panel .ge-clip[data-state=studio]{background:#12434b;border-color:#22a8b5}#ge-video-panel .ge-clip[data-state=error]{background:#48232a;border-color:#d45252}#ge-video-panel .ge-clip[data-selected=true]{outline:2px solid #65cfff;outline-offset:-2px}',
       '#ge-video-panel .ge-card-visual{position:relative;min-width:0;aspect-ratio:3/4;background:#09121b;overflow:hidden;border-radius:4px}#ge-video-panel .ge-card-visual .ge-preview-link{display:block;width:100%;height:100%}#ge-video-panel .ge-card-visual .ge-thumb{width:100%;height:100%;aspect-ratio:auto;margin:0}#ge-video-panel .ge-card-overlay{position:absolute;inset:0;pointer-events:none}#ge-video-panel .ge-card-overlay>input{position:absolute;top:7px;left:7px;width:19px;height:19px;margin:0;pointer-events:auto;accent-color:#58c6ff}#ge-video-panel .ge-preview-formats{position:absolute;top:4px;right:4px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:calc(100% - 33px);pointer-events:auto}#ge-video-panel .ge-preview-formats label{background:#071420e8;color:white;border:1px solid #506f85;border-radius:4px;padding:2px 4px;margin:0;min-height:26px;font-size:clamp(10px,2.4cqw,13px);white-space:nowrap}#ge-video-panel .ge-card-caption{position:absolute;bottom:25px;left:0;right:0;padding:16px 7px 5px;background:linear-gradient(transparent,#000e 45%);color:white;max-height:55%;overflow:auto}#ge-video-panel .ge-card-caption .ge-title{color:white;font-size:clamp(11px,2.8cqw,16px);line-height:1.2;overflow-wrap:normal;word-break:normal}#ge-video-panel .ge-card-caption>div:last-child{font-size:.8em;color:#cde4ef}',
       '#ge-video-panel .ge-card-state{position:absolute;bottom:0;left:0;right:0;background:#071420f5;display:flex;flex-direction:column;gap:1px;padding:0 4px 2px;color:#dceaf2;font-size:10px;height:25px;overflow:hidden}#ge-video-panel .ge-card-state progress{width:100%;height:7px;margin:0;accent-color:#55beff}#ge-video-panel .ge-card-state[data-progress=complete] progress{accent-color:#4fe28c}#ge-video-panel .ge-card-state[data-progress=downloaded] progress{accent-color:#ffc266}#ge-video-panel .ge-card-state[data-progress=error]{color:#ff9797}#ge-video-panel .ge-card-state span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ge-video-panel .ge-card-info{min-width:0;font-size:.88em}#ge-video-panel .ge-mini-wave{display:flex;align-items:center;gap:3px;min-width:0}#ge-video-panel .ge-mini-wave input{flex:1;min-width:0}#ge-video-panel .ge-transcript{overflow-wrap:anywhere}#ge-video-panel .ge-transcript summary{cursor:pointer}',
+      '#ge-video-panel .ge-transcript-edit{display:flex}#ge-video-panel .ge-card-info [hidden]{display:none}',
       '#ge-video-panel .ge-clip a{color:#8bdfff;text-decoration:underline}#ge-video-panel .ge-thumb{aspect-ratio:3/4;overflow:hidden;background:#1c3446;color:#7994a3;display:flex;align-items:center;justify-content:center;font-size:.85em;text-align:center}',
       '#ge-video-panel .ge-thumb img{width:100%;height:100%;object-fit:contain;display:block}#ge-video-panel .ge-info{overflow-x:auto}#ge-video-panel .ge-head{color:#b4cadb;line-height:1.5;font-variant-numeric:tabular-nums}#ge-video-panel .ge-title{color:#8bdfff;font-weight:700;font-size:1.14em;margin:2px 0}#ge-video-panel .ge-creator{color:#95eaca;font-weight:600}#ge-video-panel .ge-info>details{margin:4px 0}#ge-video-panel .ge-small{font-size:.92em;color:#aac9d5;margin:4px 0}',
       '#ge-video-panel label{display:block;color:#c6dfe8;margin-top:5px}#ge-video-panel label input,#ge-video-panel label textarea{display:block;margin-top:2px}',
@@ -1227,7 +1234,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.24');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.25');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
