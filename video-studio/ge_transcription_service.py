@@ -110,6 +110,18 @@ class Handler(BaseHTTPRequestHandler):
         return True
     def do_POST(self):
         if not self.authorized():return
+        if self.path=='/open-folder':
+            try:
+                n=int(self.headers.get("Content-Length","0"))
+                if not 0<n<=1024:raise ValueError("Invalid request")
+                h=json.loads(self.rfile.read(n)).get("sha256","")
+                if not re.fullmatch("[a-f0-9]{64}",h):raise ValueError("Invalid fingerprint")
+                path=find_media(h)
+                if not path or not path.resolve().is_relative_to(ROOT):return self.reply(404,{"error":"Media missing"})
+                if os.name!="nt":return self.reply(400,{"error":"Windows only"})
+                os.startfile(str(path.parent))
+                return self.reply(200,{"ok":True})
+            except Exception as e:return self.reply(400,{"error":str(e)})
         if self.path=='/studio-ready':
             (ROOT/'ge-studio-0495.ready').touch()
             return self.reply(200,{'ok':True})

@@ -111,7 +111,7 @@ function render(){
  for(const r of rows.slice(page*PAGE,(page+1)*PAGE)){
    const row=document.createElement('div');row.className='sampleRow';
    const info=document.createElement('div'),title=document.createElement('strong'),meta=document.createElement('small');title.textContent='#'+r.sampleNumber+' · '+r.title+(r.editorState&&r.editorState!=='LEGACY'?' · '+r.editorState:'');
-   meta.textContent=[r.creator,r.sender?'Shared by '+r.sender:'',r.duration!=null?Math.round(r.duration)+' s':'',r.hasMedia?(r.driveRev&&!r.driveDirty?'Drive + local':'Local media'):directMedia(r.sourceURL)?'Direct media link':'Reference · attach media',r.colors].filter(Boolean).join(' · ');
+   meta.textContent=[r.creator,r.hasMedia?(r.driveRev&&!r.driveDirty?'Synced to Drive':r.driveDirty?'Local · awaiting Drive sync':'Saved locally'):'Reference · attach media',r.colors].filter(Boolean).join(' · ');
    const subject=document.createElement("small");subject.className="sampleSubject";subject.textContent=r.subject?"SUBJECT: "+r.subject:"";const description=document.createElement("small");description.className="sampleDescription";description.textContent=r.description?"DESCRIPTION: "+r.description:"";const detail=document.createElement("small");detail.textContent=[r.tags,r.sourceFile].filter(Boolean).join(" · ");info.append(subject,description,title,meta,detail);const load=btn('LOAD',()=>void loadSample(r.id).catch(e=>message(e.message)));load.disabled=!playable(r);
    const check=document.createElement('input');check.type='checkbox';check.checked=marked.has(r.id);check.disabled=busy;check.setAttribute('aria-label','Select '+r.title);check.onchange=()=>{check.checked?marked.add(r.id):marked.delete(r.id);render()};
    const edit=btn('EDIT',()=>void editSample(r.id).catch(e=>message(e.message)));edit.disabled=busy;row.classList.add('sampleRecord');const del=btn('DELETE',()=>void deleteSamples([r.id]).catch(e=>message(e.message)));del.disabled=busy;const actions=document.createElement('div');actions.className='sampleRowActions';const fx=btn("FX",()=>void loadSample(r.id).then(()=>{A.openFX("sample");}).catch(e=>message(e.message)));fx.disabled=!playable(r);const analyze=btn('ANALYZE',()=>void analyzeSample(r.id).catch(e=>message(e.message)));analyze.disabled=busy||!playable(r);actions.append(load,fx,edit,analyze,del);row.append(check,info,actions);
@@ -687,7 +687,7 @@ async function analyzeSample(id){
     }catch(e){failed++;errors.push(e.message)}
    }
    await reload();
-   const candidates=records.filter(r=>r.hasMedia&&(!r.analysis?.collector_id||r.editorState==='READY'));
+   const candidates=records.filter(r=>r.hasMedia);
    total=remote.size+candidates.length;
    for(const r of candidates){
     if(cancelRequested||!driveReady())break;
