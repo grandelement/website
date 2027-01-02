@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.9
+// @version      0.5.10
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -353,7 +353,23 @@
   }
   const diagnosticEvents=[];
   function diagnosticEvent(event){diagnosticEvents.push({at:new Date().toISOString(),...event});if(diagnosticEvents.length>60)diagnosticEvents.shift();}
-  function localRequest(method,path,data,token,probe=false){
+  let wakingService=null;
+  async function localRequest(method,path,data,token,probe=false){
+    if(probe)return rawLocalRequest(method,path,data,token,true);
+    try{return await rawLocalRequest(method,path,data,token);}
+    catch(e){
+      if(method!=='GET'||e.message!=='Local service connection failed')throw e;
+      if(!wakingService)wakingService=(async()=>{
+        setStatus('Starting GE service — allow Firefox to open GE Collector if prompted');
+        const a=document.createElement('a');a.href='gecollector://start';document.body.append(a);a.click();a.remove();
+        for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,1500));try{if(await rawLocalRequest('GET','/health',null,'',true)===200)return;}catch{}}
+        throw Error('GE startup failed. Run the on-demand installer or check ge-service-supervisor.log.');
+      })().finally(()=>{wakingService=null;});
+      await wakingService;
+      return rawLocalRequest(method,path,data,token);
+    }
+  }
+  function rawLocalRequest(method,path,data,token,probe=false){
     return new Promise((resolve,reject)=>{
       const started=Date.now(),route=path.startsWith('/jobs/')?'/jobs/:id':path;
       const finish=(kind,status=0)=>diagnosticEvent({method,route,kind,status,elapsed_ms:Date.now()-started});

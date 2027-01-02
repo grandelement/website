@@ -1,4 +1,4 @@
-import os,json,secrets,threading,subprocess,sys,re
+import os,json,secrets,threading,subprocess,sys,re,time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -200,6 +200,20 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=="__main__":
     import socket
     class LocalServer(ThreadingHTTPServer):
+        last_activity=time.monotonic()
+        active_requests=0
+        activity_lock=threading.Lock()
+        def process_request(self,request,address):
+            with self.activity_lock:
+                self.active_requests+=1
+                self.last_activity=time.monotonic()
+            super().process_request(request,address)
+        def process_request_thread(self,request,address):
+            try:super().process_request_thread(request,address)
+            finally:
+                with self.activity_lock:
+                    self.active_requests-=1
+                    self.last_activity=time.monotonic()
         allow_reuse_address=False
         allow_reuse_port=False
         def server_bind(self):
@@ -221,6 +235,17 @@ if __name__=="__main__":
                 subprocess.Popen([str(firefox),url])
                 break
         else:webbrowser.open(url)
+    def idle_watch():
+        while True:
+            time.sleep(5)
+            with server.activity_lock,lock:
+                idle=not server.active_requests and not any(not j['done'] for j in jobs.values()) and time.monotonic()-server.last_activity>=300
+            if idle:
+                print("Idle shutdown",flush=True)
+                server.shutdown()
+                return
+    threading.Thread(target=idle_watch,daemon=True).start()
     server.serve_forever()
+    server.server_close()
 
 

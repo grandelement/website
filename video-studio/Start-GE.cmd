@@ -1,25 +1,13 @@
 @echo off
 setlocal
-title GE local service supervisor
+cd /d C:\yt-dip || exit /b 1
 set "GE_MEDIA_ROOT=C:\yt-dip"
-cd /d "%GE_MEDIA_ROOT%" || exit /b 1
-set "PATH=%GE_MEDIA_ROOT%;%PATH%"
-if not exist ".venv\Scripts\python.exe" goto missing
-if not exist "ge_transcription_service.py" goto missing
+set "PATH=C:\yt-dip;%PATH%"
 if /i "%~1"=="--install" (
-  schtasks /Create /TN "GE Local Service" /SC ONLOGON /TR "C:\yt-dip\Start-GE.cmd" /RL LIMITED /F
-  if errorlevel 1 exit /b 1
+  schtasks /Delete /TN "GE Local Service" /F >nul 2>&1
+  reg add "HKCU\Software\Classes\gecollector" /ve /d "URL:GE Collector" /f
+  reg add "HKCU\Software\Classes\gecollector" /v "URL Protocol" /d "" /f
+  reg add "HKCU\Software\Classes\gecollector\shell\open\command" /ve /d "cmd.exe /c C:\yt-dip\Start-GE.cmd" /f
+  exit /b
 )
-:monitor
-powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:8765/health; exit 0 } catch { if ($_.Exception.Response) { exit 0 }; exit 1 }"
-if not errorlevel 1 goto wait
-echo [%date% %time%] Starting local service>>ge-service-supervisor.log
-".venv\Scripts\python.exe" -u "ge_transcription_service.py" >>ge-service-supervisor.log 2>&1
-echo [%date% %time%] Service exited with code %errorlevel%>>ge-service-supervisor.log
-:wait
-timeout /t 15 /nobreak >nul
-goto monitor
-:missing
-echo Missing GE Python environment or service file.
-pause
-exit /b 1
+".venv\Scripts\python.exe" -u ge_transcription_service.py >>ge-service-supervisor.log 2>&1
