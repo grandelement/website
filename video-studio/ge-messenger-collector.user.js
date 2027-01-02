@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.23
+// @version      0.5.24
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -1227,7 +1227,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.23');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.24');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1275,7 +1275,13 @@
     const pages=document.createElement('select');for(const n of [40,80,160,320])pages.add(new Option(n+' per page',n));pages.value=pageSize;pages.onchange=()=>{pageSize=Number(pages.value);GM_setValue('ge_page_size',pageSize);page=0;render();};
     const full=createButton('Full screen',()=>{const on=panel.classList.toggle('ge-full');full.textContent=on?'Exit full screen':'Full screen';});panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('ge-full'))full.click();});
     const infoMenu=document.createElement('select');infoMenu.setAttribute('aria-label','Grid information');for(const [v,label] of [['summary','Summary'],['author','Author'],['comment','My comments'],['none','None']])infoMenu.add(new Option(label,v));infoMenu.value=gridInfo;infoMenu.hidden=displayMode==='List';infoMenu.onchange=()=>{gridInfo=infoMenu.value;GM_setValue('ge_grid_info',gridInfo);render();};
-    tabs.append(sizeMenu,studio,layout,colMenu,infoMenu,pages,full);
+    const resizeGrid=delta=>{columns=Math.max(8,Math.min(14,columns+delta));colMenu.value=columns;GM_setValue('ge_columns',columns);render();};
+    const smaller=createButton('−',()=>resizeGrid(1)),larger=createButton('+',()=>resizeGrid(-1));
+    smaller.title='Smaller previews';larger.title='Larger previews';
+    smaller.setAttribute('aria-label',smaller.title);larger.setAttribute('aria-label',larger.title);
+    const zoomControls=document.createElement('span');zoomControls.append(smaller,larger);zoomControls.hidden=displayMode==='List';
+    layout.addEventListener('change',()=>{zoomControls.hidden=displayMode==='List';});
+    tabs.append(sizeMenu,studio,layout,colMenu,infoMenu,zoomControls,pages,full);
     const sort=document.createElement('select');sort.setAttribute('aria-label','Sort videos');
     for(const name of ['Newest','Oldest','Title'])sort.add(new Option(name,name));
     sort.onchange=()=>{order=sort.value;page=0;render();};
