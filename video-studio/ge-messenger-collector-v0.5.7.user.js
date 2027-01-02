@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.7
+// @version      0.5.8
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -11,8 +11,8 @@
 // @match        https://grandelement.com/studio*
 // @match        https://www.grandelement.com/studio*
 // @run-at       document-idle
-// @updateURL    https://grandelement.com/video-studio/ge-messenger-collector-v0.5.7.user.js
-// @downloadURL  https://grandelement.com/video-studio/ge-messenger-collector-v0.5.7.user.js
+// @updateURL    https://grandelement.com/video-studio/ge-messenger-collector.user.js
+// @downloadURL  https://grandelement.com/video-studio/ge-messenger-collector.user.js
 // @grant        GM_setClipboard
 // @grant        GM_openInTab
 // @grant        GM_info
@@ -92,7 +92,7 @@
     try {const next=JSON.stringify(clips);GM_setValue(STORE,next);snapshot=next;}
     catch (e) { setStatus('Storage full. Export JSON now.');throw e; }
   }
-  function setStatus(text) { if (statusEl) statusEl.textContent = text; }
+  function setStatus(text) { if (statusEl) {statusEl.textContent = text;statusEl.dataset.complete=text.startsWith('COMPLETE')?'yes':'';} }
   function timestamp(el) {
     if (!el) return null;
     const t = el.querySelector('time[datetime], abbr[data-utime], [data-utime]');
@@ -465,9 +465,9 @@
     return c.download_status==='complete'&&!!c.local_media_filename&&!!c.media_sha256&&!c.archive_missing;
   }
   async function readArchive(){
-    if(view==='In Studio'||archiveBusy||transcribing||sending)return;
-    const key=GM_getValue('ge_service_key','');
-    if(!key)return setStatus('Connect GE to refresh the archive.');
+    if(archiveBusy||transcribing||sending)return false;
+    let key=GM_getValue('ge_service_key','');
+    if(!key){setStatus('Connect GE to refresh the archive.');return false;}
     archiveBusy=true;setStatus('Checking the computer archive…');
     try{
       const data=await localRequest('GET','/archive',null,key);
@@ -484,14 +484,15 @@
           c={source_url:url,id:clips.some(x=>x.id===row.id)?'local-'+h:row.id,selected:false};
           clips.push(c);byURL.set(url,c);bySource.set(identity(url),c);
         }
-        const {id,source_url,download_source_metadata,original_title,...media}=row;
+        const {id,source_url,download_source_metadata,original_title,comment,tags,notes,title,creator,speaker,source_date,creator_credit,...media}=row;
+        for(const [k,v] of Object.entries({comment,tags,notes,speaker,creator_credit}))if(!c[k]&&v)c[k]=v;
         if(download_source_metadata)mergeSource(c,download_source_metadata);
         if(!c.original_title&&original_title)c.original_title=original_title;
         Object.assign(c,media);present.add(h);hashes.set(h,c);
       }
       for(const c of clips)if(c.media_sha256)c.archive_missing=!present.has(c.media_sha256);
-      persist();if(view==='In Studio')return;if(!resultsEl.querySelector('input:focus,textarea:focus'))render();setStatus(present.size+' archived videos · '+(data.warnings||[]).length+' scan warnings');
-    }catch(e){if(view!=='In Studio')setStatus(e.message.includes('404')?'Archive unavailable. Close the older service and run Start-GE.cmd from the extracted 0.5.0 folder.':'Showing cached results · '+e.message);}
+      persist();if(view==='In Studio')return true;if(!resultsEl.querySelector('input:focus,textarea:focus'))render();setStatus(present.size+' archived videos · '+(data.warnings||[]).length+' scan warnings');return true;
+    }catch(e){if(view!=='In Studio')setStatus(e.message.includes('404')?'Archive unavailable. Close the older service and run Start-GE.cmd from the current release.':'Showing cached results · '+e.message);}
     finally{archiveBusy=false;}
   }
   function updateCurrent(force=false){
@@ -564,7 +565,7 @@
   }
   let sending=false;
   const choice=c=>c.destination_choice??c.studio_destination??'';
-  async function sendStudio(items,warning=""){
+  async function sendStudio(items,warning="",audioOnly=false){
     if(sending||transcribing||archiveBusy)return setStatus('Wait for the archive check to finish.');
     if(items.length===1&&!choice(items[0])){
       const c=items[0];
@@ -578,7 +579,7 @@
       for(const c of undecided)c.destination_choice=c.radio_status==='no_audio'||(!supported(c)&&!c.radio_sha256)?'video':'both';
       persist();
     }
-    const plan=items.filter(c=>finished(c)&&['both','audio','video'].includes(choice(c))).map(c=>({c,target:choice(c)}));
+    const plan=items.filter(c=>finished(c)&&['both','audio','video'].includes(choice(c))).map(c=>({c,target:audioOnly?'audio':choice(c)}));
     if(!plan.length)return setStatus('Check MP3 or Video on the finished clips first.');
     const ready=({c,target})=>finished(c)&&studioRecords([{...c,studio_destination:target}]).length===(target==='both'?2:1);
     const missing=plan.filter(x=>!ready(x)&&supported(x.c)&&!(x.target!=='video'&&x.c.radio_status==='no_audio')).map(x=>x.c);
@@ -622,7 +623,7 @@
             }
             persist();render();
           }
-          if(state?.message)setStatus(state.message);
+          if(state?.message)setStatus((warning&&state.message.startsWith('COMPLETE')?state.message.replace('COMPLETE','COMPLETE WITH ERRORS'):state.message)+(warning||''));
           if(!state||state.done||Date.now()-state.at>3600000)clearInterval(timer);
         },1500);
       }
@@ -680,6 +681,40 @@
       setStatus('Fill Missing stopped · '+e.message);
     }
   }
+  function fullyPrepared(c){
+    return finished(c)&&!c.job_error&&((c.radio_status==='no_audio'&&c.transcript_status==='no_audio')||
+      (c.radio_status==='complete'&&c.radio_sha256&&c.transcript_source_sha256===c.media_sha256&&['complete','no_speech'].includes(c.transcript_status)));
+  }
+  async function scanAndSelect(){
+    if(loading){stopRequested=true;return;}
+    if(transcribing||archiveBusy||sending)return setStatus('Wait for the current job.');
+    syncSavedCatalog();chooseView('All');await loadOlder();
+    if(stopRequested)return setStatus('Scan paused. Saved results retained.');
+    const coverage=statusEl.textContent;
+    if(!GM_getValue('ge_service_key','')){const key=String(prompt('GE service key from C:\\yt-dip\\ge-service.key')||'').trim();if(!key)return setStatus('Scan saved. Connect GE to check duplicates.');GM_setValue('ge_service_key',key);}
+    if(!await readArchive())return setStatus('Archive check failed. Start the matching GE service before processing.');
+    indexCatalog();
+    const rows=clips.filter(c=>supported(c)&&!c.duplicate_of&&!fullyPrepared(c));
+    for(const c of clips)c.selected=rows.includes(c);
+    for(const c of rows)if(!choice(c))c.destination_choice='both';
+    persist();render();
+    const missing=rows.filter(c=>!c.verified_duration||!c.source_date||!c.uploader_name||!c.download_source_metadata?.title);
+    if(missing.length)await transcribeSelected('details',null,missing);
+    indexCatalog();for(const c of clips)if(c.duplicate_of)c.selected=false;
+    persist();render();setStatus('Review '+clips.filter(c=>c.selected).length+' selected clips. '+coverage);
+  }
+  async function startProcessing(){
+    if(transcribing||archiveBusy||loading||sending)return setStatus('Wait for current work.');
+    const rows=selectedMatches().filter(c=>supported(c)&&!c.duplicate_of&&choice(c)!=='hold');
+    if(!rows.length)return setStatus('Select clips first.');
+    if(!confirm('Process '+rows.length+' chosen clips? Confirm permission. The master archive retains original video and audio; MP3 choices are sent to Studio.'))return;
+    await transcribeSelected('prepare',null,rows);
+    if(GM_getValue('ge_pending_job',''))return;
+    const complete=rows.filter(fullyPrepared),failed=rows.length-complete.length;
+    const intake=complete.filter(c=>['both','audio'].includes(choice(c)||'both')&&c.radio_status==='complete');
+    if(intake.length){await sendStudio(intake,failed?' · '+failed+' clips need review':'',true);}
+    else setStatus((failed?'COMPLETE WITH ERRORS':'COMPLETE · local archive')+' · '+complete.length+' prepared · '+failed+' need review');
+  }
   async function dailyUpdate(){
     if(archiveBusy||transcribing||loading)return setStatus('Wait for the current job to finish.');
     syncSavedCatalog();
@@ -702,15 +737,15 @@
     try{
       setStatus('Checking service…');
       const health=await request('GET','/health');
-      diagnosticEvent({kind:'health_result',compatible:health.version==='1.4'});
-      if(health.version!=='1.4')throw Error('Service '+(health.version||'unknown')+' detected. Close the older GE service and start GE-Ready.cmd.');
+      diagnosticEvent({kind:'health_result',compatible:health.version==='1.5'});
+      if(health.version!=='1.5')throw Error('Service '+(health.version||'unknown')+' detected. Close the older GE service and start GE-Ready.cmd.');
       let service={};try{service=await request('GET','/');}catch(e){if(!/HTTP 404|missing \/ \(/.test(String(e.message)))throw e;}
       GM_setValue('ge_service_key',token);
       let id=service.active||GM_getValue('ge_pending_job','');
       if(!id){
         if(!chosen.length)return setStatus('Select Facebook clips. External links stay in the catalog.');
         if(!daily&&!one&&mode==='prepare'&&!confirm('Prepare '+chosen.length+' selected clips you have permission to use?'))return;
-        const job=await request('POST','/jobs',{mode,clips:chosen.map(c=>({id:c.id,source_url:c.source_url,expected_sha256:c.media_sha256||c.transcript_source_sha256}))});
+        const job=await request('POST','/jobs',{mode,clips:chosen.map(c=>({id:c.id,source_url:c.source_url,expected_sha256:c.media_sha256||c.transcript_source_sha256,comment:c.comment,tags:c.tags,notes:c.notes,title:c.display_title,creator:c.creator_display_name,speaker:c.speaker,source_date:c.source_date,creator_credit:c.creator_credit}))});
         id=job.id;
       }
       GM_setValue('ge_pending_job',id);
@@ -731,7 +766,7 @@
             if(record.media_duration)c.media_duration=record.media_duration;
             continue;
           }
-          if(record.job_error)c.download_status='unchecked';
+          if(record.job_error&&!record.local_media_filename)c.download_status='unchecked';
           count++;
           for(const k of ['job_error','radio_error','download_error','transcript_error'])delete c[k];
           if(record.download_status==='missing'||record.job_error)c.radio_status='unchecked';
@@ -1024,7 +1059,10 @@
       for(const file of [c.local_media_filename,c.radio_filename].filter(Boolean)){
         const input=document.createElement('input');input.readOnly=true;input.value=file;input.onclick=()=>input.select();processing.append(input);
       }
-      if(c.transcript){const t=document.createElement('details');const h=document.createElement('summary');h.textContent='Transcript';const p=document.createElement('div');p.textContent=c.transcript;t.append(h,p);if(search&&c.transcript.toLowerCase().includes(search))t.open=true;info.append(t);}
+      if(c.transcript){const t=document.createElement('details');const h=document.createElement('summary');h.textContent='Transcript';const p=document.createElement('div');p.textContent=c.transcript;t.append(h,p,createButton('FIND SOURCE & METADATA',()=>{
+        const words=c.transcript.trim().split(/\s+/).slice(0,14).join(' ');
+        if(words&&confirm('Search this transcript excerpt on the public web? No Messenger comments are included.'))GM_openInTab('https://www.google.com/search?q='+encodeURIComponent('"'+words+'"'),{active:true,insert:true});
+      }));if(search&&c.transcript.toLowerCase().includes(search))t.open=true;info.append(t);}
       const thumbnail=document.createElement('div');thumbnail.className='ge-thumb';
       if (c.thumbnail_url && /^https?:/.test(c.thumbnail_url)) {
         const im=document.createElement('img');im.src=c.thumbnail_url;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='';im.onerror=()=>{thumbnail.textContent='Open original';};thumbnail.appendChild(im);
@@ -1084,7 +1122,7 @@
       '#ge-video-panel .ge-thumb img{width:100%;height:100%;object-fit:contain;display:block}#ge-video-panel .ge-info{overflow-x:auto}#ge-video-panel .ge-head{color:#b4cadb;line-height:1.5;font-variant-numeric:tabular-nums}#ge-video-panel .ge-title{color:#8bdfff;font-weight:700;font-size:1.14em;margin:2px 0}#ge-video-panel .ge-creator{color:#95eaca;font-weight:600}#ge-video-panel .ge-info>details{margin:4px 0}#ge-video-panel .ge-small{font-size:.92em;color:#aac9d5;margin:4px 0}',
       '#ge-video-panel label{display:block;color:#c6dfe8;margin-top:5px}#ge-video-panel label input,#ge-video-panel label textarea{display:block;margin-top:2px}',
       '#ge-video-panel .ge-comments{display:flex;align-items:baseline;gap:6px;color:#ffdc91;margin:4px 0;flex-wrap:wrap}#ge-video-panel .ge-comments textarea{color:inherit;resize:vertical;min-height:2em;flex:1 1 8em;min-width:0;margin:0}',
-      '#ge-video-panel .ge-status{padding:8px;color:#a7c9da;background:#0b2434;font-size:.9em}#ge-video-panel summary{cursor:pointer;color:#87d1fa}',
+      '#ge-video-panel .ge-status[data-complete=yes]{background:#146b39;color:white;font-size:1.55em;font-weight:800}#ge-video-panel button{white-space:nowrap}#ge-video-panel .ge-status{padding:8px;color:#a7c9da;background:#0b2434;font-size:.9em}#ge-video-panel summary{cursor:pointer;color:#87d1fa}',
       '#ge-video-panel.ge-collapsed{height:auto}#ge-video-panel select{min-width:0;max-width:100%;font:inherit}#ge-video-panel .ge-top{flex:none}#ge-video-panel .ge-status{flex:none}#ge-video-panel .ge-buttons{align-items:center}#ge-video-panel .ge-buttons[hidden]{display:none}',
       '#ge-video-panel .ge-formats label{display:flex;align-items:center;gap:5px;min-height:34px;cursor:pointer}#ge-video-panel .ge-formats input[type=checkbox]{width:18px;height:18px;margin:0}#ge-video-panel .ge-formats button{max-width:100%}#ge-video-panel .ge-extras textarea{resize:vertical}#ge-video-panel .ge-extras input,#ge-video-panel .ge-extras textarea{margin-top:4px}',
       '@container (max-width:510px){#ge-video-panel .ge-clip{grid-template-columns:20px minmax(0,1fr) 6em}#ge-video-panel .ge-formats{grid-column:3;grid-row:1}#ge-video-panel .ge-info{grid-column:1/-1}#ge-video-panel .ge-thumb{width:min(100%,var(--ge-preview));margin:auto}}',
@@ -1092,7 +1130,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.1');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.8');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1127,25 +1165,20 @@
     extra.append(exports);
     const dailyBar=document.createElement('div');dailyBar.className='ge-buttons';
     const studio=document.createElement('a');studio.href='https://grandelement.com/studio/#samples';studio.target='_blank';studio.rel='noopener noreferrer';studio.textContent='Open Studio';studio.style.color='#8bdfff';
-    dailyBar.append(createButton('UPDATE CHAT',dailyUpdate),createButton('REPAIR DETAILS',fillMissing));dailyTools=dailyBar;
+    const scan=createButton('SCAN & SELECT ALL',scanAndSelect);scan.style.background='#006cb0';dailyBar.append(scan,createButton('FILL METADATA',fillMissing));dailyTools=dailyBar;
     filterEl=select;
     const tabs=document.createElement('div');tabs.className='ge-buttons';
     viewButtons=['All','Current chat','Finished','In Studio'].map(name=>[name,createButton(name,()=>chooseView(name))]);
     for(const [,button] of viewButtons)tabs.append(button);
     const options=document.createElement('details'),caption=document.createElement('summary');
-    caption.textContent='Advanced';options.append(caption,buttons,manual,tools,createButton('Refresh archive',readArchive),createButton('COPY DIAGNOSTICS',copyDiagnostics));
+    caption.textContent='Advanced';options.append(caption,buttons,manual,tools,createButton('Refresh archive',readArchive),createButton('Service key',()=>{const key=String(prompt('Paste GE service key from C:\\yt-dip\\ge-service.key')||'').trim();if(key){GM_setValue('ge_service_key',key);return readArchive();}}),createButton('COPY DIAGNOSTICS',copyDiagnostics));
     tabs.append(sizeMenu,studio);
     const sort=document.createElement('select');sort.setAttribute('aria-label','Sort videos');
     for(const name of ['Newest','Oldest','Title'])sort.add(new Option(name,name));
     sort.onchange=()=>{order=sort.value;page=0;render();};
     const filters=document.createElement('div');filters.className='ge-buttons';
     filters.append(select,sort,toggleSelection);
-    dailyBar.append(createButton('DOWNLOAD SELECTED',()=>{
-      if(archiveBusy)return setStatus('Checking the archive. Wait for the count.');
-      const rows=selectedMatches().filter(c=>supported(c)&&!finished(c));
-      if(!rows.length)return setStatus('Select undownloaded Facebook clips first.');
-      return transcribeSelected('prepare',null,rows);
-    }));
+    const start=createButton('START PROCESSING',startProcessing);start.style.background='#187a46';dailyBar.append(start);
     controls.append(tabs,searchEl,filters,dailyBar,bulkEditor(),options,extra);
     resultsEl=document.createElement('div');resultsEl.className='ge-results';
     statusEl=document.createElement('div');statusEl.className='ge-status';
@@ -1252,7 +1285,7 @@
           count++;
         }
       }finally{db.close();}
-      report('Verified in Studio → Samples on this computer · '+count+' files',true);
+      report('COMPLETE · '+count+' files verified in Studio Samples on this computer',true);
     }catch(e){report(count+' verified · '+e.message,true);}
   }
   async function snapshotSamples(){
@@ -1374,4 +1407,5 @@
     attachStudio();setInterval(attachStudio,1500);
   }else{syncPanel();setInterval(syncPanel,1500);}
 })();
+
 
