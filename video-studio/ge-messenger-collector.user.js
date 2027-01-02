@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.38
+// @version      0.5.39
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -545,7 +545,7 @@
   function authorKey(c){return String(c.creator_display_name||c.source_creator||c.creator_handle||c.uploader_name||'').trim().toLowerCase();}
   function keywords(c){return new Set(String([c.display_title,c.comment,c.tags,c.transcript_summary,c.summary].filter(Boolean).join(' ')).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)||[]);}
   function removeCollection(rows){if(loading||transcribing||archiveBusy||sending)return setStatus('Wait for current work.');rows=rows.filter(c=>clips.includes(c)&&!c.collection_removed);if(!rows.length)return setStatus('Select videos first.');if(!confirm('Remove '+rows.length+' entries from collection? Saved media and Studio samples remain. Restore from Removed filter.'))return;for(const c of rows){c.collection_removed=true;c.selected=false;}persist();render();setStatus(rows.length+' removed from collection.');}
-  function findRelated(c,kind){const key=thumbnailKey(c),author=authorKey(c),words=keywords(c);if(kind==='thumbnail'&&!key||kind==='author'&&!author||kind==='words'&&!words.size)return setStatus('No matching characteristic available.');view='All';filter=filterEl.value='All';search=searchEl.value='';page=0;similarFilter=x=>{const thumb=!!key&&thumbnailKey(x)===key,person=!!author&&authorKey(x)===author,overlap=[...keywords(x)].filter(w=>words.has(w)).length;return kind==='thumbnail'?thumb:kind==='author'?person:kind==='words'?overlap>0:thumb||person||overlap>=2;};render();setStatus('Related clips · '+kind+' · Clear related to reset.');}
+  function findRelated(c,kind){const key=thumbnailKey(c),author=authorKey(c),words=keywords(c);if(kind==='thumbnail'&&!key||kind==='author'&&!author||kind==='words'&&!words.size)return setStatus('No matching characteristic available.');view='All';filter=filterEl.value='Selected';search=searchEl.value='';page=0;const related=x=>{const thumb=!!key&&thumbnailKey(x)===key,person=!!author&&authorKey(x)===author,overlap=[...keywords(x)].filter(w=>words.has(w)).length;return kind==='thumbnail'?thumb:kind==='author'?person:kind==='words'?overlap>0:thumb||person||overlap>=2;};similarFilter=null;let count=0;for(const x of clips){x.selected=!x.collection_removed&&(x===c||related(x));if(x.selected)count++;}selectionAnchor=c.id;persist();render();setStatus(count+' related clips selected · '+kind);}
   function matches(){
     indexCatalog();
     const source=view==='Current chat'?currentIDs.map(id=>clips.find(c=>c.id===id)).filter(Boolean):view==='Finished'?archived():view==='In Studio'?(inventory?.rows||[]):clips;
@@ -1280,7 +1280,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.38');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.39');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
