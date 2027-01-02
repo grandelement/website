@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.8
+// @version      0.5.9
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -840,7 +840,7 @@
     return i;
   }
   function createButton(text, click) {
-    const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();try{Promise.resolve(click()).catch(e=>setStatus('Action failed: '+String(e.message||e)));}catch(e){setStatus('Action failed: '+String(e.message||e));}});return b;
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();try{b.dataset.busy='yes';Promise.resolve(click()).catch(e=>setStatus('Action failed: '+String(e.message||e))).finally(()=>delete b.dataset.busy);}catch(e){delete b.dataset.busy;setStatus('Action failed: '+String(e.message||e));}});return b;
   }
   let batchHeading,batchSend,toggleSelection,batchPanel;
   const selectedMatches=()=>matches().filter(c=>c.selected);
@@ -919,6 +919,7 @@
     }
     if(countEl) countEl.textContent=clips.length+' saved | '+selectedMatches().length+' selected';
   }
+  let displayMode=GM_getValue('ge_display_mode','List'), columns=Number(GM_getValue('ge_columns',6)), pageSize=Number(GM_getValue('ge_page_size',80));
   function render() {
     verified=receipts();renderCount();
     toggleSelection.hidden=filterEl.hidden=view==='In Studio';
@@ -927,16 +928,16 @@
       b.setAttribute('aria-pressed',String(name===view));
       b.textContent=name==='Finished'?'Finished ('+archived().length+')':name;
     }
-    resultsEl.replaceChildren();
+    resultsEl.replaceChildren();resultsEl.dataset.layout=view==='In Studio'?'List':displayMode;resultsEl.style.setProperty('--ge-columns',columns);
     if(view==='In Studio'){
       resultsEl.append(createButton('Sync Studio',()=>GM_openInTab('https://grandelement.com/studio/#samples',{active:true,insert:true})));
     }
     const filtered=matches();
-    page=Math.min(page,Math.max(0,Math.ceil(filtered.length/40)-1));
-    const nav=document.createElement('div');nav.className='ge-buttons';
-    nav.append(createButton('Previous',()=>{page=Math.max(0,page-1);render();resultsEl.scrollTop=0}),document.createTextNode(filtered.length+' matches · page '+(page+1)+' of '+Math.max(1,Math.ceil(filtered.length/40))),createButton('Next',()=>{page++;render();resultsEl.scrollTop=0}));
-    if(filtered.length>40)resultsEl.append(nav);
-    for(const c of filtered.slice(page*40,page*40+40)){
+    page=Math.min(page,Math.max(0,Math.ceil(filtered.length/pageSize)-1));
+    const nav=document.createElement('div');nav.className='ge-buttons ge-page-nav';
+    nav.append(createButton('Previous',()=>{page=Math.max(0,page-1);render();resultsEl.scrollTop=0}),document.createTextNode(filtered.length+' matches · page '+(page+1)+' of '+Math.max(1,Math.ceil(filtered.length/pageSize))),createButton('Next',()=>{page++;render();resultsEl.scrollTop=0}));
+    if(filtered.length>pageSize)resultsEl.append(nav);
+    for(const c of filtered.slice(page*pageSize,page*pageSize+pageSize)){
       if(view==='In Studio'){
         const card=document.createElement('div');card.className='ge-info';
         const title=document.createElement('div');title.className='ge-title';
@@ -945,7 +946,7 @@
         line.textContent=[c.format,c.creator_display_name,c.duration,c.tags,c.local_media_filename].filter(Boolean).join(' · ');
         card.append(title,line);resultsEl.append(card);continue;
       }
-      const row=document.createElement('div'); row.className='ge-clip';
+      const row=document.createElement('div'); row.className='ge-clip';row.dataset.state=c.job_error||c.radio_error||c.details_error?'error':imported(c)?'studio':fullyPrepared(c)?'complete':finished(c)?'downloaded':c.download_source_metadata?'metadata':'pending';
       const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;
       box.addEventListener('change',()=>{c.selected=box.checked;persist();renderCount()});
       const info=document.createElement('div');info.className='ge-info';
@@ -1067,7 +1068,7 @@
       if (c.thumbnail_url && /^https?:/.test(c.thumbnail_url)) {
         const im=document.createElement('img');im.src=c.thumbnail_url;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='';im.onerror=()=>{thumbnail.textContent='Open original';};thumbnail.appendChild(im);
       } else thumbnail.textContent='NO PREVIEW';
-      const preview=open.cloneNode();preview.setAttribute('aria-label','Open original video');preview.append(thumbnail);row.append(box,preview,info,side);resultsEl.appendChild(row);if(entry.value)fitComment();
+      const preview=open.cloneNode();preview.setAttribute('aria-label','Open original video');preview.append(thumbnail);const state=document.createElement('div');state.className='ge-card-state';state.textContent=[row.dataset.state,'MP3 '+(c.radio_status||'pending'),'Text '+(c.transcript_status||'pending')].join(' · ');row.append(box,preview,info,side,state);resultsEl.appendChild(row);if(entry.value)fitComment();
     }
   }
   function panelSizing(panel,top){
@@ -1118,6 +1119,7 @@
       '#ge-video-panel button[aria-pressed=true]{background:#98e6ff;color:#092233}#ge-video-panel button:not([aria-pressed=true]):hover{background:#27769d}#ge-video-panel input:not([type=checkbox]),#ge-video-panel textarea{background:#0e2637;border:1px solid #456777;border-radius:4px;color:white;padding:5px;width:100%;font:inherit}',
       '#ge-video-panel .ge-controls{padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:40%;overflow:auto;flex:none}#ge-video-panel .ge-buttons{display:flex;flex-wrap:wrap;gap:5px}',
       '#ge-video-panel .ge-results{overflow-y:auto;padding:7px;min-height:90px;flex:1 1 auto}#ge-video-panel .ge-clip{display:grid;grid-template-columns:20px min(var(--ge-preview),32cqw) minmax(0,1fr) 6em;gap:6px;border-bottom:1px solid #33516a;padding:7px 1px}',
+      '#ge-video-panel.ge-full{inset:0;width:100vw;height:100dvh;border-radius:0}#ge-video-panel button[data-busy=yes]{outline:3px solid #e8c35a;filter:brightness(1.35)}#ge-video-panel .ge-clip[data-state=complete]{background:#153d2c;border-color:#35a66b}#ge-video-panel .ge-clip[data-state=downloaded]{background:#45391b;border-color:#d5a12b}#ge-video-panel .ge-clip[data-state=metadata]{background:#173651;border-color:#438bd5}#ge-video-panel .ge-clip[data-state=studio]{background:#12434b;border-color:#22a8b5}#ge-video-panel .ge-clip[data-state=error]{background:#48232a;border-color:#d45252}#ge-video-panel .ge-card-state{grid-column:1/-1;font-size:.8em}#ge-video-panel .ge-results:not([data-layout=List]){display:grid;grid-template-columns:repeat(var(--ge-columns),minmax(0,1fr));align-content:start;gap:5px}#ge-video-panel .ge-page-nav{grid-column:1/-1}#ge-video-panel .ge-results:not([data-layout=List]) .ge-clip{display:flex;flex-direction:column;min-width:0;border:1px solid #456777;border-radius:5px;padding:5px}#ge-video-panel .ge-results:not([data-layout=List]) .ge-thumb{width:100%;margin:0}#ge-video-panel .ge-results[data-layout=Micro] .ge-head>*:not(.ge-title),#ge-video-panel .ge-results[data-layout=Micro] .ge-info details,#ge-video-panel .ge-results[data-layout=Micro] .ge-formats{display:none}#ge-video-panel .ge-results[data-layout=Compact] .ge-comments{display:none}#ge-video-panel .ge-results[data-layout=Large] .ge-thumb{aspect-ratio:3/4}#ge-video-panel .ge-results[data-layout=Micro] .ge-thumb{aspect-ratio:1/1}', 
       '#ge-video-panel .ge-clip a{color:#8bdfff;text-decoration:underline}#ge-video-panel .ge-thumb{aspect-ratio:3/4;overflow:hidden;background:#1c3446;color:#7994a3;display:flex;align-items:center;justify-content:center;font-size:.85em;text-align:center}',
       '#ge-video-panel .ge-thumb img{width:100%;height:100%;object-fit:contain;display:block}#ge-video-panel .ge-info{overflow-x:auto}#ge-video-panel .ge-head{color:#b4cadb;line-height:1.5;font-variant-numeric:tabular-nums}#ge-video-panel .ge-title{color:#8bdfff;font-weight:700;font-size:1.14em;margin:2px 0}#ge-video-panel .ge-creator{color:#95eaca;font-weight:600}#ge-video-panel .ge-info>details{margin:4px 0}#ge-video-panel .ge-small{font-size:.92em;color:#aac9d5;margin:4px 0}',
       '#ge-video-panel label{display:block;color:#c6dfe8;margin-top:5px}#ge-video-panel label input,#ge-video-panel label textarea{display:block;margin-top:2px}',
@@ -1166,13 +1168,18 @@
     const dailyBar=document.createElement('div');dailyBar.className='ge-buttons';
     const studio=document.createElement('a');studio.href='https://grandelement.com/studio/#samples';studio.target='_blank';studio.rel='noopener noreferrer';studio.textContent='Open Studio';studio.style.color='#8bdfff';
     const scan=createButton('SCAN & SELECT ALL',scanAndSelect);scan.style.background='#006cb0';dailyBar.append(scan,createButton('FILL METADATA',fillMissing));dailyTools=dailyBar;
+    const connect=createButton('CONNECT SERVICE',async()=>{let key=GM_getValue('ge_service_key','');if(!key){key=String(prompt('GE service key')||'').trim();if(!key)return;GM_setValue('ge_service_key',key);}connect.dataset.busy='yes';try{const health=await localRequest('GET','/health',null,key);const service=await localRequest('GET','/',null,key);connect.textContent='CONNECTED '+health.version;connect.style.background='#187a46';if(service.active||GM_getValue('ge_pending_job',''))await transcribeSelected('audit',null,[]);}catch(e){connect.textContent='RECONNECT';connect.style.background='#a32b36';throw e;}finally{delete connect.dataset.busy;}});dailyBar.append(connect);
     filterEl=select;
     const tabs=document.createElement('div');tabs.className='ge-buttons';
     viewButtons=['All','Current chat','Finished','In Studio'].map(name=>[name,createButton(name,()=>chooseView(name))]);
     for(const [,button] of viewButtons)tabs.append(button);
     const options=document.createElement('details'),caption=document.createElement('summary');
     caption.textContent='Advanced';options.append(caption,buttons,manual,tools,createButton('Refresh archive',readArchive),createButton('Service key',()=>{const key=String(prompt('Paste GE service key from C:\\yt-dip\\ge-service.key')||'').trim();if(key){GM_setValue('ge_service_key',key);return readArchive();}}),createButton('COPY DIAGNOSTICS',copyDiagnostics));
-    tabs.append(sizeMenu,studio);
+    const layout=document.createElement('select');for(const v of ['List','Large','Compact','Micro'])layout.add(new Option(v,v));layout.value=displayMode;layout.onchange=()=>{displayMode=layout.value;GM_setValue('ge_display_mode',displayMode);render();};
+    const colMenu=document.createElement('select');for(const n of [2,3,4,6,8,10])colMenu.add(new Option(n+' columns',n));colMenu.value=columns;colMenu.onchange=()=>{columns=Number(colMenu.value);GM_setValue('ge_columns',columns);render();};
+    const pages=document.createElement('select');for(const n of [40,80,160,320])pages.add(new Option(n+' per page',n));pages.value=pageSize;pages.onchange=()=>{pageSize=Number(pages.value);GM_setValue('ge_page_size',pageSize);page=0;render();};
+    const full=createButton('Full screen',()=>{const on=panel.classList.toggle('ge-full');full.textContent=on?'Exit full screen':'Full screen';});panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('ge-full'))full.click();});
+    tabs.append(sizeMenu,studio,layout,colMenu,pages,full);
     const sort=document.createElement('select');sort.setAttribute('aria-label','Sort videos');
     for(const name of ['Newest','Oldest','Title'])sort.add(new Option(name,name));
     sort.onchange=()=>{order=sort.value;page=0;render();};
