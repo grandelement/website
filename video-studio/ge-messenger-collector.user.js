@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.28
+// @version      0.5.29
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -1245,7 +1245,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.28');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.29');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1298,9 +1298,9 @@
     const smaller=createButton('−',()=>resizeGrid(1)),larger=createButton('+',()=>resizeGrid(-1));
     smaller.title='Smaller previews';larger.title='Larger previews';
     smaller.setAttribute('aria-label',smaller.title);larger.setAttribute('aria-label',larger.title);
-    const zoomControls=document.createElement('span');zoomControls.append(smaller,larger);zoomControls.hidden=displayMode==='List';
+    const zoomControls=document.createElement('span');zoomControls.className='ge-buttons';smaller.title='Smaller previews';larger.title='Larger previews';zoomControls.append(smaller,larger);zoomControls.hidden=displayMode==='List';
     layout.addEventListener('change',()=>{zoomControls.hidden=displayMode==='List';});
-    const del=createButton('DELETE SELECTED',()=>removeCollection(selectedMatches()));del.style.background='#8e2934';tabs.append(sizeMenu,studio,layout,colMenu,infoMenu,zoomControls,pages,full,createButton('Clear related',()=>{similarFilter=null;page=0;render();}));
+    const del=createButton('DELETE SELECTED',()=>removeCollection(selectedMatches()));del.style.background='#8e2934';tabs.append(sizeMenu,studio,layout,colMenu,infoMenu,pages,full,createButton('Clear related',()=>{similarFilter=null;page=0;render();}));
     const sort=document.createElement('select');sort.setAttribute('aria-label','Sort videos');
     for(const name of ['Newest','Oldest','Title'])sort.add(new Option(name,name));
     sort.onchange=()=>{order=sort.value;page=0;render();};
@@ -1308,7 +1308,7 @@
     filters.append(select,sort,toggleSelection,createButton('Uncheck All',()=>{clips.forEach(c=>c.selected=false);selectionAnchor=null;persist();render();}));
     const start=createButton('START PROCESSING',startProcessing);start.style.background='#187a46';dailyBar.append(start);
     controls.append(tabs,searchEl,dailyBar,bulkEditor(),options,extra);
-    const previewTools=document.createElement('div');previewTools.className='ge-preview-tools';pageNav=document.createElement('div');pageNav.className='ge-buttons ge-page-nav';previewTools.append(filters,del,pageNav);
+    const previewTools=document.createElement('div');previewTools.className='ge-preview-tools';pageNav=document.createElement('div');pageNav.className='ge-buttons ge-page-nav';filters.append(del);previewTools.append(filters,zoomControls,pageNav);
     resultsEl=document.createElement('div');resultsEl.className='ge-results';
     statusEl=document.createElement('div');statusEl.className='ge-status';
     statusEl.textContent='Select videos to download. Send them from Finished.';
