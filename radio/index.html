@@ -371,7 +371,7 @@ document.addEventListener('DOMContentLoaded',function(){
 <script src="../config/music-routing.js?v=20261215-public-albums"></script>
 <link rel="stylesheet" href="./sun-lab-compact.css?v=20261120-v1"><link rel="stylesheet" href="./arrival-scene.css?v=20270101-continuous-handoff"></head>
 <body class="ge-radio-initializing">
-<script src="./arrival-scene.js?v=20270101-playlist-arrival"></script>
+<script src="./arrival-scene.js?v=20270101-tap-flight"></script>
 <div id="geOfflineLoading" role="status" aria-live="polite">Loading Player…</div>
 <script id="ge-radio-first-paint-mode">
 /* Set the saved player/Ship mode before layout. The full controller takes over later. */
@@ -4698,7 +4698,7 @@ function appendShareState(target){
   target.searchParams.set('statev','3');
   target.searchParams.set('at',String(Date.now()));
   if(window.GEBackgrounds) window.GEBackgrounds.writeShareState(target.searchParams);
-  target.searchParams.set('hudhide',localStorage.getItem(CONFIG.HUD_KEY)==='1'?'1':'0');
+  target.searchParams.set('hudhide',localStorage.getItem(CONFIG.HUD_KEY)==='0'?'0':'1');
   return target;
 }
 

@@ -19,7 +19,8 @@ function sunAt(g,t){
  const radius=g.sunBase*scale/2;
  // Bank around the solid Sun: translate its entire visible limb past the
  // left edge BEFORE fading. The distant album must never show through it.
- const x=-(g.w*cfg.sunTravel+radius)*smooth(p/cfg.bank);
+ const bankStart=clamp(Math.log(Math.max(cfg.sunScale,g.introGoal*g.planetBase/g.sunBase)/cfg.sunScale)/Math.log(g.sunGoal/cfg.sunScale));
+ const x=-(g.w*cfg.sunTravel+radius)*smooth((p-bankStart)/Math.max(.05,cfg.bank-bankStart));
  const clear=x+radius<=-g.w/2;
  const alpha=smooth((t-STARS)/SUN_FADE)*(clear?1-smooth((p-cfg.bank)/(1-cfg.bank)):1);
  return {transform:transform(x,0,scale),opacity:alpha,scale,x};
@@ -53,6 +54,7 @@ picture.src=album?album.cover:'../ge-images/images/ge-radio-logo.png';
 picture.alt=album?album.name+' album artwork':'Grand Element Radio';
 q('h1').textContent=album?.name||'Grand Element Radio';
 if(album)doc.title=album.name+' · Grand Element Radio';
+let requested=false,starting=false;
 let phase='flight',ready=false,finished=false,radioStart=null,queueError='',animations=[],timer=0,meterFrame=0,albumHandoff=false;
 const reduce=root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const getGeometry=()=>geometry(Math.max(1,root.innerWidth),Math.max(1,root.innerHeight));
@@ -68,8 +70,7 @@ function setInfo(bios,path){
  q('.geArrivalBio').textContent=typeof entry.bio==='string'?entry.bio:'';
 }
 function syncReady(){
- if(!album)return;
- play.disabled=!ready||phase!=='intro';
+ play.disabled=!(album?ready:!!radioStart)||phase!=='intro'||starting;
  play.textContent=ready?'▶':queueError?'!':'…';
  play.setAttribute('aria-label',ready?(playlistArrival?'Play playlist':'Play album'):queueError?'Album unavailable':'Preparing music');
  status.textContent=queueError||(!ready?'Preparing the Radio player.':'');
@@ -79,6 +80,7 @@ function markReady({available=true,message='',path=''}={}){
  ready=!!available;queueError=available?'':String(message||'Album unavailable. Open Radio to continue.');
  if(path)setInfo(root.GEArrivalAlbumBios,path);
  syncReady();
+ if(requested&&ready)attemptStart();
 }
 function finish(){
  if(finished)return;
@@ -96,11 +98,13 @@ function finish(){
  scene.remove();doc.documentElement.classList.remove('geArrivalBoot');
  if(!albumHandoff)root.GEHUD?.show();
  root.dispatchEvent(new Event('ge-album-arrival-complete'));
- if(!album&&radioStart){const start=radioStart;radioStart=null;start();}
+ 
 }
 function enter(albumPlaying=false){
  if(finished||phase==='entering')return;
+ const wasFlight=phase==='flight';
  setPhase('entering');exit.hidden=true;
+ if(wasFlight){for(const a of animations)a.pause();doc.documentElement.classList.remove('geArrivalBoot');if(reduce||!scene.animate){finish();return;}const fade=recordAnimation(scene,[{opacity:1},{opacity:0}],{duration:ENTER_MS,fill:'forwards',easing:'ease-in-out'});fade.onfinish=finish;return;}
  const g=getGeometry(),from=planetAt(g,APPROACH_END,!!album);
  stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=from.transform;
  doc.documentElement.classList.remove('geArrivalBoot');
@@ -119,7 +123,6 @@ function showIntroduction(){
  if(finished||phase!=='flight')return;
  const g=getGeometry(),f=planetAt(g,APPROACH_END,!!album);
  stopAnimations();sun.hidden=true;planet.style.opacity='1';planet.style.transform=f.transform;
- if(!album){enter();return;}
  setPhase('intro');panel.hidden=false;syncReady();
  if(!reduce&&panel.animate)recordAnimation(panel,[{opacity:0},{opacity:1}],{duration:cfg.panelFade,fill:'both',easing:'ease-in-out'});
  if(ready)play.focus({preventScroll:true});
@@ -138,21 +141,19 @@ function startFlight(){
  // Release the large Sun surface only when its fade has reached zero.
  setTimeout(()=>{if(phase==='flight'){a.onfinish=null;a.cancel();sun.hidden=true;}},SUN_END+50);
 }
-play.addEventListener('click',event=>{
- if(!event.isTrusted||!ready||phase!=='intro')return;
- // This is the actual top-level Radio document's real PLAY tap.
- // No fetch, await, timer, navigation or second transport precedes play().
- play.disabled=true;play.textContent='…';
- const retry=()=>{play.disabled=false;play.textContent='▶';status.textContent='Music did not start. Tap PLAY ALBUM again.';};
- try{
-  // Invoke play synchronously in the user gesture. Keep the introduction
-  // available for retry until the selected transport confirms playback.
-  Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).then(ok=>{if(ok)enter(true);else retry();}).catch(retry);
- }catch(_e){retry();}
-});
+function attemptStart(){
+ if(finished||phase==='entering'||starting)return;
+ requested=true;
+ if(!album){if(!radioStart)return;const start=radioStart;radioStart=null;start();enter();return;}
+ if(!ready)return;
+ starting=true;play.disabled=true;play.textContent='…';
+ const retry=()=>{starting=false;requested=false;if(phase==='flight')showIntroduction();syncReady();status.textContent='Music did not start. Tap PLAY again.';};
+ try{Promise.resolve(root.GEStartSharedAlbum?.({userGesture:true})).then(ok=>{if(ok)enter(true);else retry();}).catch(retry);}catch(_e){retry();}
+}
+scene.addEventListener('click',event=>{if(event.isTrusted&&!event.target.closest('.geArrivalExit'))attemptStart();});
 exit.addEventListener('click',()=>{if(album)enter();else finish();});
 scene.addEventListener('cancel',e=>{e.preventDefault();});
-root.GEArrivalScene=Object.freeze({active:()=>!finished,album:()=>album,ready:markReady,setInfo,onRadioStart:fn=>{if(finished){if(!album)fn();}else radioStart=fn;}});
+root.GEArrivalScene=Object.freeze({active:()=>!finished,album:()=>album,ready:markReady,setInfo,onRadioStart:fn=>{if(finished)return;radioStart=fn;syncReady();if(requested&&!album)attemptStart();}});
 doc.body.append(scene);setPhase('flight');
 try{scene.showModal();}catch(_e){scene.setAttribute('open','');}
 setInfo(root.GEArrivalAlbumBios);
