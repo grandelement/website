@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.18
+// @version      0.5.19
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -1221,7 +1221,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.18');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.19');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1373,9 +1373,13 @@
             const manifest=new File([JSON.stringify({clips:[row]})],'GE-prepared-samples.json',{type:'application/json'});
             if(document.getElementById('sampleAddURL')?.disabled)throw Error('Samples is busy. Retry when ready.');
             supply(folder,[manifest,file]);
-            await pause();
-            for(let tries=0;tries<600&&document.getElementById('sampleAddURL')?.disabled;tries++)await pause();
-            if(!await exists())throw Error('File not verified. Check the Samples queue and retry.');
+            // A hidden Studio tab can throttle requestAnimationFrame, so button
+            // state is not a reliable signal of import completion. Read actual
+            // stored media by hash until the original import pipeline finishes.
+            const deadline=Date.now()+300000;
+            let stored=false;
+            do{await pause();stored=await exists();}while(!stored&&Date.now()<deadline);
+            if(!stored)throw Error('File not verified. Check the Samples queue and retry.');
           }
           const saved=receipts();saved[row.sha256]=Date.now();GM_setValue('ge_verified_samples_v1',saved);verified=saved;
           count++;
@@ -1503,8 +1507,8 @@
       if(busy||document.getElementById('sampleAddURL')?.disabled||!studioQueue().length)return;
       const drain=async lock=>{
         if(!lock||busy||document.getElementById('sampleAddURL')?.disabled)return;
-        const key=studioQueue()[0],job=GM_getValue(key,null);
-        if(!key)return;
+        const key=studioQueue()[0];if(!key)return;
+        const job=GM_getValue(key,null);
         if(!job?.queue||job.done){dequeueStudio(key);return}
         if(job.retryAt>Date.now())return;
         busy=true;query.disabled=list.disabled=true;
@@ -1515,8 +1519,7 @@
       if(navigator.locks?.request)await navigator.locks.request('ge-studio-collector-import',{ifAvailable:true},drain);
       else await drain(true);
     }
-    const drainTimer=setInterval(()=>drainStudio().catch(e=>setStatus('Studio queue · '+e.message)),1500);
-    window.addEventListener('pagehide',()=>clearInterval(drainTimer),{once:true});
+    setInterval(()=>drainStudio().catch(e=>setStatus('Studio queue · '+e.message)),1500);
     drainStudio().catch(e=>setStatus('Studio queue · '+e.message));
     if(token)localRequest('POST','/studio-ready',{},token).catch(()=>{});
   }

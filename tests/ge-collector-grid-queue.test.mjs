@@ -12,7 +12,7 @@ const runtime={GM_getValue:(k,d)=>store.get(k)??d,GM_setValue:(k,v)=>store.set(k
 vm.createContext(runtime);vm.runInContext(range("  const STUDIO_QUEUE=","  let transcribing=false;")+";this.send=sendStudio;this.readQueue=studioQueue;this.remove=dequeueStudio",runtime);
 await runtime.send([c]);assert.equal(posts.length,1);assert.equal(posts[0].path,'/studio');assert.equal(runtime.readQueue().length,1);const ticket=runtime.readQueue()[0],job=store.get(ticket);assert.equal(job.done,false);assert.equal(job.queue[0].target,'both');assert.equal(c.studio_sent_at,undefined);
 let imported=[];Object.assign(runtime,{busy:false,document:{getElementById:()=>({disabled:false})},navigator:{locks:{request:async(n,o,cb)=>cb({})}},query:{},list:{},schedule:()=>{},importTicket:async(key,job)=>{imported.push(key);store.set(key,{...job,done:true})}});
-vm.runInContext(range('    async function drainStudio(){','    const drainTimer=')+';this.drain=drainStudio',runtime);
+vm.runInContext(range('    async function drainStudio(){','    setInterval(()=>drainStudio()')+';this.drain=drainStudio',runtime);
 await runtime.drain();assert.deepEqual(imported,[ticket]);assert.equal(runtime.readQueue().length,0);
 store.set(ticket,{...job,done:false,retryAt:Date.now()+60000});store.set('ge_studio_import_queue_v1',[ticket]);await runtime.drain();assert.equal(imported.length,1);assert.equal(runtime.readQueue().length,1);
 class Element{constructor(tag){this.tag=tag;this.children=[];this.dataset={};}setAttribute(){}replaceChildren(...args){this.children=args}}
@@ -28,5 +28,6 @@ assert.match(source,/overlay\.append\(box,side,caption\)/);assert.match(source,/
 assert.match(source,/\.ge-card-state\{position:absolute;bottom:0/);assert.match(source,/\.ge-card-overlay>input\{position:absolute;top:7px;left:7px/);assert.match(source,/\.ge-thumb img\{width:100%;height:100%;object-fit:contain/);
 assert.match(source,/for\(const v of \['Grid','List'\]\)/);assert.doesNotMatch(source,/ge-micro-visual|ge_display_mode.*'Micro'/);
 assert.doesNotMatch(source,/GM_openInTab\(['"]https:\/\/grandelement\.com\/(?:studio|backroom)/);
+assert.match(source,/stored=await exists\(\);\}while\(!stored&&Date.now\(\)<deadline\)/);
 const service=readFileSync(new URL('../video-studio/ge_transcription_service.py',import.meta.url),'utf8');assert.match(service,/result\["progress"\]=\[dict\(id=c\.get\("id"\),stage=c\.get\("stage"\)/);
 console.log('PASS: durable import queue without navigation, authenticated Studio drain and retry, full-preview overlay, download status, standard Grid/List.');
