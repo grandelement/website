@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.17
+// @version      0.5.18
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -471,7 +471,7 @@
   function showInventory(){
     inventory=GM_getValue(sampleKey,null);
     render();
-    setStatus(inventory?inventory.rows.length+' Studio samples · checked '+new Date(inventory.at).toLocaleString():'Click Sync Studio and open Samples in this Firefox profile.');
+    setStatus(inventory?inventory.rows.length+' Studio samples · checked '+new Date(inventory.at).toLocaleString():'No Studio inventory yet. It syncs when authenticated Studio is available.');
   }
   function imported(c){
     const audio=!!verified[c.radio_sha256],video=!!verified[c.media_sha256];
@@ -584,6 +584,13 @@
     }
     return [...assets.values()];
   }
+  const STUDIO_QUEUE='ge_studio_import_queue_v1';
+  const studioQueue=()=>GM_getValue(STUDIO_QUEUE,[]).filter(key=>/^geImport_[a-f0-9-]{36}$/.test(key));
+  function enqueueStudio(key,job){
+    GM_setValue(key,{...job,message:'Queued for Studio · imports when authenticated Studio is available',done:false});
+    GM_setValue(STUDIO_QUEUE,[...new Set([...studioQueue(),key])]);
+  }
+  function dequeueStudio(key){GM_setValue(STUDIO_QUEUE,studioQueue().filter(x=>x!==key));}
   let sending=false;
   const choice=c=>c.destination_choice??c.studio_destination??'';
   async function sendStudio(items,warning="",audioOnly=false){
@@ -632,8 +639,8 @@
     finally{
       sending=false;render();
       if(queue.length){
-        GM_setValue(ticket,{queue,at:Date.now()});
-        GM_openInTab('https://grandelement.com/studio/?geImport='+ticket+'#samples',{active:true,insert:true});
+        enqueueStudio(ticket,{queue,at:Date.now()});
+        let lastMessage='';
         const timer=setInterval(()=>{
           const state=GM_getValue(ticket,null);
           if(state?.done){
@@ -644,7 +651,7 @@
             }
             persist();render();
           }
-          if(state?.message)setStatus((warning&&state.message.startsWith('COMPLETE')?state.message.replace('COMPLETE','COMPLETE WITH ERRORS'):state.message)+(warning||''));
+          if(state?.message&&state.message!==lastMessage){lastMessage=state.message;setStatus((warning&&state.message.startsWith('COMPLETE')?state.message.replace('COMPLETE','COMPLETE WITH ERRORS'):state.message)+(warning||''));}
           if(!state||state.done||Date.now()-state.at>3600000)clearInterval(timer);
         },1500);
       }
@@ -773,7 +780,7 @@
       while(true){
         const result=await request('GET','/jobs/'+id);
         if(!result.done){
-          for(const node of document.querySelectorAll('.ge-card-state[data-clip-id]')){if(chosen.some(c=>c.id===node.dataset.clipId)){node.replaceChildren(document.createTextNode(result.status+' '));const bar=document.createElement('progress');bar.style.width='100%';node.append(bar);}}
+          updateCardProgress(result,chosen);
           setStatus(result.status+' · '+(result.checked||0)+' of '+chosen.length+' checked · '+(result.video_files??'…')+' local videos at start');
           await new Promise(r=>setTimeout(r,3000));continue;
         }
@@ -800,6 +807,7 @@
             ((c.radio_status==='complete'&&c.radio_sha256&&c.transcript_source_sha256===c.media_sha256&&['complete','no_speech'].includes(c.transcript_status))||
              (c.radio_status==='no_audio'&&c.transcript_status==='no_audio')))delete c.dailyThread;
         }
+        for(const c of chosen)cardProgress.delete(c.id);
         indexCatalog();persist();if(!one||resultsEl)render();GM_setValue('ge_pending_job','');
         setStatus(result.status+' · '+count+' updated · '+(result.duplicate_files||0)+' extra copies on disk · '+(result.scan_warnings?.length||0)+' scan warnings · '+clips.filter(c=>c.selected&&!supported(c)).length+' external links skipped');
         if(result.mode==='details'){
@@ -815,7 +823,7 @@
         }
         break;
       }
-    }finally{transcribing=false;}
+    }finally{transcribing=false;for(const c of chosen)cardProgress.delete(c.id);if(resultsEl)for(const node of resultsEl.querySelectorAll('.ge-card-state[data-clip-id]')){const c=chosen.find(x=>x.id===node.dataset.clipId);if(c)drawProgress(node,c);}}
   }
   function saveCsv() {
     indexCatalog();
@@ -941,20 +949,44 @@
     }
     if(countEl) countEl.textContent=clips.length+' saved | '+selectedMatches().length+' selected';
   }
-  let displayMode=GM_getValue('ge_display_mode','List'), columns=Number(GM_getValue('ge_columns',6)), pageSize=Number(GM_getValue('ge_page_size',80));
+  let displayMode=GM_getValue('ge_display_mode','Grid')==='List'?'List':'Grid';
+  let columns=Math.max(2,Math.min(6,Number(GM_getValue('ge_columns',3))||3)),pageSize=Number(GM_getValue('ge_page_size',80));
+  const cardProgress=new Map();
+  function drawProgress(node,clip,stage){
+    const bar=document.createElement('progress'),label=document.createElement('span');
+    bar.max=1;bar.setAttribute('aria-label','Download and preparation progress');
+    const text=stage?.label||(clip.job_error||clip.radio_error?'Error':fullyPrepared(clip)?'Complete':finished(clip)?'Downloaded':'Not downloaded');
+    label.textContent=text;node.dataset.progress=stage?.state||(clip.job_error||clip.radio_error?'error':fullyPrepared(clip)?'complete':finished(clip)?'downloaded':'pending');
+    if(stage?.state==='working'){} // Indeterminate: backend does not report byte percentages.
+    else bar.value=node.dataset.progress==='complete'||node.dataset.progress==='downloaded'?1:0;
+    node.replaceChildren(bar,label);
+  }
+  function updateCardProgress(result,chosen){
+    const stages=new Map((result.progress||[]).map(x=>[x.id,x]));
+    for(const c of chosen){
+      const p=stages.get(c.id);
+      if(p){
+        const completed=p.stage==='Checked',downloaded=p.download_status==='complete';
+        const prepared=downloaded&&((p.radio_status==='complete'&&['complete','no_speech'].includes(p.transcript_status))||(p.radio_status==='no_audio'&&p.transcript_status==='no_audio'));
+        const state=p.error?'error':completed?(prepared?'complete':downloaded?'downloaded':'pending'):p.stage?'working':'pending';
+        cardProgress.set(c.id,{label:p.error?'Error':completed?(prepared?'Complete':downloaded?'Downloaded':'Checked'):p.stage||'Queued',state});
+      }
+      else cardProgress.set(c.id,{label:'Batch · '+result.status,state:'working'});
+    }
+    for(const node of document.querySelectorAll('.ge-card-state[data-clip-id]')){
+      const c=chosen.find(x=>x.id===node.dataset.clipId);if(c)drawProgress(node,c,cardProgress.get(c.id));
+    }
+  }
   let selectionAnchor=null,previewAudio=null,previewURL=null,previewGeneration=0;
-  const waveCache=new Map();
   function stopPreview(){previewGeneration++;if(previewAudio){previewAudio.pause();previewAudio.removeAttribute('src');previewAudio.load();previewAudio=null;}if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null;}}
   function miniWave(c){
     const wrap=document.createElement('div');wrap.className='ge-mini-wave';
-    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=32;canvas.title='Click to seek; Play loads audio';canvas.style.width='100%';canvas.style.height='var(--ge-wave-height,24px)';
-    let fraction=0,own=null;
-    const paint=()=>{const g=canvas.getContext('2d');g.clearRect(0,0,160,32);g.fillStyle='#84909e';const peaks=waveCache.get(c.radio_sha256);if(peaks){peaks.forEach((v,i)=>g.fillRect(i*2,16-v*15,1,Math.max(1,v*30)));}else{g.font='10px sans-serif';g.fillText('Play to load waveform',4,19);}g.fillStyle='#58b7ff';g.fillRect(fraction*159,0,1,32);};
-    canvas.onclick=e=>{const b=canvas.getBoundingClientRect();fraction=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width));if(own&&own===previewAudio&&Number.isFinite(own.duration))own.currentTime=fraction*own.duration;paint();};
-    const play=createButton('▶',async()=>{if(own&&own===previewAudio){await own.play();return;}stopPreview();const generation=previewGeneration;const key=GM_getValue('ge_service_key','');await localRequest('GET','/health',null,key);const file=await studioFile({sha256:c.radio_sha256,local_media_filename:c.radio_filename||'preview.mp3'});if(generation!==previewGeneration)return;previewURL=URL.createObjectURL(file);own=previewAudio=new Audio(previewURL);own.addEventListener('loadedmetadata',()=>{if(own===previewAudio)own.currentTime=fraction*own.duration;},{once:true});own.ontimeupdate=()=>{if(own===previewAudio&&own.duration){fraction=own.currentTime/own.duration;paint();}};await own.play();if(!waveCache.has(c.radio_sha256)){const ctx=new AudioContext();try{const decoded=await ctx.decodeAudioData(await file.arrayBuffer());const data=decoded.getChannelData(0),peaks=[];for(let i=0;i<80;i++){let max=0;for(let j=Math.floor(i*data.length/80);j<Math.floor((i+1)*data.length/80);j++)max=Math.max(max,Math.abs(data[j]));peaks.push(max);}if(waveCache.size>=256)waveCache.delete(waveCache.keys().next().value);waveCache.set(c.radio_sha256,peaks);paint();}finally{await ctx.close();}}});
-    play.title='Play audio preview';const stop=createButton('■',()=>{if(own===previewAudio)stopPreview();fraction=0;paint();});stop.title='Stop audio preview';wrap.append(play,stop,canvas);paint();return wrap;
+    const seek=document.createElement('input');seek.type='range';seek.min=0;seek.max=1000;seek.value=0;seek.setAttribute('aria-label','Audio preview position');
+    let own=null;
+    seek.oninput=()=>{if(own&&own===previewAudio&&Number.isFinite(own.duration))own.currentTime=Number(seek.value)/1000*own.duration;};
+    const play=createButton('▶',async()=>{if(own&&own===previewAudio){await own.play();return;}stopPreview();const generation=previewGeneration;const key=GM_getValue('ge_service_key','');await localRequest('GET','/health',null,key);const file=await studioFile({sha256:c.radio_sha256,local_media_filename:c.radio_filename||'preview.mp3'});if(generation!==previewGeneration)return;previewURL=URL.createObjectURL(file);own=previewAudio=new Audio(previewURL);own.addEventListener('loadedmetadata',()=>{if(own===previewAudio)own.currentTime=Number(seek.value)/1000*own.duration;},{once:true});own.ontimeupdate=()=>{if(own===previewAudio&&own.duration)seek.value=Math.round(1000*own.currentTime/own.duration);};await own.play();});
+    play.title='Play audio preview';const stop=createButton('■',()=>{if(own===previewAudio)stopPreview();seek.value=0;});stop.title='Stop audio preview';wrap.append(play,stop,seek);return wrap;
   }
-  const cardFields={comment:true,creator:true,title:true,summary:false,date:true,duration:true,status:true,number:true,...GM_getValue('ge_card_fields',{})};
   function render() {
     verified=receipts();renderCount();
     toggleSelection.hidden=filterEl.hidden=view==='In Studio';
@@ -965,7 +997,7 @@
     }
     resultsEl.replaceChildren();resultsEl.dataset.layout=view==='In Studio'?'List':displayMode;resultsEl.style.setProperty('--ge-columns',columns);
     if(view==='In Studio'){
-      resultsEl.append(createButton('Sync Studio',()=>GM_openInTab('https://grandelement.com/studio/#samples',{active:true,insert:true})));
+      resultsEl.append(createButton('Refresh Studio list',showInventory));
     }
     const filtered=matches();
     page=Math.min(page,Math.max(0,Math.ceil(filtered.length/pageSize)-1));
@@ -982,7 +1014,7 @@
         card.append(title,line);resultsEl.append(card);continue;
       }
       const row=document.createElement('div'); row.className='ge-clip';row.dataset.state=c.job_error||c.radio_error||c.details_error?'error':imported(c)?'studio':fullyPrepared(c)?'complete':finished(c)?'downloaded':c.download_source_metadata?'metadata':'pending';
-      const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;
+      const box=document.createElement('input');box.type='checkbox';box.checked=!!c.selected;box.setAttribute('aria-label','Select video');
       box.addEventListener('click',e=>{const rows=filtered;const from=rows.findIndex(x=>x.id===selectionAnchor),to=rows.indexOf(c);if(e.shiftKey&&from>=0){for(let i=Math.min(from,to);i<=Math.max(from,to);i++)rows[i].selected=box.checked;}else c.selected=box.checked;selectionAnchor=c.id;persist();if(e.shiftKey)render();else renderCount();});
       const info=document.createElement('div');info.className='ge-info';
       const head=document.createElement('div');head.className='ge-head';
@@ -1019,11 +1051,11 @@
       }
       fill();
       if(c.source_url.startsWith('local:')){open.removeAttribute('href');}
-      date.append(document.createTextNode(' · '+durationLine.textContent));
-      const posterInfo=document.createElement('textarea');posterInfo.rows=1;posterInfo.placeholder='Poster information unavailable';posterInfo.setAttribute('aria-label','Poster information');posterInfo.value=c.description??c.download_source_metadata?.description??'';posterInfo.onchange=()=>{c.description=posterInfo.value;persist();};
+      // Duration is displayed on the preview; date remains a distinct metadata field.
+      const posterInfo=document.createElement('textarea');posterInfo.rows=1;posterInfo.placeholder='Source description';posterInfo.setAttribute('aria-label','Source description');posterInfo.value=c.description??c.download_source_metadata?.description??'';posterInfo.onchange=()=>{c.description=posterInfo.value;persist();};
       const transcriptEdit=document.createElement('textarea');transcriptEdit.rows=2;transcriptEdit.placeholder='Transcript pending';transcriptEdit.value=c.transcript_override??c.transcript??'';transcriptEdit.onchange=()=>{c.transcript_override=transcriptEdit.value;persist();};
       const transcriptLine=document.createElement('div');transcriptLine.style.display='flex';transcriptLine.append(transcriptEdit,createButton('Copy',()=>GM_setClipboard(transcriptEdit.value,'text')));
-      head.append(date,titleLine,comment,posterInfo,transcriptLine);
+      head.append(date,creator,comment);
       const sub=document.createElement('div');sub.className='ge-small';
       sub.textContent=[c.id,c.media_state,c.media_width?c.media_width+' × '+c.media_height:null].filter(Boolean).join(' · ');
       const links=document.createElement('div');links.className='ge-buttons';
@@ -1040,7 +1072,7 @@
         
         ['Messenger message text','messenger_text'],['Poster name (verify)','poster_name'],['Poster profile URL','poster_profile'],['Preview text (unverified)','preview_text'],['Direct video URL (optional)','direct_media_url']
       ];
-      meta.appendChild(summary);meta.append(links);
+      meta.appendChild(summary);meta.append(links,posterInfo,transcriptLine);
 
       const nearby=nearbyComments(c);
       if(nearby.length){
@@ -1074,7 +1106,7 @@
       labelSummary();extras.addEventListener('change',labelSummary);extras.append(heading);extras.className='ge-extras';
       additional(extras,c);
       meta.append(extras);info.append(head,meta);
-      const side=document.createElement('div');side.className='ge-formats';
+      const side=document.createElement('div');side.className='ge-formats ge-preview-formats';
       const note=document.createElement('div');note.className='ge-small';
       function showChoice(){
         note.textContent=imported(c)?'In Studio · '+imported(c):
@@ -1085,8 +1117,7 @@
         saveChoice(c,target);persist();showChoice();
         setStatus(target?'Formats saved. Send from Finished.':'On hold. Existing Studio imports are unchanged.');
       },c.radio_status==='no_audio'||(!supported(c)&&!c.radio_sha256));
-      showChoice();side.append(note);
-      if(view==='Finished')side.append(createButton('SEND TO STUDIO',()=>sendStudio([c])));
+      showChoice();
       const details=document.createElement('div');details.className='ge-small';
       details.textContent=[c.uploader_name&&(c.creator_handle||c.creator_display_name||c.source_creator)?'Uploaded by '+c.uploader_name:null,c.speaker,c.tags,c.radio_status==='complete'?'MP3 available':null,c.audit_issues.join(' · ')].filter(Boolean).join(' · ');
       const processing=document.createElement('details'),status=document.createElement('summary');
@@ -1106,29 +1137,26 @@
       if (c.thumbnail_url && /^https?:/.test(c.thumbnail_url)) {
         const im=document.createElement('img');im.src=c.thumbnail_url;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='';im.onerror=()=>{thumbnail.textContent='Open original';};thumbnail.appendChild(im);
       } else thumbnail.textContent='NO PREVIEW';
-      const preview=open.cloneNode();preview.className='ge-preview-link';preview.setAttribute('aria-label','Select video; double-click to open original');preview.append(thumbnail);
+      const preview=open.cloneNode();preview.className='ge-preview-link';preview.setAttribute('aria-label','Select video; double-click to open original');preview.title=c.display_title;preview.append(thumbnail);
       row.dataset.selected=String(!!c.selected);
       box.addEventListener('click',()=>{row.dataset.selected=String(box.checked);});
       preview.addEventListener('click',e=>{e.preventDefault();if(e.detail>1)return;box.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,shiftKey:e.shiftKey,ctrlKey:e.ctrlKey,metaKey:e.metaKey}));});
-      preview.addEventListener('dblclick',e=>{e.preventDefault();if(/^https?:/.test(c.source_url))GM_openInTab(c.source_url,{active:true,insert:true});});const state=document.createElement('div');state.className='ge-card-state';state.dataset.clipId=c.id;state.textContent=[row.dataset.state,'MP3 '+(c.radio_status||'pending'),'Text '+(c.transcript_status||'pending')].join(' · ');const transcript=row.querySelector('.ge-transcript');if(displayMode==='Micro'){
-        const visual=document.createElement('div');visual.className='ge-micro-visual';visual.append(preview,box);
-        if(cardFields.duration){const d=document.createElement('span');d.className='ge-micro-duration';d.textContent=durationLine.textContent.replace('Duration: ','');visual.append(d);}
-        const compact=document.createElement('div');compact.className='ge-micro-lines';
-        for(const [key,value] of [['comment',c.comment],['creator',creator.textContent],['title',c.original_title||c.display_title],['summary',c.transcript_override??c.transcript],['date',c.added_at?.slice(0,10)],['number',c.sample_number||c.sampleNumber||c.number]]){
-          if(!cardFields[key]||!value)continue;const line=document.createElement('div');line.dataset.field=key;line.textContent=value?(key==='number'?'#':'')+value:'—';line.title=line.textContent;compact.append(line);
-        }
-        const expand=createButton('ⓘ',()=>{info.hidden=!info.hidden;if(!info.hidden)info.scrollIntoView({block:'nearest'});});info.hidden=true;info.classList.add('ge-micro-expanded');
-        row.append(visual,compact,side,expand,info,state);state.hidden=!cardFields.status;
-        resultsEl.appendChild(row);continue;
-      }
-      if(displayMode==='List'){
-        const left=document.createElement('div');left.className='ge-list-preview';left.append(preview,box);
-        const right=document.createElement('div');right.className='ge-list-right';right.append(info,side);
-        if(c.radio_sha256&&!c.archive_missing){const wave=document.createElement('details'),label=document.createElement('summary');label.textContent='Audio waveform';wave.append(label,miniWave(c));right.append(wave);}
-        if(transcript)right.append(transcript);
-        if(c.local_media_filename||c.radio_filename){const files=document.createElement('div');files.className='ge-buttons';for(const [label,hash,filename] of [['MP4',c.media_sha256,c.local_media_filename],['MP3',c.radio_sha256,c.radio_filename]]){if(!hash||!filename)continue;files.append(createButton(label,async()=>{const file=await studioFile({sha256:hash,local_media_filename:filename});const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=filename.split(/[\\/]/).pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}));}if(/^https?:/.test(c.source_url)){const original=open.cloneNode();original.textContent='Original';files.append(original);}if(c.media_sha256){const notice=document.createElement('span');notice.setAttribute('role','status');const folder=createButton('Folder',async()=>{try{notice.textContent='Opening folder…';const key=GM_getValue('ge_service_key','');if(!key)throw Error('Connect local service first');await localRequest('GET','/health',null,'');await localRequest('POST','/open-folder',{sha256:c.media_sha256},key);notice.textContent='Folder opened';}catch(e){notice.textContent=String(e.message||e);throw e;}});folder.title=c.local_media_filename||'Open downloaded video folder';files.append(folder,notice);}right.append(files);}
-        row.append(left,right,state);
-      }else{row.append(box,preview,info,side,state);if(c.radio_sha256&&!c.archive_missing)row.append(miniWave(c));if(transcript)row.append(transcript);}resultsEl.appendChild(row);if(entry.value)fitComment();
+      preview.addEventListener('dblclick',e=>{e.preventDefault();if(/^https?:/.test(c.source_url))GM_openInTab(c.source_url,{active:true,insert:true});});
+      const state=document.createElement('div');state.className='ge-card-state';state.dataset.clipId=c.id;
+      drawProgress(state,c,cardProgress.get(c.id));
+      const transcript=row.querySelector('.ge-transcript');
+      const visual=document.createElement('div');visual.className='ge-card-visual';
+      const overlay=document.createElement('div');overlay.className='ge-card-overlay';
+      const caption=document.createElement('div');caption.className='ge-card-caption';
+      caption.title=c.display_title;caption.append(titleLine,durationLine);overlay.append(box,side,caption);
+      visual.append(preview,overlay,state);
+      const right=document.createElement('div');right.className='ge-card-info';right.append(info);
+      right.append(note);
+      if(view==='Finished')right.append(createButton('SEND TO STUDIO',()=>sendStudio([c])));
+      if(c.radio_sha256&&!c.archive_missing){const audio=document.createElement('details'),label=document.createElement('summary');label.textContent='Audio preview';audio.append(label,miniWave(c));right.append(audio);}
+      if(transcript)right.append(transcript);
+      if(c.local_media_filename||c.radio_filename){const files=document.createElement('div');files.className='ge-buttons';for(const [label,hash,filename] of [['MP4',c.media_sha256,c.local_media_filename],['MP3',c.radio_sha256,c.radio_filename]]){if(!hash||!filename)continue;files.append(createButton(label,async()=>{const file=await studioFile({sha256:hash,local_media_filename:filename});const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=filename.split(/[\\/]/).pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}));}if(/^https?:/.test(c.source_url)){const original=open.cloneNode();original.textContent='Original';files.append(original);}if(c.media_sha256){const notice=document.createElement('span');notice.setAttribute('role','status');const folder=createButton('Folder',async()=>{try{notice.textContent='Opening folder…';const key=GM_getValue('ge_service_key','');if(!key)throw Error('Connect local service first');await localRequest('GET','/health',null,'');await localRequest('POST','/open-folder',{sha256:c.media_sha256},key);notice.textContent='Folder opened';}catch(e){notice.textContent=String(e.message||e);throw e;}});folder.title=c.local_media_filename||'Open downloaded video folder';files.append(folder,notice);}right.append(files);}
+      row.append(visual,right);resultsEl.appendChild(row);if(entry.value)fitComment();
     }
   }
   function panelSizing(panel,top){
@@ -1158,7 +1186,7 @@
     const menu=document.createElement('details'),heading=document.createElement('summary');
     heading.textContent='Settings';menu.append(heading);
     const sliders=[];
-    for(const [key,name,min,max] of [['preview','Preview',64,300],['font','Text',12,22],['width','Width',300,1800],['height','Height',310,1400]]){
+    for(const [key,name,min,max] of [['preview','List preview width',64,300],['font','Text',12,22],['width','Width',300,1800],['height','Height',310,1400]]){
       const label=document.createElement('label'),slider=document.createElement('input');
       slider.type='range';slider.min=min;slider.max=max;slider.value=size[key];
       slider.oninput=()=>{size[key]=Number(slider.value);apply();};
@@ -1178,8 +1206,10 @@
       '#ge-video-panel button{background:#15577c;color:white;border:1px solid #46b9ed;padding:6px;min-height:32px;border-radius:5px;cursor:pointer;font:inherit}',
       '#ge-video-panel button[aria-pressed=true]{background:#98e6ff;color:#092233}#ge-video-panel button:not([aria-pressed=true]):hover{background:#27769d}#ge-video-panel input:not([type=checkbox]),#ge-video-panel textarea{background:#0e2637;border:1px solid #456777;border-radius:4px;color:white;padding:5px;width:100%;font:inherit}',
       '#ge-video-panel .ge-controls{padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:40%;overflow:auto;flex:none}#ge-video-panel .ge-buttons{display:flex;flex-wrap:wrap;gap:5px}',
-      '#ge-video-panel .ge-results{overflow-y:auto;padding:7px;min-height:90px;flex:1 1 auto}#ge-video-panel .ge-clip{display:grid;grid-template-columns:min(var(--ge-preview),36cqw) minmax(0,1fr);gap:6px;border-bottom:1px solid #33516a;padding:7px 1px}',
-      '#ge-video-panel.ge-full{inset:0;width:100vw;height:100dvh;border-radius:0}#ge-video-panel button[data-busy=yes]{outline:3px solid #e8c35a;filter:brightness(1.35)}#ge-video-panel .ge-clip[data-state=complete]{background:#153d2c;border-color:#35a66b}#ge-video-panel .ge-clip[data-state=downloaded]{background:#45391b;border-color:#d5a12b}#ge-video-panel .ge-clip[data-state=metadata]{background:#173651;border-color:#438bd5}#ge-video-panel .ge-clip[data-state=studio]{background:#12434b;border-color:#22a8b5}#ge-video-panel .ge-clip[data-state=error]{background:#48232a;border-color:#d45252}#ge-video-panel .ge-card-state{grid-column:1/-1;font-size:.8em}#ge-video-panel .ge-results:not([data-layout=List]){display:grid;grid-template-columns:repeat(var(--ge-columns),minmax(0,1fr));align-content:start;gap:5px}#ge-video-panel .ge-page-nav{grid-column:1/-1}#ge-video-panel .ge-results:not([data-layout=List]) .ge-clip{display:flex;flex-direction:column;min-width:0;border:1px solid #456777;border-radius:5px;padding:5px}#ge-video-panel .ge-results:not([data-layout=List]) .ge-thumb{width:100%;margin:0}#ge-video-panel .ge-micro-expanded[hidden]{display:none}#ge-video-panel .ge-micro-visual{position:relative;min-width:0}#ge-video-panel .ge-micro-visual>input{position:absolute;top:2px;left:2px;margin:0}#ge-video-panel .ge-micro-duration{position:absolute;top:2px;right:2px;background:#000c;color:white;font-size:10px;padding:2px;border-radius:3px}#ge-video-panel .ge-micro-lines{font-size:11px;line-height:1.3;min-width:0}#ge-video-panel .ge-micro-lines>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:1.3em}#ge-video-panel .ge-micro-lines>[data-field=comment]{color:#e5c46c}#ge-video-panel .ge-micro-lines>[data-field=creator]{color:#8bdfff}#ge-video-panel .ge-micro-expanded{overflow:hidden}#ge-video-panel .ge-results[data-layout=Micro] button{font-size:10px;min-height:20px;padding:2px;white-space:nowrap}#ge-video-panel .ge-results[data-layout=Micro] .ge-formats{display:flex;flex-wrap:wrap;gap:2px}#ge-video-panel .ge-results[data-layout=Micro] .ge-formats .ge-small,#ge-video-panel .ge-results[data-layout=Micro] .ge-formats button{display:none}#ge-video-panel .ge-mini-wave{display:flex;align-items:center;gap:3px;grid-column:1/-1;min-width:0}#ge-video-panel .ge-mini-wave canvas{flex:1;min-width:0;cursor:pointer}#ge-video-panel .ge-mini-wave button{padding:2px 4px}#ge-video-panel .ge-transcript{grid-column:1/-1;overflow-wrap:anywhere}#ge-video-panel .ge-transcript summary{cursor:pointer}#ge-video-panel .ge-results[data-layout=Compact] .ge-comments{display:none}#ge-video-panel .ge-results[data-layout=Large] .ge-thumb{aspect-ratio:3/4}#ge-video-panel .ge-results[data-layout=Micro] .ge-thumb{aspect-ratio:3/4;width:100%;margin:0}#ge-video-panel .ge-results[data-layout=Micro] .ge-formats label{font-size:10px;white-space:nowrap;display:flex;align-items:center;gap:1px}#ge-video-panel .ge-results[data-layout=Micro] .ge-card-state{font-size:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}', 
+      '#ge-video-panel .ge-results{overflow-y:auto;padding:7px;min-height:90px;flex:1 1 auto}#ge-video-panel .ge-clip{display:grid;grid-template-columns:minmax(0,min(max(var(--ge-preview),40cqw),60cqw)) minmax(0,1fr);gap:8px;align-items:start;border:1px solid #33516a;border-radius:6px;padding:5px;margin-bottom:6px;min-width:0}#ge-video-panel .ge-results[data-layout=Grid]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(155px,calc((100cqw - 38px)/var(--ge-columns)))),1fr));align-content:start;gap:7px}#ge-video-panel .ge-results[data-layout=Grid] .ge-clip{display:flex;flex-direction:column;margin:0;gap:5px;align-items:stretch}#ge-video-panel .ge-page-nav{grid-column:1/-1}',
+      '#ge-video-panel.ge-full{inset:0;width:100vw;height:100dvh;border-radius:0}#ge-video-panel button[data-busy=yes]{outline:3px solid #e8c35a;filter:brightness(1.35)}#ge-video-panel .ge-clip[data-state=complete]{background:#153d2c;border-color:#35a66b}#ge-video-panel .ge-clip[data-state=downloaded]{background:#45391b;border-color:#d5a12b}#ge-video-panel .ge-clip[data-state=metadata]{background:#173651;border-color:#438bd5}#ge-video-panel .ge-clip[data-state=studio]{background:#12434b;border-color:#22a8b5}#ge-video-panel .ge-clip[data-state=error]{background:#48232a;border-color:#d45252}#ge-video-panel .ge-clip[data-selected=true]{outline:2px solid #65cfff;outline-offset:-2px}',
+      '#ge-video-panel .ge-card-visual{position:relative;min-width:0;aspect-ratio:3/4;background:#09121b;overflow:hidden;border-radius:4px}#ge-video-panel .ge-card-visual .ge-preview-link{display:block;width:100%;height:100%}#ge-video-panel .ge-card-visual .ge-thumb{width:100%;height:100%;aspect-ratio:auto;margin:0}#ge-video-panel .ge-card-overlay{position:absolute;inset:0;pointer-events:none}#ge-video-panel .ge-card-overlay>input{position:absolute;top:7px;left:7px;width:19px;height:19px;margin:0;pointer-events:auto;accent-color:#58c6ff}#ge-video-panel .ge-preview-formats{position:absolute;top:4px;right:4px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:calc(100% - 33px);pointer-events:auto}#ge-video-panel .ge-preview-formats label{background:#071420e8;color:white;border:1px solid #506f85;border-radius:4px;padding:2px 4px;margin:0;min-height:26px;font-size:clamp(10px,2.4cqw,13px);white-space:nowrap}#ge-video-panel .ge-card-caption{position:absolute;bottom:25px;left:0;right:0;padding:16px 7px 5px;background:linear-gradient(transparent,#000e 45%);color:white;max-height:55%;overflow:auto}#ge-video-panel .ge-card-caption .ge-title{color:white;font-size:clamp(11px,2.8cqw,16px);line-height:1.2;overflow-wrap:normal;word-break:normal}#ge-video-panel .ge-card-caption>div:last-child{font-size:.8em;color:#cde4ef}',
+      '#ge-video-panel .ge-card-state{position:absolute;bottom:0;left:0;right:0;background:#071420f5;display:flex;flex-direction:column;gap:1px;padding:0 4px 2px;color:#dceaf2;font-size:10px;height:25px;overflow:hidden}#ge-video-panel .ge-card-state progress{width:100%;height:7px;margin:0;accent-color:#55beff}#ge-video-panel .ge-card-state[data-progress=complete] progress{accent-color:#4fe28c}#ge-video-panel .ge-card-state[data-progress=downloaded] progress{accent-color:#ffc266}#ge-video-panel .ge-card-state[data-progress=error]{color:#ff9797}#ge-video-panel .ge-card-state span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ge-video-panel .ge-card-info{min-width:0;font-size:.88em}#ge-video-panel .ge-mini-wave{display:flex;align-items:center;gap:3px;min-width:0}#ge-video-panel .ge-mini-wave input{flex:1;min-width:0}#ge-video-panel .ge-transcript{overflow-wrap:anywhere}#ge-video-panel .ge-transcript summary{cursor:pointer}',
       '#ge-video-panel .ge-clip a{color:#8bdfff;text-decoration:underline}#ge-video-panel .ge-thumb{aspect-ratio:3/4;overflow:hidden;background:#1c3446;color:#7994a3;display:flex;align-items:center;justify-content:center;font-size:.85em;text-align:center}',
       '#ge-video-panel .ge-thumb img{width:100%;height:100%;object-fit:contain;display:block}#ge-video-panel .ge-info{overflow-x:auto}#ge-video-panel .ge-head{color:#b4cadb;line-height:1.5;font-variant-numeric:tabular-nums}#ge-video-panel .ge-title{color:#8bdfff;font-weight:700;font-size:1.14em;margin:2px 0}#ge-video-panel .ge-creator{color:#95eaca;font-weight:600}#ge-video-panel .ge-info>details{margin:4px 0}#ge-video-panel .ge-small{font-size:.92em;color:#aac9d5;margin:4px 0}',
       '#ge-video-panel label{display:block;color:#c6dfe8;margin-top:5px}#ge-video-panel label input,#ge-video-panel label textarea{display:block;margin-top:2px}',
@@ -1187,12 +1217,11 @@
       '#ge-video-panel .ge-status[data-complete=yes]{background:#146b39;color:white;font-size:1.55em;font-weight:800}#ge-video-panel button{white-space:nowrap}#ge-video-panel .ge-status{padding:8px;color:#a7c9da;background:#0b2434;font-size:.9em}#ge-video-panel summary{cursor:pointer;color:#87d1fa}',
       '#ge-video-panel.ge-collapsed{height:auto}#ge-video-panel select{min-width:0;max-width:100%;font:inherit}#ge-video-panel .ge-top{flex:none}#ge-video-panel .ge-status{flex:none}#ge-video-panel .ge-buttons{align-items:center}#ge-video-panel .ge-buttons[hidden]{display:none}',
       '#ge-video-panel .ge-formats label{display:flex;align-items:center;gap:5px;min-height:34px;cursor:pointer}#ge-video-panel .ge-formats input[type=checkbox]{width:18px;height:18px;margin:0}#ge-video-panel .ge-formats button{max-width:100%}#ge-video-panel .ge-extras textarea{resize:vertical}#ge-video-panel .ge-extras input,#ge-video-panel .ge-extras textarea{margin-top:4px}',
-      ' #ge-video-panel .ge-list-preview{position:relative;display:flex;min-width:0}#ge-video-panel .ge-list-preview .ge-preview-link{display:flex;width:100%;height:100%}#ge-video-panel .ge-list-preview .ge-thumb{width:100%;height:100%;aspect-ratio:auto;margin:0}#ge-video-panel .ge-list-preview>input{position:absolute;top:4px;left:4px}#ge-video-panel .ge-list-right{min-width:0;font-size:.88em}#ge-video-panel .ge-list-right .ge-formats{display:flex;flex-wrap:wrap;gap:4px}#ge-video-panel .ge-clip[data-selected=true]{outline:2px solid #65cfff;outline-offset:-2px}#ge-video-panel .ge-results[data-layout=Micro] .ge-formats{margin:0;padding:0;gap:1px}#ge-video-panel .ge-results[data-layout=Micro] .ge-formats label{margin:0;padding:0;min-height:0}',
       '#ge-video-panel.ge-collapsed .ge-controls,#ge-video-panel.ge-collapsed .ge-results,#ge-video-panel.ge-collapsed .ge-status{display:none}'
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.8');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.18');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1235,14 +1264,11 @@
     for(const [,button] of viewButtons)tabs.append(button);
     const options=document.createElement('details'),caption=document.createElement('summary');
     caption.textContent='Advanced';options.append(caption,buttons,manual,tools,createButton('Refresh archive',readArchive),createButton('Service key',()=>{const key=String(prompt('Paste GE service key from C:\\yt-dip\\ge-service.key')||'').trim();if(key){GM_setValue('ge_service_key',key);return readArchive();}}),createButton('COPY DIAGNOSTICS',copyDiagnostics));
-    const layout=document.createElement('select');for(const v of ['List','Large','Compact','Micro'])layout.add(new Option(v,v));layout.value=displayMode;layout.onchange=()=>{displayMode=layout.value;GM_setValue('ge_display_mode',displayMode);render();};
-    const colMenu=document.createElement('select');for(const n of [2,3,4,6,8,10])colMenu.add(new Option(n+' columns',n));colMenu.value=columns;colMenu.onchange=()=>{columns=Number(colMenu.value);GM_setValue('ge_columns',columns);render();};
+    const layout=document.createElement('select');layout.setAttribute('aria-label','View');for(const v of ['Grid','List'])layout.add(new Option(v,v));layout.value=displayMode;layout.onchange=()=>{displayMode=layout.value;colMenu.hidden=displayMode==='List';GM_setValue('ge_display_mode',displayMode);render();};
+    const colMenu=document.createElement('select');for(const n of [2,3,4,5,6])colMenu.add(new Option(n+' columns',n));colMenu.value=columns;colMenu.hidden=displayMode==='List';colMenu.onchange=()=>{columns=Number(colMenu.value);GM_setValue('ge_columns',columns);render();};
     const pages=document.createElement('select');for(const n of [40,80,160,320])pages.add(new Option(n+' per page',n));pages.value=pageSize;pages.onchange=()=>{pageSize=Number(pages.value);GM_setValue('ge_page_size',pageSize);page=0;render();};
     const full=createButton('Full screen',()=>{const on=panel.classList.toggle('ge-full');full.textContent=on?'Exit full screen':'Full screen';});panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('ge-full'))full.click();});
-    const waveSize=document.createElement('input');waveSize.type='range';waveSize.min=12;waveSize.max=60;waveSize.value=GM_getValue('ge_wave_height',24);waveSize.title='Waveform height';panel.style.setProperty('--ge-wave-height',waveSize.value+'px');waveSize.oninput=()=>{panel.style.setProperty('--ge-wave-height',waveSize.value+'px');GM_setValue('ge_wave_height',Number(waveSize.value));};sizeMenu.append(document.createTextNode('Waveform'),waveSize);
-    const cardMenu=document.createElement('details'),cardHeading=document.createElement('summary');cardHeading.textContent='Card Information';cardMenu.append(cardHeading);
-    for(const [key,label] of Object.entries({comment:'My comment',creator:'Creator / publisher',title:'Video title',summary:'Transcript summary',date:'Saved date',duration:'Duration',status:'Processing status',number:'Sample number'})){const wrap=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=cardFields[key];check.onchange=()=>{cardFields[key]=check.checked;GM_setValue('ge_card_fields',cardFields);render();};wrap.append(check,label);cardMenu.append(wrap);}
-    sizeMenu.append(cardMenu);tabs.append(sizeMenu,studio,layout,colMenu,pages,full);
+    tabs.append(sizeMenu,studio,layout,colMenu,pages,full);
     const sort=document.createElement('select');sort.setAttribute('aria-label','Sort videos');
     for(const name of ['Newest','Oldest','Title'])sort.add(new Option(name,name));
     sort.onchange=()=>{order=sort.value;page=0;render();};
@@ -1309,11 +1335,11 @@
     const folder=document.getElementById('sampleFolder');
     const pause=()=>new Promise(resolve=>setTimeout(resolve,500));
     function report(message,done=false){
-      setStatus(message);GM_setValue(key,{at:job.at,message,done});
+      setStatus(message);GM_setValue(key,{...job,message,done});
     }
     let count=0;
     try{
-      report('Opening Samples…');
+      report('Importing in Studio…');
       syncSavedCatalog();indexCatalog();
       const rows=studioRecords(job.queue.map(q=>{
         const c=clips.find(x=>x.id===q.id);
@@ -1356,7 +1382,12 @@
         }
       }finally{db.close();}
       report('COMPLETE · '+count+' files verified in Studio Samples on this computer',true);
-    }catch(e){report(count+' verified · '+e.message,true);}
+    }catch(e){
+      if(/Start GE|timed out|Samples is busy|Open Samples first|Return to Samples|Connect the collector|local service/i.test(e.message)){
+        const message=count+' verified · waiting for local service or Samples · '+e.message;
+        setStatus(message);GM_setValue(key,{...job,message,done:false,retryAt:Date.now()+30000});
+      }else report(count+' verified · '+e.message,true);
+    }
   }
   async function snapshotSamples(){
     const db=await new Promise((resolve,reject)=>{
@@ -1462,14 +1493,31 @@
     document.querySelector('[data-view="samples"]')?.addEventListener('click',refresh);
     refresh();
     const token=GM_getValue('ge_service_key','');
+    // Legacy links may still be open. Consume them through the same queue.
     const key=new URL(location.href).searchParams.get('geImport');
     if(/^geImport_[a-f0-9-]{36}$/.test(key)){
       const job=GM_getValue(key,null);
-      if(job?.queue&&Date.now()-job.at<3600000){
-        busy=true;
-        importTicket(key,job).finally(()=>{busy=false;});
-      }
+      if(job?.queue&&!job.done)enqueueStudio(key,job);
     }
+    async function drainStudio(){
+      if(busy||document.getElementById('sampleAddURL')?.disabled||!studioQueue().length)return;
+      const drain=async lock=>{
+        if(!lock||busy||document.getElementById('sampleAddURL')?.disabled)return;
+        const key=studioQueue()[0],job=GM_getValue(key,null);
+        if(!key)return;
+        if(!job?.queue||job.done){dequeueStudio(key);return}
+        if(job.retryAt>Date.now())return;
+        busy=true;query.disabled=list.disabled=true;
+        try{await importTicket(key,job);if(GM_getValue(key,null)?.done)dequeueStudio(key)}
+        finally{busy=false;query.disabled=list.disabled=false;schedule()}
+      };
+      // Only one authenticated Studio tab may import at a time.
+      if(navigator.locks?.request)await navigator.locks.request('ge-studio-collector-import',{ifAvailable:true},drain);
+      else await drain(true);
+    }
+    const drainTimer=setInterval(()=>drainStudio().catch(e=>setStatus('Studio queue · '+e.message)),1500);
+    window.addEventListener('pagehide',()=>clearInterval(drainTimer),{once:true});
+    drainStudio().catch(e=>setStatus('Studio queue · '+e.message));
     if(token)localRequest('POST','/studio-ready',{},token).catch(()=>{});
   }
 
@@ -1477,5 +1525,6 @@
     attachStudio();setInterval(attachStudio,1500);
   }else{syncPanel();setInterval(syncPanel,1500);}
 })();
+
 
 

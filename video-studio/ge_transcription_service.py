@@ -170,7 +170,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True})
+        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True,'card_progress':1})
         if not self.authorized():return
         if self.path=='/archive':
             try:return self.reply(200,archive())
@@ -203,6 +203,10 @@ class Handler(BaseHTTPRequestHandler):
             if not result["done"]:
                 result["checked"]=sum(c.get("stage")=="Checked" for c in data["clips"])
                 result["status"]=next((c["stage"] for c in data["clips"] if c.get("stage") and c["stage"]!="Checked"),"Indexing files")
+                # Small per-clip stage summary: no transcripts or byte percentages.
+                result["progress"]=[dict(id=c.get("id"),stage=c.get("stage"),download_status=c.get("download_status"),
+                    radio_status=c.get("radio_status"),transcript_status=c.get("transcript_status"),
+                    error=bool(c.get("job_error") or c.get("radio_error"))) for c in data["clips"]]
                 result["clips"]=[]
         
         except (OSError,ValueError):
@@ -259,5 +263,6 @@ if __name__=="__main__":
     threading.Thread(target=idle_watch,daemon=True).start()
     server.serve_forever()
     server.server_close()
+
 
 

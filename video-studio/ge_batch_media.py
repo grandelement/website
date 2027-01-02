@@ -253,7 +253,7 @@ def main():
         archive.remember(c)
         c.pop('job_error',None)
         try:
-            archive.process(c,a.mode,a.model,save)
+            archive.process(c,a.mode,a.model,lambda: save(True))
             if a.mode=='prepare':sidecars(root,c)
         except Exception as exc:
             failures+=1
@@ -273,4 +273,5 @@ def main():
             writer.writerow({k:"'"+v if isinstance(v,str) and v.lstrip().startswith(('=','+','-','@')) else v for k,v in row.items()})
     return int(bool(failures or archive.warnings))
 if __name__=='__main__':raise SystemExit(main())
+
 
