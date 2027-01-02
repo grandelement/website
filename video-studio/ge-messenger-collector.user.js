@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.11
+// @version      0.5.12
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -342,7 +342,7 @@
   }
   function basename(c) {
     const date=c.post_date || c.messenger_shared_at || 'Date not retrieved';
-    return slug(date + ' ' + (c.original_title || 'Untitled video') + ' ' +
+    return slug(date + ' ' + title(c) + ' ' +
                 (c.creator_handle || c.creator_display_name || 'creator unknown')) + ' ['+c.id+']';
   }
   function saveJson(name,obj) {
@@ -420,11 +420,17 @@
   }
   function title(c){
     const m=c.download_source_metadata||{};
-    const t=[c.original_title,m.title].find(v=>v&&!/^(go to link|open attachment.*|facebook|watch|play|edit title,.*|https?:.*)$/i.test(v.trim()));
-    if(t)return t;
-    const desc=(m.description||'').split('\n').map(s=>s.trim()).find(s=>s&&!s.startsWith('#'));
-    const preview=[c.poster_candidate,c.preview_text,c.description,c.poster_name,m.uploader].find(v=>v&&!/^(go to link|open attachment|https?:|edit title,)/i.test(v));
-    return desc?'Caption · '+desc:preview?'Preview · '+preview:'Source · '+c.id;
+    const valid=v=>typeof v==='string'&&v.trim()&&!/^(untitled(?: video)?|go to link|open attachment.*|facebook|watch|play|edit title,.*|https?:.*)$/i.test(v.trim());
+    const firstLine=v=>typeof v==='string'?v.split('\n').map(x=>x.trim()).find(x=>valid(x)&&!x.startsWith('#')):'';
+    const t=[c.original_title,m.title].find(valid);
+    if(t)return t.trim();
+    const desc=[m.description,c.description].map(firstLine).find(Boolean);
+    if(desc)return 'Caption · '+clean(desc,140);
+    const preview=[c.comment,c.preview_text,c.messenger_text].map(firstLine).find(Boolean);
+    if(preview)return 'Preview · '+clean(preview,140);
+    const poster=[c.poster_name,c.poster_candidate,c.creator_display_name,m.uploader].find(valid);
+    const date=c.post_date||c.source_date||c.messenger_shared_at||c.added_at;
+    return 'Source · '+(poster?poster+(date?' · '+String(date).slice(0,10):''):c.id);
   }
   function indexCatalog(){
     const seen=new Map();
@@ -995,13 +1001,13 @@
       }
       function saveComment(){
         if((c.comment??'')===entry.value)return;
-        c.comment=entry.value;persist();renderCount();
+        c.comment=entry.value;c.display_title=title(c);titleLine.firstChild.textContent=c.display_title;persist();renderCount();
       }
       entry.oninput=fitComment;entry.onchange=saveComment;
       function fill(){
         date.textContent=c.post_date||c.source_date?'Date: '+(c.post_date||c.source_date):
           c.messenger_shared_at?'Shared: '+c.messenger_shared_at:c.added_at?'Saved: '+c.added_at.slice(0,10):'';
-        titleLine.firstChild.textContent=/^(Preview|Source) · /.test(c.display_title)?'Untitled':c.display_title;
+        titleLine.firstChild.textContent=c.display_title;
         const name=c.creator_display_name||c.creator_handle||c.source_creator;
         const poster=c.poster_name||c.poster_candidate;
         creator.textContent=name||c.uploader_name||poster||'';
