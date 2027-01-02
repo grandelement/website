@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(p,'utf8');
-const publisher=new Function(read('backroom/publisher-worker.js').replace('export default {','return {'))();
+const {default:publisher}=await import('data:text/javascript;base64,'+Buffer.from(read('backroom/publisher-worker.js')).toString('base64'));
 const payments=new Function(read('support/payments/worker.js').replace('export default {','return {'))();
 const env={BACKROOM_PASSWORD:'fixture-password',SESSION_SECRET:'fixture-signing-secret',GITHUB_TOKEN:'fixture-github-secret'};
 const req=(path,method='GET',token='',body)=>new Request('https://publisher.example.invalid'+path,{method,headers:{Origin:'https://grandelement.com',...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -48,3 +48,4 @@ assert.match(html,/id="brFinanceDebug" rows="12" readonly/);
 assert.match(html,/GE_FINANCE_DEBUG_STATES.has\(value\)/);
 assert.equal((html.match(/\$\('brFinanceRefresh'\)\.addEventListener\('click'/g)||[]).length,1);
 console.log('PASS: owner-only finance diagnostics, independent binding and secret states, rejected bridge credential, read-only schema probes, disabled payment gate, redaction and single control handler.');
+

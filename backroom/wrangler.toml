@@ -46,3 +46,14 @@ GITHUB_BRANCH = "main"
 # [[services]]
 # binding = "GE_FINANCE"
 # service = "ge-support-payments"
+
+
+# Ephemeral owner-only sample control, using SQLite-class Durable Objects
+# (available on Workers Free). No sample bytes or catalog persistence.
+[[durable_objects.bindings]]
+name = "SAMPLE_REMOTE"
+class_name = "SampleRemoteRelay"
+
+[[migrations]]
+tag = "sample-remote-v1"
+new_sqlite_classes = ["SampleRemoteRelay"]

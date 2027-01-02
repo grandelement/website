@@ -1118,6 +1118,69 @@ return async function sampleLink(request,env,cors,json,fetcher=fetch){
 
 })();
 
+// Owner-only ephemeral control relay. WebSocket hibernation means idle clients
+// do not need HTTP polling or a continuously running Worker.
+const SAMPLE_REMOTE_PROTOCOL='ge-samples-v1';
+const remoteCommandTypes=new Set(['select','play','pause','stop','previous','next','level','fx','voiceEQ','comp']);
+function validRemoteCommand(m){
+  if(!m||m.type!=='command'||typeof m.id!=='string'||!/^[a-zA-Z0-9-]{1,80}$/.test(m.id)||!remoteCommandTypes.has(m.action))return false;
+  if(m.action==='select')return Number.isSafeInteger(m.value)&&m.value>0;
+  if(m.action==='level'||m.action==='comp')return typeof m.value==='number'&&Number.isFinite(m.value)&&m.value>=0&&m.value<=(m.action==='level'?150:100);
+  if(m.action==='fx'||m.action==='voiceEQ')return typeof m.value==='boolean';
+  return true;
+}
+export class SampleRemoteRelay {
+  constructor(ctx){this.ctx=ctx}
+  send(ws,message){try{ws.send(JSON.stringify(message))}catch(_){}}
+  active(role){return this.ctx.getWebSockets(role).filter(ws=>{
+    const a=ws.deserializeAttachment();if(a?.expires>Date.now()&&ws.readyState===1)return true;
+    try{ws.close(1000,'Session expired')}catch(_){}return false;
+  })}
+  tellControllers(message){for(const ws of this.active('remote'))this.send(ws,message)}
+  async fetch(request){
+    const role=request.headers.get('X-GE-Remote-Role'),expires=Number(request.headers.get('X-GE-Remote-Expires'));
+    if(!['host','remote'].includes(role)||!(expires>Date.now())||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('Unauthorized',{status:401});
+    const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+    if((role==='host'&&this.active('host').length)||this.active('remote').length>=8&&role==='remote'){
+      this.ctx.acceptWebSocket(server,['rejected']);
+      this.send(server,{type:'error',error:role==='host'?'Another host is already connected.':'Too many remote controllers.'});server.close(1000,'Connection limit');
+    }else{
+      this.ctx.acceptWebSocket(server,[role]);
+      server.serializeAttachment({role,expires,client:crypto.randomUUID()});
+      this.send(server,{type:'connected',role});
+      if(role==='remote'){
+        const host=this.active('host')[0];this.send(server,{type:'host',online:!!host});
+        if(host)this.send(host,{type:'snapshot'});
+      }else{
+        this.tellControllers({type:'host',online:true});this.send(server,{type:'snapshot'});
+      }
+    }
+    return new Response(null,{status:101,webSocket:client,headers:{'Sec-WebSocket-Protocol':SAMPLE_REMOTE_PROTOCOL}});
+  }
+  webSocketMessage(ws,raw){
+    const a=ws.deserializeAttachment();
+    if(!a||a.expires<=Date.now()){ws.close(1000,'Session expired');return}
+    if(typeof raw!=='string'||raw.length>(a.role==='host'?524288:1024)){ws.close(1009,'Message too large');return}
+    let m;try{m=JSON.parse(raw)}catch(_){return}
+    if(a.role==='remote'){
+      if(m?.type==='snapshot'){const host=this.active('host')[0];if(host)this.send(host,m);else this.send(ws,{type:'host',online:false});return}
+      if(!validRemoteCommand(m)){this.send(ws,{type:'error',error:'Invalid sample command'});return}
+      const host=this.active('host')[0];
+      if(!host){this.send(ws,{type:'ack',id:m.id,ok:false,error:'Playback host offline'});return}
+      this.send(host,{type:'command',id:m.id,action:m.action,value:m.value,client:a.client,expires:Date.now()+10000});
+    }else if(a.role==='host'){
+      if(m?.type==='state'||m?.type==='catalog'){
+        this.tellControllers(m);
+      }else if(m?.type==='ack'&&typeof m.id==='string'&&typeof m.client==='string'){
+        const target=this.active('remote').find(s=>s.deserializeAttachment()?.client===m.client);
+        if(target)this.send(target,{type:'ack',id:m.id,ok:m.ok===true,error:String(m.error||'').slice(0,200)});
+      }
+    }
+  }
+  webSocketClose(ws){if(ws.deserializeAttachment()?.role==='host'&&!this.active('host').some(s=>s!==ws))this.tellControllers({type:'host',online:false})}
+  webSocketError(ws){try{ws.close(1011,'Connection lost')}catch(_){};this.webSocketClose(ws)}
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -1161,7 +1224,7 @@ export default {
         }catch(error){console.error('GE Vault health probe failed',String(error?.name||'Error'))}
       }
       return json({ok:true,configured,playlist_storage:'GITHUB',github_playlists_endpoint:true,
-        catalog_routing_api:2,sample_link_api:1,manifest_rebuild_available:true,
+        catalog_routing_api:2,sample_link_api:1,sample_remote_api:env.SAMPLE_REMOTE?1:0,manifest_rebuild_available:true,
         access_codes_bridge_configured:!!(env.VAULT_ACCESS_CODES_TOKEN||env.VAULT_ADMIN_TOKEN),
         vault_service_bound:vaultProbe.bound,
         vault_reachable:vaultProbe.reachable,
@@ -1184,6 +1247,19 @@ function arrivalSettings(input={}){const out={};for(const [k,[d,min,max]] of Obj
       try{const body=await request.json();const settings=arrivalSettings(body.settings);const result=await geVaultBridge(env,'/v1/effect-presets','POST',{surface:'album-arrival',name:presetName,settings:{current:settings,previous:current}});if(result.status!==200&&result.status!==201)return json({ok:false,error:'Vault save failed'},502,cors);return json({ok:true,settings,previous:current},200,cors)}catch(e){return json({ok:false,error:String(e.message)},400,cors)}
     }
     if(!configured)return json({ok:false,error:'Publisher secrets are not configured.'},503,cors);
+    if(url.pathname==='/manage/sample-remote'){
+      if(!allowedOrigin(origin))return json({ok:false,error:'Studio origin required'},403,cors);
+      const protocols=(request.headers.get('Sec-WebSocket-Protocol')||'').split(',').map(p=>p.trim());
+      const tok=protocols[1]||bearer(request);
+      if(!(await verifySession(env,tok)))return json({ok:false,error:'Owner sign-in required'},401,cors);
+      if(!env.SAMPLE_REMOTE)return json({ok:false,error:'Remote relay not deployed'},503,cors);
+      const role=url.searchParams.get('role');
+      if(request.method!=='GET'||request.headers.get('Upgrade')?.toLowerCase()!=='websocket'||protocols[0]!==SAMPLE_REMOTE_PROTOCOL||!['host','remote'].includes(role))return json({ok:false,error:'WebSocket role required'},400,cors);
+      const expires=JSON.parse(dec.decode(fromB64url(tok.split('.')[0]))).exp;
+      const headers=new Headers({'Upgrade':'websocket','X-GE-Remote-Role':role,'X-GE-Remote-Expires':String(expires)});
+      const id=env.SAMPLE_REMOTE.idFromName('studio-owner');
+      return env.SAMPLE_REMOTE.get(id).fetch(new Request('https://sample-remote.internal/connect',{headers}));
+    }
     if(url.pathname==='/manage/sample-link'&&request.method==='POST'){
       if(!(await verifySession(env,bearer(request))))return json({ok:false,error:'Back Room owner sign-in required.'},401,cors);
       return sampleLink(request,env,cors,json);
@@ -1535,3 +1611,4 @@ function arrivalSettings(input={}){const out={};for(const [k,[d,min,max]] of Obj
     return json({ok:false,error:'Not found.'},404,cors);
   }
 };
+

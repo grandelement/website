@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030507">
-<title>Grand Element Studio · 2027.01.02-r20</title>
-<meta name="ge-studio-version" content="2027.01.02-r20">
+<title>Grand Element Studio · 2027.01.02-r22</title>
+<meta name="ge-studio-version" content="2027.01.02-r22">
 <style>
 :root{
  --bg:#030507;--panel:#090e13;--panel2:#06090d;--line:#33414d;--text:#f4f7fa;--muted:#a1aebb;--accent:#55d8c1;--blue:#58a5ff;--red:#ff647b;--gold:#ffc966;--green:#57e58e;
@@ -67,14 +67,25 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
 @media(orientation:landscape) and (max-height:400px){.topShell{gap:1px}.topMeta{font-size:10px}.brand .version{font-size:9px}.viewHead{min-height:0}.viewTitle{font-size:11px}.stripBtns button{min-height:22px}.touchFader{--fader-thumb:28px}.card{gap:2px}.bottomBtns button{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .sampleWaveEditor{grid-column:1/-1;min-width:0}.sampleWaveCanvas{display:block;width:100%;height:clamp(120px,25vh,240px);touch-action:none;border:1px solid #37566a;border-radius:6px}.sampleWaveEditor button{white-space:nowrap}
+/* Phone remote surface: no local media or radio monitor controls. */
+body.sampleRemoteMode .nav,body.sampleRemoteMode .bottom{display:none}
+body.sampleRemoteMode{grid-template-rows:auto minmax(0,1fr)}
+#view-remote.on{display:flex;flex-direction:column;overflow:auto;gap:8px;font-size:clamp(13px,3.8vw,16px)}
+#view-remote .remoteControls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#view-remote button,#view-remote input{min-height:44px;font-size:inherit;white-space:nowrap}
+#view-remote input:not([type=range]){background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:8px}
+#view-remote #remoteNumber{width:82px}#view-remote #remoteSearch{flex:1}
+#view-remote .remoteList{display:grid;gap:4px;min-height:0;overflow:auto}
+#view-remote .remoteList button{text-align:left;white-space:normal;overflow-wrap:normal;word-break:normal}
+#view-remote a{color:var(--accent)}
 </style>
 <link rel="stylesheet" href="./studio-panels.css?v=20261229-r18">
 </head>
 <body>
-<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2027.01.02-r20</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
+<div class="lock" id="lock"><div class="login"><h1>GE STUDIO <small class="version">2027.01.02-r22</small></h1><p>Enter your Back Room owner passcode. Radio connection is separate.</p><input id="password" type="password" autocomplete="current-password" placeholder="Owner passcode"><button id="enter">ENTER STUDIO</button><div class="loginStatus" id="loginStatus"></div></div></div>
 
 <div class="topShell" inert>
- <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2027.01.02-r20</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
+ <div class="topMeta"><div class="brand">GE STUDIO <span class="version">2027.01.02-r22</span></div><div class="status" id="radioStatus" role="status">BLITZ LINK</div></div>
  <nav class="nav" aria-label="Studio tabs"><button data-view="radio" class="on" aria-pressed="true">RADIO</button><button data-view="dj" aria-pressed="false">DJ BOOTH</button><button data-view="samples" aria-pressed="false">SAMPLES</button><button data-view="video" aria-pressed="false">VIDEO</button><button data-view="input" aria-pressed="false">INPUT</button><button data-view="effects" aria-pressed="false">EFFECTS</button></nav>
 </div>
 
@@ -101,6 +112,18 @@ input[type=range]:not(.vf)::-moz-range-thumb{width:26px;height:26px;border-radiu
  <section class="view" id="view-dj"><div class="studioToolbar"><strong>RADIO 1 · BLITZ</strong><button id="studioRadioReconnect">CONNECT</button><button id="studioRadioRefresh">REFRESH</button><button id="studioRadioSkip" disabled>SKIP</button><button id="studioOriginalDJ">ORIGINAL DJ</button></div><p id="studioDJStatus" role="status">Radio not yet connected.</p><div class="studioToolbar"><strong id="studioNow">Now playing —</strong><label>Song fade <input id="studioFade" type="number" min="0" max="30" step=".5" value="8"></label><label>ID fade <input id="studioIDFade" type="number" min="0" max="5" step=".5" value="2"></label><button id="studioSaveFade" disabled>SAVE FADES</button></div><ol id="studioQueue"></ol></section>
  <section class="view" id="view-video"><div id="studioVideoHost"><p>Open Video to load the creator.</p></div></section>
  <section class="view" id="view-samples"><div id="studioSamplesHost"></div></section>
+ <section class="view" id="view-remote">
+  <div class="viewHead"><strong class="viewTitle">SAMPLE REMOTE</strong><a href="/studio/#samples">LOCAL STUDIO</a></div>
+  <div class="card"><strong id="remoteConnection" class="status" role="status">HOST OFFLINE</strong><span id="remoteStatus" role="status">Connecting…</span><button id="remoteRetry">RECONNECT</button></div>
+  <div class="card"><strong id="remoteTitle" class="trackName">Waiting for host</strong>
+   <div class="remoteControls"><input id="remoteNumber" aria-label="Sample number" type="number" min="1" inputmode="numeric" placeholder="#" data-host-control disabled><button id="remoteGo" data-host-control disabled>GO</button><button id="remotePrev" aria-label="Previous sample" data-host-control disabled>◀</button><button id="remotePlay" data-host-control disabled>PLAY</button><button id="remoteStop" data-host-control disabled>STOP</button><button id="remoteNext" aria-label="Next sample" data-host-control disabled>▶</button></div>
+   <label class="bigSlider">Level <input id="remoteLevel" type="range" min="0" max="150" value="100" data-host-control disabled></label>
+   <div class="remoteControls"><button id="remoteFX" data-host-control disabled>FX ON</button><button id="remoteEQ" data-host-control disabled>VOICE EQ OFF</button></div>
+   <label class="bigSlider">Compression <input id="remoteComp" type="range" min="0" max="100" value="18" data-host-control disabled></label>
+  </div>
+  <div class="remoteControls"><input id="remoteSearch" type="search" placeholder="Search samples" aria-label="Search host samples"><span id="remoteCount">0 samples</span></div>
+  <div id="remoteList" class="remoteList"></div>
+ </section>
  <section class="view" id="view-effects"><div class="fxChannelSelect"><label for="fxChannel">CHANNEL</label><select id="fxChannel"><option value="mic">MIC</option><option value="sample">SAMPLE</option><option value="background">BACKGROUND</option></select><button id="fxRackToggle">FX ON</button><div class="fxPresetSelectWrap"><button id="geFxPresetButton" type="button" aria-label="Built-in effects presets" title="Built-in presets" aria-expanded="false">☰</button><div id="geFxPresetChoices" class="geFxPresetChoices" hidden></div></div></div><div class="fxCustomSlots"><button data-fxslot="1">1</button><button data-fxslot="2">2</button><button data-fxslot="3">3</button><button data-fxslot="4">4</button><button data-fxslot="5">5</button><button data-fxslot="6">6</button><button data-fxslot="7">7</button><button data-fxslot="8">8</button></div>
 <div class="fxDelayDetail" id="fxDelayDetail">
   
@@ -195,6 +218,7 @@ function saveInput(){try{localStorage.setItem('geStudioInputV3',JSON.stringify(i
 const GE_DJ_CONTROL_BRIDGE='https://ge-radio-sync.grandelement.workers.dev/v1/dj-proxy';
 function headers(extra={}){const t=sessionStorage.getItem('GE_BACKROOM_PUBLISH_SESSION_V1');return {...extra,...(radioAuthMode==='direct'&&key?{'X-GE-DJ-Key':key}:t?{Authorization:'Bearer '+t}:{})}}function api(path,opt={}){opt.headers=headers(opt.headers||{});opt.cache='no-store';opt.mode='cors';opt.signal=opt.signal||timeoutSignal(12000);return fetch(GE_DJ_CONTROL_BRIDGE+path,opt)}
 function timeoutSignal(ms){if(AbortSignal.timeout)return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal}
+const REMOTE_MODE=new URLSearchParams(location.search).get('mode')==='remote';
 const PUBLISHER='https://ge-backroom-publisher.grandelement.workers.dev',OWNER_TOKEN='GE_BACKROOM_PUBLISH_SESSION_V1';
 let ownerReady=false,radioReady=false,authPending=false,radioAuthMode="owner";
 async function ownerAPI(path,opt={}){
@@ -245,7 +269,8 @@ async function verify(k,restore=false){
   const d=await r.json().catch(()=>({}));if(!r.ok||(restore?d.ok!==true:typeof d.token!=='string'||!d.token))throw Error('Owner passcode not accepted or publisher unavailable.');
   if(!restore)sessionStorage.setItem(OWNER_TOKEN,d.token);
   ownerReady=true;document.querySelectorAll('.topShell,.workspace,.bottom').forEach(el=>el.inert=false);$('lock').classList.add('hide');$('password').value='';$('loginStatus').textContent='';
-  window.GESamples?.open();const initial=location.hash.slice(1);showView(document.getElementById('view-'+initial)?initial:'radio');await connectRadio();
+  if(REMOTE_MODE){document.body.classList.add('sampleRemoteMode');$('radioStatus').textContent='REMOTE CONTROL';showView('remote');window.GESamples.openRemote();return}
+  window.GESamples?.open();const initial=location.hash.slice(1);showView(initial!=='remote'&&document.getElementById('view-'+initial)?initial:'radio');await connectRadio();
  }finally{authPending=false}
 }
 $('enter').onclick=async()=>{try{$('loginStatus').textContent='CONNECTING…';await verify($('password').value)}catch(e){$('loginStatus').textContent=e.message||'Could not connect.'}};$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
@@ -274,7 +299,7 @@ async function poll(){
  }finally{polling=false;clearTimeout(poller);poller=setTimeout(poll,document.hidden?30000:5000)}
 }
 function showView(name){
- if(name==='drop')name='radio';if(name==='background')name='mixer';if(!ownerReady||!$('view-'+name))return;if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
+ if(REMOTE_MODE)name='remote';if(name==='drop')name='radio';if(name==='background')name='mixer';if(!ownerReady||!$('view-'+name))return;if(location.hash!=='#'+name)history.replaceState(null,'','#'+name);
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='view-'+name));
  document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===name;b.classList.toggle('on',active);b.setAttribute('aria-pressed',String(active))});
  if(name==='video')loadVideoStudio();if(name==='samples'||name==='mixer')window.GESamples?.open();if(name==='effects')syncInputFx();if(name==='dj'&&status)renderStudioDJ(status);
@@ -575,12 +600,13 @@ function applyGeDisplayZoom(v,persist=true){geDisplayZoomPct=clamp(Number(v)||10
 try{applyGeDisplayZoom(localStorage.getItem(GE_DISPLAY_ZOOM_KEY)||100,false)}catch(e){applyGeDisplayZoom(100,false)}
 $('geZoomDown').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct-5);$('geZoomUp').onclick=()=>applyGeDisplayZoom(geDisplayZoomPct+5);
 window.addEventListener('resize',()=>requestAnimationFrame(syncWorkspaceSize));if(window.ResizeObserver){const ro=new ResizeObserver(syncWorkspaceSize);ro.observe(document.querySelector('.workspace'))}
-window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,sampleAutoGain:db=>{const safety=channelGraphs.sample?.safety;if(safety)safety.gain.setTargetAtTime(10**(db/20),ctx.currentTime,.015)},autoAirReady:()=>dropActive&&!dropStarting&&!dropStopping&&studioSource(status)&&!micOn&&(!bgAudio||bgAudio.paused||bgMuted),autoPreset:()=>{const choices=[5,6,7,8].map(i=>fxSlots[i]).filter(Boolean);const c=channelSettings.sample;if(c.enabled===false||!choices.length)return;const level=c.level;Object.assign(c,choices[Math.floor(Math.random()*choices.length)]);c.level=level;c.enabled=true;applyChannelFX('sample');syncInputFx();window.GESamples?.syncFX()},authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView,openFX:openChannelFX,channelSettings:name=>channelSettings[name],createChannelFX,applyFX:name=>{applyChannelFX(name);saveInput();syncInputFx()},routeChannel};
+window.GEStudioAudio={ensure:ensureAudio,context:()=>ctx,bus:()=>masterBus,onAir:()=>dropActive||dropStarting||!!liveTransport,remoteAirReady:()=>dropActive&&!dropStarting&&!dropStopping&&studioSource(status),sampleAutoGain:db=>{const safety=channelGraphs.sample?.safety;if(safety)safety.gain.setTargetAtTime(10**(db/20),ctx.currentTime,.015)},autoAirReady:()=>dropActive&&!dropStarting&&!dropStopping&&studioSource(status)&&!micOn&&(!bgAudio||bgAudio.paused||bgMuted),autoPreset:()=>{const choices=[5,6,7,8].map(i=>fxSlots[i]).filter(Boolean);const c=channelSettings.sample;if(c.enabled===false||!choices.length)return;const level=c.level;Object.assign(c,choices[Math.floor(Math.random()*choices.length)]);c.level=level;c.enabled=true;applyChannelFX('sample');syncInputFx();window.GESamples?.syncFX()},authorized:()=>ownerReady,ownerAPI,cueOn:()=>studioCueOn,radioListening:()=>radioMonitorOn,monitor:async()=>{await ensureAudio();if(!studioCueOn)await toggleStudioCue();return studioCueOn},requestDrop,view:showView,openFX:openChannelFX,channelSettings:name=>channelSettings[name],createChannelFX,applyFX:name=>{applyChannelFX(name);saveInput();syncInputFx()},routeChannel};
 window.addEventListener('DOMContentLoaded',()=>{verify('',true).catch(()=>{sessionStorage.removeItem(OWNER_TOKEN);sessionStorage.removeItem('geDjPassword')})},{once:true});
 </script>
 <script src="./studio-controller.js?v=20261229-r18"></script>
-<script src="./samples.js?v=20270102-r21-drive"></script>
+<script src="./samples.js?v=20270102-r22-remote"></script>
 </body></html>
+
 
 
 

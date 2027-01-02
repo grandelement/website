@@ -735,10 +735,148 @@ async function analyzeSample(id){
   if(!driveReady()||driveSyncing)return;clearTimeout(driveTimer);driveTimer=setTimeout(()=>{if(busy)scheduleDrive();else void syncDrive()},1800);
  }
 
+// Remote mode sends only commands and a small metadata catalog. The host
+// executes commands using the same sample transport and the existing mixer.
+const REMOTE_TOKEN_KEY='GE_BACKROOM_PUBLISH_SESSION_V1',REMOTE_PROTOCOL='ge-samples-v1';
+function remoteSocket(role){
+ const token=sessionStorage.getItem(REMOTE_TOKEN_KEY);
+ if(!token)throw Error('Sign in to Studio first');
+ return new WebSocket('wss://ge-backroom-publisher.grandelement.workers.dev/manage/sample-remote?role='+role,[REMOTE_PROTOCOL,token]);
+}
+let hostSocket=null,hostTimer=null,hostSignature='',hostCatalogSignature='',hostBusy=false;
+function hostStatus(text){if(byId('sampleHostStatus'))byId('sampleHostStatus').textContent=text}
+function hostSend(value,ws=hostSocket){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(value))}
+function hostSnapshot(force=false){
+ if(hostSocket?.readyState!==WebSocket.OPEN)return;
+ const c=A.channelSettings('sample'),r=loaded, state={type:'state',number:r?.sampleNumber||null,title:r?.title||'',playing:!!media&&!media.paused,level,fx:c.enabled!==false,voiceEQ:!!c.filterOn&&c.frequency>0,comp:c.compStrength||0,onAir:A.remoteAirReady()&&sampleOn,audioReady:A.context()?.state==='running'};
+ const signature=JSON.stringify(state);
+ if(force||signature!==hostSignature){hostSignature=signature;hostSend(state)}
+ const items=records.filter(playable).sort((a,b)=>a.sampleNumber-b.sampleNumber).map(x=>({number:x.sampleNumber,title:String(x.title||'').slice(0,160),ready:!x.analysis?.collector_id||x.editorState==='READY'}));
+ const catalog=JSON.stringify(items);
+ if(force||catalog!==hostCatalogSignature){
+   hostCatalogSignature=catalog;
+   // Bounded per-message size; every batch belongs to a single snapshot.
+   const batch=crypto.randomUUID();
+   if(!items.length)hostSend({type:'catalog',batch,offset:0,total:0,items:[]});
+   for(let i=0;i<items.length;i+=200)hostSend({type:'catalog',batch,offset:i,total:items.length,items:items.slice(i,i+200)});
+ }
+}
+async function hostCommand(m,ws){
+ if(hostBusy){hostSend({type:'ack',id:m.id,client:m.client,ok:false,error:'Host busy; try again'},ws);return}
+ hostBusy=true;
+ try{
+  if(ws!==hostSocket||m.expires<Date.now())throw Error('Command expired');
+  if(['select','previous','next','play','pause','stop'].includes(m.action)){autoEnabled=false;autoPlaying=null;syncQuick()}
+  switch(m.action){
+   case 'select':{const r=records.find(x=>x.sampleNumber===m.value&&playable(x));if(!r)throw Error('Sample not found on host');await loadSample(r.id);break}
+   case 'previous':await adjacent(-1);break;
+   case 'next':await adjacent(1);break;
+   case 'play':
+    if(!A.remoteAirReady()||!sampleOn)throw Error('Enable ON AIR and the sample channel on the host first');
+    if(A.context()?.state!=='running')throw Error('Wake host audio from Studio on the laptop');
+    if(!media||media.paused)await play();
+    if(!media||media.paused)throw Error('Host audio did not start');break;
+   case 'pause':if(media&&!media.paused){await play();if(!media.paused)throw Error('Host did not pause')}break;
+   case 'stop':stop();break;
+   case 'level':setLevel(m.value);break;
+   case 'fx':A.channelSettings('sample').enabled=m.value;A.applyFX('sample');syncFX();break;
+   case 'voiceEQ':{const c=A.channelSettings('sample');c.filterOn=m.value;c.frequency=m.value?31:0;A.applyFX('sample');syncFX();break}
+   case 'comp':A.channelSettings('sample').compStrength=m.value;A.applyFX('sample');syncFX();break;
+   default:throw Error('Unsupported command');
+  }
+  hostSnapshot();hostSend({type:'ack',id:m.id,client:m.client,ok:true},ws);
+ }catch(e){hostSnapshot();hostSend({type:'ack',id:m.id,client:m.client,ok:false,error:e.message},ws)}
+ finally{hostBusy=false}
+}
+function endHost(text='Remote host off'){
+ const ws=hostSocket;hostSocket=null;clearInterval(hostTimer);hostTimer=null;
+ if(ws)ws.close();const b=byId('sampleHostToggle');if(b){b.textContent='ENABLE REMOTE HOST';b.classList.remove('on');b.setAttribute('aria-pressed','false')}hostStatus(text);
+}
+async function toggleHost(){
+ if(hostSocket){endHost();return}
+ // A real click unlocks browser audio before accepting network commands.
+ await A.ensure();if(A.context()?.state!=='running')throw Error('Audio is suspended; enable Studio audio first');
+ await reload();const ws=remoteSocket('host');hostSocket=ws;
+ const b=byId('sampleHostToggle');b.textContent='STOP REMOTE HOST';b.classList.add('on');b.setAttribute('aria-pressed','true');hostStatus('Connecting remote host…');
+ let accepted=false,failure='';
+ ws.onmessage=e=>{if(ws!==hostSocket)return;let m;try{m=JSON.parse(e.data)}catch(_){return}
+  if(m.type==='connected'){accepted=true;hostStatus('Remote host connected');hostSignature=hostCatalogSignature='';hostSnapshot(true);hostTimer=setInterval(()=>hostSnapshot(),1000)}
+  if(m.type==='snapshot'&&accepted)hostSnapshot(true);
+  if(m.type==='command'&&accepted)void hostCommand(m,ws);
+  if(m.type==='error'){failure=m.error;hostStatus(failure)}
+ };
+ ws.onerror=()=>{failure='Remote relay unavailable. Check Studio release and sign-in.';hostStatus(failure)};
+ ws.onclose=()=>{if(hostSocket===ws)endHost(failure||'Remote host disconnected · enable again')};
+}
+let controllerSocket=null,controllerOnline=false,controllerState=null,controllerItems=[],controllerBatch='',controllerExpected=0,controllerPending=null,controllerReconnect=null,controllerDelay=1000;
+const remoteEl=id=>byId('remote'+id);
+function remoteMessage(text){remoteEl('Status').textContent=text}
+function remoteRefresh(){
+ const s=controllerState,online=controllerOnline&&!!s;
+ remoteEl('Connection').textContent=online?(s.onAir?'HOST ON AIR':'HOST CONNECTED · OFF AIR'):'HOST OFFLINE';
+ remoteEl('Connection').dataset.station=online?(s.onAir?'online':''):'error';
+ remoteEl('Title').textContent=online?(s.number?'#'+s.number+' · '+s.title:'Choose a sample'):'Waiting for host';
+ remoteEl('Play').textContent=s?.playing?'PAUSE':'PLAY';
+ for(const el of document.querySelectorAll('#view-remote [data-host-control]'))el.disabled=!online||!!controllerPending;
+ remoteEl('Play').disabled=!online||!!controllerPending||(!s.playing&&(!s.onAir||!s.audioReady));
+ if(!online)return;
+ if(document.activeElement!==remoteEl('Number'))remoteEl('Number').value=s.number||'';
+ for(const [id,value] of [['Level',s.level],['Comp',s.comp]])if(document.activeElement!==remoteEl(id))remoteEl(id).value=value;
+ remoteEl('FX').textContent=s.fx?'FX ON':'FX OFF';remoteEl('FX').classList.toggle('on',s.fx);
+ remoteEl('EQ').textContent=s.voiceEQ?'VOICE EQ ON':'VOICE EQ OFF';remoteEl('EQ').classList.toggle('on',s.voiceEQ);
+}
+function remoteRenderList(){
+ const q=remoteEl('Search').value.toLowerCase().trim(),list=remoteEl('List'),f=document.createDocumentFragment();
+ for(const x of controllerItems.filter(x=>!q||('#'+x.number+' '+x.title).toLowerCase().includes(q))){
+  const b=btn('#'+x.number+' · '+x.title+(x.ready?'':' · Needs approval'),()=>sendRemoteCommand('select',x.number));b.disabled=!controllerOnline||!controllerState||!!controllerPending;b.dataset.hostControl='';f.append(b)
+ }
+ list.replaceChildren(f);remoteEl('Count').textContent=controllerItems.length+' samples';
+}
+function clearRemotePending(){if(controllerPending){clearTimeout(controllerPending.timer);controllerPending=null}}
+function sendRemoteCommand(action,value){
+ if(controllerSocket?.readyState!==WebSocket.OPEN||!controllerOnline||!controllerState||controllerPending)return;
+ if(action==='select'&&(!Number.isSafeInteger(value)||value<1)){remoteMessage('Enter a valid sample number');return}
+ const id=crypto.randomUUID();controllerPending={id,timer:setTimeout(()=>{clearRemotePending();remoteMessage('Host did not confirm. Check the host before retrying.');remoteRefresh()},15000)};
+ try{controllerSocket.send(JSON.stringify({type:'command',id,action,value}));remoteMessage('Waiting for host…')}catch(e){clearRemotePending();remoteMessage(e.message)}remoteRefresh();
+}
+function connectRemote(){
+ clearTimeout(controllerReconnect);if(controllerSocket?.readyState===WebSocket.OPEN||controllerSocket?.readyState===WebSocket.CONNECTING)return;
+ let ws;try{ws=remoteSocket('remote')}catch(e){remoteMessage(e.message);return}
+ controllerSocket=ws;controllerOnline=false;controllerState=null;remoteRefresh();remoteMessage('Connecting…');
+ ws.onmessage=e=>{if(controllerSocket!==ws)return;let m;try{m=JSON.parse(e.data)}catch(_){return}
+  if(m.type==='connected'){controllerDelay=1000;remoteMessage('Remote connected · waiting for host')}
+  if(m.type==='host'){controllerOnline=m.online===true;if(!controllerOnline){controllerState=null;controllerItems=[];controllerBatch='';clearRemotePending();remoteRenderList()}remoteMessage(controllerOnline?'Host connected':'Enable remote host on the laptop');remoteRefresh()}
+  if(m.type==='state'){controllerOnline=true;controllerState=m;remoteRefresh()}
+  if(m.type==='catalog'){
+   if(m.offset===0){controllerItems=[];controllerBatch=m.batch;controllerExpected=m.total}
+   if(m.batch!==controllerBatch||m.offset!==controllerItems.length||!Array.isArray(m.items))return;
+   controllerItems.push(...m.items);if(controllerItems.length===controllerExpected){remoteRenderList();remoteRefresh()}
+  }
+  if(m.type==='ack'&&m.id===controllerPending?.id){clearRemotePending();remoteMessage(m.ok?'Host confirmed':m.error||'Host rejected command');remoteRefresh()}
+  if(m.type==='error'){clearRemotePending();remoteMessage(m.error||'Relay error');remoteRefresh()}
+ };
+ ws.onerror=()=>remoteMessage('Remote relay unavailable · reconnecting');
+ ws.onclose=()=>{if(controllerSocket!==ws)return;controllerSocket=null;controllerOnline=false;controllerState=null;controllerItems=[];controllerBatch='';clearRemotePending();remoteRenderList();remoteRefresh();remoteMessage('Disconnected · reconnecting');controllerReconnect=setTimeout(connectRemote,controllerDelay);controllerDelay=Math.min(30000,controllerDelay*2)};
+}
+let remoteOpened=false;
+function openRemote(){
+ if(remoteOpened)return;remoteOpened=true;
+ remoteEl('Retry').onclick=()=>{if(controllerSocket){const ws=controllerSocket;controllerSocket=null;ws.close()}clearRemotePending();connectRemote()};
+ remoteEl('Go').onclick=()=>sendRemoteCommand('select',Number(remoteEl('Number').value));
+ remoteEl('Number').onkeydown=e=>{if(e.key==='Enter')remoteEl('Go').click()};
+ remoteEl('Play').onclick=()=>sendRemoteCommand(controllerState?.playing?'pause':'play');
+ for(const [id,action] of [['Prev','previous'],['Next','next'],['Stop','stop']])remoteEl(id).onclick=()=>sendRemoteCommand(action);
+ remoteEl('Level').onchange=()=>sendRemoteCommand('level',Number(remoteEl('Level').value));remoteEl('Comp').onchange=()=>sendRemoteCommand('comp',Number(remoteEl('Comp').value));
+ remoteEl('FX').onclick=()=>sendRemoteCommand('fx',!controllerState?.fx);remoteEl('EQ').onclick=()=>sendRemoteCommand('voiceEQ',!controllerState?.voiceEQ);
+ remoteEl('Search').oninput=remoteRenderList;
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(controllerSocket?.readyState===WebSocket.OPEN)controllerSocket.send(JSON.stringify({type:'snapshot'}));else connectRemote()}});
+ connectRemote();
+}
+
 function setup(){
  if(opened)return;opened=true;
  byId('studioSamplesHost').innerHTML=`
-  <div class="sampleToolbar"><button id="sampleDriveConnect" disabled>CONNECT DRIVE</button><button id="sampleDriveSync" disabled>SYNC NOW</button><span id="sampleDriveStatus" role="status">Loading Drive sign-in…</span></div><div class="sampleToolbar"><button id="sampleQuickToggle" aria-pressed="true">QUICK PLAYER ON</button><span id="sampleAutoStatus" role="status">AUTO off</span></div><details open><summary>Reusable upload metadata</summary><div class="sampleDetails" id="sampleMetadata"></div><button type="button" id="sampleClearMetadata">CLEAR METADATA</button></details><div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
+  <div class="sampleToolbar"><button id="sampleHostToggle" aria-pressed="false">ENABLE REMOTE HOST</button><a href="/studio/?mode=remote" target="_blank" rel="noopener">REMOTE CONTROL</a><span id="sampleHostStatus" role="status">Remote host off</span></div><div class="sampleToolbar"><button id="sampleDriveConnect" disabled>CONNECT DRIVE</button><button id="sampleDriveSync" disabled>SYNC NOW</button><span id="sampleDriveStatus" role="status">Loading Drive sign-in…</span></div><div class="sampleToolbar"><button id="sampleQuickToggle" aria-pressed="true">QUICK PLAYER ON</button><span id="sampleAutoStatus" role="status">AUTO off</span></div><details open><summary>Reusable upload metadata</summary><div class="sampleDetails" id="sampleMetadata"></div><button type="button" id="sampleClearMetadata">CLEAR METADATA</button></details><div class="sampleToolbar"><label>Import media <input id="sampleFiles" type="file" multiple accept="audio/*,video/*,.wav,.mp3,.m4a,.mp4,.mov,.webm,.flac"></label></div>
   <div class="sampleToolbar"><input type="url" id="sampleURL" placeholder="Paste video or audio link"><button id="sampleAddURL">ADD LINK</button></div><details id="sampleAdvanced"><summary>Advanced</summary><div class="sampleToolbar"><a href="/video-studio/ge-messenger-collector.user.js" target="_blank" rel="noopener">Messenger collector</a><a href="/video-studio/MESSENGER-IMPORT.md" target="_blank" rel="noopener">Archive import</a></div></details>
   <div class="sampleTransport"><strong id="sampleName">No sample loaded</strong><button id="samplePrev">◀</button><button id="samplePlay">PLAY</button><button id="sampleStop">STOP</button><button id="sampleNext">▶</button><span id="samplePosition">0.0 s</span><button id="sampleRack">FX EDIT</button><label>Level <input id="sampleLevel" type="range" min="0" max="150" value="100"></label><label>Voice EQ <input id="sampleVoiceEQ" type="checkbox"></label><label>Comp <input id="sampleComp" type="range" min="1" max="12" value="3"></label></div>
   <div class="hmeter"><div id="sampleMeter" class="fill"></div></div><p id="sampleStatus" role="status">Local files are retained. Connect Drive to share MP3 copies across devices.</p>
@@ -746,6 +884,7 @@ function setup(){
   <div class="sampleToolbar"><button id="sampleUnselect">CLEAR SELECTION</button><span id="sampleSelectedCount">0 selected</span><button id="sampleDeleteSelected">DELETE SELECTED</button><button id="samplePrepareSelected">PREPARE SELECTED AUDIO</button><button id="sampleCancel" disabled>CANCEL JOB</button><button id="sampleClearQueue" disabled>CLEAR QUEUE</button><span id="sampleQueueSummary" hidden></span></div><div id="samplesList"></div><details class="sampleImportTools"><summary>Library tools</summary><div class="sampleToolbar"><label>Import folder <input id="sampleFolder" type="file" webkitdirectory multiple></label><label>Import catalog JSON <input id="sampleJSON" type="file" multiple accept=".json,application/json"></label><button id="sampleExport">BACKUP METADATA</button><button id="sampleBackupFolder">BACKUP TO FOLDER</button><button id="samplePersist">KEEP STORAGE</button><input id="sampleAttach" type="file" accept="audio/*,video/*" hidden></div></details><div id="sampleDetails" class="sampleDetails" hidden></div>
  `;
  setupMetadata();
+ byId('sampleHostToggle').onclick=async()=>{const b=byId('sampleHostToggle');b.disabled=true;try{await toggleHost()}catch(e){hostStatus(e.message)}finally{b.disabled=false}};
  byId('sampleDriveConnect').onclick=connectDrive;byId('sampleDriveSync').onclick=()=>void syncDrive();loadDriveAuth();
  const action=fn=>()=>{try{return Promise.resolve(fn()).catch(e=>message(e.message))}catch(e){message(e.message)}};
  byId('sampleFiles').onchange=action(async()=>{const f=[...byId('sampleFiles').files];byId('sampleFiles').value='';await importFiles(f)});
@@ -773,7 +912,7 @@ function setup(){
  setLevel(level);
  setInterval(()=>{if(driveReady()&&!busy&&!driveSyncing)void syncDrive();else if(driveToken&&!driveReady())driveDisconnect('Drive session expired · reconnect')},120000);
 }
-window.GESamples={open:()=>{if(!A.authorized())return;setup();if(!busy)reload().then(()=>{const r=selectedSample();if(r&&!loaded&&!loadingPromise)return loadSample(r.id)}).catch(e=>message(e.message));},
+window.GESamples={openRemote,open:()=>{if(!A.authorized())return;setup();if(!busy)reload().then(()=>{const r=selectedSample();if(r&&!loaded&&!loadingPromise)return loadSample(r.id)}).catch(e=>message(e.message));},
  beforeBroadcast:()=>{if(loaded?.analysis?.collector_id&&loaded.editorState!=='READY')stop()},radioStatus:readRadioStatus,
  getApprovedVideo:async id=>{const r=await get(id);if(!r?.blob)throw Error('Local media required');return r.blob;},
  list:()=>records.map(r=>({...r})),syncAir:syncSampleAir,syncFX};
@@ -781,6 +920,7 @@ byId("mixSampleOn").onclick=()=>{sampleOn=!sampleOn;const b=byId("mixSampleOn");
 byId("mixSampleFx").onclick=()=>{const c=A.channelSettings("sample");c.enabled=c.enabled===false;A.applyFX("sample");syncFX();};syncFX();
 byId('mixSampleOpen').onclick=()=>A.view('samples');byId('mixSamplePlay').onclick=()=>{A.view('samples');message('Choose a sample first')};
 })();
+
 
 
 
