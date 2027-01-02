@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.16
+// @version      0.5.17
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -1126,7 +1126,7 @@
         const right=document.createElement('div');right.className='ge-list-right';right.append(info,side);
         if(c.radio_sha256&&!c.archive_missing){const wave=document.createElement('details'),label=document.createElement('summary');label.textContent='Audio waveform';wave.append(label,miniWave(c));right.append(wave);}
         if(transcript)right.append(transcript);
-        if(c.local_media_filename||c.radio_filename){const files=document.createElement('div');files.className='ge-buttons';for(const [label,hash,filename] of [['MP4',c.media_sha256,c.local_media_filename],['MP3',c.radio_sha256,c.radio_filename]]){if(!hash||!filename)continue;files.append(createButton(label,async()=>{const file=await studioFile({sha256:hash,local_media_filename:filename});const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=filename.split(/[\\/]/).pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}));}if(/^https?:/.test(c.source_url)){const original=open.cloneNode();original.textContent='Original';files.append(original);}if(c.media_sha256)files.append(createButton('Folder',()=>localRequest('POST','/open-folder',{sha256:c.media_sha256},GM_getValue('ge_service_key',''))));right.append(files);}
+        if(c.local_media_filename||c.radio_filename){const files=document.createElement('div');files.className='ge-buttons';for(const [label,hash,filename] of [['MP4',c.media_sha256,c.local_media_filename],['MP3',c.radio_sha256,c.radio_filename]]){if(!hash||!filename)continue;files.append(createButton(label,async()=>{const file=await studioFile({sha256:hash,local_media_filename:filename});const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=filename.split(/[\\/]/).pop();a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}));}if(/^https?:/.test(c.source_url)){const original=open.cloneNode();original.textContent='Original';files.append(original);}if(c.media_sha256){const notice=document.createElement('span');notice.setAttribute('role','status');const folder=createButton('Folder',async()=>{try{notice.textContent='Opening folder…';const key=GM_getValue('ge_service_key','');if(!key)throw Error('Connect local service first');await localRequest('GET','/health',null,'');await localRequest('POST','/open-folder',{sha256:c.media_sha256},key);notice.textContent='Folder opened';}catch(e){notice.textContent=String(e.message||e);throw e;}});folder.title=c.local_media_filename||'Open downloaded video folder';files.append(folder,notice);}right.append(files);}
         row.append(left,right,state);
       }else{row.append(box,preview,info,side,state);if(c.radio_sha256&&!c.archive_missing)row.append(miniWave(c));if(transcript)row.append(transcript);}resultsEl.appendChild(row);if(entry.value)fitComment();
     }
