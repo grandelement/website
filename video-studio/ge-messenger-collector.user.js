@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GE Studios | Messenger Video Collector
 // @namespace    https://grandelement.com/video-studio
-// @version      0.5.26
+// @version      0.5.27
 // @description  Collect visible Messenger video links, metadata and preview thumbnails. Export catalog and download directly accessible media with private metadata sidecars.
 // @match        https://business.facebook.com/*
 // @match        https://www.facebook.com/*
@@ -773,6 +773,7 @@
       setStatus('Checking service…');
       const health=await request('GET','/health');
       diagnosticEvent({kind:'health_result',compatible:health.version==='1.5'});
+      if(mode.startsWith('loops')&&!health.radio_loops)throw Error('Update the local GE service before rendering loops.');
       if(mode==='rename'&&!health.readable_names)throw Error('Update the local GE service before renaming archive files.');
       if(health.version!=='1.5')throw Error('Service '+(health.version||'unknown')+' detected. Close the older GE service and start GE-Ready.cmd.');
       let service={};try{service=await request('GET','/');}catch(e){if(!/HTTP 404|missing \/ \(/.test(String(e.message)))throw e;}
@@ -808,7 +809,7 @@
           for(const k of ['job_error','radio_error','download_error','transcript_error'])delete c[k];
           if(record.download_status==='missing'||record.job_error)c.radio_status='unchecked';
           if(record.download_status==='complete'){delete c.archive_missing;}
-          for(const k of ['checked_at','job_error','radio_error','radio_status','radio_filename','radio_sha256','media_sha256','matching_files','media_width','media_height','media_duration','download_status','transcript','transcript_segments','transcript_words','transcript_timing_version','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_seconds','transcript_updated_at','local_media_filename'])if(record[k]!=null)c[k]=record[k];
+          for(const k of ['loop_folder','checked_at','job_error','radio_error','radio_status','radio_filename','radio_sha256','media_sha256','matching_files','media_width','media_height','media_duration','download_status','transcript','transcript_segments','transcript_words','transcript_timing_version','transcript_language','transcript_status','transcript_engine','transcript_source_sha256','transcript_seconds','transcript_updated_at','local_media_filename'])if(record[k]!=null)c[k]=record[k];
         }
         for(const c of clips){
           if(c.dailyThread&&!c.job_error&&c.media_sha256&&c.download_status==='complete'&&
@@ -822,6 +823,7 @@
           const failed=(result.clips||[]).filter(r=>r.job_error);
           if(!failed.length&&!count)setStatus('No results returned. '+result.status);
           else setStatus(count+' sources checked · '+failed.length+' failed'+(failed.length?' · '+failed[0].job_error:''));
+        }else if(result.mode.startsWith('loops')){const failed=(result.clips||[]).filter(r=>r.job_error);setStatus((count-failed.length)+' loops rendered · '+failed.length+' failed');
         }else if(result.mode==='rename'){
           const failures=(result.clips||[]).filter(r=>r.job_error);setStatus((count-failures.length)+' renamed · '+failures.length+' need review'+(failures.length?' · '+failures[0].job_error:''));
         }else if(daily){
@@ -1243,7 +1245,7 @@
     ].join('\n'));styled=true;}
     const panel=document.createElement('section');panel.id='ge-video-panel';
     const top=document.createElement('div');top.className='ge-top';
-    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.26');
+    const label=document.createElement('strong');label.textContent='GE VIDEO COLLECTOR v'+(typeof GM_info!=='undefined'&&GM_info.script?.version||'0.5.27');
     countEl=document.createElement('span');
     const toggle=createButton('−',()=>{panel.classList.toggle('ge-collapsed');toggle.textContent=panel.classList.contains('ge-collapsed')?'+':'−';});
     const sizeMenu=panelSizing(panel,top);top.append(label,countEl,toggle);
@@ -1275,6 +1277,7 @@
     heading.textContent='Export';extra.append(heading);
     const tools=document.createElement('div');tools.className='ge-buttons';
     tools.append(createButton('AUDIT LOCAL',()=>transcribeSelected('audit')),createButton('Retry preparation',()=>transcribeSelected()),createButton('Rename saved files',async()=>{const rows=selectedMatches().filter(c=>finished(c)&&supported(c));if(!rows.length)return setStatus('Select downloaded clips in Finished first.');if(!confirm('Rename '+rows.length+' saved clip folders and media files using their current title and uploader? No download or conversion.'))return;await transcribeSelected('rename',null,rows);}));
+    tools.append(createButton('MAKE RADIO LOOPS',()=>transcribeSelected('loops',null,selectedMatches().filter(finished))),createButton('LOOPS + GIF',()=>transcribeSelected('loops-gif',null,selectedMatches().filter(finished))));
     extra.append(exports);
     const dailyBar=document.createElement('div');dailyBar.className='ge-buttons';
     const studio=document.createElement('a');studio.href='https://grandelement.com/studio/#samples';studio.target='_blank';studio.rel='noopener noreferrer';studio.textContent='Open Studio';studio.style.color='#8bdfff';

@@ -63,6 +63,29 @@ def archive_name(c,digest):
     title=re.sub(r'^Preview · ','',title)
     return ' - '.join([safe_name(uploader,30) or 'Unknown uploader',safe_name(title,52) or 'Untitled clip',digest[:8]])
 
+def make_loop(source, digest, duration, gif=False):
+    folder=source.parent/('Radio-Loops-'+digest[:8])
+    folder.mkdir(exist_ok=True)
+    settings=folder/'Loop-Settings.json'
+    cfg=read(settings) if settings.exists() else {'start':0,'end':min(8,duration),'fps':24,'approved':False}
+    start,end=float(cfg['start']),float(cfg['end'])
+    fps=int(cfg.get('fps',24))
+    if not 0<=start<end<=duration+.001 or end-start>30 or fps not in (12,15,24,30):raise ValueError('Invalid loop settings')
+    vf=f"fps={fps},scale=480:480:force_original_aspect_ratio=decrease:force_divisible_by=2"
+    formats=[('mp4',['-c:v','libx264','-pix_fmt','yuv420p','-b:v','700k','-maxrate','900k','-bufsize','900k','-movflags','+faststart']),('webm',['-c:v','libvpx-vp9','-b:v','600k','-deadline','good','-cpu-used','4'])]
+    if gif:formats.append(('gif',['-filter_complex',vf+',split[a][b];[a]palettegen[p];[b][p]paletteuse','-loop','0']))
+    with tempfile.TemporaryDirectory(dir=folder,prefix='.ge-stage') as stage:
+        for ext,args in formats:
+            out=Path(stage)/('Radio-Loop.'+ext)
+            cmd=['ffmpeg','-nostdin','-v','error','-y','-ss',str(start),'-i',str(source),'-t',str(end-start),'-an','-map_metadata','-1']
+            if ext!='gif':cmd+=['-vf',vf]
+            subprocess.run(cmd+args+[str(out)],check=True,timeout=600)
+            if not out.stat().st_size:raise ValueError('Empty loop')
+        for ext,_ in formats:(Path(stage)/('Radio-Loop.'+ext)).replace(folder/('Radio-Loop.'+ext))
+    cfg.update(source_sha256=digest,approved=False)
+    tmp=settings.with_suffix('.partial');tmp.write_text(json.dumps(cfg,indent=2));tmp.replace(settings)
+    return folder
+
 def radio(source,dest,old):
     if dest.exists():
         if not old or hashfile(dest)!=old: raise ValueError('MP3 needs review')
@@ -89,7 +112,7 @@ class Archive:
             except (OSError,ValueError,TypeError,KeyError,AttributeError): self.warnings.append(job.name)
         for path in sorted(root.rglob('*')):
             if path.suffix.lower() not in VIDEO or not path.is_file() or not path.resolve().is_relative_to(root): continue
-            if any(part.startswith('.ge-stage') for part in path.relative_to(root).parts): continue
+            if any(part.startswith(('.ge-stage','Radio-Loops-')) for part in path.relative_to(root).parts): continue
             try:
                 digest=hashfile(path)
                 self.files.setdefault(digest,[]).append(path)
@@ -201,7 +224,7 @@ class Archive:
             c['stage']='Downloading';save()
             digest=self.download(c)
         if not digest:
-            if mode=='rename':raise ValueError('Archived video not found')
+            if mode in ('rename','loops','loops-gif'):raise ValueError('Archived video not found')
             c['download_status']='missing'
             return
         paths=self.files[digest]
@@ -214,6 +237,10 @@ class Archive:
                  download_status='complete',matching_files=[p.relative_to(self.root).as_posix() for p in paths])
         c.update(self.history.get(digest,{}))
         self.remember(c)
+        if mode in ('loops','loops-gif'):
+            c['stage']='Rendering radio loops';save()
+            c['loop_folder']=make_loop(source,digest,duration,mode=='loops-gif').relative_to(self.root).as_posix()
+            return
         if not any(s['codec_type']=='audio' for s in streams):
             c.update(radio_status='no_audio',transcript_status='no_audio')
             if mode=='rename':self.rename_managed(c,source,digest)
@@ -280,7 +307,7 @@ def main():
     p.add_argument('--catalog',type=Path,required=True)
     p.add_argument('--model',type=Path,required=True)
     p.add_argument('--authorized',action='store_true')
-    p.add_argument('--mode',choices=['audit','prepare','details','rename'],default='prepare')
+    p.add_argument('--mode',choices=['audit','prepare','details','rename','loops','loops-gif'],default='prepare')
     p.add_argument('--limit',type=int,default=0)
     a=p.parse_args()
     if not a.authorized:p.error('Confirm authorization')

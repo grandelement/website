@@ -73,7 +73,7 @@ def archive():
             files[name]=dict(hash=h,stamp=stamp)
             return h
         for path in sorted(root.rglob('*')):
-            if path.suffix.lower() not in VIDEO or not path.is_file() or not path.resolve().is_relative_to(root) or any(x.startswith('.ge-stage') for x in path.parts):continue
+            if path.suffix.lower() not in VIDEO or not path.is_file() or not path.resolve().is_relative_to(root) or any(x.startswith(('.ge-stage','Radio-Loops-')) for x in path.parts):continue
             try:
                 h=fingerprint(path)
                 if h in out:continue
@@ -148,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<32000000:raise ValueError("Invalid request size")
             data=json.loads(self.rfile.read(n))
             mode=data.get("mode","prepare")
-            if mode not in ("audit","prepare","details","rename"):raise ValueError("Invalid mode")
+            if mode not in ("audit","prepare","details","rename","loops","loops-gif"):raise ValueError("Invalid mode")
             clips=data["clips"]
             if not isinstance(clips,list) or not 0<len(clips)<=10000:raise ValueError("Invalid selection")
             clean=[]
@@ -177,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True,'card_progress':1,'readable_names':1})
+        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True,'card_progress':1,'readable_names':1,'radio_loops':1})
         if not self.authorized():return
         if self.path=='/archive':
             try:return self.reply(200,archive())
