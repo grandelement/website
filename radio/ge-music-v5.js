@@ -1446,16 +1446,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle{width:100%!important;min-height:44px!important;margin:0!important;padding:4px 6px!important;background:transparent!important;border:0!important;box-shadow:none!important;cursor:pointer!important;touch-action:manipulation}
 .window.geAlbumDetailClean > .scroll button.albumDetailTitle:focus-visible{outline:2px solid #b9eeff!important;outline-offset:2px}
 /* All three MUSIC views: tabs first, compact search and commands in one row. */
-.window.geSimpleSongBrowser > .albumDetailNav{order:1!important;display:flex!important;flex-wrap:nowrap!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .albumDetailNav{order:1!important;display:flex!important;flex-wrap:nowrap!important}
 :is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools{order:2!important;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto!important;gap:4px!important;flex-wrap:nowrap!important;padding:4px 8px!important}
 :is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .geBrowseSearch,:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .gePlaylistNameInline{grid-column:1!important;grid-row:1!important;flex:none!important;width:100%!important;min-width:0!important;height:36px!important;min-height:36px!important;box-sizing:border-box!important;font-size:12px!important;padding:4px 7px!important}
 :is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .geBrowseSave,:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .gePlaylistTopButton{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:none!important;width:auto!important;min-width:0!important;height:36px!important;min-height:36px!important;max-height:36px!important;padding:3px 6px!important;margin:0!important;font-size:clamp(10px,2.5vw,11px)!important;white-space:nowrap!important;line-height:1!important;border-radius:8px!important;box-sizing:border-box!important}
 @media(max-width:355px){:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools{gap:3px!important;padding-inline:5px!important}:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .geBrowseSave,:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .gePlaylistTopButton{font-size:10px!important;padding-inline:4px!important}}
-.window.geSimpleSongBrowser > .geBrowseMessage{order:3!important}
-.window.geSimpleSongBrowser > .tools{order:4!important}
-.window.geSimpleSongBrowser > .arrangeDock{order:5!important}
-.window.geSimpleSongBrowser > .scroll{order:6!important;flex:1 1 auto!important;min-height:0!important}
-.window.geSimpleSongBrowser > .selectionBar{order:8!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseMessage{order:3!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .tools{order:4!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .arrangeDock{order:5!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .scroll{order:6!important;flex:1 1 auto!important;min-height:0!important}
+:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .selectionBar{order:8!important}
 :is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .gePlaylistNameInline{background:#061a30!important;border:1px solid #83c9f2!important;border-radius:8px!important;color:white!important}
 :is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .geBrowseSearch[hidden],:is(.window.geSimpleSongBrowser,.window.gePlaylistWorkspace) > .geBrowseTools .gePlaylistNameInline[hidden]{display:none!important}
 /* ARRANGE is obsolete: playlist changes are made within PLAYLIST itself. */
