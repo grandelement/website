@@ -25,7 +25,14 @@ def write_studio(rows):
         previous=json.loads(target.read_text(encoding="utf-8-sig"))
         if not isinstance(previous,dict) or previous.get("source")!="GE-Collector-049":
             raise ValueError("Existing Studio manifest belongs to another workflow. Preserve it before filing.")
-        prior={row['sha256']:row for row in previous['clips'] if (root/row['local_media_filename']).is_file()}
+        prior={}
+        for row in previous['clips']:
+            path=(root/row['local_media_filename']).resolve()
+            if not path.is_relative_to(root) or not path.is_file():
+                path=find_media(row['sha256'])
+                if path is None:continue
+                row={**row,'local_media_filename':path.relative_to(root).as_posix()}
+            prior[row['sha256']]=row
         prior.update({row['sha256']:row for row in rows})
         rows=list(prior.values())
     for row in rows:
@@ -56,7 +63,7 @@ def archive():
                 for c in json.loads(job.read_text(encoding='utf-8-sig'))['clips']:
                     h=c.get('media_sha256') or c.get('transcript_source_sha256')
                     if h and c.get('source_url','').startswith('https://'):
-                        known.setdefault(h,{}).update({k:v for k,v in c.items() if v is not None and k in ('source_url','id','media_duration','download_source_metadata','radio_sha256','radio_filename','transcript','transcript_source_sha256','transcript_status','transcript_segments','transcript_words','transcript_language','transcript_timing_version','radio_status','comment','tags','notes','title','creator','speaker','source_date','creator_credit')})
+                        known.setdefault(h,{}).update({k:v for k,v in c.items() if v is not None and k in ('source_url','id','media_duration','download_source_metadata','radio_sha256','radio_filename','transcript','transcript_source_sha256','transcript_status','transcript_segments','transcript_words','transcript_language','transcript_timing_version','radio_status','comment','tags','notes','title','original_title','poster_name','uploader_name','creator','speaker','source_date','creator_credit')})
             except (ValueError,OSError,KeyError,TypeError,AttributeError):warnings.append(job.name)
         def fingerprint(path):
             name=path.relative_to(root).as_posix()
@@ -141,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<32000000:raise ValueError("Invalid request size")
             data=json.loads(self.rfile.read(n))
             mode=data.get("mode","prepare")
-            if mode not in ("audit","prepare","details"):raise ValueError("Invalid mode")
+            if mode not in ("audit","prepare","details","rename"):raise ValueError("Invalid mode")
             clips=data["clips"]
             if not isinstance(clips,list) or not 0<len(clips)<=10000:raise ValueError("Invalid selection")
             clean=[]
@@ -150,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
                 if u.scheme!="https" or not (u.hostname in {"facebook.com","fb.watch","messenger.com"} or (u.hostname or "").endswith(".facebook.com")):raise ValueError("Unsupported source")
                 if not re.fullmatch(r"[A-Za-z0-9_-]+",c["id"]):raise ValueError("Invalid ID")
                 row=dict(id=c["id"],source_url=c["source_url"])
-                for field in ('comment','tags','notes','title','creator','speaker','source_date','creator_credit'):
+                for field in ('comment','tags','notes','title','original_title','poster_name','uploader_name','creator','speaker','source_date','creator_credit'):
                     if isinstance(c.get(field),str):row[field]=c[field][:4000]
                 if re.fullmatch("[a-f0-9]{64}",c.get("expected_sha256") or ""):row["expected_sha256"]=c["expected_sha256"]
                 clean.append(row)
@@ -170,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True,'card_progress':1})
+        if self.path=='/health':return self.reply(200,{'service':'GE transcription','version':'1.5','ready':True,'card_progress':1,'readable_names':1})
         if not self.authorized():return
         if self.path=='/archive':
             try:return self.reply(200,archive())

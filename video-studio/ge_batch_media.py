@@ -43,8 +43,27 @@ def fetch(url,folder=None):
     m = read(folder/'clip.info.json') if folder else json.loads(p.stdout)
     return {k:m.get(k) for k in META}
 
-def radio(source,root,digest,old):
-    dest = root/('GE-'+digest+'.mp3')
+def useful(value):
+    if not isinstance(value,str):return ''
+    value=' '.join(value.split())
+    if not value or re.fullmatch(r'(?:facebook(?: video)?|untitled(?: video)?|watch|play|go to link|open attachment.*|source · .*|https?://.*)',value,re.I):return ''
+    return value
+
+def safe_name(value,limit):
+    value=re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_',value).strip(' .')[:limit].rstrip(' .')
+    if re.fullmatch(r'(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?',value,re.I):value='_'+value
+    return value
+
+def archive_name(c,digest):
+    m=c.get('download_source_metadata') or {}
+    uploader=next((v for x in (m.get('uploader'),m.get('channel'),c.get('uploader_name'),c.get('poster_name'),c.get('creator')) if (v:=useful(x))), 'Unknown uploader')
+    def lines(value):
+        return [v for x in str(value or '').splitlines() if (v:=useful(x)) and not v.startswith('#')]
+    title=next((v for x in (c.get('original_title'),m.get('title'),*lines(m.get('description')),c.get('title'),c.get('comment'),*lines(c.get('transcript'))) if (v:=useful(x))), 'Untitled clip')
+    title=re.sub(r'^Preview · ','',title)
+    return ' - '.join([safe_name(uploader,30) or 'Unknown uploader',safe_name(title,52) or 'Untitled clip',digest[:8]])
+
+def radio(source,dest,old):
     if dest.exists():
         if not old or hashfile(dest)!=old: raise ValueError('MP3 needs review')
         if abs(probe(dest)[0]-probe(source)[0])>1: raise ValueError('MP3 length mismatch')
@@ -60,7 +79,7 @@ def radio(source,root,digest,old):
 class Archive:
     def __init__(self,root,catalog):
         self.root=root
-        self.links,self.files,self.history,self.radio_hash={},{},{},{}
+        self.links,self.files,self.history,self.radio_hash,self.radio_paths={},{},{},{},{}
         self.warnings=[]
         self.model=None
         for job in sorted(root.parent.glob('GE-job-*.json'),key=lambda p:p.stat().st_mtime):
@@ -87,7 +106,9 @@ class Archive:
         digest=c.get('media_sha256') or c.get('transcript_source_sha256')
         if not digest: return
         for k in keys(c): self.links.setdefault(k,{})[digest]=c
-        if c.get('radio_sha256'): self.radio_hash[digest]=c['radio_sha256']
+        if c.get('radio_sha256'):
+            self.radio_hash[digest]=c['radio_sha256']
+            if c.get('radio_filename'): self.radio_paths[digest]=c['radio_filename']
         if c.get('transcript_status') in ('complete','no_speech'):
             self.history[digest]={k:v for k,v in c.items() if k.startswith('transcript') and k!='transcript_error'}
 
@@ -121,17 +142,50 @@ class Archive:
             digest=hashfile(source)
             if c.get('expected_sha256') and digest!=c['expected_sha256']: raise ValueError('Replacement differs from prior download')
             if digest in self.files: return digest
-            def safe(value):
-                return re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_',str(value or '')).strip(' .')[:55]
-            name=' - '.join(filter(None,[safe(m.get('uploader') or m.get('channel')),safe(m.get('title') or c.get('title')),c['id']]))
+            name=archive_name(c,digest)
             destdir=self.root/name
-            destdir.mkdir(exist_ok=True)
+            # A staged folder is moved as a unit, never overwrite a matching name.
+            if destdir.exists():raise ValueError('Existing folder needs review')
             for path in sorted(stage.glob('clip.*'),key=lambda p:p==source):
-                dest=destdir/(c['id']+path.name[4:])
-                if dest.exists(): raise ValueError('Existing file needs review')
-                path.rename(dest)
-            self.files[digest]=[destdir/(c['id']+source.suffix)]
+                path.rename(stage/(name+path.name[4:]))
+            stage.rename(destdir)
+            self.files[digest]=[destdir/(name+source.suffix)]
             return digest
+
+    def rename_managed(self,c,source,digest):
+        folder=source.parent
+        name=archive_name(c,digest)
+        # Loose/imported files are not ours to reorganize.
+        if folder==self.root or not (source.with_suffix('.info.json').is_file() or (folder/'Metadata.json').is_file()):
+            raise ValueError('Not a managed clip folder; left unchanged')
+        if len([p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in VIDEO])!=1:
+            raise ValueError('Multiple videos in folder; left unchanged')
+        target=folder.with_name(name)
+        if target!=folder and target.exists():raise ValueError('Named folder already exists')
+        pairs=[]
+        for p in folder.iterdir():
+            if p.is_file() and p.name.startswith(source.stem+'.'):
+                pairs.append((p,folder/(name+p.name[len(source.stem):])))
+        audio=(self.root/c['radio_filename']).resolve() if c.get('radio_status')=='complete' and c.get('radio_filename') else None
+        if audio and audio.parent in (folder,self.root) and not any(p==audio for p,_ in pairs):
+            pairs.append((audio,folder/(name+'.mp3')))
+        pairs=[(p,q) for p,q in pairs if p!=q]
+        if len({q for _,q in pairs})!=len(pairs) or any(q.exists() for _,q in pairs):
+            raise ValueError('Filename collision; left unchanged')
+        done=[]
+        try:
+            for p,q in pairs:p.rename(q);done.append((p,q))
+            if target!=folder:folder.rename(target)
+        except OSError:
+            for p,q in reversed(done):q.rename(p)
+            raise
+        new=target/(name+source.suffix)
+        self.files[digest]=[new if p==source else p for p in self.files[digest]]
+        c.update(local_media_filename=new.relative_to(self.root).as_posix(),
+                 matching_files=[p.relative_to(self.root).as_posix() for p in self.files[digest]])
+        if audio and audio.parent in (folder,self.root):
+            c['radio_filename']=(target/(name+'.mp3')).relative_to(self.root).as_posix()
+        self.remember(c)
 
     def process(self,c,mode,model,save):
         digest=self.match(c)
@@ -147,6 +201,7 @@ class Archive:
             c['stage']='Downloading';save()
             digest=self.download(c)
         if not digest:
+            if mode=='rename':raise ValueError('Archived video not found')
             c['download_status']='missing'
             return
         paths=self.files[digest]
@@ -161,21 +216,25 @@ class Archive:
         self.remember(c)
         if not any(s['codec_type']=='audio' for s in streams):
             c.update(radio_status='no_audio',transcript_status='no_audio')
+            if mode=='rename':self.rename_managed(c,source,digest)
             return
         old=self.radio_hash.get(digest)
-        audio_root=source.parent
-        legacy=self.root/('GE-'+digest+'.mp3')
-        if legacy.exists():audio_root=self.root
-        mp3=audio_root/('GE-'+digest+'.mp3')
+        recorded=(self.root/self.radio_paths[digest]).resolve() if digest in self.radio_paths else None
+        candidates=[recorded,source.with_suffix('.mp3'),source.parent/('GE-'+digest+'.mp3'),self.root/('GE-'+digest+'.mp3')]
+        mp3=next((p for p in candidates if p and p.is_relative_to(self.root) and p.is_file()),source.parent/(source.stem+'.mp3' if source.parent!=self.root and source.stem==source.parent.name else archive_name(c,digest)+'.mp3'))
         c['radio_status']='missing'
         if mode=='prepare' or mp3.exists():
             c['stage']='Checking MP3';save()
             try:
-                name,sha=radio(source,audio_root,digest,old)
+                name,sha=radio(source,mp3,old)
                 c.update(radio_filename=name.relative_to(self.root).as_posix(),radio_sha256=sha,radio_status='complete')
                 self.remember(c)
             except Exception:
                 c.update(radio_status='failed',radio_error='Check MP3, FFmpeg and free space')
+        if mode=='rename':
+            if c.get('radio_status')=='failed':raise ValueError('MP3 verification failed; folder left unchanged')
+            self.rename_managed(c,source,digest)
+            return
         if mode!='prepare' or (c.get('transcript_timing_version')==2 and (c.get('transcript_words') or c.get('transcript_status')=='no_speech')): return
         c['stage']='Transcribing';save()
         if self.model is None:
@@ -221,7 +280,7 @@ def main():
     p.add_argument('--catalog',type=Path,required=True)
     p.add_argument('--model',type=Path,required=True)
     p.add_argument('--authorized',action='store_true')
-    p.add_argument('--mode',choices=['audit','prepare','details'],default='prepare')
+    p.add_argument('--mode',choices=['audit','prepare','details','rename'],default='prepare')
     p.add_argument('--limit',type=int,default=0)
     a=p.parse_args()
     if not a.authorized:p.error('Confirm authorization')
@@ -255,6 +314,9 @@ def main():
         try:
             archive.process(c,a.mode,a.model,lambda: save(True))
             if a.mode=='prepare':sidecars(root,c)
+            elif a.mode=='rename':
+                source=root/c['local_media_filename'];metadata=source.parent/'Metadata.json'
+                tmp=metadata.with_suffix('.json.partial');tmp.write_text(json.dumps(c,ensure_ascii=False,indent=2),encoding='utf-8');tmp.replace(metadata)
         except Exception as exc:
             failures+=1
             c['job_error']=str(exc)[:160] if type(exc)==ValueError else 'Check media tools and files ('+type(exc).__name__+')'

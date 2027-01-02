@@ -31,3 +31,9 @@ assert.doesNotMatch(source,/GM_openInTab\(['"]https:\/\/grandelement\.com\/(?:st
 assert.match(source,/stored=await exists\(\);\}while\(!stored&&Date.now\(\)<deadline\)/);
 const service=readFileSync(new URL('../video-studio/ge_transcription_service.py',import.meta.url),'utf8');assert.match(service,/result\["progress"\]=\[dict\(id=c\.get\("id"\),stage=c\.get\("stage"\)/);
 console.log('PASS: durable import queue without navigation, authenticated Studio drain and retry, full-preview overlay, download status, standard Grid/List.');
+
+assert.match(source,/if\(grid\)\{caption\.append\(titleLine,durationLine\)/);
+assert.match(source,/else\{overlay\.append\(box\);info\.prepend\(titleLine\)/);
+assert.match(source,/expanded\.className='ge-grid-details';expanded\.append\(label,right\)/);
+assert.match(source,/min\(var\(--ge-preview\),33cqw\)/);
+assert.match(source,/Rename saved files/);
